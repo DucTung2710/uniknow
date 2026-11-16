@@ -26,9 +26,24 @@ import {
   isValidDuelPin,
   type DuelRoomData,
 } from '../utils/duelNetworkEngine';
+import {
+  generateNoctoriumIsomorphicPacket,
+} from '../utils/noctoriumBankEngine';
 import { playMechanicalClick, playSuccessChime, playWarningBuzzer } from '../utils/soundEffects';
-import type { GeneratedQuestionInstance } from '../types';
+import type { GeneratedQuestionInstance, NoctoriumGradeCode } from '../types';
 import { KienMascot } from '../components/mascot/KienMascot';
+
+const NOCTORIUM_ARENA_POOLS: {
+  id: string;
+  label: string;
+  gradeCode: NoctoriumGradeCode | 'ALL';
+  mappedSubjectId: string;
+}[] = [
+  { id: 'noc_xfm', label: '🏆 Toán 12 · Thi Thử (151 Dạng)', gradeCode: 'XFM', mappedSubjectId: 'math12' },
+  { id: 'noc_81v', label: '📐 Toán 11 · GDPT 2018 (118 Dạng)', gradeCode: '81V', mappedSubjectId: 'math11' },
+  { id: 'noc_k68', label: '📏 Toán 10 · GDPT 2018 (58 Dạng)', gradeCode: 'K68', mappedSubjectId: 'math10' },
+  { id: 'noc_thcs', label: '🎓 Toán THCS 6–9 (88 Dạng)', gradeCode: 'THCS9', mappedSubjectId: 'math10' },
+];
 
 export const Arena1v1: React.FC = () => {
   const {
@@ -37,6 +52,8 @@ export const Arena1v1: React.FC = () => {
     questions,
     addToast,
     setRoute,
+    arenaPreset,
+    clearArenaPreset,
     recordArenaMatchResult,
   } = useApp();
 
@@ -62,6 +79,8 @@ export const Arena1v1: React.FC = () => {
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const [selectedSubject, setSelectedSubject] = useState<string>('all');
+  const [activeTargetMaDang, setActiveTargetMaDang] = useState<string | undefined>(undefined);
+  const [activePresetTitle, setActivePresetTitle] = useState<string | undefined>(undefined);
   const [duelMode, setDuelMode] = useState<'RADAR' | 'PIN_ROOM'>('RADAR');
   const [activeRoom, setActiveRoom] = useState<DuelRoomData | null>(null);
   const [roomRole, setRoomRole] = useState<'HOST' | 'GUEST'>('HOST');
@@ -109,10 +128,59 @@ export const Arena1v1: React.FC = () => {
         elo: player.role === 'SUPER_ADMIN' ? 1500 : player.eloRating,
       };
 
-  const launchDuelWithSeed = (subjectId: string, seed: string) => {
-    const mcQuestions = questions.filter((q) => q.questionType === 'MULTIPLE_CHOICE');
-    const packet = buildIsomorphicExamPacket(mcQuestions, subjectId, seed, 5);
-    setDuelQuestions(sealExamPacketAnswers(packet.questions));
+  useEffect(() => {
+    if (!arenaPreset) return;
+    const gc = arenaPreset.gradeCode;
+    if (gc === 'XFM') setSelectedSubject('noc_xfm');
+    else if (gc === '81V') setSelectedSubject('noc_81v');
+    else if (gc === 'K68') setSelectedSubject('noc_k68');
+    else if (gc && gc.startsWith('THCS')) setSelectedSubject('noc_thcs');
+    else setSelectedSubject(arenaPreset.subjectId || 'noc_xfm');
+    setActiveTargetMaDang(arenaPreset.targetMaDang);
+    setActivePresetTitle(arenaPreset.title);
+    setPhase('lobby');
+  }, [arenaPreset]);
+
+  const resolveMappedSubjectId = (subId: string): string => {
+    const noc = NOCTORIUM_ARENA_POOLS.find((p) => p.id === subId);
+    return noc ? noc.mappedSubjectId : subId;
+  };
+
+  const launchDuelWithSeed = (
+    subjectId: string,
+    seed: string,
+    targetMaDangOverride?: string
+  ) => {
+    const nocPool = NOCTORIUM_ARENA_POOLS.find((p) => p.id === subjectId);
+    const maDang = targetMaDangOverride ?? activeTargetMaDang;
+
+    let rawQuestions: GeneratedQuestionInstance[];
+    if (nocPool || maDang) {
+      const gradeCode: NoctoriumGradeCode | 'ALL' =
+        nocPool?.gradeCode || arenaPreset?.gradeCode || 'XFM';
+      const nocPacket = generateNoctoriumIsomorphicPacket(
+        {
+          requestId: `arena_${Date.now()}`,
+          mode: 'MA_DANG_DRILL',
+          title: activePresetTitle || nocPool?.label || 'Đấu Trường Toán 415 Dạng',
+          gradeCode,
+          targetMaDang: maDang,
+          part1Count: 5,
+          part2Count: 0,
+          part3Count: 0,
+          durationMinutes: 3,
+        },
+        questions,
+        seed
+      );
+      rawQuestions = nocPacket.questions;
+    } else {
+      const mcQuestions = questions.filter((q) => q.questionType === 'MULTIPLE_CHOICE');
+      const packet = buildIsomorphicExamPacket(mcQuestions, subjectId, seed, 5);
+      rawQuestions = packet.questions;
+    }
+
+    setDuelQuestions(sealExamPacketAnswers(rawQuestions));
     setQIndex(0);
     setPlayerScore(0);
     setOpponentScore(0);
@@ -176,7 +244,7 @@ export const Arena1v1: React.FC = () => {
         opponentElo: opponent.elo,
         myScore: playerScore,
         oppScore: opponentScore,
-        subjectId: activeRoom?.subjectId || selectedSubject,
+        subjectId: resolveMappedSubjectId(activeRoom?.subjectId || selectedSubject),
       });
       if (recorded) {
         setSavedMatchSummary(recorded);
@@ -412,13 +480,42 @@ export const Arena1v1: React.FC = () => {
             </div>
 
             <div className="space-y-3">
+              {activeTargetMaDang && (
+                <div className="p-3.5 rounded-2xl bg-[#EEF2FF] dark:bg-indigo-950/50 border border-[#C7D2FE] dark:border-indigo-700/60 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="font-mono text-[11px] font-extrabold text-[#4338CA] dark:text-[#A5B4FC]">
+                      🎯 CHẾ ĐỘ ĐẤU CHUYÊN ĐỀ TỪ KHO 415 DẠNG · MÃ {activeTargetMaDang}
+                    </div>
+                    <div className="text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]">
+                      {activePresetTitle || `Bốc ngẫu nhiên 5 câu đẳng cấu tốc độ thuộc dạng ${activeTargetMaDang}`}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTargetMaDang(undefined);
+                      setActivePresetTitle(undefined);
+                      clearArenaPreset();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] text-[11px] font-bold text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] cursor-pointer"
+                  >
+                    ✕ Bỏ lọc dạng bài
+                  </button>
+                </div>
+              )}
+
               <label className="text-xs font-bold text-[#3F3B36] dark:text-[#D4D4D8]">
-                Chọn Môn Thi Đấu Đối Kháng (5 Câu Đẳng Cấu · 3 Phút):
+                Chọn Môn Hoặc Gói Đề Toán 415 Dạng (5 Câu Đẳng Cấu · 3 Phút):
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setSelectedSubject('all')}
+                  onClick={() => {
+                    setSelectedSubject('all');
+                    setActiveTargetMaDang(undefined);
+                    setActivePresetTitle(undefined);
+                    clearArenaPreset();
+                  }}
                   className={`p-3 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
                     selectedSubject === 'all'
                       ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0C4A6E]/40 text-[#0369A1] dark:text-[#38BDF8] shadow-[0_2px_0_#0284C7]'
@@ -431,7 +528,12 @@ export const Arena1v1: React.FC = () => {
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => setSelectedSubject(s.id)}
+                    onClick={() => {
+                      setSelectedSubject(s.id);
+                      setActiveTargetMaDang(undefined);
+                      setActivePresetTitle(undefined);
+                      clearArenaPreset();
+                    }}
                     className={`p-3 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
                       selectedSubject === s.id
                         ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0C4A6E]/40 text-[#0369A1] dark:text-[#38BDF8] shadow-[0_2px_0_#0284C7]'
@@ -439,6 +541,28 @@ export const Arena1v1: React.FC = () => {
                     }`}
                   >
                     {s.shortName}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {NOCTORIUM_ARENA_POOLS.map((pool) => (
+                  <button
+                    key={pool.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSubject(pool.id);
+                      setActiveTargetMaDang(undefined);
+                      setActivePresetTitle(pool.label);
+                      clearArenaPreset();
+                    }}
+                    className={`p-2.5 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
+                      selectedSubject === pool.id
+                        ? 'border-[#4F46E5] bg-[#EEF2FF] dark:bg-indigo-950/50 text-[#4338CA] dark:text-[#A5B4FC] shadow-[0_2px_0_#4F46E5]'
+                        : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
+                    }`}
+                  >
+                    {pool.label}
                   </button>
                 ))}
               </div>
@@ -686,9 +810,16 @@ export const Arena1v1: React.FC = () => {
               </div>
             )}
 
-            <div className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
-              CÂU {qIndex + 1} · {duelQuestions[qIndex].topicName} · TIER{' '}
-              {duelQuestions[qIndex].difficultyTier}
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+              <span>
+                CÂU {qIndex + 1} · {duelQuestions[qIndex].topicName} · TIER{' '}
+                {duelQuestions[qIndex].difficultyTier}
+              </span>
+              {duelQuestions[qIndex].maDang && (
+                <span className="px-2 py-0.5 rounded bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-700 text-[#4338CA] dark:text-[#A5B4FC]">
+                  {duelQuestions[qIndex].maDang}
+                </span>
+              )}
             </div>
 
             <p className="text-base sm:text-lg font-semibold text-[#1C1917] dark:text-[#F4F4F5]">

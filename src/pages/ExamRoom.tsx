@@ -24,6 +24,11 @@ import {
   sealExamPacketAnswers,
   unsealQuestionInstanceAnswers,
 } from '../utils/fairnessEngine';
+import {
+  generateNoctoriumIsomorphicPacket,
+  gradeNoctoriumGdpt2018Exam,
+  type NoctoriumGdptGradingReport,
+} from '../utils/noctoriumBankEngine';
 import { installSourceGuard } from '../utils/sourceGuard';
 import { playWarningBuzzer } from '../utils/soundEffects';
 import { KienMascot } from '../components/mascot/KienMascot';
@@ -31,6 +36,7 @@ import type {
   AntiCheatTimelineEvent,
   ExamAttempt,
   GeneratedQuestionInstance,
+  NoctoriumExamSessionRequest,
 } from '../types';
 
 export const ExamRoom: React.FC = () => {
@@ -41,6 +47,9 @@ export const ExamRoom: React.FC = () => {
     setActiveSubjectId,
     questions,
     liveTournaments,
+    noctoriumExamRequest,
+    launchNoctoriumExam,
+    clearNoctoriumExam,
     recordExamAttempt,
     recordMistakeEntry,
     submitFairnessAppeal,
@@ -50,8 +59,12 @@ export const ExamRoom: React.FC = () => {
 
   const [examPhase, setExamPhase] = useState<'setup' | 'active' | 'result'>('setup');
   const [selectedSubject, setSelectedSubject] = useState<string>(activeSubjectId || 'math10');
-  const [durationMinutes, setDurationMinutes] = useState<15 | 45>(15);
+  const [durationMinutes, setDurationMinutes] = useState<15 | 45 | 50 | 90>(15);
   const [activeTournamentTitle, setActiveTournamentTitle] = useState<string | null>(null);
+  const [activeNoctoriumReq, setActiveNoctoriumReq] =
+    useState<NoctoriumExamSessionRequest | null>(null);
+  const [gdptReport, setGdptReport] = useState<NoctoriumGdptGradingReport | null>(null);
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
 
   // Active Exam State
   const [seedSignature, setSeedSignature] = useState('');
@@ -100,6 +113,49 @@ export const ExamRoom: React.FC = () => {
     calibrationMatchesPlayed: 0,
   };
 
+  const startNoctoriumRequest = (req: NoctoriumExamSessionRequest) => {
+    const packet = generateNoctoriumIsomorphicPacket(
+      req,
+      questions,
+      `${actor.id}_${Date.now()}`
+    );
+    setActiveNoctoriumReq(req);
+    setActiveTournamentTitle(req.title);
+    setGdptReport(null);
+    setDurationMinutes(req.durationMinutes);
+    setSeedSignature(packet.seedSignature);
+    setExamQuestions(sealExamPacketAnswers(packet.questions));
+    setCurrentIndex(0);
+    setAnswers({});
+    setFlaggedIds([]);
+    const secs = req.durationMinutes * 60;
+    setRemainingSeconds(secs);
+    setTotalSeconds(secs);
+    setTabSwitchCount(0);
+    setBlurPenaltySeconds(0);
+    setTimeSpentMsByQuestion({});
+    examStartRef.current = Date.now();
+    questionStartRef.current = Date.now();
+    setTimelineEvents([
+      {
+        timestamp: new Date().toLocaleTimeString('vi-VN'),
+        secondOffset: 0,
+        eventType: 'EXAM_STARTED',
+        questionIndex: 1,
+        detail: `Khởi tạo đề đẳng cấu GDPT 2018 ${packet.seedSignature} (${packet.questions.length} câu)`,
+        trustPenalty: 0,
+      },
+    ]);
+    setExamPhase('active');
+  };
+
+  useEffect(() => {
+    if (!noctoriumExamRequest) return;
+    startNoctoriumRequest(noctoriumExamRequest);
+    clearNoctoriumExam();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noctoriumExamRequest?.requestId]);
+
   const handleStartExam = (customTournamentTitle?: string) => {
     const packet = buildIsomorphicExamPacket(
       questions,
@@ -107,6 +163,8 @@ export const ExamRoom: React.FC = () => {
       `${actor.id}_${Date.now()}`,
       5
     );
+    setActiveNoctoriumReq(null);
+    setGdptReport(null);
     setActiveTournamentTitle(customTournamentTitle || null);
     setSeedSignature(packet.seedSignature);
     setExamQuestions(sealExamPacketAnswers(packet.questions));
@@ -346,10 +404,14 @@ export const ExamRoom: React.FC = () => {
       }
     }
 
-    const scoreScale10 =
-      unsealedQuestions.length > 0
-        ? Number(((totalPoints / unsealedQuestions.length) * 10).toFixed(2))
-        : 0;
+    const gdptSummary = gradeNoctoriumGdpt2018Exam(unsealedQuestions, answers);
+    setGdptReport(gdptSummary);
+
+    const scoreScale10 = activeNoctoriumReq
+      ? gdptSummary.scoreScale10
+      : unsealedQuestions.length > 0
+      ? Number(((totalPoints / unsealedQuestions.length) * 10).toFixed(2))
+      : 0;
 
     const telemetry = evaluateAntiCheatTelemetry({
       currentTrustScore: actor.trustScore,
@@ -595,16 +657,44 @@ export const ExamRoom: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-              <UiverseNeoBrutalButton
-                accent="indigo"
-                onClick={() => setRoute('dashboard')}
-              >
-                ← Quay lại Dashboard
-              </UiverseNeoBrutalButton>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <UiverseNeoBrutalButton
+                  accent="indigo"
+                  onClick={() => setRoute('dashboard')}
+                >
+                  ← Quay lại Dashboard
+                </UiverseNeoBrutalButton>
+                <UiverseNeoBrutalButton
+                  accent="cyan"
+                  onClick={() => setRoute('exam_hub')}
+                >
+                  📚 Chọn Từ Kho 1.642 Đề & 415 Dạng
+                </UiverseNeoBrutalButton>
+              </div>
 
-              <UiverseMagicButton size="lg" onClick={() => handleStartExam()}>
-                🔒 Bật Chế Độ Tập Trung & Bắt Đầu Làm Bài
-              </UiverseMagicButton>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <UiverseMagicButton
+                  variant="emerald"
+                  size="md"
+                  onClick={() =>
+                    startNoctoriumRequest({
+                      requestId: `gdpt22_${Date.now()}`,
+                      title: 'Đề Thi Thử Toán Chuẩn GDPT 2018 (22 Câu · 3 Phần)',
+                      gradeCode: selectedSubject === 'math12' ? 'XFM' : selectedSubject === 'math11' ? '81V' : 'K68',
+                      durationMinutes: 90,
+                      mode: 'FULL_GDPT2018',
+                      part1Count: 12,
+                      part2Count: 4,
+                      part3Count: 6,
+                    })
+                  }
+                >
+                  🧬 Thi Đề 22 Câu GDPT 2018
+                </UiverseMagicButton>
+                <UiverseMagicButton size="lg" onClick={() => handleStartExam()}>
+                  🔒 Bật Chế Độ Tập Trung & Bắt Đầu Làm Bài
+                </UiverseMagicButton>
+              </div>
             </div>
           </div>
         </UiverseSpotlightBentoCard>
@@ -659,6 +749,16 @@ export const ExamRoom: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              {activeNoctoriumReq?.pdfUrl && (
+                <button
+                  type="button"
+                  onClick={() => setPdfModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-[#FFFBEB] dark:bg-amber-950/50 hover:bg-[#FEF3C7] border border-[#D97706]/50 font-mono text-xs font-bold text-[#B45309] dark:text-[#FCD34D] cursor-pointer"
+                >
+                  📄 Đề PDF Gốc
+                </button>
+              )}
+
               {/* v2.0 In-Room Interactive Scratchpad */}
               <button
                 type="button"
@@ -713,14 +813,31 @@ export const ExamRoom: React.FC = () => {
             >
               <UiverseSpotlightBentoCard className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E0D4] dark:border-[#27272A] pb-4">
-                  <div>
-                    <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {activeQ.examSection && (
+                        <span className="px-2.5 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8] font-mono text-[11px] font-bold">
+                          {activeQ.examSection === 'PHAN_I'
+                            ? 'PHẦN I · TRẮC NGHIỆM (0.25đ)'
+                            : activeQ.examSection === 'PHAN_II'
+                            ? 'PHẦN II · ĐÚNG/SAI (1.0đ)'
+                            : 'PHẦN III · TRẢ LỜI NGẮN (0.5đ)'}
+                        </span>
+                      )}
+                      {activeQ.maDang && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#F3E8FF] dark:bg-[#7C3AED]/20 text-[#6D28D9] dark:text-[#C4B5FD] font-mono text-[10px] font-bold">
+                          {activeQ.maDang}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8] block">
                       CÂU HỎI SỐ {currentIndex + 1} / {examQuestions.length} · CHUYÊN ĐỀ:{' '}
                       {activeQ.topicName.toUpperCase()}
                     </span>
-                    <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
+                    <div className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
                       Độ khó: Mức {activeQ.difficultyTier} · Thời gian chuẩn:{' '}
                       {activeQ.estimatedSeconds} giây
+                      {activeQ.baiHoc ? ` · ${activeQ.baiHoc}` : ''}
                     </div>
                   </div>
 
@@ -830,7 +947,7 @@ export const ExamRoom: React.FC = () => {
                 {activeQ.questionType === 'SHORT_ANSWER' && (
                   <div className="max-w-md space-y-2">
                     <UiverseFloatingInput
-                      label="Điền đáp số ngắn (Chỉ nhập số, VD: 12 hoặc -4.5)"
+                      label="Điền đáp số ngắn (Số thập phân hoặc phân số, VD: 12, -4.5, 3/4)"
                       value={currentAns ?? ''}
                       onChange={(e) =>
                         setAnswers((prev) => ({
@@ -920,37 +1037,91 @@ export const ExamRoom: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-5 gap-2">
-                {examQuestions.map((q, idx) => {
-                  const isCurrent = idx === currentIndex;
-                  const isAnswered =
-                    answers[q.instanceId] !== undefined && answers[q.instanceId] !== '';
-                  const isFlag = flaggedIds.includes(q.instanceId);
+              {examQuestions.some((q) => q.examSection) ? (
+                <div className="space-y-3">
+                  {(
+                    [
+                      { sec: 'PHAN_I', label: 'Phần I · Trắc nghiệm (0.25đ/c)' },
+                      { sec: 'PHAN_II', label: 'Phần II · Đúng/Sai (1.0đ/c)' },
+                      { sec: 'PHAN_III', label: 'Phần III · Trả lời ngắn (0.5đ/c)' },
+                    ] as const
+                  ).map(({ sec, label }) => {
+                    const secItems = examQuestions
+                      .map((q, idx) => ({ q, idx }))
+                      .filter(({ q }) => q.examSection === sec);
+                    if (secItems.length === 0) return null;
+                    return (
+                      <div key={sec} className="space-y-1.5">
+                        <div className="font-mono text-[10px] font-bold text-[#57534E] dark:text-[#A1A1AA] uppercase">
+                          {label}
+                        </div>
+                        <div className="grid grid-cols-5 gap-2">
+                          {secItems.map(({ q, idx }) => {
+                            const isCurrent = idx === currentIndex;
+                            const isAnswered =
+                              answers[q.instanceId] !== undefined && answers[q.instanceId] !== '';
+                            const isFlag = flaggedIds.includes(q.instanceId);
+                            return (
+                              <button
+                                key={q.instanceId}
+                                type="button"
+                                onClick={() => {
+                                  recordCurrentQuestionTime();
+                                  setCurrentIndex(idx);
+                                }}
+                                className={`relative h-9 rounded-xl font-mono text-xs font-bold border transition-all cursor-pointer ${
+                                  isCurrent
+                                    ? 'border-[#0284C7] dark:border-[#38BDF8] bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] shadow-[0_3px_0_#0284C7]'
+                                    : isAnswered
+                                    ? 'border-[#4F46E5] bg-[#4F46E5] text-white shadow-[0_2px_0_#3730A3]'
+                                    : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] shadow-[0_2px_0_#E6E0D4] dark:shadow-[0_2px_0_#09090B]'
+                                }`}
+                              >
+                                {idx + 1}
+                                {isFlag && (
+                                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#D97706]" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="grid grid-cols-5 gap-2">
+                  {examQuestions.map((q, idx) => {
+                    const isCurrent = idx === currentIndex;
+                    const isAnswered =
+                      answers[q.instanceId] !== undefined && answers[q.instanceId] !== '';
+                    const isFlag = flaggedIds.includes(q.instanceId);
 
-                  return (
-                    <button
-                      key={q.instanceId}
-                      type="button"
-                      onClick={() => {
-                        recordCurrentQuestionTime();
-                        setCurrentIndex(idx);
-                      }}
-                      className={`relative h-10 rounded-xl font-mono text-xs font-bold border transition-all cursor-pointer ${
-                        isCurrent
-                          ? 'border-[#0284C7] dark:border-[#38BDF8] bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] shadow-[0_3px_0_#0284C7]'
-                          : isAnswered
-                          ? 'border-[#4F46E5] bg-[#4F46E5] text-white shadow-[0_2px_0_#3730A3]'
-                          : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] shadow-[0_2px_0_#E6E0D4] dark:shadow-[0_2px_0_#09090B]'
-                      }`}
-                    >
-                      {idx + 1}
-                      {isFlag && (
-                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#D97706]" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                    return (
+                      <button
+                        key={q.instanceId}
+                        type="button"
+                        onClick={() => {
+                          recordCurrentQuestionTime();
+                          setCurrentIndex(idx);
+                        }}
+                        className={`relative h-10 rounded-xl font-mono text-xs font-bold border transition-all cursor-pointer ${
+                          isCurrent
+                            ? 'border-[#0284C7] dark:border-[#38BDF8] bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] shadow-[0_3px_0_#0284C7]'
+                            : isAnswered
+                            ? 'border-[#4F46E5] bg-[#4F46E5] text-white shadow-[0_2px_0_#3730A3]'
+                            : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] shadow-[0_2px_0_#E6E0D4] dark:shadow-[0_2px_0_#09090B]'
+                        }`}
+                      >
+                        {idx + 1}
+                        {isFlag && (
+                          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#D97706]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="space-y-1.5 pt-2 border-t border-[#E6E0D4] dark:border-[#27272A] text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
                 <div className="flex items-center justify-between">
@@ -1066,6 +1237,24 @@ export const ExamRoom: React.FC = () => {
           isOpen={scratchpadOpen}
           onClose={() => setScratchpadOpen(false)}
         />
+
+        {/* Reference PDF Modal inside Exam Room */}
+        <UiverseGlassModal
+          isOpen={pdfModalOpen && Boolean(activeNoctoriumReq?.pdfUrl)}
+          onClose={() => setPdfModalOpen(false)}
+          title="📄 Tài Liệu Đề PDF Tham Khảo"
+          maxWidthClass="max-w-5xl"
+        >
+          {activeNoctoriumReq?.pdfUrl && (
+            <div className="w-full h-[65vh] min-h-[400px] rounded-2xl overflow-hidden border border-[#E6E0D4] dark:border-[#27272A]">
+              <iframe
+                title="Đề PDF gốc"
+                src={activeNoctoriumReq.pdfUrl}
+                className="w-full h-full border-0"
+              />
+            </div>
+          )}
+        </UiverseGlassModal>
       </div>
     );
   }
@@ -1156,11 +1345,24 @@ export const ExamRoom: React.FC = () => {
               <div className="flex flex-wrap items-center gap-3">
                 <UiverseMagicButton
                   onClick={() => {
-                    setExamPhase('setup');
+                    if (activeNoctoriumReq) {
+                      startNoctoriumRequest({
+                        ...activeNoctoriumReq,
+                        requestId: `retry_${Date.now()}`,
+                      });
+                    } else {
+                      setExamPhase('setup');
+                    }
                   }}
                 >
                   🔄 Thi Lại Đề Đẳng Cấu Mới (Số Liệu Khác)
                 </UiverseMagicButton>
+                <UiverseNeoBrutalButton
+                  accent="indigo"
+                  onClick={() => setRoute('exam_hub')}
+                >
+                  📚 Về Kho 1.642 Đề & 415 Dạng
+                </UiverseNeoBrutalButton>
                 <UiverseNeoBrutalButton
                   accent="cyan"
                   onClick={() => setRoute('dashboard')}
@@ -1170,6 +1372,118 @@ export const ExamRoom: React.FC = () => {
               </div>
             </div>
           </UiverseSpotlightBentoCard>
+
+          {/* GDPT 2018 3-Part Score & AI Gap Analysis by ma_dang */}
+          {gdptReport && (
+            <UiverseSpotlightBentoCard spotlightColor="rgba(124, 58, 237, 0.12)">
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
+                  <div>
+                    <span className="font-mono text-xs font-bold text-[#7C3AED] dark:text-[#C4B5FD]">
+                      CHẨN ĐOÁN LỖ HỔNG KIẾN THỨC THEO MÃ DẠNG (`ma_dang`)
+                    </span>
+                    <h2 className="text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
+                      Phân Tích 3 Phần GDPT 2018 & Lộ Trình Khắc Phục Tức Thì
+                    </h2>
+                  </div>
+                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    Điểm gốc cấu trúc: {gdptReport.rawTotalPoints}/{gdptReport.rawMaxPoints}đ
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
+                    <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                      PHẦN I · TRẮC NGHIỆM 4 LỰA CHỌN
+                    </div>
+                    <div className="font-mono text-xl font-black text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
+                      {gdptReport.part1Correct}/{gdptReport.part1Total} câu · +{gdptReport.part1Score}đ
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
+                    <div className="font-mono text-[11px] font-bold text-[#7C3AED] dark:text-[#C4B5FD]">
+                      PHẦN II · ĐÚNG/SAI LŨY TIẾN
+                    </div>
+                    <div className="font-mono text-xl font-black text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
+                      {gdptReport.part2Total} câu · +{gdptReport.part2Score}đ
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
+                    <div className="font-mono text-[11px] font-bold text-[#059669] dark:text-[#34D399]">
+                      PHẦN III · TRẢ LỜI NGẮN
+                    </div>
+                    <div className="font-mono text-xl font-black text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
+                      {gdptReport.part3Correct}/{gdptReport.part3Total} câu · +{gdptReport.part3Score}đ
+                    </div>
+                  </div>
+                </div>
+
+                {gdptReport.maDangDiagnostics.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
+                      Bảng chẩn đoán từng dạng bài (`ma_dang`):
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {gdptReport.maDangDiagnostics.map((diag) => (
+                        <div
+                          key={diag.maDang}
+                          className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex flex-col justify-between gap-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#F3E8FF] dark:bg-[#7C3AED]/20 text-[#6D28D9] dark:text-[#C4B5FD]">
+                                {diag.maDang}
+                              </span>
+                              <div className="font-bold text-xs text-[#1C1917] dark:text-[#F4F4F5] mt-1 truncate">
+                                {diag.tenDang}
+                              </div>
+                              <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] truncate">
+                                {diag.baiHoc}
+                              </div>
+                            </div>
+                            <span
+                              className={`font-mono text-xs font-black shrink-0 ${
+                                diag.accuracyPercent >= 80
+                                  ? 'text-[#059669] dark:text-[#34D399]'
+                                  : diag.accuracyPercent >= 50
+                                  ? 'text-[#D97706] dark:text-[#FBBF24]'
+                                  : 'text-[#E11D48] dark:text-[#FB7185]'
+                              }`}
+                            >
+                              {diag.accuracyPercent}%
+                            </span>
+                          </div>
+
+                          {diag.accuracyPercent < 100 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                launchNoctoriumExam({
+                                  requestId: `remedy_${diag.maDang}_${Date.now()}`,
+                                  title: `Khắc Phục Dạng ${diag.maDang}: ${diag.tenDang}`,
+                                  gradeCode: activeNoctoriumReq?.gradeCode || 'XFM',
+                                  targetMaDang: diag.maDang,
+                                  targetBaiHoc: diag.baiHoc,
+                                  durationMinutes: 15,
+                                  mode: 'MA_DANG_DRILL',
+                                  part1Count: 5,
+                                  part2Count: 2,
+                                  part3Count: 3,
+                                })
+                              }
+                              className="w-full py-1.5 px-3 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold transition-colors cursor-pointer"
+                            >
+                              🎯 Luyện 10 Câu Khắc Phục Dạng Bài Này
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </UiverseSpotlightBentoCard>
+          )}
 
           {/* Step-by-step solutions + Socratic Post-Exam Tutor + Fair Appeal Button */}
           <div className="space-y-4">
@@ -1187,6 +1501,7 @@ export const ExamRoom: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
                         CÂU {idx + 1} · {q.topicName}
+                        {q.maDang ? ` (${q.maDang})` : ''}
                       </span>
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span
@@ -1217,9 +1532,14 @@ export const ExamRoom: React.FC = () => {
 
                     <p className="text-sm font-medium text-[#1C1917] dark:text-[#F4F4F5]">{q.renderedContent}</p>
 
-                    <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#3F3B36] dark:text-[#D4D4D8] space-y-1">
+                    <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#3F3B36] dark:text-[#D4D4D8] space-y-2">
                       <div className="font-bold text-[#0284C7] dark:text-[#38BDF8]">Lời giải chuẩn:</div>
                       <div>{q.explanationText}</div>
+                      {q.explanationLatex && (
+                        <div className="pt-1">
+                          <MathFormula latex={q.explanationLatex} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 </UiverseSpotlightBentoCard>

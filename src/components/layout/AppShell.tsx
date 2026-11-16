@@ -29,6 +29,7 @@ import {
   Check,
   ChevronRight,
   Lock,
+  LibraryBig,
 } from 'lucide-react';
 import { useApp, type AppRoute } from '../../context/AppContext';
 import {
@@ -60,6 +61,7 @@ const ROUTE_META: Record<AppRoute, { title: string; parent: string }> = {
   auth: { title: 'Cổng Xác Thực', parent: 'Deep Learning' },
   dashboard: { title: 'Bàn Học Cá Nhân', parent: 'Học tập' },
   learn: { title: 'Chuyên Đề & 3D Card', parent: 'Học tập' },
+  exam_hub: { title: 'Kho Đề 1.642 · 415 Dạng', parent: 'Kiểm tra' },
   exam: { title: 'Phòng Thi Đẳng Cấu', parent: 'Kiểm tra' },
   arena: { title: 'Đấu Trường 1v1', parent: 'Thi đấu' },
   leaderboard: { title: 'Bảng Vàng Vinh Danh', parent: 'Cộng đồng' },
@@ -168,6 +170,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    setProfileDropdownOpen(false);
+    setMobileMenuOpen(false);
+    setXpPopoverOpen(false);
+  }, [route]);
+
   const paletteSubjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return subjects.filter((s) => {
@@ -231,10 +239,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const handleNavClick = (targetRoute: AppRoute) => {
     playMechanicalClick();
-    setRoute(targetRoute);
-    setMobileMenuOpen(false);
     setProfileDropdownOpen(false);
+    setMobileMenuOpen(false);
     setXpPopoverOpen(false);
+    setSearchOpen(false);
+    setRoute(targetRoute);
   };
 
   const scrollToLandingSection = (sectionId: string) => {
@@ -296,6 +305,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       compactLabel: 'Chuyên Đề',
       icon: BookOpenCheck,
       section: 'study',
+    },
+    {
+      id: 'exam_hub',
+      label: 'Kho Đề 1.642 · 415 Dạng',
+      compactLabel: 'Kho Đề',
+      icon: LibraryBig,
+      section: 'study',
+      badge: '1.642',
+      badgeTone: 'amber',
     },
     {
       id: 'exam',
@@ -483,7 +501,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             ? 'Tối (Dark)'
             : 'Sáng (Sứ Ngà)'
         }`}
-        className="p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:border-[#0284C7] transition-all cursor-pointer"
+        className="hidden min-[430px]:inline-flex p-1.5 sm:p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:border-[#0284C7] transition-all cursor-pointer"
       >
         {themeMode === 'system' ? (
           <Monitor className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
@@ -567,7 +585,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   {currentUser.email}
                 </div>
                 <div className="text-[11px] text-[#57534E] dark:text-[#D4D4D8]">
-                  {currentUser.schoolName} · Lớp {currentUser.className}
+                  {currentUser.schoolName} ·{' '}
+                  {/^lớp\b/i.test(currentUser.className)
+                    ? currentUser.className
+                    : `Lớp ${currentUser.className}`}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pt-1.5">
                   <UiverseEloBadge
@@ -682,46 +703,47 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     ) : (
       <UiverseMagicButton
         size="sm"
+        className="shrink-0"
         onClick={() => {
           setQuickAuthOpen(true);
         }}
       >
-        Đăng Nhập
+        <span className="whitespace-nowrap">Đăng Nhập</span>
       </UiverseMagicButton>
     );
 
   return (
-    <div id="top" className="min-h-screen flex flex-col bg-[#FAF7F2] dark:bg-[#121214] text-[#1C1917] dark:text-[#F4F4F5] transition-colors">
+    <div id="top" className="min-h-screen flex flex-col overflow-x-hidden max-w-full bg-[#FAF7F2] dark:bg-[#121214] text-[#1C1917] dark:text-[#F4F4F5] transition-colors">
       {isPublicLayout ? (
         <>
           {/* ============================================================== */}
           {/* PUBLIC HEADER (LANDING & AUTH)                                 */}
           {/* ============================================================== */}
           <header className="sticky top-0 z-40 w-full border-b border-[#E6E0D4]/90 dark:border-[#27272A] bg-[#FFFDF9]/90 dark:bg-[#18181B]/90 backdrop-blur-xl">
-            <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-3">
+            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-[68px] flex items-center justify-between gap-2 sm:gap-3">
               {/* Brand Cluster: Deep Learning + Divider + FPT School Logo */}
-              <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-3.5 min-w-0">
                 <button
                   type="button"
                   onClick={() => handleNavClick('landing')}
-                  className="flex items-center gap-2.5 sm:gap-3.5 cursor-pointer group shrink-0"
+                  className="flex items-center gap-1.5 sm:gap-3.5 cursor-pointer group min-w-0"
                 >
-                  <div className="flex items-center gap-2 shrink-0">
-                    <KienMascot expression="wave" size={32} headOnly animate={false} />
-                    <div className="flex flex-col text-left leading-none">
-                      <span className="font-display font-extrabold text-[15px] sm:text-[17px] tracking-tight text-[#1C1917] dark:text-[#F4F4F5]">
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <KienMascot expression="wave" size={28} headOnly animate={false} />
+                    <div className="flex flex-col text-left leading-none shrink-0">
+                      <span className="font-display font-extrabold text-[13.5px] sm:text-[17px] tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
                         Deep<span className="text-[#F37021]">Learning</span>
                       </span>
-                      <span className="font-mono text-[9px] font-bold text-[#78716C] dark:text-[#A1A1AA] tracking-widest uppercase">
+                      <span className="hidden sm:block font-mono text-[9px] font-bold text-[#78716C] dark:text-[#A1A1AA] tracking-widest uppercase">
                         GDPT 2018 · THPT
                       </span>
                     </div>
                   </div>
-                  <span className="w-px h-7 bg-[#DFD7C8] dark:bg-[#3F3F46] shrink-0" />
+                  <span className="w-px h-5 sm:h-7 bg-[#DFD7C8] dark:bg-[#3F3F46] shrink-0" />
                   <img
                     src="/assets/aistudio/fpt-school_0b0beca2.png"
                     alt="Trường Phổ Thông FPT"
-                    className="h-9 sm:h-10 w-auto object-contain rounded-xl bg-white px-2.5 py-1 border border-[#E6E0D4] shadow-2xs group-hover:border-[#F37021]/60 transition-colors shrink-0"
+                    className="h-6 sm:h-10 w-auto object-contain rounded-lg sm:rounded-xl bg-white px-1.5 sm:px-2.5 py-0.5 sm:py-1 border border-[#E6E0D4] shadow-2xs group-hover:border-[#F37021]/60 transition-colors shrink-0"
                   />
                 </button>
               </div>
@@ -751,6 +773,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 </button>
                 <button
                   type="button"
+                  onClick={() => handleNavClick('exam_hub')}
+                  className="px-3 py-1.5 rounded-full text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FFFBEB] dark:hover:bg-[#D97706]/15 font-bold transition-all cursor-pointer"
+                >
+                  Kho Đề 1.642
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleNavClick('leaderboard')}
                   className="px-3 py-1.5 rounded-full text-[#57534E] dark:text-[#D4D4D8] hover:text-[#0284C7] dark:hover:text-[#38BDF8] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] transition-all cursor-pointer"
                 >
@@ -766,7 +795,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </nav>
 
               {/* Right Utilities + Auth Actions */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {renderUtilityButtons()}
                 {!currentUser && (
                   <button
@@ -789,7 +818,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     playMechanicalClick();
                     setMobileMenuOpen(true);
                   }}
-                  className="lg:hidden p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
+                  className="lg:hidden p-1.5 sm:p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
                   aria-label="Mở menu điều hướng"
                 >
                   <Menu className="w-5 h-5" />
@@ -798,7 +827,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
           </header>
 
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 min-w-0 max-w-full overflow-x-hidden">{children}</main>
         </>
       ) : (
         /* ================================================================ */
@@ -1142,7 +1171,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </div>
             </header>
 
-            <main className="flex-1 min-w-0">{children}</main>
+            <main className="flex-1 min-w-0 max-w-full overflow-x-hidden">{children}</main>
           </div>
         </div>
       )}

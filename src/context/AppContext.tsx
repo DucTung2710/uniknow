@@ -31,7 +31,10 @@ import type {
   GradeLevel,
   DiagnosticCheckResult,
   ThemeMode,
+  NoctoriumExamSessionRequest,
+  NoctoriumGradeCode,
 } from '../types';
+import { NOCTORIUM_MATH_QUESTIONS } from '../data/noctoriumMathQuestions';
 import {
   SEED_USERS,
   SEED_SUBJECTS,
@@ -85,12 +88,20 @@ export type AppRoute =
   | 'auth'
   | 'dashboard'
   | 'learn'
+  | 'exam_hub'
   | 'exam'
   | 'arena'
   | 'leaderboard'
   | 'feedback'
   | 'teacher'
   | 'admin';
+
+export interface ArenaPresetRequest {
+  subjectId: string;
+  gradeCode?: NoctoriumGradeCode | 'ALL';
+  targetMaDang?: string;
+  title?: string;
+}
 
 export interface ToastMessage {
   id: string;
@@ -106,6 +117,12 @@ interface AppContextValue {
   setSelectedGrade: (grade: GradeLevel | 'ALL') => void;
   activeSubjectId: string;
   setActiveSubjectId: (id: string) => void;
+  noctoriumExamRequest: NoctoriumExamSessionRequest | null;
+  launchNoctoriumExam: (req: NoctoriumExamSessionRequest) => void;
+  clearNoctoriumExam: () => void;
+  arenaPreset: ArenaPresetRequest | null;
+  launchNoctoriumArena: (preset: ArenaPresetRequest) => void;
+  clearArenaPreset: () => void;
   currentUser: User | null;
   users: User[];
   subjects: Subject[];
@@ -396,6 +413,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [route, setRouteState] = useState<AppRoute>('landing');
   const [selectedGrade, setSelectedGradeState] = useState<GradeLevel | 'ALL'>('ALL');
   const [activeSubjectId, setActiveSubjectId] = useState<string>('math10');
+  const [noctoriumExamRequest, setNoctoriumExamRequest] =
+    useState<NoctoriumExamSessionRequest | null>(null);
+  const [arenaPreset, setArenaPreset] = useState<ArenaPresetRequest | null>(null);
   const [failedLoginCount, setFailedLoginCount] = useState<number>(0);
   const [lockoutUntilMs, setLockoutUntilMs] = useState<number>(0);
   const [mathChallenge, setMathChallenge] = useState<{ prompt: string; expected: number }>(() =>
@@ -513,7 +533,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [subjects] = useState<Subject[]>(SEED_SUBJECTS);
-  const [questions, setQuestions] = useState<Question[]>(SEED_QUESTIONS);
+  const [questions, setQuestions] = useState<Question[]>(() => [
+    ...SEED_QUESTIONS,
+    ...NOCTORIUM_MATH_QUESTIONS,
+  ]);
   const [flashcards, setFlashcards] = useState<FlashcardItem[]>(SEED_FLASHCARDS);
 
   const [examAttempts, setExamAttempts] = useState<ExamAttempt[]>(() => {
@@ -730,6 +753,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRouteState('auth');
     }
   }, [currentUser, route]);
+
+  const launchNoctoriumExam = useCallback(
+    (req: NoctoriumExamSessionRequest) => {
+      setNoctoriumExamRequest(req);
+      setRoute('exam');
+    },
+    [setRoute]
+  );
+
+  const clearNoctoriumExam = useCallback(() => {
+    setNoctoriumExamRequest(null);
+  }, []);
+
+  const launchNoctoriumArena = useCallback(
+    (preset: ArenaPresetRequest) => {
+      setArenaPreset(preset);
+      setRoute('arena');
+    },
+    [setRoute]
+  );
+
+  const clearArenaPreset = useCallback(() => {
+    setArenaPreset(null);
+  }, []);
 
   // Sync currentUser whenever users list updates
   useEffect(() => {
@@ -2863,6 +2910,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSelectedGrade,
         activeSubjectId,
         setActiveSubjectId,
+        noctoriumExamRequest,
+        launchNoctoriumExam,
+        clearNoctoriumExam,
+        arenaPreset,
+        launchNoctoriumArena,
+        clearArenaPreset,
         currentUser,
         users,
         subjects,

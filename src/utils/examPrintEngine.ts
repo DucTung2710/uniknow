@@ -1,6 +1,7 @@
 // Module 9: A4 GD&DT Exam Paper & OMR Bubble Sheet Print Engine
 // Uses hidden same-origin iframe printing (strictly avoiding window.open / window.alert)
 
+import katex from 'katex';
 import type { GeneratedQuestionInstance } from '../types';
 
 export interface ExamPrintParams {
@@ -24,7 +25,50 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function collectKatexPrintCss(): string {
+  if (typeof document === 'undefined') return '';
+  try {
+    const origin =
+      typeof window !== 'undefined' &&
+      window.location?.origin &&
+      window.location.origin !== 'null'
+        ? window.location.origin
+        : '';
+    const absolutizeFontUrls = (cssText: string): string =>
+      origin
+        ? cssText.replace(/url\((['"]?)\/(?!\/)/g, `url($1${origin}/`)
+        : cssText;
+
+    const devKatexStyles = Array.from(
+      document.querySelectorAll('style[data-vite-dev-id*="katex"]')
+    )
+      .map((el) => el.textContent || '')
+      .filter(Boolean);
+    if (devKatexStyles.length > 0) {
+      return absolutizeFontUrls(devKatexStyles.join('\n'));
+    }
+
+    const rules: string[] = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      try {
+        for (const rule of Array.from(sheet.cssRules)) {
+          const css = rule.cssText;
+          if (css.includes('.katex') || css.includes('KaTeX_')) {
+            rules.push(css);
+          }
+        }
+      } catch {
+        // Ignore cross-origin stylesheets
+      }
+    }
+    return absolutizeFontUrls(rules.join('\n'));
+  } catch {
+    return '';
+  }
+}
+
 export function buildA4ExamPrintHtml(params: ExamPrintParams): string {
+  const katexPrintCss = collectKatexPrintCss();
   const department = escapeHtml(params.departmentName || 'SỞ GIÁO DỤC VÀ ĐÀO TẠO');
   const school = escapeHtml(params.schoolName.toUpperCase());
   const examTitle = escapeHtml(params.examTitle);
@@ -73,7 +117,7 @@ export function buildA4ExamPrintHtml(params: ExamPrintParams): string {
           </div>
           ${
             q.formulaLatex
-              ? `<div class="formula-hint">Biểu thức tham chiếu: <code>${escapeHtml(q.formulaLatex)}</code></div>`
+              ? `<div class="formula-hint">Biểu thức tham chiếu: <span class="katex-eq">${katex.renderToString(q.formulaLatex, { throwOnError: false })}</span></div>`
               : ''
           }
           ${bodyBlock}
@@ -126,11 +170,22 @@ export function buildA4ExamPrintHtml(params: ExamPrintParams): string {
     `
     : '';
 
+  const baseHrefTag =
+    typeof window !== 'undefined' &&
+    window.location?.origin &&
+    window.location.origin !== 'null'
+      ? `<base href="${escapeHtml(window.location.origin)}/" />`
+      : '';
+
   return `<!DOCTYPE html>
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
+    ${baseHrefTag}
     <title>${examTitle} - Mã đề ${examCode}</title>
+    <style>
+      ${katexPrintCss}
+    </style>
     <style>
       @page {
         size: A4 portrait;
@@ -194,7 +249,21 @@ export function buildA4ExamPrintHtml(params: ExamPrintParams): string {
       .formula-hint {
         font-size: 10.5pt;
         color: #333333;
-        margin: 3px 0 5px 14px;
+        margin: 4px 0 6px 14px;
+        line-height: 1.6;
+      }
+      .katex-eq {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        background: #faf7f2;
+        border: 1px solid #e6e0d4;
+        font-size: 11pt;
+      }
+      ${
+        katexPrintCss
+          ? ''
+          : '.katex-eq .katex-html { display: none; }'
       }
       .options-grid {
         display: grid;

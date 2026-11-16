@@ -147,6 +147,11 @@ export const TopNavbar: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    setProfileDropdownOpen(false);
+    setMobileMenuOpen(false);
+  }, [route]);
+
   const paletteSubjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return subjects.filter((s) => {
@@ -268,9 +273,10 @@ export const TopNavbar: React.FC = () => {
 
   const handleNavClick = (targetRoute: AppRoute) => {
     playMechanicalClick();
-    setRoute(targetRoute);
-    setMobileMenuOpen(false);
     setProfileDropdownOpen(false);
+    setMobileMenuOpen(false);
+    setSearchOpen(false);
+    setRoute(targetRoute);
   };
 
   const compactUserLabel = currentUser
@@ -643,7 +649,10 @@ export const TopNavbar: React.FC = () => {
                           {currentUser.email}
                         </div>
                         <div className="text-[11px] text-[#57534E] dark:text-[#D4D4D8]">
-                          {currentUser.schoolName} · Lớp {currentUser.className}
+                          {currentUser.schoolName} ·{' '}
+                          {/^lớp\b/i.test(currentUser.className)
+                            ? currentUser.className
+                            : `Lớp ${currentUser.className}`}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 pt-1.5">
                           <UiverseEloBadge

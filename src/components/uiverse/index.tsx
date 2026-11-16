@@ -37,7 +37,7 @@ export const UiverseMagicButton: React.FC<MagicButtonProps> = ({
   ...props
 }) => {
   const sizeClasses = {
-    sm: 'px-3.5 py-1.5 text-xs',
+    sm: 'px-4 py-2 text-xs',
     md: 'px-5 py-2.5 text-sm',
     lg: 'px-7 py-3.5 text-base',
   }[size];
@@ -64,7 +64,7 @@ export const UiverseMagicButton: React.FC<MagicButtonProps> = ({
       {...props}
     >
       <span
-        className={`relative z-10 w-full h-full inline-flex items-center justify-center gap-2 rounded-[11px] font-semibold tracking-wide text-center whitespace-normal sm:whitespace-nowrap ${sizeClasses} ${innerBg}`}
+        className={`relative z-10 w-full min-h-[2.5rem] inline-flex items-center justify-center gap-2 rounded-[11px] font-semibold leading-normal tracking-wide text-center whitespace-normal sm:whitespace-nowrap ${sizeClasses} ${innerBg}`}
       >
         {children}
       </span>
@@ -647,6 +647,7 @@ interface GlassModalProps {
   title: string;
   children: React.ReactNode;
   tone?: 'default' | 'warning' | 'danger';
+  maxWidthClass?: string;
 }
 
 export const UiverseGlassModal: React.FC<GlassModalProps> = ({
@@ -655,6 +656,7 @@ export const UiverseGlassModal: React.FC<GlassModalProps> = ({
   title,
   children,
   tone = 'default',
+  maxWidthClass = 'max-w-lg',
 }) => {
   if (!isOpen) return null;
 
@@ -672,7 +674,7 @@ export const UiverseGlassModal: React.FC<GlassModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 dark:bg-black/60 backdrop-blur-md"
     >
       <div
-        className={`relative w-full max-w-lg rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-xl border p-6 text-[#1C1917] dark:text-[#F4F4F5] ${borderTone}`}
+        className={`relative w-full ${maxWidthClass} rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-xl border p-6 text-[#1C1917] dark:text-[#F4F4F5] ${borderTone}`}
       >
         <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#DFD7C8] dark:via-[#3F3F46] to-transparent" />
         <div className="flex items-center justify-between pb-4 border-b border-[#E6E0D4] dark:border-[#27272A]">
@@ -1978,7 +1980,7 @@ export const UiverseIntegrityCertificate: React.FC<IntegrityCertificateProps> = 
           </div>
           <h3 className="text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">{fullName}</h3>
           <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-            Lớp {className} · {schoolName}
+            {/^lớp\b/i.test(className) ? className : `Lớp ${className}`} · {schoolName}
           </p>
         </div>
         <div className="text-right font-mono">
@@ -2293,7 +2295,7 @@ export const UiverseFeedbackCard: React.FC<UiverseFeedbackCardProps> = ({
               {authorName}
             </span>
             <span className="text-xs font-medium text-[#57534E] dark:text-[#A1A1AA]">
-              Lớp {authorClass} · {authorSchool}
+              {/^lớp\b/i.test(authorClass) ? authorClass : `Lớp ${authorClass}`} · {authorSchool}
             </span>
             {isVerifiedLearner && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-[#059669]/20 border border-[#A7F3D0] dark:border-[#059669]/40 font-mono text-[11px] font-bold text-[#047857] dark:text-[#34D399]">

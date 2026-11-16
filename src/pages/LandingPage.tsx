@@ -243,6 +243,10 @@ export const LandingPage: React.FC = () => {
                 🚀 {currentUser ? 'Vào Bàn Học Ngay' : 'Bắt Đầu Học Ngay'}
               </UiverseMagicButton>
 
+              <UiverseNeoBrutalButton accent="emerald" size="lg" onClick={() => setRoute('exam_hub')}>
+                📚 Kho 1.642 Đề & 415 Dạng
+              </UiverseNeoBrutalButton>
+
               <UiverseNeoBrutalButton accent="cyan" size="lg" onClick={() => setRoute('arena')}>
                 ⚔️ Đấu Trường 1v1
               </UiverseNeoBrutalButton>
@@ -253,21 +257,29 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Hero Stats */}
-            <div className="grid grid-cols-3 gap-4 max-w-lg pt-3 border-t border-[#E6E0D4] dark:border-[#27272A]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-2xl pt-3 border-t border-[#E6E0D4] dark:border-[#27272A]">
               <div>
                 <div className="font-mono text-xl sm:text-2xl font-black text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
-                  8 Môn
+                  1.642 Đề
                 </div>
                 <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
-                  Toán · Lý · Hóa · Sinh · Tin · Văn · Anh · Sử
+                  Sở GD&ĐT & Chuyên (6–12)
                 </div>
               </div>
               <div>
                 <div className="font-mono text-xl sm:text-2xl font-black text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
-                  4 Mức
+                  415 Dạng
                 </div>
                 <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
-                  NB · TH · VD · VDC Đẳng Cấu
+                  33.694 Câu & 30 PDF Gốc
+                </div>
+              </div>
+              <div>
+                <div className="font-mono text-xl sm:text-2xl font-black text-[#4F46E5] dark:text-[#818CF8] tabular-nums">
+                  8 Môn
+                </div>
+                <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+                  Chuẩn GDPT 2018 THPT
                 </div>
               </div>
               <div>

@@ -128,6 +128,11 @@ describe('Module 9: A4 GD&DT Exam Paper HTML Generator', () => {
     assert.ok(html.includes('ĐÁP ÁN CHẤM NHANH'));
     assert.ok(html.includes('Câu 1:'));
     assert.ok(html.includes('Ⓐ Ⓑ Ⓒ Ⓓ'));
+    if (packet.questions.some((q) => Boolean(q.formulaLatex))) {
+      assert.ok(html.includes('class="katex-eq"'));
+      assert.ok(html.includes('class="katex"'));
+      assert.ok(!html.includes('Biểu thức tham chiếu: <code>'));
+    }
   });
 });
 

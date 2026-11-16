@@ -158,6 +158,10 @@ export interface Question {
   grade?: GradeLevel;
   chapterNumber: number;
   topicName: string;
+  maDang?: string;
+  baiHoc?: string;
+  sourceExamName?: string;
+  examSection?: 'PHAN_I' | 'PHAN_II' | 'PHAN_III';
   questionType: QuestionType;
   difficultyTier: DifficultyTier; // 1: Nhận biết, 2: Thông hiểu, 3: Vận dụng, 4: VDC
   estimatedSeconds: number;
@@ -223,6 +227,10 @@ export interface GeneratedQuestionInstance {
   subjectId: string;
   chapterNumber: number;
   topicName: string;
+  maDang?: string;
+  baiHoc?: string;
+  sourceExamName?: string;
+  examSection?: 'PHAN_I' | 'PHAN_II' | 'PHAN_III';
   questionType: QuestionType;
   difficultyTier: DifficultyTier;
   estimatedSeconds: number;
@@ -686,3 +694,95 @@ export interface DiagnosticCheckResult {
   autoFixApplied?: string;
   executionMs: number;
 }
+
+// ============================================================================
+// 12. NOCTORIUM 1,642 EXAMS · 415 PATTERNS · 33,694 QUESTIONS · 30 PDF BANK
+// ============================================================================
+export type NoctoriumGradeCode =
+  | 'XFM'
+  | '81V'
+  | 'K68'
+  | 'THCS9'
+  | 'THCS8'
+  | 'THCS7'
+  | 'THCS6';
+
+export type NoctoriumExamSource = 'truong' | 'so' | 'cum';
+
+export interface NoctoriumExamRawEntry {
+  id: string;
+  ten: string;
+  lop: NoctoriumGradeCode;
+  nienKhoa: string;
+  soCau: number;
+  nguonDeCo: string[];
+  maBoDe: string;
+  duDieuKienTronDe: boolean;
+}
+
+export interface NoctoriumExamCatalogEntry extends NoctoriumExamRawEntry {
+  gradeLabel: string;
+  gradeStage: 'THPT' | 'THCS';
+  sourceType: NoctoriumExamSource;
+  matchedSamplePdfUrl?: string;
+  matchedSamplePdfTitle?: string;
+}
+
+export interface NoctoriumPatternRawEntry {
+  ma_dang: string;
+  ten_dang: string;
+  bai_hoc: string;
+  so_cau_hoi: number;
+  thong_ke_nam: string;
+}
+
+export interface NoctoriumPatternEntry extends NoctoriumPatternRawEntry {
+  gradeCode: NoctoriumGradeCode;
+  gradeLabel: string;
+  yearStats: {
+    y2024_2025: number;
+    y2025_2026: number;
+    soCount: number;
+    truongCount: number;
+  };
+}
+
+export interface NoctoriumSamplePdfEntry {
+  slug: string;
+  title: string;
+  source: string;
+  structure: string;
+  pdfUrl: string;
+  fileSizeKb: number;
+  gradeCode: NoctoriumGradeCode;
+  gradeLabel: string;
+  termLabel: string;
+  yearLabel: string;
+}
+
+export interface NoctoriumExamSessionRequest {
+  requestId: string;
+  title: string;
+  sourceExamId?: string;
+  gradeCode: NoctoriumGradeCode | 'ALL';
+  targetMaDang?: string;
+  targetBaiHoc?: string;
+  durationMinutes: 15 | 45 | 50 | 90;
+  mode: 'FULL_GDPT2018' | 'COMPACT_12' | 'MA_DANG_DRILL';
+  part1Count: number;
+  part2Count: number;
+  part3Count: number;
+  pdfUrl?: string;
+}
+
+export interface MaDangGapDiagnosis {
+  maDang: string;
+  baiHoc: string;
+  tenDang: string;
+  wrongOrPartialCount: number;
+  totalCount: number;
+  accuracyPercent: number;
+  earnedPoints: number;
+  maxPoints: number;
+}
+

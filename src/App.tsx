@@ -12,6 +12,7 @@ import { Leaderboard } from './pages/Leaderboard';
 import { AdminPortal } from './pages/AdminPortal';
 import { FeedbackHub } from './pages/FeedbackHub';
 import { TeacherPortal } from './pages/TeacherPortal';
+import { ExamHub } from './pages/ExamHub';
 import { OfflineIndicator } from './components/uiverse/PWAComponents';
 
 const MainRouter: React.FC = () => {
@@ -25,6 +26,7 @@ const MainRouter: React.FC = () => {
         {route === 'auth' && <AuthPage />}
         {route === 'dashboard' && <StudentDashboard />}
         {route === 'learn' && <SubjectLearning />}
+        {route === 'exam_hub' && <ExamHub />}
         {route === 'exam' && <ExamRoom />}
         {route === 'arena' && <Arena1v1 />}
         {route === 'leaderboard' && <Leaderboard />}

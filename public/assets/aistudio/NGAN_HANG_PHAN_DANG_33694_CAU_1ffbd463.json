@@ -1,0 +1,2911 @@
+{
+  "tong_so_dang_bai": 415,
+  "tong_so_cau_hoi": 33693,
+  "danh_sach_phan_dang": [
+    {
+      "ma_dang": "XFM.1VN.0BH.DA1",
+      "ten_dang": "Xét tính đơn điệu khi cho công thức hàm số",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 170,
+      "thong_ke_nam": "2024-2025:29|2024-2025.so:11|2024-2025.truong:18|2025-2026:20|2025-2026.so:4|2025-2026.truong:16"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA2",
+      "ten_dang": "Đọc khoảng đơn điệu từ bảng biến thiên hoặc bảng xét dấu",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 248,
+      "thong_ke_nam": "2024-2025:55|2024-2025.so:15|2024-2025.truong:40|2025-2026:37|2025-2026.so:14|2025-2026.truong:23"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA3",
+      "ten_dang": "Đọc khoảng đơn điệu từ hình vẽ đồ thị",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 165,
+      "thong_ke_nam": "2024-2025:51|2024-2025.so:20|2024-2025.truong:31|2025-2026:33|2025-2026.so:6|2025-2026.truong:27"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA4",
+      "ten_dang": "Tìm cực trị khi cho công thức hàm số hoặc đạo hàm",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 215,
+      "thong_ke_nam": "2024-2025:38|2024-2025.so:9|2024-2025.truong:29|2025-2026:31|2025-2026.so:6|2025-2026.truong:25"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA5",
+      "ten_dang": "Đọc cực trị từ bảng biến thiên hoặc bảng xét dấu",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 235,
+      "thong_ke_nam": "2024-2025:47|2024-2025.so:18|2024-2025.truong:29|2025-2026:47|2025-2026.so:15|2025-2026.truong:32"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA6",
+      "ten_dang": "Đọc cực trị từ hình vẽ đồ thị",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 123,
+      "thong_ke_nam": "2024-2025:27|2024-2025.so:4|2024-2025.truong:23|2025-2026:15|2025-2026.so:5|2025-2026.truong:10"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA7",
+      "ten_dang": "Tìm tham số để hàm số đơn điệu hoặc có cực trị theo yêu cầu",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 66,
+      "thong_ke_nam": "2024-2025:16|2024-2025.truong:16|2025-2026:3|2025-2026.so:1|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA8",
+      "ten_dang": "Dùng tính đơn điệu để so sánh giá trị hoặc giải bất phương trình",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 23,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:1|2024-2025.truong:4|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA9",
+      "ten_dang": "Kiểm tra nhiều tính chất của một hàm số cho bởi công thức",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 130,
+      "thong_ke_nam": "2024-2025:58|2024-2025.so:14|2024-2025.truong:44|2025-2026:40|2025-2026.so:9|2025-2026.truong:31"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA10",
+      "ten_dang": "Xét đơn điệu/cực trị của hàm hợp, hàm ẩn (biết đồ thị/BBT của f hoặc f′)",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 62,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA11",
+      "ten_dang": "Bài toán liên quan hai điểm cực trị (đường thẳng qua 2 cực trị, tam giác cực trị, điều kiện hình học)",
+      "bai_hoc": "Bài toán liên quan hai điểm cực trị (đường thẳng qua 2 cực trị, tam giác cực trị, điều kiện hình học) Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 27,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "XFM.1VN.0BH.DA12",
+      "ten_dang": "Lý thuyết: điều kiện đơn điệu (f′&gt;0/f′&lt;0), dấu hiệu cực trị",
+      "bai_hoc": "Bài 1. Tính đơn điệu và cực trị của hàm số",
+      "so_cau_hoi": 9,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "XFM.1VN.1T5.DB1",
+      "ten_dang": "Tìm giá trị lớn nhất, nhỏ nhất của hàm đa thức hoặc phân thức trên đoạn",
+      "bai_hoc": "Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số",
+      "so_cau_hoi": 169,
+      "thong_ke_nam": "2024-2025:24|2024-2025.so:5|2024-2025.truong:19|2025-2026:30|2025-2026.so:12|2025-2026.truong:18"
+    },
+    {
+      "ma_dang": "XFM.1VN.1T5.DB2",
+      "ten_dang": "Tìm giá trị lớn nhất, nhỏ nhất của hàm lượng giác, mũ, logarit, căn thức",
+      "bai_hoc": "Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số",
+      "so_cau_hoi": 44,
+      "thong_ke_nam": "2024-2025:5|2024-2025.truong:5|2025-2026:6|2025-2026.so:1|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.1VN.1T5.DB3",
+      "ten_dang": "Tìm giá trị lớn nhất, nhỏ nhất trên khoảng hoặc nửa khoảng",
+      "bai_hoc": "Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số",
+      "so_cau_hoi": 22,
+      "thong_ke_nam": "2024-2025:4|2024-2025.truong:4|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.1VN.1T5.DB4",
+      "ten_dang": "Đọc giá trị lớn nhất, nhỏ nhất từ bảng biến thiên hoặc hình vẽ đồ thị",
+      "bai_hoc": "Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số",
+      "so_cau_hoi": 233,
+      "thong_ke_nam": "2024-2025:29|2024-2025.so:9|2024-2025.truong:20|2025-2026:25|2025-2026.so:7|2025-2026.truong:18"
+    },
+    {
+      "ma_dang": "XFM.1VN.1T5.DB5",
+      "ten_dang": "Tính biểu thức chứa giá trị lớn nhất và giá trị nhỏ nhất",
+      "bai_hoc": "Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số",
+      "so_cau_hoi": 32,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "XFM.1VN.1T5.DB6",
+      "ten_dang": "Giải bài toán thực tiễn quy về giá trị lớn nhất, nhỏ nhất",
+      "bai_hoc": "Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số",
+      "so_cau_hoi": 14,
+      "thong_ke_nam": "2024-2025:8|2024-2025.so:4|2024-2025.truong:4|2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "XFM.1VN.1T5.DB7",
+      "ten_dang": "Kiểm tra nhiều tính chất liên quan giá trị lớn nhất, nhỏ nhất",
+      "bai_hoc": "Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số",
+      "so_cau_hoi": 97,
+      "thong_ke_nam": "2024-2025:53|2024-2025.so:23|2024-2025.truong:30|2025-2026:29|2025-2026.so:8|2025-2026.truong:21"
+    },
+    {
+      "ma_dang": "XFM.1VN.1T5.DB8",
+      "ten_dang": "Tìm giá trị lớn nhất, nhỏ nhất của hàm hợp, hàm ẩn (biết đồ thị/BBT của f), có thể kèm tham số",
+      "bai_hoc": "Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số",
+      "so_cau_hoi": 4,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "XFM.1VN.1T5.DB9",
+      "ten_dang": "Tìm tham số để giá trị lớn nhất, nhỏ nhất thoả điều kiện cho trước",
+      "bai_hoc": "Bài 2. Giá trị lớn nhất và giá trị nhỏ nhất của hàm số",
+      "so_cau_hoi": 8,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "XFM.1VN.CSD.DC1",
+      "ten_dang": "Tìm tiệm cận đứng khi cho công thức hàm số",
+      "bai_hoc": "Bài 3. Đường tiệm cận của đồ thị hàm số",
+      "so_cau_hoi": 104,
+      "thong_ke_nam": "2024-2025:21|2024-2025.so:12|2024-2025.truong:9|2025-2026:20|2025-2026.so:6|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "XFM.1VN.CSD.DC2",
+      "ten_dang": "Tìm tiệm cận ngang khi cho công thức hàm số",
+      "bai_hoc": "Bài 3. Đường tiệm cận của đồ thị hàm số",
+      "so_cau_hoi": 134,
+      "thong_ke_nam": "2024-2025:34|2024-2025.so:8|2024-2025.truong:26|2025-2026:26|2025-2026.so:7|2025-2026.truong:19"
+    },
+    {
+      "ma_dang": "XFM.1VN.CSD.DC3",
+      "ten_dang": "Tìm tiệm cận xiên khi cho công thức hàm số",
+      "bai_hoc": "Bài 3. Đường tiệm cận của đồ thị hàm số",
+      "so_cau_hoi": 170,
+      "thong_ke_nam": "2024-2025:26|2024-2025.so:8|2024-2025.truong:18|2025-2026:27|2025-2026.so:5|2025-2026.truong:22"
+    },
+    {
+      "ma_dang": "XFM.1VN.CSD.DC4",
+      "ten_dang": "Tìm đồng thời các đường tiệm cận hoặc đếm số tiệm cận",
+      "bai_hoc": "Bài 3. Đường tiệm cận của đồ thị hàm số",
+      "so_cau_hoi": 76,
+      "thong_ke_nam": "2024-2025:16|2024-2025.so:1|2024-2025.truong:15|2025-2026:12|2025-2026.so:1|2025-2026.truong:11"
+    },
+    {
+      "ma_dang": "XFM.1VN.CSD.DC5",
+      "ten_dang": "Đọc tiệm cận khi cho bảng biến thiên hoặc hình vẽ",
+      "bai_hoc": "Bài 3. Đường tiệm cận của đồ thị hàm số",
+      "so_cau_hoi": 247,
+      "thong_ke_nam": "2024-2025:64|2024-2025.so:23|2024-2025.truong:41|2025-2026:43|2025-2026.so:13|2025-2026.truong:30"
+    },
+    {
+      "ma_dang": "XFM.1VN.CSD.DC6",
+      "ten_dang": "Tìm tiệm cận từ giới hạn cho trước",
+      "bai_hoc": "Bài 3. Đường tiệm cận của đồ thị hàm số",
+      "so_cau_hoi": 16,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:1|2024-2025.truong:2"
+    },
+    {
+      "ma_dang": "XFM.1VN.CSD.DC7",
+      "ten_dang": "Tìm tâm đối xứng của đồ thị (giao hai đường tiệm cận)",
+      "bai_hoc": "Bài 3. Đường tiệm cận của đồ thị hàm số",
+      "so_cau_hoi": 63,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "XFM.1VN.CSD.DC8",
+      "ten_dang": "Đếm/tìm tiệm cận của hàm chứa f(x) hoặc hàm hợp khi biết bảng biến thiên",
+      "bai_hoc": "Bài 3. Đường tiệm cận của đồ thị hàm số",
+      "so_cau_hoi": 3,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "XFM.1VN.CSD.DC9",
+      "ten_dang": "Lý thuyết: định nghĩa đường tiệm cận",
+      "bai_hoc": "Bài 3. Đường tiệm cận của đồ thị hàm số",
+      "so_cau_hoi": 2,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "XFM.1VN.XGK.DD1",
+      "ten_dang": "Nhận dạng đồ thị hàm số bậc ba",
+      "bai_hoc": "Bài 4. Khảo sát sự biến thiên và vẽ đồ thị hàm số",
+      "so_cau_hoi": 177,
+      "thong_ke_nam": "2024-2025:23|2024-2025.so:5|2024-2025.truong:18|2025-2026:19|2025-2026.so:6|2025-2026.truong:13"
+    },
+    {
+      "ma_dang": "XFM.1VN.XGK.DD2",
+      "ten_dang": "Nhận dạng đồ thị hàm phân thức bậc nhất trên bậc nhất",
+      "bai_hoc": "Bài 4. Khảo sát sự biến thiên và vẽ đồ thị hàm số",
+      "so_cau_hoi": 121,
+      "thong_ke_nam": "2024-2025:21|2024-2025.so:7|2024-2025.truong:14|2025-2026:17|2025-2026.so:5|2025-2026.truong:12"
+    },
+    {
+      "ma_dang": "XFM.1VN.XGK.DD3",
+      "ten_dang": "Nhận dạng đồ thị hàm phân thức bậc hai trên bậc nhất",
+      "bai_hoc": "Bài 4. Khảo sát sự biến thiên và vẽ đồ thị hàm số",
+      "so_cau_hoi": 65,
+      "thong_ke_nam": "2024-2025:8|2024-2025.so:2|2024-2025.truong:6|2025-2026:9|2025-2026.so:1|2025-2026.truong:8"
+    },
+    {
+      "ma_dang": "XFM.1VN.XGK.DD4",
+      "ten_dang": "Kiểm tra nhiều tính chất của hàm số cho bởi công thức",
+      "bai_hoc": "Bài 4. Khảo sát sự biến thiên và vẽ đồ thị hàm số",
+      "so_cau_hoi": 338,
+      "thong_ke_nam": "2024-2025:53|2024-2025.so:16|2024-2025.truong:37|2025-2026:69|2025-2026.so:25|2025-2026.truong:44"
+    },
+    {
+      "ma_dang": "XFM.1VN.XGK.DD5",
+      "ten_dang": "Xác định hệ số của hàm số từ hình vẽ đồ thị",
+      "bai_hoc": "Bài 4. Khảo sát sự biến thiên và vẽ đồ thị hàm số",
+      "so_cau_hoi": 102,
+      "thong_ke_nam": "2024-2025:14|2024-2025.so:4|2024-2025.truong:10|2025-2026:21|2025-2026.so:4|2025-2026.truong:17"
+    },
+    {
+      "ma_dang": "XFM.1VN.XGK.DD6",
+      "ten_dang": "Dùng đồ thị biện luận số nghiệm của phương trình",
+      "bai_hoc": "Bài 4. Khảo sát sự biến thiên và vẽ đồ thị hàm số",
+      "so_cau_hoi": 38,
+      "thong_ke_nam": "2024-2025:9|2024-2025.truong:9|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.1VN.XGK.DD7",
+      "ten_dang": "Kiểm tra nhiều tính chất khi cho hình vẽ đồ thị hoặc bảng biến thiên",
+      "bai_hoc": "Bài 4. Khảo sát sự biến thiên và vẽ đồ thị hàm số",
+      "so_cau_hoi": 210,
+      "thong_ke_nam": "2024-2025:25|2024-2025.so:5|2024-2025.truong:20|2025-2026:26|2025-2026.so:6|2025-2026.truong:20"
+    },
+    {
+      "ma_dang": "XFM.1VN.XGK.DD8",
+      "ten_dang": "Tìm giao điểm của đồ thị với trục toạ độ hoặc với đồ thị khác",
+      "bai_hoc": "Bài 4. Khảo sát sự biến thiên và vẽ đồ thị hàm số",
+      "so_cau_hoi": 32,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.1VN.XGK.DD9",
+      "ten_dang": "Nhận dạng đồ thị hàm số bậc bốn trùng phương",
+      "bai_hoc": "Bài 4. Khảo sát sự biến thiên và vẽ đồ thị hàm số",
+      "so_cau_hoi": 2,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE1",
+      "ten_dang": "Tối ưu chi phí, lợi nhuận, doanh thu",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 426,
+      "thong_ke_nam": "2024-2025:117|2024-2025.so:48|2024-2025.truong:69|2025-2026:130|2025-2026.so:34|2025-2026.truong:96"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE2",
+      "ten_dang": "Tối ưu diện tích, thể tích, kích thước",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 260,
+      "thong_ke_nam": "2024-2025:70|2024-2025.so:19|2024-2025.truong:51|2025-2026:39|2025-2026.so:7|2025-2026.truong:32"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE3",
+      "ten_dang": "Tối ưu quãng đường, thời gian di chuyển",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 60,
+      "thong_ke_nam": "2024-2025:15|2024-2025.so:5|2024-2025.truong:10|2025-2026:11|2025-2026.so:1|2025-2026.truong:10"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE4",
+      "ten_dang": "Tối ưu trong bài toán sinh học, y tế, môi trường",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 85,
+      "thong_ke_nam": "2024-2025:20|2024-2025.so:6|2024-2025.truong:14|2025-2026:15|2025-2026.so:6|2025-2026.truong:9"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE5",
+      "ten_dang": "Tối ưu trong bài toán vật lý, kỹ thuật",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 63,
+      "thong_ke_nam": "2024-2025:19|2024-2025.so:9|2024-2025.truong:10|2025-2026:9|2025-2026.so:2|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE6",
+      "ten_dang": "Tính vận tốc, gia tốc, quãng đường của chuyển động",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 109,
+      "thong_ke_nam": "2024-2025:19|2024-2025.so:3|2024-2025.truong:16|2025-2026:11|2025-2026.so:3|2025-2026.truong:8"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE7",
+      "ten_dang": "Giải bài toán tăng trưởng hoặc phân rã",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 27,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:12|2025-2026.so:4|2025-2026.truong:8"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE8",
+      "ten_dang": "Tính tốc độ thay đổi tức thời của một đại lượng",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 29,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:2|2024-2025.truong:3|2025-2026:5|2025-2026.so:3|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE9",
+      "ten_dang": "Tính tốc độ liên hệ giữa hai đại lượng cùng biến thiên",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 18,
+      "thong_ke_nam": "2024-2025:8|2024-2025.so:2|2024-2025.truong:6|2025-2026:7|2025-2026.so:2|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE10",
+      "ten_dang": "Xác định tham số của mô hình từ dữ kiện cho trước",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 28,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:2|2024-2025.truong:5|2025-2026:7|2025-2026.so:2|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE11",
+      "ten_dang": "Đọc mô hình thực tế từ hình vẽ đồ thị hoặc bảng biến thiên",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 41,
+      "thong_ke_nam": "2024-2025:17|2024-2025.so:6|2024-2025.truong:11|2025-2026:7|2025-2026.so:2|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.1VN.ZV3.DE12",
+      "ten_dang": "Kiểm tra nhiều tính chất của một mô hình thực tiễn",
+      "bai_hoc": "Bài 5. Ứng dụng đạo hàm để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 94,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:1|2024-2025.truong:4|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA1",
+      "ten_dang": "Xác định véc tơ bằng nhau, cùng phương hoặc đối nhau trong hình khối",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 89,
+      "thong_ke_nam": "2024-2025:14|2024-2025.so:1|2024-2025.truong:13|2025-2026:15|2025-2026.so:5|2025-2026.truong:10"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA2",
+      "ten_dang": "Tính tổng, hiệu các véc tơ trong hình khối",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 261,
+      "thong_ke_nam": "2024-2025:69|2024-2025.so:20|2024-2025.truong:49|2025-2026:61|2025-2026.so:18|2025-2026.truong:43"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA3",
+      "ten_dang": "Biểu diễn một véc tơ qua ba véc tơ không đồng phẳng",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 58,
+      "thong_ke_nam": "2024-2025:26|2024-2025.so:6|2024-2025.truong:20|2025-2026:11|2025-2026.so:2|2025-2026.truong:9"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA4",
+      "ten_dang": "Tính tích vô hướng của hai véc tơ trong hình khối",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 88,
+      "thong_ke_nam": "2024-2025:17|2024-2025.so:4|2024-2025.truong:13|2025-2026:13|2025-2026.so:3|2025-2026.truong:10"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA5",
+      "ten_dang": "Tính góc giữa hai véc tơ",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 56,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:3|2024-2025.truong:2|2025-2026:10|2025-2026.so:4|2025-2026.truong:6"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA6",
+      "ten_dang": "Tính độ dài véc tơ hoặc độ dài đoạn thẳng",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 42,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:2|2024-2025.truong:5|2025-2026:7|2025-2026.so:2|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA7",
+      "ten_dang": "Dùng hệ thức trung điểm, trọng tâm để tính toán hoặc chứng minh",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 57,
+      "thong_ke_nam": "2024-2025:12|2024-2025.so:5|2024-2025.truong:7|2025-2026:16|2025-2026.so:2|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA8",
+      "ten_dang": "Làm việc với véc tơ khi cho bằng toạ độ Oxyz",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 54,
+      "thong_ke_nam": "2024-2025:29|2024-2025.so:9|2024-2025.truong:20|2025-2026:25|2025-2026.so:6|2025-2026.truong:19"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA9",
+      "ten_dang": "Giải bài toán thực tế mô tả bằng véc tơ",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 67,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:1|2024-2025.truong:5"
+    },
+    {
+      "ma_dang": "XFM.8EC.HFD.VA10",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán véc tơ tổng hợp",
+      "bai_hoc": "Bài 6. Véc tơ trong không gian",
+      "so_cau_hoi": 78,
+      "thong_ke_nam": "2024-2025:3|2024-2025.truong:3|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "XFM.8EC.OQ0.VB1",
+      "ten_dang": "Tính tích có hướng của hai véc tơ và ứng dụng",
+      "bai_hoc": "Bài 7. Hệ trục tọa độ trong không gian",
+      "so_cau_hoi": 15,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC1",
+      "ten_dang": "Tìm toạ độ của điểm hoặc véc tơ từ dữ kiện cho trước",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 353,
+      "thong_ke_nam": "2024-2025:58|2024-2025.so:14|2024-2025.truong:44|2025-2026:52|2025-2026.so:19|2025-2026.truong:33"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC2",
+      "ten_dang": "Tính tổng, hiệu, tích của véc tơ với một số theo toạ độ",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 101,
+      "thong_ke_nam": "2024-2025:12|2024-2025.so:3|2024-2025.truong:9|2025-2026:13|2025-2026.so:4|2025-2026.truong:9"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC3",
+      "ten_dang": "Tính tích vô hướng và góc giữa hai véc tơ theo toạ độ",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 75,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC4",
+      "ten_dang": "Tính độ dài véc tơ hoặc khoảng cách giữa hai điểm",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 47,
+      "thong_ke_nam": "2024-2025:9|2024-2025.so:3|2024-2025.truong:6|2025-2026:15|2025-2026.so:4|2025-2026.truong:11"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC5",
+      "ten_dang": "Dùng hệ thức trung điểm, trọng tâm theo toạ độ",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 102,
+      "thong_ke_nam": "2024-2025:13|2024-2025.so:5|2024-2025.truong:8|2025-2026:16|2025-2026.so:7|2025-2026.truong:9"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC6",
+      "ten_dang": "Xét hai véc tơ cùng phương, vuông góc hoặc ba véc tơ đồng phẳng",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 22,
+      "thong_ke_nam": "2024-2025:4|2024-2025.truong:4|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC7",
+      "ten_dang": "Tìm điểm thoả mãn điều kiện cho trước hoặc cực trị hình học",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 96,
+      "thong_ke_nam": "2024-2025:12|2024-2025.so:5|2024-2025.truong:7|2025-2026:16|2025-2026.so:4|2025-2026.truong:12"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC8",
+      "ten_dang": "Toạ độ hoá một bài toán hình học không gian",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 12,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:3|2025-2026.so:2|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC9",
+      "ten_dang": "Giải bài toán thực tế mô tả bằng toạ độ",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 218,
+      "thong_ke_nam": "2024-2025:16|2024-2025.so:4|2024-2025.truong:12|2025-2026:17|2025-2026.so:3|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "XFM.8EC.NKL.VC10",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán toạ độ tổng hợp",
+      "bai_hoc": "Bài 8. Biểu thức tọa độ của các phép toán véc tơ",
+      "so_cau_hoi": 168,
+      "thong_ke_nam": "2024-2025:15|2024-2025.so:1|2024-2025.truong:14|2025-2026:9|2025-2026.so:1|2025-2026.truong:8"
+    },
+    {
+      "ma_dang": "XFM.D9Q.IEP.TA1",
+      "ten_dang": "Áp dụng công thức khi đã cho sẵn tứ phân vị hoặc giá trị đầu mút",
+      "bai_hoc": "Bài 9. Khoảng biến thiên và khoảng tứ phân vị",
+      "so_cau_hoi": 29,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:3|2024-2025.truong:3|2025-2026:2|2025-2026.so:2"
+    },
+    {
+      "ma_dang": "XFM.D9Q.IEP.TA2",
+      "ten_dang": "Tính khoảng biến thiên từ bảng tần số ghép nhóm",
+      "bai_hoc": "Bài 9. Khoảng biến thiên và khoảng tứ phân vị",
+      "so_cau_hoi": 169,
+      "thong_ke_nam": "2024-2025:45|2024-2025.so:25|2024-2025.truong:20|2025-2026:26|2025-2026.so:8|2025-2026.truong:18"
+    },
+    {
+      "ma_dang": "XFM.D9Q.IEP.TA3",
+      "ten_dang": "Tính khoảng tứ phân vị từ bảng tần số ghép nhóm",
+      "bai_hoc": "Bài 9. Khoảng biến thiên và khoảng tứ phân vị",
+      "so_cau_hoi": 168,
+      "thong_ke_nam": "2024-2025:32|2024-2025.so:11|2024-2025.truong:21|2025-2026:32|2025-2026.so:10|2025-2026.truong:22"
+    },
+    {
+      "ma_dang": "XFM.D9Q.IEP.TA4",
+      "ten_dang": "Tính khoảng biến thiên hoặc khoảng tứ phân vị từ biểu đồ",
+      "bai_hoc": "Bài 9. Khoảng biến thiên và khoảng tứ phân vị",
+      "so_cau_hoi": 9,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "XFM.D9Q.IEP.TA5",
+      "ten_dang": "Dùng khoảng tứ phân vị để phát hiện giá trị ngoại lệ hoặc so sánh độ phân tán",
+      "bai_hoc": "Bài 9. Khoảng biến thiên và khoảng tứ phân vị",
+      "so_cau_hoi": 7,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.D9Q.IEP.TA6",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán thống kê tổng hợp",
+      "bai_hoc": "Bài 9. Khoảng biến thiên và khoảng tứ phân vị",
+      "so_cau_hoi": 50,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:4|2024-2025.truong:3|2025-2026:6|2025-2026.so:2|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "XFM.D9Q.SAZ.TB1",
+      "ten_dang": "Đổi giữa phương sai và độ lệch chuẩn khi đã cho sẵn một trong hai",
+      "bai_hoc": "Bài 10. Phương sai và độ lệch chuẩn",
+      "so_cau_hoi": 28,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:2|2024-2025.truong:1|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "XFM.D9Q.SAZ.TB2",
+      "ten_dang": "Tính phương sai từ bảng tần số ghép nhóm",
+      "bai_hoc": "Bài 10. Phương sai và độ lệch chuẩn",
+      "so_cau_hoi": 111,
+      "thong_ke_nam": "2024-2025:30|2024-2025.so:11|2024-2025.truong:19|2025-2026:19|2025-2026.so:5|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "XFM.D9Q.SAZ.TB3",
+      "ten_dang": "Tính phương sai, độ lệch chuẩn từ biểu đồ",
+      "bai_hoc": "Bài 10. Phương sai và độ lệch chuẩn",
+      "so_cau_hoi": 9,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.D9Q.SAZ.TB4",
+      "ten_dang": "Dùng độ lệch chuẩn để so sánh độ phân tán của hai mẫu số liệu",
+      "bai_hoc": "Bài 10. Phương sai và độ lệch chuẩn",
+      "so_cau_hoi": 13,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:1|2024-2025.truong:5|2025-2026:3|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "XFM.D9Q.SAZ.TB6",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán thống kê tổng hợp",
+      "bai_hoc": "Bài 10. Phương sai và độ lệch chuẩn",
+      "so_cau_hoi": 101,
+      "thong_ke_nam": "2024-2025:17|2024-2025.so:5|2024-2025.truong:12|2025-2026:13|2025-2026.so:3|2025-2026.truong:10"
+    },
+    {
+      "ma_dang": "XFM.D9Q.SAZ.TB7",
+      "ten_dang": "Tính độ lệch chuẩn từ bảng tần số ghép nhóm",
+      "bai_hoc": "Bài 10. Phương sai và độ lệch chuẩn",
+      "so_cau_hoi": 84,
+      "thong_ke_nam": "2024-2025:25|2024-2025.so:8|2024-2025.truong:17|2025-2026:12|2025-2026.so:1|2025-2026.truong:11"
+    },
+    {
+      "ma_dang": "XFM.NDL.D9X.NA1",
+      "ten_dang": "Tìm nguyên hàm cơ bản của hàm luỹ thừa, đa thức",
+      "bai_hoc": "Bài 11. Nguyên hàm",
+      "so_cau_hoi": 142,
+      "thong_ke_nam": "2024-2025:44|2024-2025.so:19|2024-2025.truong:25|2025-2026:36|2025-2026.so:14|2025-2026.truong:22"
+    },
+    {
+      "ma_dang": "XFM.NDL.D9X.NA2",
+      "ten_dang": "Tìm nguyên hàm cơ bản của hàm lượng giác",
+      "bai_hoc": "Bài 11. Nguyên hàm",
+      "so_cau_hoi": 138,
+      "thong_ke_nam": "2024-2025:49|2024-2025.so:23|2024-2025.truong:26|2025-2026:32|2025-2026.so:11|2025-2026.truong:21"
+    },
+    {
+      "ma_dang": "XFM.NDL.D9X.NA3",
+      "ten_dang": "Tìm nguyên hàm cơ bản của hàm mũ, logarit",
+      "bai_hoc": "Bài 11. Nguyên hàm",
+      "so_cau_hoi": 122,
+      "thong_ke_nam": "2024-2025:40|2024-2025.so:18|2024-2025.truong:22|2025-2026:36|2025-2026.so:14|2025-2026.truong:22"
+    },
+    {
+      "ma_dang": "XFM.NDL.D9X.NA4",
+      "ten_dang": "Tìm nguyên hàm của hàm phân thức hữu tỉ hoặc hàm chứa căn",
+      "bai_hoc": "Bài 11. Nguyên hàm",
+      "so_cau_hoi": 18,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:2|2024-2025.truong:3|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.NDL.D9X.NA7",
+      "ten_dang": "Tìm nguyên hàm thoả mãn điều kiện cho trước",
+      "bai_hoc": "Bài 11. Nguyên hàm",
+      "so_cau_hoi": 88,
+      "thong_ke_nam": "2024-2025:9|2024-2025.so:4|2024-2025.truong:5|2025-2026:13|2025-2026.so:3|2025-2026.truong:10"
+    },
+    {
+      "ma_dang": "XFM.NDL.D9X.NA8",
+      "ten_dang": "Giải bài toán thực tế bằng nguyên hàm",
+      "bai_hoc": "Bài 11. Nguyên hàm",
+      "so_cau_hoi": 88,
+      "thong_ke_nam": "2024-2025:26|2024-2025.so:11|2024-2025.truong:15|2025-2026:32|2025-2026.so:14|2025-2026.truong:18"
+    },
+    {
+      "ma_dang": "XFM.NDL.D9X.NA9",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán nguyên hàm tổng hợp",
+      "bai_hoc": "Bài 11. Nguyên hàm",
+      "so_cau_hoi": 62,
+      "thong_ke_nam": "2024-2025:10|2024-2025.so:4|2024-2025.truong:6|2025-2026:9|2025-2026.so:4|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.NDL.D9X.NA10",
+      "ten_dang": "Trả lời câu hỏi lý thuyết về định nghĩa và tính chất của nguyên hàm",
+      "bai_hoc": "Bài 11. Nguyên hàm",
+      "so_cau_hoi": 82,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.NDL.DMD.NB1",
+      "ten_dang": "Tính tích phân bằng công thức Newton - Leibniz",
+      "bai_hoc": "Bài 12. Tích phân",
+      "so_cau_hoi": 171,
+      "thong_ke_nam": "2024-2025:24|2024-2025.so:12|2024-2025.truong:12|2025-2026:17|2025-2026.so:6|2025-2026.truong:11"
+    },
+    {
+      "ma_dang": "XFM.NDL.DMD.NB4",
+      "ten_dang": "Dùng tính chất tuyến tính và tính cộng của tích phân",
+      "bai_hoc": "Bài 12. Tích phân",
+      "so_cau_hoi": 223,
+      "thong_ke_nam": "2024-2025:49|2024-2025.so:23|2024-2025.truong:26|2025-2026:46|2025-2026.so:17|2025-2026.truong:29"
+    },
+    {
+      "ma_dang": "XFM.NDL.DMD.NB5",
+      "ten_dang": "Tính tích phân của hàm cho bởi nhiều công thức hoặc chứa dấu giá trị tuyệt đối",
+      "bai_hoc": "Bài 12. Tích phân",
+      "so_cau_hoi": 16,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1|2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "XFM.NDL.DMD.NB6",
+      "ten_dang": "Tìm giá trị hàm số hoặc tham số từ điều kiện tích phân",
+      "bai_hoc": "Bài 12. Tích phân",
+      "so_cau_hoi": 39,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:3|2024-2025.truong:3|2025-2026:7|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "XFM.NDL.DMD.NB7",
+      "ten_dang": "Giải bài toán thực tế bằng tích phân",
+      "bai_hoc": "Bài 12. Tích phân",
+      "so_cau_hoi": 58,
+      "thong_ke_nam": "2024-2025:20|2024-2025.so:8|2024-2025.truong:12|2025-2026:24|2025-2026.so:10|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "XFM.NDL.DMD.NB8",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán tích phân tổng hợp",
+      "bai_hoc": "Bài 12. Tích phân",
+      "so_cau_hoi": 73,
+      "thong_ke_nam": "2024-2025:14|2024-2025.so:5|2024-2025.truong:9|2025-2026:6|2025-2026.so:5|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.NDL.GVH.NC1",
+      "ten_dang": "Tính diện tích hình phẳng khi các đường cho bởi công thức",
+      "bai_hoc": "Bài 13. Ứng dụng hình học của tích phân",
+      "so_cau_hoi": 127,
+      "thong_ke_nam": "2024-2025:41|2024-2025.so:19|2024-2025.truong:22|2025-2026:27|2025-2026.so:8|2025-2026.truong:19"
+    },
+    {
+      "ma_dang": "XFM.NDL.GVH.NC2",
+      "ten_dang": "Tính diện tích hình phẳng khi cho hình vẽ đồ thị",
+      "bai_hoc": "Bài 13. Ứng dụng hình học của tích phân",
+      "so_cau_hoi": 97,
+      "thong_ke_nam": "2024-2025:22|2024-2025.so:6|2024-2025.truong:16|2025-2026:21|2025-2026.so:7|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "XFM.NDL.GVH.NC3",
+      "ten_dang": "Tính thể tích khối tròn xoay quanh trục hoành",
+      "bai_hoc": "Bài 13. Ứng dụng hình học của tích phân",
+      "so_cau_hoi": 118,
+      "thong_ke_nam": "2024-2025:35|2024-2025.so:17|2024-2025.truong:18|2025-2026:31|2025-2026.so:12|2025-2026.truong:19"
+    },
+    {
+      "ma_dang": "XFM.NDL.GVH.NC4",
+      "ten_dang": "Tính thể tích vật thể bằng diện tích thiết diện",
+      "bai_hoc": "Bài 13. Ứng dụng hình học của tích phân",
+      "so_cau_hoi": 77,
+      "thong_ke_nam": "2024-2025:20|2024-2025.so:4|2024-2025.truong:16|2025-2026:19|2025-2026.so:5|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "XFM.NDL.GVH.NC5",
+      "ten_dang": "Giải bài toán chuyển động bằng tích phân",
+      "bai_hoc": "Bài 13. Ứng dụng hình học của tích phân",
+      "so_cau_hoi": 176,
+      "thong_ke_nam": "2024-2025:59|2024-2025.so:21|2024-2025.truong:38|2025-2026:35|2025-2026.so:14|2025-2026.truong:21"
+    },
+    {
+      "ma_dang": "XFM.NDL.GVH.NC6",
+      "ten_dang": "Giải bài toán thực tế về diện tích hoặc thể tích",
+      "bai_hoc": "Bài 13. Ứng dụng hình học của tích phân",
+      "so_cau_hoi": 285,
+      "thong_ke_nam": "2024-2025:117|2024-2025.so:51|2024-2025.truong:66|2025-2026:94|2025-2026.so:35|2025-2026.truong:59"
+    },
+    {
+      "ma_dang": "XFM.NDL.GVH.NC7",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán ứng dụng tích phân",
+      "bai_hoc": "Bài 13. Ứng dụng hình học của tích phân",
+      "so_cau_hoi": 115,
+      "thong_ke_nam": "2024-2025:36|2024-2025.so:16|2024-2025.truong:20|2025-2026:33|2025-2026.so:10|2025-2026.truong:23"
+    },
+    {
+      "ma_dang": "XFM.NDL.GVH.NC8",
+      "ten_dang": "Nhớ lại công thức diện tích, thể tích của hình quen thuộc",
+      "bai_hoc": "Bài 13. Ứng dụng hình học của tích phân",
+      "so_cau_hoi": 37,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "XFM.E28.5LD.PA1",
+      "ten_dang": "Xác định véc tơ pháp tuyến hoặc kiểm tra điểm thuộc mặt phẳng",
+      "bai_hoc": "Bài 14. Phương trình mặt phẳng",
+      "so_cau_hoi": 209,
+      "thong_ke_nam": "2024-2025:57|2024-2025.so:31|2024-2025.truong:26|2025-2026:56|2025-2026.so:22|2025-2026.truong:34"
+    },
+    {
+      "ma_dang": "XFM.E28.5LD.PA2",
+      "ten_dang": "Viết phương trình mặt phẳng qua điểm và biết véc tơ pháp tuyến",
+      "bai_hoc": "Bài 14. Phương trình mặt phẳng",
+      "so_cau_hoi": 119,
+      "thong_ke_nam": "2024-2025:24|2024-2025.so:6|2024-2025.truong:18|2025-2026:30|2025-2026.so:11|2025-2026.truong:19"
+    },
+    {
+      "ma_dang": "XFM.E28.5LD.PA3",
+      "ten_dang": "Viết phương trình mặt phẳng qua ba điểm hoặc dạng đoạn chắn",
+      "bai_hoc": "Bài 14. Phương trình mặt phẳng",
+      "so_cau_hoi": 41,
+      "thong_ke_nam": "2024-2025:8|2024-2025.so:4|2024-2025.truong:4|2025-2026:8|2025-2026.so:1|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "XFM.E28.5LD.PA4",
+      "ten_dang": "Viết phương trình mặt phẳng song song hoặc vuông góc với mặt phẳng cho trước",
+      "bai_hoc": "Bài 14. Phương trình mặt phẳng",
+      "so_cau_hoi": 51,
+      "thong_ke_nam": "2024-2025:11|2024-2025.so:3|2024-2025.truong:8|2025-2026:9|2025-2026.so:2|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "XFM.E28.5LD.PA5",
+      "ten_dang": "Tính khoảng cách từ một điểm đến mặt phẳng",
+      "bai_hoc": "Bài 14. Phương trình mặt phẳng",
+      "so_cau_hoi": 62,
+      "thong_ke_nam": "2024-2025:13|2024-2025.so:6|2024-2025.truong:7|2025-2026:10|2025-2026.truong:10"
+    },
+    {
+      "ma_dang": "XFM.E28.5LD.PA6",
+      "ten_dang": "Xét vị trí tương đối của hai mặt phẳng",
+      "bai_hoc": "Bài 14. Phương trình mặt phẳng",
+      "so_cau_hoi": 16,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:1|2024-2025.truong:2|2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "XFM.E28.5LD.PA7",
+      "ten_dang": "Tìm điểm hoặc tham số thoả mãn điều kiện cho trước",
+      "bai_hoc": "Bài 14. Phương trình mặt phẳng",
+      "so_cau_hoi": 44,
+      "thong_ke_nam": "2024-2025:15|2024-2025.so:6|2024-2025.truong:9|2025-2026:13|2025-2026.so:5|2025-2026.truong:8"
+    },
+    {
+      "ma_dang": "XFM.E28.5LD.PA8",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán mặt phẳng tổng hợp",
+      "bai_hoc": "Bài 14. Phương trình mặt phẳng",
+      "so_cau_hoi": 98,
+      "thong_ke_nam": "2024-2025:18|2024-2025.so:7|2024-2025.truong:11|2025-2026:11|2025-2026.so:6|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.E28.CTH.PB1",
+      "ten_dang": "Xác định véc tơ chỉ phương hoặc điểm thuộc đường thẳng",
+      "bai_hoc": "Bài 15. Phương trình đường thẳng trong không gian",
+      "so_cau_hoi": 129,
+      "thong_ke_nam": "2024-2025:54|2024-2025.so:23|2024-2025.truong:31|2025-2026:39|2025-2026.so:17|2025-2026.truong:22"
+    },
+    {
+      "ma_dang": "XFM.E28.CTH.PB2",
+      "ten_dang": "Viết phương trình tham số hoặc chính tắc của đường thẳng",
+      "bai_hoc": "Bài 15. Phương trình đường thẳng trong không gian",
+      "so_cau_hoi": 90,
+      "thong_ke_nam": "2024-2025:50|2024-2025.so:23|2024-2025.truong:27|2025-2026:22|2025-2026.so:4|2025-2026.truong:18"
+    },
+    {
+      "ma_dang": "XFM.E28.CTH.PB3",
+      "ten_dang": "Viết phương trình đường thẳng thoả điều kiện song song, vuông góc, cắt nhau",
+      "bai_hoc": "Bài 15. Phương trình đường thẳng trong không gian",
+      "so_cau_hoi": 30,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:3|2024-2025.truong:4|2025-2026:6|2025-2026.so:1|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.E28.CTH.PB4",
+      "ten_dang": "Tính khoảng cách từ điểm đến đường thẳng hoặc giữa hai đường chéo nhau",
+      "bai_hoc": "Bài 15. Phương trình đường thẳng trong không gian",
+      "so_cau_hoi": 12,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:4|2024-2025.truong:2|2025-2026:4|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "XFM.E28.CTH.PB5",
+      "ten_dang": "Xét vị trí tương đối giữa hai đường thẳng",
+      "bai_hoc": "Bài 15. Phương trình đường thẳng trong không gian",
+      "so_cau_hoi": 7,
+      "thong_ke_nam": "2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "XFM.E28.CTH.PB6",
+      "ten_dang": "Xét vị trí tương đối giữa đường thẳng và mặt phẳng",
+      "bai_hoc": "Bài 15. Phương trình đường thẳng trong không gian",
+      "so_cau_hoi": 7,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "XFM.E28.CTH.PB7",
+      "ten_dang": "Tìm điểm hoặc tham số thoả mãn điều kiện cho trước",
+      "bai_hoc": "Bài 15. Phương trình đường thẳng trong không gian",
+      "so_cau_hoi": 34,
+      "thong_ke_nam": "2024-2025:17|2024-2025.so:6|2024-2025.truong:11|2025-2026:10|2025-2026.so:3|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "XFM.E28.CTH.PB8",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán đường thẳng tổng hợp",
+      "bai_hoc": "Bài 15. Phương trình đường thẳng trong không gian",
+      "so_cau_hoi": 50,
+      "thong_ke_nam": "2024-2025:18|2024-2025.so:8|2024-2025.truong:10|2025-2026:9|2025-2026.so:2|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "XFM.E28.S9K.PC1",
+      "ten_dang": "Tính góc giữa hai đường thẳng",
+      "bai_hoc": "Bài 16. Công thức tính góc trong không gian",
+      "so_cau_hoi": 8,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:3|2025-2026.so:1|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "XFM.E28.S9K.PC2",
+      "ten_dang": "Tính góc giữa đường thẳng và mặt phẳng",
+      "bai_hoc": "Bài 16. Công thức tính góc trong không gian",
+      "so_cau_hoi": 13,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:2|2024-2025.truong:5|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "XFM.E28.S9K.PC3",
+      "ten_dang": "Tính góc giữa hai mặt phẳng hoặc góc nhị diện",
+      "bai_hoc": "Bài 16. Công thức tính góc trong không gian",
+      "so_cau_hoi": 11,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:3|2024-2025.truong:2|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "XFM.E28.UGS.PD1",
+      "ten_dang": "Xác định tâm và bán kính từ phương trình mặt cầu",
+      "bai_hoc": "Bài 17. Phương trình mặt cầu",
+      "so_cau_hoi": 63,
+      "thong_ke_nam": "2024-2025:31|2024-2025.so:16|2024-2025.truong:15|2025-2026:24|2025-2026.so:11|2025-2026.truong:13"
+    },
+    {
+      "ma_dang": "XFM.E28.UGS.PD2",
+      "ten_dang": "Viết phương trình mặt cầu từ điều kiện cho trước",
+      "bai_hoc": "Bài 17. Phương trình mặt cầu",
+      "so_cau_hoi": 63,
+      "thong_ke_nam": "2024-2025:29|2024-2025.so:8|2024-2025.truong:21|2025-2026:28|2025-2026.so:10|2025-2026.truong:18"
+    },
+    {
+      "ma_dang": "XFM.E28.UGS.PD3",
+      "ten_dang": "Xét vị trí tương đối giữa mặt cầu với điểm hoặc với mặt cầu khác",
+      "bai_hoc": "Bài 17. Phương trình mặt cầu",
+      "so_cau_hoi": 2,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.E28.UGS.PD4",
+      "ten_dang": "Xét vị trí tương đối giữa mặt cầu với mặt phẳng hoặc đường thẳng",
+      "bai_hoc": "Bài 17. Phương trình mặt cầu",
+      "so_cau_hoi": 5,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:1|2024-2025.truong:3|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.E28.UGS.PD5",
+      "ten_dang": "Tìm điểm hoặc tham số liên quan đến mặt cầu",
+      "bai_hoc": "Bài 17. Phương trình mặt cầu",
+      "so_cau_hoi": 12,
+      "thong_ke_nam": "2024-2025:8|2024-2025.so:3|2024-2025.truong:5|2025-2026:2|2025-2026.so:2"
+    },
+    {
+      "ma_dang": "XFM.E28.UGS.PD6",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán mặt cầu tổng hợp",
+      "bai_hoc": "Bài 17. Phương trình mặt cầu",
+      "so_cau_hoi": 21,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:4|2024-2025.truong:3|2025-2026:13|2025-2026.so:6|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "XFM.E28.D5N.PE1",
+      "ten_dang": "Toạ độ hoá một bài toán hình học không gian",
+      "bai_hoc": "Bài 17*. Ứng dụng phương pháp tọa độ để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 38,
+      "thong_ke_nam": "2024-2025:18|2024-2025.so:4|2024-2025.truong:14|2025-2026:16|2025-2026.so:2|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "XFM.E28.D5N.PE2",
+      "ten_dang": "Giải bài toán chuyển động bằng toạ độ",
+      "bai_hoc": "Bài 17*. Ứng dụng phương pháp tọa độ để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 101,
+      "thong_ke_nam": "2024-2025:44|2024-2025.so:18|2024-2025.truong:26|2025-2026:46|2025-2026.so:10|2025-2026.truong:36"
+    },
+    {
+      "ma_dang": "XFM.E28.D5N.PE3",
+      "ten_dang": "Tìm cực trị trong hệ toạ độ không gian",
+      "bai_hoc": "Bài 17*. Ứng dụng phương pháp tọa độ để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 86,
+      "thong_ke_nam": "2024-2025:48|2024-2025.so:15|2024-2025.truong:33|2025-2026:30|2025-2026.so:11|2025-2026.truong:19"
+    },
+    {
+      "ma_dang": "XFM.E28.D5N.PE4",
+      "ten_dang": "Giải bài toán thực tiễn dùng phương trình mặt phẳng",
+      "bai_hoc": "Bài 17*. Ứng dụng phương pháp tọa độ để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 67,
+      "thong_ke_nam": "2024-2025:10|2024-2025.so:3|2024-2025.truong:7|2025-2026:8|2025-2026.so:1|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "XFM.E28.D5N.PE5",
+      "ten_dang": "Giải bài toán thực tiễn dùng phương trình đường thẳng",
+      "bai_hoc": "Bài 17*. Ứng dụng phương pháp tọa độ để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 21,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:1|2024-2025.truong:3|2025-2026:5|2025-2026.so:3|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "XFM.E28.D5N.PE6",
+      "ten_dang": "Giải bài toán thực tiễn dùng phương trình mặt cầu",
+      "bai_hoc": "Bài 17*. Ứng dụng phương pháp tọa độ để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 13,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:4|2024-2025.truong:2|2025-2026:5|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.E28.D5N.PE7",
+      "ten_dang": "Tìm toạ độ điểm trong bài toán thực tiễn",
+      "bai_hoc": "Bài 17*. Ứng dụng phương pháp tọa độ để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 47,
+      "thong_ke_nam": "2024-2025:27|2024-2025.so:9|2024-2025.truong:18|2025-2026:17|2025-2026.so:5|2025-2026.truong:12"
+    },
+    {
+      "ma_dang": "XFM.E28.D5N.PE8",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán toạ độ thực tiễn",
+      "bai_hoc": "Bài 17*. Ứng dụng phương pháp tọa độ để giải quyết một số vấn đề liên quan đến thực tiễn",
+      "so_cau_hoi": 257,
+      "thong_ke_nam": "2024-2025:123|2024-2025.so:49|2024-2025.truong:74|2025-2026:123|2025-2026.so:36|2025-2026.truong:87"
+    },
+    {
+      "ma_dang": "XFM.TDL.ZCS.XA1",
+      "ten_dang": "Tính xác suất có điều kiện khi đã cho sẵn các xác suất bằng số",
+      "bai_hoc": "Bài 18. Xác suất có điều kiện",
+      "so_cau_hoi": 18,
+      "thong_ke_nam": "2024-2025:8|2024-2025.so:4|2024-2025.truong:4|2025-2026:7|2025-2026.so:2|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.TDL.ZCS.XA2",
+      "ten_dang": "Tính xác suất có điều kiện từ một mô hình ngẫu nhiên cụ thể",
+      "bai_hoc": "Bài 18. Xác suất có điều kiện",
+      "so_cau_hoi": 49,
+      "thong_ke_nam": "2024-2025:30|2024-2025.so:5|2024-2025.truong:25|2025-2026:15|2025-2026.so:6|2025-2026.truong:9"
+    },
+    {
+      "ma_dang": "XFM.TDL.ZCS.XA3",
+      "ten_dang": "Tính xác suất của biến cố giao bằng công thức nhân",
+      "bai_hoc": "Bài 18. Xác suất có điều kiện",
+      "so_cau_hoi": 6,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:2|2024-2025.truong:1|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "XFM.TDL.ZCS.XA4",
+      "ten_dang": "Dùng tính độc lập của hai biến cố để tính xác suất",
+      "bai_hoc": "Bài 18. Xác suất có điều kiện",
+      "so_cau_hoi": 8,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:1|2024-2025.truong:3|2025-2026:3|2025-2026.so:1|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "XFM.TDL.ZCS.XA5",
+      "ten_dang": "Trả lời câu hỏi lý thuyết về định nghĩa và kí hiệu xác suất có điều kiện",
+      "bai_hoc": "Bài 18. Xác suất có điều kiện",
+      "so_cau_hoi": 10,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:1|2024-2025.truong:2|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "XFM.TDL.ZCS.XA6",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán xác suất tổng hợp",
+      "bai_hoc": "Bài 18. Xác suất có điều kiện",
+      "so_cau_hoi": 65,
+      "thong_ke_nam": "2024-2025:39|2024-2025.so:14|2024-2025.truong:25|2025-2026:22|2025-2026.so:4|2025-2026.truong:18"
+    },
+    {
+      "ma_dang": "XFM.TDL.FTK.XB1",
+      "ten_dang": "Tính xác suất bằng công thức xác suất toàn phần",
+      "bai_hoc": "Bài 19. Công thức xác suất toàn phần và công thức Bayes",
+      "so_cau_hoi": 23,
+      "thong_ke_nam": "2024-2025:13|2024-2025.so:6|2024-2025.truong:7|2025-2026:9|2025-2026.so:2|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "XFM.TDL.FTK.XB2",
+      "ten_dang": "Tính xác suất hậu nghiệm bằng công thức Bayes",
+      "bai_hoc": "Bài 19. Công thức xác suất toàn phần và công thức Bayes",
+      "so_cau_hoi": 87,
+      "thong_ke_nam": "2024-2025:62|2024-2025.so:29|2024-2025.truong:33|2025-2026:22|2025-2026.so:3|2025-2026.truong:19"
+    },
+    {
+      "ma_dang": "XFM.TDL.FTK.XB4",
+      "ten_dang": "Giải bài toán thực tiễn bằng công thức toàn phần hoặc Bayes",
+      "bai_hoc": "Bài 19. Công thức xác suất toàn phần và công thức Bayes",
+      "so_cau_hoi": 23,
+      "thong_ke_nam": "2024-2025:12|2024-2025.so:4|2024-2025.truong:8|2025-2026:10|2025-2026.so:5|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "XFM.TDL.FTK.XB5",
+      "ten_dang": "Trả lời câu hỏi lý thuyết về công thức toàn phần và Bayes",
+      "bai_hoc": "Bài 19. Công thức xác suất toàn phần và công thức Bayes",
+      "so_cau_hoi": 4,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "XFM.TDL.FTK.XB6",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán xác suất tổng hợp",
+      "bai_hoc": "Bài 19. Công thức xác suất toàn phần và công thức Bayes",
+      "so_cau_hoi": 164,
+      "thong_ke_nam": "2024-2025:78|2024-2025.so:34|2024-2025.truong:44|2025-2026:82|2025-2026.so:33|2025-2026.truong:49"
+    },
+    {
+      "ma_dang": "XFM.5ST.IYI.WO4",
+      "ten_dang": "Tính kì vọng của biến ngẫu nhiên rời rạc",
+      "bai_hoc": "Bài 1. Biến ngẫu nhiên rời rạc và các số đặc trưng",
+      "so_cau_hoi": 1,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "81V.X29.EAN.LA1",
+      "ten_dang": "Tính hoặc rút gọn giá trị lượng giác của một góc",
+      "bai_hoc": "Bài 1. Giá trị lượng giác của góc lượng giác",
+      "so_cau_hoi": 230,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.X29.EAN.LA2",
+      "ten_dang": "Giải bài toán thực tế dùng giá trị lượng giác",
+      "bai_hoc": "Bài 1. Giá trị lượng giác của góc lượng giác",
+      "so_cau_hoi": 26,
+      "thong_ke_nam": "2024-2025:3|2024-2025.truong:3|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.X29.EAN.LA3",
+      "ten_dang": "Cung và góc lượng giác: đổi đơn vị độ↔radian, độ dài cung; xác định số đo góc lượng giác (Ou,Ov) và biểu diễn góc trên đường tròn",
+      "bai_hoc": "Bài 1. Giá trị lượng giác của góc lượng giác",
+      "so_cau_hoi": 173,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "81V.X29.6KI.LB1",
+      "ten_dang": "Dùng công thức cộng hoặc công thức nhân đôi để tính, rút gọn",
+      "bai_hoc": "Bài 2. Công thức lượng giác",
+      "so_cau_hoi": 280,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:2|2024-2025.truong:1|2025-2026:7|2025-2026.so:2|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "81V.X29.6KI.LB2",
+      "ten_dang": "Biến đổi giữa tổng và tích các giá trị lượng giác",
+      "bai_hoc": "Bài 2. Công thức lượng giác",
+      "so_cau_hoi": 58,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.X29.TZ4.LC1",
+      "ten_dang": "Tìm tập xác định của hàm số lượng giác",
+      "bai_hoc": "Bài 3. Hàm số lượng giác",
+      "so_cau_hoi": 109,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:2|2024-2025.truong:3|2025-2026:12|2025-2026.so:4|2025-2026.truong:8"
+    },
+    {
+      "ma_dang": "81V.X29.TZ4.LC2",
+      "ten_dang": "Tìm tập giá trị, giá trị lớn nhất và nhỏ nhất của hàm số lượng giác",
+      "bai_hoc": "Bài 3. Hàm số lượng giác",
+      "so_cau_hoi": 64,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:3|2025-2026.so:1|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.X29.TZ4.LC3",
+      "ten_dang": "Xét tính chẵn lẻ và tính tuần hoàn của hàm số lượng giác",
+      "bai_hoc": "Bài 3. Hàm số lượng giác",
+      "so_cau_hoi": 113,
+      "thong_ke_nam": "2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.X29.TZ4.LC4",
+      "ten_dang": "Giải bài toán thực tế mô tả bằng hàm số lượng giác",
+      "bai_hoc": "Bài 3. Hàm số lượng giác",
+      "so_cau_hoi": 87,
+      "thong_ke_nam": "2024-2025:2|2024-2025.so:1|2024-2025.truong:1|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.X29.TZ4.LC5",
+      "ten_dang": "Kiểm tra nhiều tính chất của một hàm số lượng giác",
+      "bai_hoc": "Bài 3. Hàm số lượng giác",
+      "so_cau_hoi": 90,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:1|2024-2025.truong:3|2025-2026:3|2025-2026.so:2|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.X29.TZ4.LC6",
+      "ten_dang": "Nhận dạng đồ thị của hàm số lượng giác",
+      "bai_hoc": "Bài 3. Hàm số lượng giác",
+      "so_cau_hoi": 45,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1"
+    },
+    {
+      "ma_dang": "81V.X29.KLE.LD1",
+      "ten_dang": "Giải phương trình sin x = m",
+      "bai_hoc": "Bài 4. Phương trình lượng giác cơ bản",
+      "so_cau_hoi": 190,
+      "thong_ke_nam": "2024-2025:17|2024-2025.so:8|2024-2025.truong:9|2025-2026:36|2025-2026.so:13|2025-2026.truong:23"
+    },
+    {
+      "ma_dang": "81V.X29.KLE.LD2",
+      "ten_dang": "Giải phương trình cos x = m",
+      "bai_hoc": "Bài 4. Phương trình lượng giác cơ bản",
+      "so_cau_hoi": 174,
+      "thong_ke_nam": "2024-2025:12|2024-2025.so:5|2024-2025.truong:7|2025-2026:32|2025-2026.so:13|2025-2026.truong:19"
+    },
+    {
+      "ma_dang": "81V.X29.KLE.LD3",
+      "ten_dang": "Giải phương trình tan x = m hoặc cot x = m",
+      "bai_hoc": "Bài 4. Phương trình lượng giác cơ bản",
+      "so_cau_hoi": 74,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:3|2025-2026:18|2025-2026.so:4|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "81V.X29.KLE.LD4",
+      "ten_dang": "Tìm nghiệm thoả mãn điều kiện cho trước trên một khoảng",
+      "bai_hoc": "Bài 4. Phương trình lượng giác cơ bản",
+      "so_cau_hoi": 96,
+      "thong_ke_nam": "2024-2025:9|2024-2025.so:2|2024-2025.truong:7|2025-2026:5|2025-2026.so:1|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "81V.X29.KLE.LD5",
+      "ten_dang": "Giải bài toán thực tế đưa về phương trình lượng giác",
+      "bai_hoc": "Bài 4. Phương trình lượng giác cơ bản",
+      "so_cau_hoi": 70,
+      "thong_ke_nam": "2024-2025:2|2024-2025.so:1|2024-2025.truong:1|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.X29.KLE.LD6",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán lượng giác tổng hợp",
+      "bai_hoc": "Bài 4. Phương trình lượng giác cơ bản",
+      "so_cau_hoi": 92,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:2|2024-2025.truong:2|2025-2026:3|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.KWU.ALD.MA1",
+      "ten_dang": "Tìm số hạng của dãy số cho bởi công thức hoặc hệ thức truy hồi",
+      "bai_hoc": "Bài 5. Dãy số",
+      "so_cau_hoi": 173,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.KWU.ALD.MA2",
+      "ten_dang": "Xét tính tăng, giảm và tính bị chặn của dãy số",
+      "bai_hoc": "Bài 5. Dãy số",
+      "so_cau_hoi": 93,
+      "thong_ke_nam": "2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "81V.KWU.G6J.MB1",
+      "ten_dang": "Tìm công sai của cấp số cộng",
+      "bai_hoc": "Bài 6. Cấp số cộng",
+      "so_cau_hoi": 104,
+      "thong_ke_nam": "2024-2025:25|2024-2025.so:10|2024-2025.truong:15|2025-2026:18|2025-2026.so:5|2025-2026.truong:13"
+    },
+    {
+      "ma_dang": "81V.KWU.G6J.MB2",
+      "ten_dang": "Tìm số hạng đầu, hoặc tìm đồng thời số hạng đầu và công sai",
+      "bai_hoc": "Bài 6. Cấp số cộng",
+      "so_cau_hoi": 38,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:3|2025-2026:7|2025-2026.so:1|2025-2026.truong:6"
+    },
+    {
+      "ma_dang": "81V.KWU.G6J.MB3",
+      "ten_dang": "Tìm một số hạng cụ thể hoặc số hạng tổng quát",
+      "bai_hoc": "Bài 6. Cấp số cộng",
+      "so_cau_hoi": 236,
+      "thong_ke_nam": "2024-2025:41|2024-2025.so:9|2024-2025.truong:32|2025-2026:45|2025-2026.so:14|2025-2026.truong:31"
+    },
+    {
+      "ma_dang": "81V.KWU.G6J.MB4",
+      "ten_dang": "Tính tổng n số hạng đầu của cấp số cộng",
+      "bai_hoc": "Bài 6. Cấp số cộng",
+      "so_cau_hoi": 62,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:3|2024-2025.truong:4|2025-2026:6|2025-2026.so:1|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "81V.KWU.G6J.MB5",
+      "ten_dang": "Nhận biết một dãy số có phải là cấp số cộng",
+      "bai_hoc": "Bài 6. Cấp số cộng",
+      "so_cau_hoi": 70,
+      "thong_ke_nam": "2024-2025:2|2024-2025.so:1|2024-2025.truong:1|2025-2026:2|2025-2026.so:2"
+    },
+    {
+      "ma_dang": "81V.KWU.G6J.MB6",
+      "ten_dang": "Giải bài toán thực tế bằng cấp số cộng",
+      "bai_hoc": "Bài 6. Cấp số cộng",
+      "so_cau_hoi": 142,
+      "thong_ke_nam": "2024-2025:2|2024-2025.so:1|2024-2025.truong:1|2025-2026:7|2025-2026.so:3|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "81V.KWU.1TJ.MC1",
+      "ten_dang": "Tìm công bội của cấp số nhân",
+      "bai_hoc": "Bài 7. Cấp số nhân",
+      "so_cau_hoi": 100,
+      "thong_ke_nam": "2024-2025:25|2024-2025.so:10|2024-2025.truong:15|2025-2026:24|2025-2026.so:11|2025-2026.truong:13"
+    },
+    {
+      "ma_dang": "81V.KWU.1TJ.MC2",
+      "ten_dang": "Tìm số hạng đầu, hoặc tìm đồng thời số hạng đầu và công bội",
+      "bai_hoc": "Bài 7. Cấp số nhân",
+      "so_cau_hoi": 38,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:3|2024-2025.truong:2|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.KWU.1TJ.MC3",
+      "ten_dang": "Tìm một số hạng cụ thể hoặc số hạng tổng quát",
+      "bai_hoc": "Bài 7. Cấp số nhân",
+      "so_cau_hoi": 211,
+      "thong_ke_nam": "2024-2025:59|2024-2025.so:22|2024-2025.truong:37|2025-2026:41|2025-2026.so:15|2025-2026.truong:26"
+    },
+    {
+      "ma_dang": "81V.KWU.1TJ.MC4",
+      "ten_dang": "Tính tổng n số hạng đầu của cấp số nhân",
+      "bai_hoc": "Bài 7. Cấp số nhân",
+      "so_cau_hoi": 37,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:3|2024-2025.truong:1|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.KWU.1TJ.MC5",
+      "ten_dang": "Nhận biết một dãy số có phải là cấp số nhân",
+      "bai_hoc": "Bài 7. Cấp số nhân",
+      "so_cau_hoi": 65,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:5|2025-2026.so:1|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "81V.KWU.1TJ.MC6",
+      "ten_dang": "Giải bài toán thực tế bằng cấp số nhân",
+      "bai_hoc": "Bài 7. Cấp số nhân",
+      "so_cau_hoi": 135,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:1|2024-2025.truong:6|2025-2026:17|2025-2026.so:6|2025-2026.truong:11"
+    },
+    {
+      "ma_dang": "81V.C81.DHR.SA1",
+      "ten_dang": "Tính số trung bình của mẫu số liệu ghép nhóm",
+      "bai_hoc": "Bài 8. Mẫu số liệu ghép nhóm",
+      "so_cau_hoi": 94,
+      "thong_ke_nam": "2024-2025:18|2024-2025.so:6|2024-2025.truong:12|2025-2026:21|2025-2026.so:8|2025-2026.truong:13"
+    },
+    {
+      "ma_dang": "81V.C81.DHR.SA2",
+      "ten_dang": "Tìm mốt của mẫu số liệu ghép nhóm",
+      "bai_hoc": "Bài 8. Mẫu số liệu ghép nhóm",
+      "so_cau_hoi": 86,
+      "thong_ke_nam": "2024-2025:7|2024-2025.truong:7|2025-2026:13|2025-2026.so:4|2025-2026.truong:9"
+    },
+    {
+      "ma_dang": "81V.C81.DHR.SA3",
+      "ten_dang": "Lập hoặc đọc bảng tần số ghép nhóm",
+      "bai_hoc": "Bài 8. Mẫu số liệu ghép nhóm",
+      "so_cau_hoi": 137,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:1|2024-2025.truong:5"
+    },
+    {
+      "ma_dang": "81V.C81.DHR.SA4",
+      "ten_dang": "Giải bài toán thực tế về số trung bình hoặc mốt",
+      "bai_hoc": "Bài 8. Mẫu số liệu ghép nhóm",
+      "so_cau_hoi": 16,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.C81.KP9.SB1",
+      "ten_dang": "Tính trung vị của mẫu số liệu ghép nhóm",
+      "bai_hoc": "Bài 9. Các số đo xu thế trung tâm",
+      "so_cau_hoi": 82,
+      "thong_ke_nam": "2024-2025:13|2024-2025.so:2|2024-2025.truong:11|2025-2026:21|2025-2026.so:4|2025-2026.truong:17"
+    },
+    {
+      "ma_dang": "81V.C81.KP9.SB2",
+      "ten_dang": "Tính tứ phân vị của mẫu số liệu ghép nhóm",
+      "bai_hoc": "Bài 9. Các số đo xu thế trung tâm",
+      "so_cau_hoi": 103,
+      "thong_ke_nam": "2024-2025:22|2024-2025.so:7|2024-2025.truong:15|2025-2026:37|2025-2026.so:14|2025-2026.truong:23"
+    },
+    {
+      "ma_dang": "81V.C81.KP9.SB4",
+      "ten_dang": "Giải bài toán thực tế về trung vị hoặc tứ phân vị",
+      "bai_hoc": "Bài 9. Các số đo xu thế trung tâm",
+      "so_cau_hoi": 25,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:1|2024-2025.truong:2|2025-2026:5|2025-2026.so:1|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "81V.C81.KP9.SB5",
+      "ten_dang": "Kiểm tra nhiều tính chất của một mẫu số liệu ghép nhóm",
+      "bai_hoc": "Bài 9. Các số đo xu thế trung tâm",
+      "so_cau_hoi": 59,
+      "thong_ke_nam": "2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "81V.9TK.IAV.QA1",
+      "ten_dang": "Tìm giao tuyến của hai mặt phẳng hoặc giao điểm của đường thẳng với mặt phẳng",
+      "bai_hoc": "Bài 10. Đường thẳng và mặt phẳng trong không gian",
+      "so_cau_hoi": 229,
+      "thong_ke_nam": "2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.9TK.IAV.QA2",
+      "ten_dang": "Chứng minh thẳng hàng, đồng quy hoặc tính tỉ số trong không gian",
+      "bai_hoc": "Bài 10. Đường thẳng và mặt phẳng trong không gian",
+      "so_cau_hoi": 95,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.9TK.IAV.QA3",
+      "ten_dang": "Xét vị trí tương đối hoặc trả lời câu hỏi lý thuyết về quan hệ trong không gian",
+      "bai_hoc": "Bài 10. Đường thẳng và mặt phẳng trong không gian",
+      "so_cau_hoi": 258,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:3|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.9TK.BS0.QB1",
+      "ten_dang": "Chứng minh hai đường thẳng song song trong không gian",
+      "bai_hoc": "Bài 11. Hai đường thẳng song song",
+      "so_cau_hoi": 76,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "81V.9TK.SP4.QC1",
+      "ten_dang": "Chứng minh đường thẳng song song với mặt phẳng",
+      "bai_hoc": "Bài 12. Đường thẳng và mặt phẳng song song",
+      "so_cau_hoi": 248,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:1|2024-2025.truong:2|2025-2026:23|2025-2026.so:9|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "81V.9TK.7PM.QD1",
+      "ten_dang": "Chứng minh hai mặt phẳng song song hoặc dùng định lí Thales trong không gian",
+      "bai_hoc": "Bài 13. Hai mặt phẳng song song",
+      "so_cau_hoi": 233,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:2|2024-2025.truong:2|2025-2026:8|2025-2026.so:2|2025-2026.truong:6"
+    },
+    {
+      "ma_dang": "81V.9TK.NKL.QE1",
+      "ten_dang": "Vẽ và đọc hình biểu diễn qua phép chiếu song song",
+      "bai_hoc": "Bài 14. Phép chiếu song song",
+      "so_cau_hoi": 80,
+      "thong_ke_nam": "2025-2026:3|2025-2026.so:1|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.ZO0.C6Z.RA1",
+      "ten_dang": "Tính giới hạn của dãy số",
+      "bai_hoc": "Bài 15. Giới hạn của dãy số",
+      "so_cau_hoi": 199,
+      "thong_ke_nam": "2024-2025:2|2024-2025.so:1|2024-2025.truong:1|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.ZO0.C6Z.RA2",
+      "ten_dang": "Tính tổng của cấp số nhân lùi vô hạn",
+      "bai_hoc": "Bài 15. Giới hạn của dãy số",
+      "so_cau_hoi": 74,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:1|2024-2025.truong:6|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.ZO0.TGS.RB1",
+      "ten_dang": "Tính giới hạn của hàm số",
+      "bai_hoc": "Bài 16. Giới hạn của hàm số",
+      "so_cau_hoi": 264,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:1|2024-2025.truong:6|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.ZO0.TGS.RB2",
+      "ten_dang": "Tìm tham số để hàm số có giới hạn theo yêu cầu",
+      "bai_hoc": "Bài 16. Giới hạn của hàm số",
+      "so_cau_hoi": 25,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1"
+    },
+    {
+      "ma_dang": "81V.ZO0.XBQ.RC1",
+      "ten_dang": "Xét tính liên tục của hàm số tại một điểm",
+      "bai_hoc": "Bài 17. Hàm số liên tục",
+      "so_cau_hoi": 150,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1|2025-2026:4|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "81V.ZO0.XBQ.RC2",
+      "ten_dang": "Xét tính liên tục trên một khoảng, đoạn, hoặc đồng thời tại điểm và trên khoảng",
+      "bai_hoc": "Bài 17. Hàm số liên tục",
+      "so_cau_hoi": 81,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2"
+    },
+    {
+      "ma_dang": "81V.GO7.725.UA1",
+      "ten_dang": "Tính giá trị biểu thức chứa luỹ thừa",
+      "bai_hoc": "Bài 18. Lũy thừa với số mũ thực",
+      "so_cau_hoi": 199,
+      "thong_ke_nam": "2024-2025:3|2024-2025.truong:3|2025-2026:4|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "81V.GO7.725.UA2",
+      "ten_dang": "Giải bài toán thực tế về luỹ thừa",
+      "bai_hoc": "Bài 18. Lũy thừa với số mũ thực",
+      "so_cau_hoi": 11,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:1|2024-2025.truong:2|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.GO7.725.UA3",
+      "ten_dang": "Tìm tập xác định của hàm số luỹ thừa",
+      "bai_hoc": "Bài 18. Lũy thừa với số mũ thực",
+      "so_cau_hoi": 9,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.GO7.COS.UB1",
+      "ten_dang": "Tính giá trị của một biểu thức logarit",
+      "bai_hoc": "Bài 19. Logarit",
+      "so_cau_hoi": 142,
+      "thong_ke_nam": "2024-2025:9|2024-2025.so:2|2024-2025.truong:7|2025-2026:11|2025-2026.so:5|2025-2026.truong:6"
+    },
+    {
+      "ma_dang": "81V.GO7.COS.UB2",
+      "ten_dang": "Rút gọn hoặc biến đổi biểu thức logarit",
+      "bai_hoc": "Bài 19. Logarit",
+      "so_cau_hoi": 154,
+      "thong_ke_nam": "2024-2025:12|2024-2025.so:3|2024-2025.truong:9|2025-2026:13|2025-2026.so:6|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "81V.GO7.COS.UB3",
+      "ten_dang": "Biểu diễn một logarit theo các logarit đã cho",
+      "bai_hoc": "Bài 19. Logarit",
+      "so_cau_hoi": 38,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:2|2024-2025.truong:1|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.GO7.COS.UB4",
+      "ten_dang": "Giải bài toán thực tế về logarit",
+      "bai_hoc": "Bài 19. Logarit",
+      "so_cau_hoi": 35,
+      "thong_ke_nam": "2024-2025:3|2024-2025.truong:3|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.GO7.COS.UB5",
+      "ten_dang": "Tìm tập xác định của hàm số logarit",
+      "bai_hoc": "Bài 19. Logarit",
+      "so_cau_hoi": 41,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:3|2024-2025.truong:3"
+    },
+    {
+      "ma_dang": "81V.GO7.AXU.UC1",
+      "ten_dang": "Nhận dạng đồ thị hàm số mũ hoặc hàm số logarit",
+      "bai_hoc": "Bài 20. Hàm số mũ và hàm số logarit",
+      "so_cau_hoi": 72,
+      "thong_ke_nam": "2024-2025:10|2024-2025.so:4|2024-2025.truong:6|2025-2026:3|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.GO7.AXU.UC2",
+      "ten_dang": "Tìm tập xác định của hàm số mũ, hàm số logarit",
+      "bai_hoc": "Bài 20. Hàm số mũ và hàm số logarit",
+      "so_cau_hoi": 55,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:2|2024-2025.truong:5|2025-2026:7|2025-2026.so:1|2025-2026.truong:6"
+    },
+    {
+      "ma_dang": "81V.GO7.AXU.UC3",
+      "ten_dang": "So sánh các biểu thức chứa luỹ thừa hoặc logarit",
+      "bai_hoc": "Bài 20. Hàm số mũ và hàm số logarit",
+      "so_cau_hoi": 19,
+      "thong_ke_nam": "2024-2025:2|2024-2025.so:2|2025-2026:3|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.GO7.AXU.UC4",
+      "ten_dang": "Giải bài toán lãi suất kép",
+      "bai_hoc": "Bài 20. Hàm số mũ và hàm số logarit",
+      "so_cau_hoi": 105,
+      "thong_ke_nam": "2024-2025:24|2024-2025.so:14|2024-2025.truong:10|2025-2026:20|2025-2026.so:4|2025-2026.truong:16"
+    },
+    {
+      "ma_dang": "81V.GO7.AXU.UC5",
+      "ten_dang": "Giải bài toán thực tế về tăng trưởng hoặc phân rã",
+      "bai_hoc": "Bài 20. Hàm số mũ và hàm số logarit",
+      "so_cau_hoi": 108,
+      "thong_ke_nam": "2024-2025:9|2024-2025.so:2|2024-2025.truong:7|2025-2026:11|2025-2026.so:4|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "81V.GO7.AXU.UC6",
+      "ten_dang": "Xét tính đơn điệu của hàm số mũ hoặc hàm số logarit",
+      "bai_hoc": "Bài 20. Hàm số mũ và hàm số logarit",
+      "so_cau_hoi": 40,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "81V.GO7.AXU.UC7",
+      "ten_dang": "Kiểm tra nhiều tính chất của một hàm số mũ hoặc logarit",
+      "bai_hoc": "Bài 20. Hàm số mũ và hàm số logarit",
+      "so_cau_hoi": 94,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:1|2024-2025.truong:4|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.GO7.AXU.UC8",
+      "ten_dang": "Giải bài toán kết hợp hàm mũ, logarit với kiến thức khác",
+      "bai_hoc": "Bài 20. Hàm số mũ và hàm số logarit",
+      "so_cau_hoi": 14,
+      "thong_ke_nam": "2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.GO7.9BJ.UD1",
+      "ten_dang": "Giải phương trình mũ",
+      "bai_hoc": "Bài 21. Phương trình, bất phương trình mũ và logarit",
+      "so_cau_hoi": 158,
+      "thong_ke_nam": "2024-2025:53|2024-2025.so:18|2024-2025.truong:35|2025-2026:27|2025-2026.so:5|2025-2026.truong:22"
+    },
+    {
+      "ma_dang": "81V.GO7.9BJ.UD2",
+      "ten_dang": "Giải phương trình logarit",
+      "bai_hoc": "Bài 21. Phương trình, bất phương trình mũ và logarit",
+      "so_cau_hoi": 150,
+      "thong_ke_nam": "2024-2025:43|2024-2025.so:24|2024-2025.truong:19|2025-2026:41|2025-2026.so:17|2025-2026.truong:24"
+    },
+    {
+      "ma_dang": "81V.GO7.9BJ.UD3",
+      "ten_dang": "Giải bất phương trình mũ",
+      "bai_hoc": "Bài 21. Phương trình, bất phương trình mũ và logarit",
+      "so_cau_hoi": 123,
+      "thong_ke_nam": "2024-2025:59|2024-2025.so:27|2024-2025.truong:32|2025-2026:22|2025-2026.so:3|2025-2026.truong:19"
+    },
+    {
+      "ma_dang": "81V.GO7.9BJ.UD4",
+      "ten_dang": "Giải bất phương trình logarit",
+      "bai_hoc": "Bài 21. Phương trình, bất phương trình mũ và logarit",
+      "so_cau_hoi": 182,
+      "thong_ke_nam": "2024-2025:75|2024-2025.so:25|2024-2025.truong:50|2025-2026:57|2025-2026.so:17|2025-2026.truong:40"
+    },
+    {
+      "ma_dang": "81V.GO7.9BJ.UD5",
+      "ten_dang": "Tìm tham số hoặc đếm số nghiệm nguyên thoả điều kiện",
+      "bai_hoc": "Bài 21. Phương trình, bất phương trình mũ và logarit",
+      "so_cau_hoi": 33,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:2|2024-2025.truong:4|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.GO7.9BJ.UD6",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán mũ - logarit tổng hợp",
+      "bai_hoc": "Bài 21. Phương trình, bất phương trình mũ và logarit",
+      "so_cau_hoi": 64,
+      "thong_ke_nam": "2024-2025:7|2024-2025.truong:7|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.JU6.3ZA.VA1",
+      "ten_dang": "Chứng minh hai đường thẳng vuông góc",
+      "bai_hoc": "Bài 22. Hai đường thẳng vuông góc",
+      "so_cau_hoi": 49,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:7|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.JU6.3ZA.VA2",
+      "ten_dang": "Tính góc giữa hai đường thẳng",
+      "bai_hoc": "Bài 22. Hai đường thẳng vuông góc",
+      "so_cau_hoi": 137,
+      "thong_ke_nam": "2024-2025:13|2024-2025.so:5|2024-2025.truong:8|2025-2026:15|2025-2026.so:1|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "81V.JU6.3ZA.VA3",
+      "ten_dang": "Kiểm tra nhiều tính chất về quan hệ vuông góc của hai đường thẳng",
+      "bai_hoc": "Bài 22. Hai đường thẳng vuông góc",
+      "so_cau_hoi": 61,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "81V.JU6.GQS.VB1",
+      "ten_dang": "Chứng minh đường thẳng vuông góc với mặt phẳng",
+      "bai_hoc": "Bài 23. Đường thẳng vuông góc với mặt phẳng",
+      "so_cau_hoi": 174,
+      "thong_ke_nam": "2024-2025:17|2024-2025.so:9|2024-2025.truong:8|2025-2026:10|2025-2026.so:5|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "81V.JU6.GQS.VB2",
+      "ten_dang": "Xác định chân đường cao hoặc hình chiếu vuông góc",
+      "bai_hoc": "Bài 23. Đường thẳng vuông góc với mặt phẳng",
+      "so_cau_hoi": 23,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1|2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "81V.JU6.GQS.VB3",
+      "ten_dang": "Trả lời câu hỏi lý thuyết về quan hệ vuông góc",
+      "bai_hoc": "Bài 23. Đường thẳng vuông góc với mặt phẳng",
+      "so_cau_hoi": 114,
+      "thong_ke_nam": "2024-2025:17|2024-2025.so:9|2024-2025.truong:8|2025-2026:17|2025-2026.so:4|2025-2026.truong:13"
+    },
+    {
+      "ma_dang": "81V.JU6.YA8.VC1",
+      "ten_dang": "Tính góc giữa đường thẳng và mặt phẳng trong hình chóp",
+      "bai_hoc": "Bài 24. Phép chiếu vuông góc. Góc giữa đường thẳng và mặt phẳng",
+      "so_cau_hoi": 159,
+      "thong_ke_nam": "2024-2025:32|2024-2025.so:11|2024-2025.truong:21|2025-2026:24|2025-2026.so:8|2025-2026.truong:16"
+    },
+    {
+      "ma_dang": "81V.JU6.YA8.VC2",
+      "ten_dang": "Tính góc giữa đường thẳng và mặt phẳng trong lăng trụ hoặc hình hộp",
+      "bai_hoc": "Bài 24. Phép chiếu vuông góc. Góc giữa đường thẳng và mặt phẳng",
+      "so_cau_hoi": 30,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:3|2024-2025.truong:4|2025-2026:7|2025-2026.so:1|2025-2026.truong:6"
+    },
+    {
+      "ma_dang": "81V.JU6.YA8.VC3",
+      "ten_dang": "Xác định hình chiếu vuông góc của đường thẳng lên mặt phẳng",
+      "bai_hoc": "Bài 24. Phép chiếu vuông góc. Góc giữa đường thẳng và mặt phẳng",
+      "so_cau_hoi": 17,
+      "thong_ke_nam": "2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "81V.JU6.YA8.VC4",
+      "ten_dang": "Giải bài toán thực tế về góc hoặc khoảng cách trong không gian",
+      "bai_hoc": "Bài 24. Phép chiếu vuông góc. Góc giữa đường thẳng và mặt phẳng",
+      "so_cau_hoi": 37,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "81V.JU6.EDZ.VD1",
+      "ten_dang": "Chứng minh hai mặt phẳng vuông góc",
+      "bai_hoc": "Bài 25. Hai mặt phẳng vuông góc",
+      "so_cau_hoi": 66,
+      "thong_ke_nam": "2024-2025:24|2024-2025.so:6|2024-2025.truong:18|2025-2026:11|2025-2026.so:2|2025-2026.truong:9"
+    },
+    {
+      "ma_dang": "81V.JU6.EDZ.VD2",
+      "ten_dang": "Tính góc giữa hai mặt phẳng hoặc góc nhị diện",
+      "bai_hoc": "Bài 25. Hai mặt phẳng vuông góc",
+      "so_cau_hoi": 121,
+      "thong_ke_nam": "2024-2025:29|2024-2025.so:7|2024-2025.truong:22|2025-2026:37|2025-2026.so:11|2025-2026.truong:26"
+    },
+    {
+      "ma_dang": "81V.JU6.EDZ.VD4",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán hai mặt phẳng vuông góc",
+      "bai_hoc": "Bài 25. Hai mặt phẳng vuông góc",
+      "so_cau_hoi": 58,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.JU6.N1Q.VE1",
+      "ten_dang": "Tính khoảng cách từ một điểm đến một mặt phẳng",
+      "bai_hoc": "Bài 26. Khoảng cách",
+      "so_cau_hoi": 87,
+      "thong_ke_nam": "2024-2025:32|2024-2025.so:10|2024-2025.truong:22|2025-2026:32|2025-2026.so:9|2025-2026.truong:23"
+    },
+    {
+      "ma_dang": "81V.JU6.N1Q.VE2",
+      "ten_dang": "Tính khoảng cách giữa hai đường thẳng chéo nhau",
+      "bai_hoc": "Bài 26. Khoảng cách",
+      "so_cau_hoi": 137,
+      "thong_ke_nam": "2024-2025:64|2024-2025.so:22|2024-2025.truong:42|2025-2026:61|2025-2026.so:18|2025-2026.truong:43"
+    },
+    {
+      "ma_dang": "81V.JU6.N1Q.VE3",
+      "ten_dang": "Tính khoảng cách từ điểm đến đường thẳng hoặc giữa hai đối tượng song song",
+      "bai_hoc": "Bài 26. Khoảng cách",
+      "so_cau_hoi": 12,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:1|2024-2025.truong:2|2025-2026:3|2025-2026.so:2|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.JU6.N1Q.VE4",
+      "ten_dang": "Giải bài toán thực tế về khoảng cách",
+      "bai_hoc": "Bài 26. Khoảng cách",
+      "so_cau_hoi": 15,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:3|2024-2025.truong:1|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.JU6.N1Q.VE5",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán khoảng cách",
+      "bai_hoc": "Bài 26. Khoảng cách",
+      "so_cau_hoi": 9,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:3|2025-2026.so:1|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.JU6.NEI.VF1",
+      "ten_dang": "Tính thể tích khối chóp",
+      "bai_hoc": "Bài 27. Thể tích",
+      "so_cau_hoi": 156,
+      "thong_ke_nam": "2024-2025:64|2024-2025.so:24|2024-2025.truong:40|2025-2026:73|2025-2026.so:22|2025-2026.truong:51"
+    },
+    {
+      "ma_dang": "81V.JU6.NEI.VF2",
+      "ten_dang": "Tính thể tích khối lăng trụ hoặc hình hộp",
+      "bai_hoc": "Bài 27. Thể tích",
+      "so_cau_hoi": 64,
+      "thong_ke_nam": "2024-2025:27|2024-2025.so:6|2024-2025.truong:21|2025-2026:30|2025-2026.so:8|2025-2026.truong:22"
+    },
+    {
+      "ma_dang": "81V.JU6.NEI.VF3",
+      "ten_dang": "Tính thể tích khối chóp cụt hoặc lăng trụ cụt",
+      "bai_hoc": "Bài 27. Thể tích",
+      "so_cau_hoi": 12,
+      "thong_ke_nam": "2024-2025:4|2024-2025.truong:4|2025-2026:8|2025-2026.so:2|2025-2026.truong:6"
+    },
+    {
+      "ma_dang": "81V.JU6.NEI.VF4",
+      "ten_dang": "Tính tỉ số thể tích của hai khối",
+      "bai_hoc": "Bài 27. Thể tích",
+      "so_cau_hoi": 3,
+      "thong_ke_nam": "2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "81V.JU6.NEI.VF5",
+      "ten_dang": "Giải bài toán thực tế về thể tích",
+      "bai_hoc": "Bài 27. Thể tích",
+      "so_cau_hoi": 50,
+      "thong_ke_nam": "2024-2025:21|2024-2025.so:7|2024-2025.truong:14|2025-2026:19|2025-2026.so:3|2025-2026.truong:16"
+    },
+    {
+      "ma_dang": "81V.JU6.NEI.VF6",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán thể tích tổng hợp",
+      "bai_hoc": "Bài 27. Thể tích",
+      "so_cau_hoi": 27,
+      "thong_ke_nam": "2024-2025:11|2024-2025.so:1|2024-2025.truong:10|2025-2026:9|2025-2026.truong:9"
+    },
+    {
+      "ma_dang": "81V.JU6.NEI.VF7",
+      "ten_dang": "Tính độ dài đoạn thẳng hoặc yếu tố khác của khối đa diện",
+      "bai_hoc": "Bài 27. Thể tích",
+      "so_cau_hoi": 17,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:4|2025-2026.so:3|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.JU6.NEI.VF8",
+      "ten_dang": "Nhận biết đặc điểm của hình đa diện (số mặt, số cạnh, số đỉnh)",
+      "bai_hoc": "Bài 27. Thể tích",
+      "so_cau_hoi": 41,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2"
+    },
+    {
+      "ma_dang": "81V.A8A.FGJ.WA1",
+      "ten_dang": "Nhận biết và mô tả biến cố hợp, biến cố giao, biến cố độc lập",
+      "bai_hoc": "Bài 28. Biến cố hợp, biến cố giao, biến cố độc lập",
+      "so_cau_hoi": 44,
+      "thong_ke_nam": "2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.A8A.Y9O.WB1",
+      "ten_dang": "Tính xác suất bằng công thức cộng",
+      "bai_hoc": "Bài 29. Công thức cộng xác suất",
+      "so_cau_hoi": 63,
+      "thong_ke_nam": "2024-2025:3|2024-2025.truong:3|2025-2026:3|2025-2026.so:1|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.A8A.Y9O.WB2",
+      "ten_dang": "Giải bài toán thực tế bằng công thức cộng xác suất",
+      "bai_hoc": "Bài 29. Công thức cộng xác suất",
+      "so_cau_hoi": 25,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:2|2024-2025.truong:3|2025-2026:3|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.A8A.X0Y.WC1",
+      "ten_dang": "Tính xác suất bằng công thức nhân cho hai biến cố độc lập",
+      "bai_hoc": "Bài 30. Công thức nhân xác suất cho hai biến cố độc lập",
+      "so_cau_hoi": 50,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:1|2024-2025.truong:4|2025-2026:6|2025-2026.so:1|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "81V.A8A.X0Y.WC2",
+      "ten_dang": "Tính xác suất của biến cố đối hoặc biến cố &quot;có ít nhất một&quot;",
+      "bai_hoc": "Bài 30. Công thức nhân xác suất cho hai biến cố độc lập",
+      "so_cau_hoi": 35,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:1|2024-2025.truong:4|2025-2026:4|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "81V.A8A.X0Y.WC3",
+      "ten_dang": "Giải bài toán thực tế bằng công thức nhân xác suất",
+      "bai_hoc": "Bài 30. Công thức nhân xác suất cho hai biến cố độc lập",
+      "so_cau_hoi": 48,
+      "thong_ke_nam": "2024-2025:12|2024-2025.so:3|2024-2025.truong:9|2025-2026:10|2025-2026.so:3|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "81V.A8A.X0Y.WC4",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán xác suất tổng hợp",
+      "bai_hoc": "Bài 30. Công thức nhân xác suất cho hai biến cố độc lập",
+      "so_cau_hoi": 40,
+      "thong_ke_nam": "2024-2025:7|2024-2025.so:2|2024-2025.truong:5|2025-2026:9|2025-2026.so:1|2025-2026.truong:8"
+    },
+    {
+      "ma_dang": "81V.STF.09N.YA1",
+      "ten_dang": "Tính đạo hàm bằng định nghĩa và nêu ý nghĩa của đạo hàm",
+      "bai_hoc": "Bài 31. Định nghĩa và ý nghĩa của đạo hàm",
+      "so_cau_hoi": 12,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "81V.STF.VO3.YB1",
+      "ten_dang": "Tính đạo hàm bằng các quy tắc",
+      "bai_hoc": "Bài 32. Các quy tắc tính đạo hàm",
+      "so_cau_hoi": 49,
+      "thong_ke_nam": "2024-2025:13|2024-2025.so:3|2024-2025.truong:10|2025-2026:11|2025-2026.so:2|2025-2026.truong:9"
+    },
+    {
+      "ma_dang": "81V.STF.VO3.YB2",
+      "ten_dang": "Viết phương trình tiếp tuyến của đồ thị hàm số",
+      "bai_hoc": "Bài 32. Các quy tắc tính đạo hàm",
+      "so_cau_hoi": 26,
+      "thong_ke_nam": "2024-2025:5|2024-2025.truong:5|2025-2026:4|2025-2026.so:1|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "81V.STF.VO3.YB3",
+      "ten_dang": "Dùng ý nghĩa vật lí của đạo hàm để tính vận tốc, gia tốc",
+      "bai_hoc": "Bài 32. Các quy tắc tính đạo hàm",
+      "so_cau_hoi": 23,
+      "thong_ke_nam": "2024-2025:4|2024-2025.truong:4|2025-2026:7|2025-2026.so:1|2025-2026.truong:6"
+    },
+    {
+      "ma_dang": "81V.STF.VO3.YB4",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán đạo hàm tổng hợp",
+      "bai_hoc": "Bài 32. Các quy tắc tính đạo hàm",
+      "so_cau_hoi": 21,
+      "thong_ke_nam": "2024-2025:8|2024-2025.so:3|2024-2025.truong:5|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "81V.STF.ZV6.YC1",
+      "ten_dang": "Tính đạo hàm cấp hai và nêu ý nghĩa vật lí của nó",
+      "bai_hoc": "Bài 33. Đạo hàm cấp hai",
+      "so_cau_hoi": 12,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:2|2025-2026.so:2"
+    },
+    {
+      "ma_dang": "81V.LBS.RB9.X5B",
+      "ten_dang": "Nhận biết đường đi, chu trình Euler và điều kiện tồn tại",
+      "bai_hoc": "Bài 9. Đường đi Euler và đường đi Hamilton",
+      "so_cau_hoi": 1,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1"
+    },
+    {
+      "ma_dang": "81V.LBS.RB9.HM2",
+      "ten_dang": "Đường đi, chu trình Hamilton",
+      "bai_hoc": "Bài 9. Đường đi Euler và đường đi Hamilton",
+      "so_cau_hoi": 1,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1"
+    },
+    {
+      "ma_dang": "81V.LBS.8AK.QM4",
+      "ten_dang": "Bài toán người đưa thư (đi qua mọi cạnh, quay về xuất phát)",
+      "bai_hoc": "Bài toán người đưa thư (đi qua mọi cạnh, quay về xuất phát) Bài 10. Bài toán tìm đường đi tối ưu trong một vài trường hợp đơn giản",
+      "so_cau_hoi": 15,
+      "thong_ke_nam": "2024-2025:13|2024-2025.so:5|2024-2025.truong:8|2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "81V.LBS.8AK.KQ7",
+      "ten_dang": "Bài toán đường đi ngắn nhất giữa hai đỉnh",
+      "bai_hoc": "Bài toán đường đi ngắn nhất giữa hai đỉnh Bài 10. Bài toán tìm đường đi tối ưu trong một vài trường hợp đơn giản",
+      "so_cau_hoi": 3,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:2|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "81V.LBS.8AK.GH8",
+      "ten_dang": "Bài toán người giao hàng (đi qua mỗi đỉnh đúng một lần, tổng nhỏ nhất)",
+      "bai_hoc": "Bài toán người giao hàng (đi qua mỗi đỉnh đúng một lần, tổng nhỏ nhất) Bài 10. Bài toán tìm đường đi tối ưu trong một vài trường hợp đơn giản",
+      "so_cau_hoi": 29,
+      "thong_ke_nam": "2024-2025:21|2024-2025.so:12|2024-2025.truong:9|2025-2026:8|2025-2026.so:1|2025-2026.truong:7"
+    },
+    {
+      "ma_dang": "K68.OBA.T09.AA1",
+      "ten_dang": "Nhận biết mệnh đề, mệnh đề chứa biến và xét tính đúng sai",
+      "bai_hoc": "Bài 1. Mệnh đề",
+      "so_cau_hoi": 192,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "K68.OBA.T09.AA2",
+      "ten_dang": "Lập mệnh đề phủ định (mệnh đề chứa ∀, ∃)",
+      "bai_hoc": "Bài 1. Mệnh đề",
+      "so_cau_hoi": 125,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "K68.OBA.T09.AA3",
+      "ten_dang": "Mệnh đề kéo theo, đảo, tương đương; điều kiện cần và đủ",
+      "bai_hoc": "Bài 1. Mệnh đề",
+      "so_cau_hoi": 44,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "K68.OBA.SO2.AB1",
+      "ten_dang": "Xác định tập hợp và thực hiện các phép toán trên tập hợp",
+      "bai_hoc": "Bài 2. Tập hợp và các phép toán trên tập hợp",
+      "so_cau_hoi": 597,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.OBA.SO2.AB2",
+      "ten_dang": "Giải bài toán đếm bằng biểu đồ Ven",
+      "bai_hoc": "Bài 2. Tập hợp và các phép toán trên tập hợp",
+      "so_cau_hoi": 106,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "K68.ZBI.79S.BA1",
+      "ten_dang": "Xác định miền nghiệm của bất phương trình bậc nhất hai ẩn",
+      "bai_hoc": "Bài 3. Bất phương trình bậc nhất hai ẩn",
+      "so_cau_hoi": 338,
+      "thong_ke_nam": "2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "K68.ZBI.WK3.BB1",
+      "ten_dang": "Xác định miền nghiệm của hệ bất phương trình bậc nhất hai ẩn",
+      "bai_hoc": "Bài 4. Hệ bất phương trình bậc nhất hai ẩn",
+      "so_cau_hoi": 235,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "K68.ZBI.WK3.BB2",
+      "ten_dang": "Tìm giá trị lớn nhất, nhỏ nhất của biểu thức trên miền đa giác",
+      "bai_hoc": "Bài 4. Hệ bất phương trình bậc nhất hai ẩn",
+      "so_cau_hoi": 31,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "K68.ZBI.WK3.BB3",
+      "ten_dang": "Giải bài toán tối ưu thực tế bằng hệ bất phương trình",
+      "bai_hoc": "Bài 4. Hệ bất phương trình bậc nhất hai ẩn",
+      "so_cau_hoi": 245,
+      "thong_ke_nam": "2024-2025:23|2024-2025.so:9|2024-2025.truong:14|2025-2026:62|2025-2026.so:17|2025-2026.truong:45"
+    },
+    {
+      "ma_dang": "K68.ZBI.WK3.BB4",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán miền nghiệm",
+      "bai_hoc": "Bài 4. Hệ bất phương trình bậc nhất hai ẩn",
+      "so_cau_hoi": 54,
+      "thong_ke_nam": "2025-2026:3|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "K68.Z9D.UZ3.CA1",
+      "ten_dang": "Tính giá trị lượng giác của một góc từ 0 đến 180 độ",
+      "bai_hoc": "Bài 5. Giá trị lượng giác của một góc từ 0 đến 180",
+      "so_cau_hoi": 341,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1"
+    },
+    {
+      "ma_dang": "K68.Z9D.KD1.CB1",
+      "ten_dang": "Giải tam giác bằng định lí sin/côsin; tính diện tích, bán kính đường tròn nội/ngoại tiếp, đường cao, trung tuyến",
+      "bai_hoc": "Bài 6. Hệ thức lượng trong tam giác",
+      "so_cau_hoi": 515,
+      "thong_ke_nam": "2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "K68.Z9D.KD1.CB2",
+      "ten_dang": "Giải bài toán thực tế bằng hệ thức lượng trong tam giác",
+      "bai_hoc": "Bài 6. Hệ thức lượng trong tam giác",
+      "so_cau_hoi": 225,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:1|2024-2025.truong:3|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.EVB.AHM.DA1",
+      "ten_dang": "Nhận biết véc tơ, véc tơ cùng phương và véc tơ bằng nhau",
+      "bai_hoc": "Bài 7. Các khái niệm mở đầu",
+      "so_cau_hoi": 147,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.EVB.UTX.DB1",
+      "ten_dang": "Tính tổng, hiệu của hai véc tơ và độ dài véc tơ",
+      "bai_hoc": "Bài 8. Tổng và hiệu của hai véc tơ",
+      "so_cau_hoi": 213,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.EVB.UTX.DB2",
+      "ten_dang": "Giải bài toán tổng hợp lực",
+      "bai_hoc": "Bài 8. Tổng và hiệu của hai véc tơ",
+      "so_cau_hoi": 70,
+      "thong_ke_nam": "2024-2025:8|2024-2025.so:1|2024-2025.truong:7|2025-2026:4|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "K68.EVB.NGQ.DC1",
+      "ten_dang": "Chứng minh đẳng thức véc tơ hoặc biểu diễn véc tơ qua hai véc tơ khác",
+      "bai_hoc": "Bài 9. Tích của một véc tơ với một số",
+      "so_cau_hoi": 132,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:3|2024-2025.truong:2"
+    },
+    {
+      "ma_dang": "K68.EVB.NGQ.DC2",
+      "ten_dang": "Chứng minh thẳng hàng, song song hoặc tìm tập hợp điểm bằng véc tơ",
+      "bai_hoc": "Bài 9. Tích của một véc tơ với một số",
+      "so_cau_hoi": 25,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "K68.EVB.NGQ.DC3",
+      "ten_dang": "Ứng dụng véc tơ vào bài toán vật lí",
+      "bai_hoc": "Bài 9. Tích của một véc tơ với một số",
+      "so_cau_hoi": 12,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.EVB.T35.DD1",
+      "ten_dang": "Tính toạ độ của véc tơ và toạ độ điểm",
+      "bai_hoc": "Bài 10. Véc tơ trong mặt phẳng tọa độ",
+      "so_cau_hoi": 320,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.EVB.T35.DD2",
+      "ten_dang": "Giải bài toán thực tế hoặc cực trị trong mặt phẳng toạ độ",
+      "bai_hoc": "Bài 10. Véc tơ trong mặt phẳng tọa độ",
+      "so_cau_hoi": 49,
+      "thong_ke_nam": "2024-2025:5|2024-2025.so:1|2024-2025.truong:4|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.EVB.HKH.DE1",
+      "ten_dang": "Tính tích vô hướng của hai véc tơ",
+      "bai_hoc": "Bài 11. Tích vô hướng của hai véc tơ",
+      "so_cau_hoi": 206,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:4|2025-2026.so:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "K68.EVB.HKH.DE2",
+      "ten_dang": "Tính góc giữa hai véc tơ",
+      "bai_hoc": "Bài 11. Tích vô hướng của hai véc tơ",
+      "so_cau_hoi": 37,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.74U.YAG.EA1",
+      "ten_dang": "Làm tròn số gần đúng và tính sai số",
+      "bai_hoc": "Bài 12. Số gần đúng và sai số",
+      "so_cau_hoi": 93,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "K68.74U.II6.EB1",
+      "ten_dang": "Tính các số đo xu thế trung tâm của mẫu số liệu",
+      "bai_hoc": "Bài 13. Các số đặc trưng đo xu thế trung tâm",
+      "so_cau_hoi": 162,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "K68.74U.JUB.EC1",
+      "ten_dang": "Tính các số đo độ phân tán của mẫu số liệu",
+      "bai_hoc": "Bài 14. Các số đặc trưng đo độ phân tán",
+      "so_cau_hoi": 161,
+      "thong_ke_nam": "2024-2025:2|2024-2025.so:1|2024-2025.truong:1|2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.1CW.IV4.FA1",
+      "ten_dang": "Tìm tập xác định của hàm số",
+      "bai_hoc": "Bài 15. Hàm số",
+      "so_cau_hoi": 160,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2"
+    },
+    {
+      "ma_dang": "K68.1CW.IV4.FA2",
+      "ten_dang": "Xét tính đồng biến, nghịch biến của hàm số",
+      "bai_hoc": "Bài 15. Hàm số",
+      "so_cau_hoi": 84,
+      "thong_ke_nam": "2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "K68.1CW.IV4.FA3",
+      "ten_dang": "Tính giá trị hàm số hoặc tìm biến số từ giá trị cho trước",
+      "bai_hoc": "Bài 15. Hàm số",
+      "so_cau_hoi": 137,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "K68.1CW.CA1.FB1",
+      "ten_dang": "Xác định công thức hoặc nhận dạng đồ thị hàm số bậc hai",
+      "bai_hoc": "Bài 16. Hàm số bậc hai",
+      "so_cau_hoi": 123,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.1CW.CA1.FB2",
+      "ten_dang": "Tìm toạ độ đỉnh, trục đối xứng, giá trị lớn nhất và nhỏ nhất",
+      "bai_hoc": "Bài 16. Hàm số bậc hai",
+      "so_cau_hoi": 117,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.1CW.CA1.FB3",
+      "ten_dang": "Giải bài toán thực tế bằng hàm số bậc hai",
+      "bai_hoc": "Bài 16. Hàm số bậc hai",
+      "so_cau_hoi": 192,
+      "thong_ke_nam": "2024-2025:29|2024-2025.so:10|2024-2025.truong:19|2025-2026:23|2025-2026.so:5|2025-2026.truong:18"
+    },
+    {
+      "ma_dang": "K68.1CW.CA1.FB4",
+      "ten_dang": "Kiểm tra nhiều tính chất của một hàm số bậc hai",
+      "bai_hoc": "Bài 16. Hàm số bậc hai",
+      "so_cau_hoi": 119,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "K68.1CW.QO0.FC1",
+      "ten_dang": "Xét dấu tam thức bậc hai và tìm điều kiện tham số",
+      "bai_hoc": "Bài 17. Dấu của tam thức bậc hai",
+      "so_cau_hoi": 350,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2"
+    },
+    {
+      "ma_dang": "K68.1CW.82T.FD1",
+      "ten_dang": "Giải phương trình chứa căn thức",
+      "bai_hoc": "Bài 18. Phương trình quy về phương trình bậc hai",
+      "so_cau_hoi": 155,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1|2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "K68.1CW.82T.FD2",
+      "ten_dang": "Giải bài toán thực tế đưa về phương trình bậc hai",
+      "bai_hoc": "Bài 18. Phương trình quy về phương trình bậc hai",
+      "so_cau_hoi": 47,
+      "thong_ke_nam": "2025-2026:3|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "K68.1CW.82T.FD3",
+      "ten_dang": "Giải bất phương trình chứa căn thức",
+      "bai_hoc": "Bài 18. Phương trình quy về phương trình bậc hai",
+      "so_cau_hoi": 2,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.JSG.BY1.GA1",
+      "ten_dang": "Viết phương trình đường thẳng và tính khoảng cách từ điểm đến đường thẳng",
+      "bai_hoc": "Bài 19. Phương trình đường thẳng",
+      "so_cau_hoi": 445,
+      "thong_ke_nam": "2025-2026:1|2025-2026.so:1"
+    },
+    {
+      "ma_dang": "K68.JSG.BY1.GA2",
+      "ten_dang": "Giải bài toán tối ưu bằng phương pháp toạ độ",
+      "bai_hoc": "Bài 19. Phương trình đường thẳng",
+      "so_cau_hoi": 39,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.JSG.1Q1.GB1",
+      "ten_dang": "Xét vị trí tương đối và tính góc giữa hai đường thẳng",
+      "bai_hoc": "Bài 20. Vị trí tương đối giữa hai đường thẳng. Góc và khoảng cách",
+      "so_cau_hoi": 143,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "K68.JSG.SLH.GC1",
+      "ten_dang": "Viết phương trình đường tròn hoặc phương trình tiếp tuyến",
+      "bai_hoc": "Bài 21. Đường tròn trong mặt phẳng tọa độ",
+      "so_cau_hoi": 201,
+      "thong_ke_nam": "2025-2026:4|2025-2026.so:2|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "K68.JSG.SLH.GC2",
+      "ten_dang": "Giải bài toán thực tế về đường tròn",
+      "bai_hoc": "Bài 21. Đường tròn trong mặt phẳng tọa độ",
+      "so_cau_hoi": 35,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:1|2024-2025.truong:5|2025-2026:4|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "K68.JSG.HZD.GD1",
+      "ten_dang": "Xác định các yếu tố của elip, hypebol hoặc parabol",
+      "bai_hoc": "Bài 22. Ba đường conic",
+      "so_cau_hoi": 77,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1|2025-2026:7|2025-2026.so:3|2025-2026.truong:4"
+    },
+    {
+      "ma_dang": "K68.JSG.HZD.GD2",
+      "ten_dang": "Giải bài toán thực tế hoặc tối ưu liên quan đường conic",
+      "bai_hoc": "Bài 22. Ba đường conic",
+      "so_cau_hoi": 17,
+      "thong_ke_nam": "2025-2026:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.CMT.9K4.HA1",
+      "ten_dang": "Đếm bằng quy tắc cộng và quy tắc nhân",
+      "bai_hoc": "Bài 23. Quy tắc đếm",
+      "so_cau_hoi": 97,
+      "thong_ke_nam": "2024-2025:4|2024-2025.so:1|2024-2025.truong:3"
+    },
+    {
+      "ma_dang": "K68.CMT.9K4.HA2",
+      "ten_dang": "Đếm số tự nhiên thoả mãn điều kiện cho trước",
+      "bai_hoc": "Bài 23. Quy tắc đếm",
+      "so_cau_hoi": 60,
+      "thong_ke_nam": "2024-2025:2|2024-2025.truong:2|2025-2026:3|2025-2026.so:1|2025-2026.truong:2"
+    },
+    {
+      "ma_dang": "K68.CMT.9K4.HA3",
+      "ten_dang": "Giải bài toán đếm trong tình huống thực tế",
+      "bai_hoc": "Bài 23. Quy tắc đếm",
+      "so_cau_hoi": 44,
+      "thong_ke_nam": "2024-2025:11|2024-2025.so:3|2024-2025.truong:8|2025-2026:18|2025-2026.so:6|2025-2026.truong:12"
+    },
+    {
+      "ma_dang": "K68.CMT.A6U.HB1",
+      "ten_dang": "Đếm bằng hoán vị",
+      "bai_hoc": "Bài 24. Hoán vị, chỉnh hợp và tổ hợp",
+      "so_cau_hoi": 58,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1|2025-2026:12|2025-2026.so:2|2025-2026.truong:10"
+    },
+    {
+      "ma_dang": "K68.CMT.A6U.HB2",
+      "ten_dang": "Đếm bằng chỉnh hợp",
+      "bai_hoc": "Bài 24. Hoán vị, chỉnh hợp và tổ hợp",
+      "so_cau_hoi": 48,
+      "thong_ke_nam": "2024-2025:1|2024-2025.so:1|2025-2026:8|2025-2026.so:5|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "K68.CMT.A6U.HB3",
+      "ten_dang": "Đếm bằng tổ hợp",
+      "bai_hoc": "Bài 24. Hoán vị, chỉnh hợp và tổ hợp",
+      "so_cau_hoi": 105,
+      "thong_ke_nam": "2024-2025:3|2024-2025.so:1|2024-2025.truong:2|2025-2026:26|2025-2026.so:6|2025-2026.truong:20"
+    },
+    {
+      "ma_dang": "K68.CMT.A6U.HB4",
+      "ten_dang": "Đếm trong bài toán nhiều bước hoặc chia nhóm",
+      "bai_hoc": "Bài 24. Hoán vị, chỉnh hợp và tổ hợp",
+      "so_cau_hoi": 66,
+      "thong_ke_nam": "2025-2026:3|2025-2026.truong:3"
+    },
+    {
+      "ma_dang": "K68.CMT.5IM.HC1",
+      "ten_dang": "Khai triển nhị thức Newton và tìm hệ số của số hạng",
+      "bai_hoc": "Bài 25. Nhị thức Newton",
+      "so_cau_hoi": 77,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "K68.WQ0.QD4.IA1",
+      "ten_dang": "Mô tả không gian mẫu và biến cố",
+      "bai_hoc": "Bài 26. Biến cố và định nghĩa cổ điển của xác suất",
+      "so_cau_hoi": 14,
+      "thong_ke_nam": "2024-2025:1|2024-2025.truong:1"
+    },
+    {
+      "ma_dang": "K68.WQ0.Z9O.IB1",
+      "ten_dang": "Tính xác suất bằng định nghĩa cổ điển",
+      "bai_hoc": "Bài 27. Thực hành tính xác suất theo định nghĩa cổ điển",
+      "so_cau_hoi": 33,
+      "thong_ke_nam": "2024-2025:8|2024-2025.so:2|2024-2025.truong:6|2025-2026:8|2025-2026.so:3|2025-2026.truong:5"
+    },
+    {
+      "ma_dang": "K68.WQ0.Z9O.IB2",
+      "ten_dang": "Tính xác suất của biến cố đối",
+      "bai_hoc": "Bài 27. Thực hành tính xác suất theo định nghĩa cổ điển",
+      "so_cau_hoi": 19,
+      "thong_ke_nam": "2024-2025:6|2024-2025.so:2|2024-2025.truong:4|2025-2026:2|2025-2026.so:1|2025-2026.truong:1"
+    },
+    {
+      "ma_dang": "K68.WQ0.Z9O.IB3",
+      "ten_dang": "Tính xác suất trong bài toán chọn ngẫu nhiên dùng tổ hợp",
+      "bai_hoc": "Bài 27. Thực hành tính xác suất theo định nghĩa cổ điển",
+      "so_cau_hoi": 115,
+      "thong_ke_nam": "2024-2025:32|2024-2025.so:15|2024-2025.truong:17|2025-2026:47|2025-2026.so:14|2025-2026.truong:33"
+    },
+    {
+      "ma_dang": "K68.WQ0.Z9O.IB4",
+      "ten_dang": "Giải bài toán xác suất trong tình huống thực tế",
+      "bai_hoc": "Bài 27. Thực hành tính xác suất theo định nghĩa cổ điển",
+      "so_cau_hoi": 47,
+      "thong_ke_nam": "2024-2025:12|2024-2025.so:3|2024-2025.truong:9|2025-2026:32|2025-2026.so:12|2025-2026.truong:20"
+    },
+    {
+      "ma_dang": "K68.WQ0.Z9O.IB5",
+      "ten_dang": "Kiểm tra nhiều tính chất trong một bài toán xác suất tổng hợp",
+      "bai_hoc": "Bài 27. Thực hành tính xác suất theo định nghĩa cổ điển",
+      "so_cau_hoi": 45,
+      "thong_ke_nam": "2024-2025:9|2024-2025.so:4|2024-2025.truong:5|2025-2026:19|2025-2026.so:5|2025-2026.truong:14"
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C1.THCS9_C1_B1.DS_PTBacNhat2An_Toan9",
+      "ten_dang": "1 phương trình có 2 ẩn x và y; phương trình bậc nhất hai ẩn; ax+by=c",
+      "bai_hoc": "Bài 1. Khái niệm phương trình và hệ hai phương trình bậc nhất hai ẩn",
+      "so_cau_hoi": 27,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C1.THCS9_C1_B2.DS_GiaiHePT_Toan9",
+      "ten_dang": "hệ phương trình; \\heva; tìm x, y từ hệ",
+      "bai_hoc": "Bài 2. Giải hệ hai phương trình bậc nhất hai ẩn",
+      "so_cau_hoi": 33,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C1.THCS9_C1_B3.TT_LapHePT_Toan9",
+      "ten_dang": "lời văn gọi 2 ẩn x, y; lập hệ phương trình; sơ đồ miếng đất 2 ẩn",
+      "bai_hoc": "Bài 3. Giải bài toán bằng cách lập hệ phương trình",
+      "so_cau_hoi": 72,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C2.THCS9_C2_B4.DS_PTTich_Toan9",
+      "ten_dang": "phương trình tích A(x).B(x)=0; đặt nhân tử chung",
+      "bai_hoc": "Bài 4. Phương trình quy về phương trình bậc nhất một ẩn",
+      "so_cau_hoi": 21,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C2.THCS9_C2_B4.DS_PTChuaAnOMau_Toan9",
+      "ten_dang": "phương trình chứa ẩn dưới mẫu; dfrac{..}{x-..}",
+      "bai_hoc": "Bài 4. Phương trình quy về phương trình bậc nhất một ẩn",
+      "so_cau_hoi": 44,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C2.THCS9_C2_B5.DS_BDT_VDC_Toan9",
+      "ten_dang": "chứng minh bất đẳng thức; tìm GTLN; GTNN",
+      "bai_hoc": "Bài 5. Bất đẳng thức và tính chất",
+      "so_cau_hoi": 19,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C2.THCS9_C2_B6.DS_GiaiBPT_Toan9",
+      "ten_dang": "giải bất phương trình &lt;, &gt;, ≤, ≥ tìm x",
+      "bai_hoc": "Bài 6. Bất phương trình bậc nhất một ẩn",
+      "so_cau_hoi": 38,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C2.THCS9_C2_B6.TT_GiaiBPT_Toan9",
+      "ten_dang": "lời văn vận dụng BPT; ít nhất; nhiều nhất; tối thiểu; tối đa",
+      "bai_hoc": "Bài 6. Bất phương trình bậc nhất một ẩn",
+      "so_cau_hoi": 20,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C3.THCS9_C3_B7.DS_CanBac2_DKXD_Toan9",
+      "ten_dang": "tìm điều kiện xác định; biểu thức chứa căn có nghĩa",
+      "bai_hoc": "Bài 7. Căn bậc hai và căn thức bậc hai",
+      "so_cau_hoi": 16,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C3.THCS9_C3_B9.DS_CanBac2_ThuGonChu_Toan9",
+      "ten_dang": "thu gọn biểu thức có chữ và căn",
+      "bai_hoc": "Bài 9. Biến đổi đơn giản và rút gọn biểu thức chứa căn thức bậc hai (4 tiết)",
+      "so_cau_hoi": 11,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C3.THCS9_C3_B10.DS_CanBac2_Tinh_Toan9",
+      "ten_dang": "tính; rút gọn căn số (không có chữ); \\sqrt số",
+      "bai_hoc": "Bài 10. Căn bậc ba và căn thức bậc ba",
+      "so_cau_hoi": 64,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C3.THCS9_C3_B10.TT_CanBac2_Toan9",
+      "ten_dang": "lời văn; công thức có căn bậc 2, bậc 3",
+      "bai_hoc": "Bài 10. Căn bậc ba và căn thức bậc ba",
+      "so_cau_hoi": 14,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C4.THCS9_C4_B11.HH_TSLG_Toan9",
+      "ten_dang": "tính; thu gọn biểu thức có sin, cos, tan, cot",
+      "bai_hoc": "Bài 11. Tỉ số lượng giác của góc nhọn",
+      "so_cau_hoi": 39,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C4.THCS9_C4_B12.TT_TSLG_Toan9",
+      "ten_dang": "lời văn; hình tikz vận dụng sin, cos, tan, cot",
+      "bai_hoc": "Bài 12. Một số hệ thức giữa cạnh, góc trong tam giác vuông và ứng dụng",
+      "so_cau_hoi": 60,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C4.THCS9_C4_B12.HH_KhongDuongTron_Toan9",
+      "ten_dang": "tam giác, tam giác vuông, hình chữ nhật — KHÔNG có đường tròn",
+      "bai_hoc": "Bài 12. Một số hệ thức giữa cạnh, góc trong tam giác vuông và ứng dụng",
+      "so_cau_hoi": 21,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C5.THCS9_C5_B15.TT_TronQuatVanhKhuyen_Toan9",
+      "ten_dang": "diện tích hình tròn; quạt; vành khuyên; độ dài cung; chu vi đường tròn",
+      "bai_hoc": "Bài 15. Độ dài của cung tròn. Diện tích hình quạt tròn và hình vành khuyên",
+      "so_cau_hoi": 28,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C5.THCS9_C5_B17.HH_DuongTronHK1_Toan9",
+      "ten_dang": "đường tròn — loigiai KHÔNG dùng góc nội tiếp; tứ giác nội tiếp",
+      "bai_hoc": "Bài 17. Vị trí tương đối của hai đường tròn",
+      "so_cau_hoi": 71,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C6.THCS9_C6_B18.TT_HamSoBacNhat_Toan9",
+      "ten_dang": "lời văn công thức; đồ thị y=ax, y=ax+b",
+      "bai_hoc": "Bài 18. Hàm số",
+      "so_cau_hoi": 8,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C6.THCS9_C6_B21.TT_LapPT_Toan9",
+      "ten_dang": "lời văn gọi 1 ẩn x; lập phương trình; sơ đồ miếng đất 1 ẩn",
+      "bai_hoc": "Bài 21. Giải bài toán bằng cách lập phương trình",
+      "so_cau_hoi": 18,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C7.THCS9_C7_B24.TT_ThongKe_Toan9",
+      "ten_dang": "bảng tần số, tần số tương đối (ghép nhóm) và các biểu đồ tương ứng",
+      "bai_hoc": "Bài 24. Bảng tần số, tần số tương đối ghép nhóm và biểu đồ",
+      "so_cau_hoi": 1,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS9.THCS9_C9.THCS9_C9_B30.HH_DuongTronHK2_Toan9",
+      "ten_dang": "đường tròn — loigiai CÓ dùng góc nội tiếp; tứ giác nội tiếp",
+      "bai_hoc": "Bài 30. Đa giác đều",
+      "so_cau_hoi": 17,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C1.THCS8_C1_B1.DS_NhanBietDonThuc_Toan8",
+      "ten_dang": "nhận biết biểu thức nào là đơn thức (trắc nghiệm)",
+      "bai_hoc": "Bài 1. Đơn thức",
+      "so_cau_hoi": 24,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C1.THCS8_C1_B1.DS_DonThuc_Toan8",
+      "ten_dang": "thu gọn; nhân 2 đơn thức; tìm hệ số, phần biến, bậc",
+      "bai_hoc": "Bài 1. Đơn thức",
+      "so_cau_hoi": 39,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C1.THCS8_C1_B2.DS_NhanBietDaThuc_Toan8",
+      "ten_dang": "nhận biết biểu thức nào là đa thức (trắc nghiệm)",
+      "bai_hoc": "Bài 2. Đa thức",
+      "so_cau_hoi": 15,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C1.THCS8_C1_B4.TT_DaThuc_Toan8",
+      "ten_dang": "lời văn viết biểu thức theo x (diện tích miếng đất...)",
+      "bai_hoc": "Bài 4. Phép nhân đa thức",
+      "so_cau_hoi": 16,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C1.THCS8_C1_B5.DS_DaThuc_Toan8",
+      "ten_dang": "cộng trừ thu gọn đa thức; nhân đơn-đa, đa-đa, chia đa cho đơn",
+      "bai_hoc": "Bài 5. Phép chia đa thức cho đơn thức",
+      "so_cau_hoi": 52,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C1.THCS8_C1_B5.DS_TimX_DonDa_Toan8",
+      "ten_dang": "tìm x phối hợp nhân chia cộng trừ đơn; đa thức",
+      "bai_hoc": "Bài 5. Phép chia đa thức cho đơn thức",
+      "so_cau_hoi": 2,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C2.THCS8_C2_B7.DS_TimX_HDT_Toan8",
+      "ten_dang": "tìm x có chứa hằng đẳng thức",
+      "bai_hoc": "Bài 7. Lập phương của một tổng hay một hiệu",
+      "so_cau_hoi": 12,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C2.THCS8_C2_B8.DS_NhanBietHDT_Toan8",
+      "ten_dang": "khai triển nào đúng; điền vào HĐT (a±b)^2, a^2-b^2, (a±b)^3, a^3±b^3",
+      "bai_hoc": "Bài 8. Tổng và hiệu hai lập phương",
+      "so_cau_hoi": 69,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C2.THCS8_C2_B8.DS_HDT_ThuGon_Toan8",
+      "ten_dang": "thu gọn; tính phối hợp với hằng đẳng thức",
+      "bai_hoc": "Bài 8. Tổng và hiệu hai lập phương",
+      "so_cau_hoi": 30,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C2.THCS8_C2_B8.TT_HDT_Toan8",
+      "ten_dang": "lời văn; tikz viết biểu thức theo x ra dạng hằng đẳng thức",
+      "bai_hoc": "Bài 8. Tổng và hiệu hai lập phương",
+      "so_cau_hoi": 4,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C2.THCS8_C2_B9.DS_PhanTichNhanTu_Toan8",
+      "ten_dang": "phân tích đa thức thành nhân tử",
+      "bai_hoc": "Bài 9. Phân tích đa thức thành nhân tử",
+      "so_cau_hoi": 64,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C3.THCS8_C3_B14.HH_TuGiac_TN_Toan8",
+      "ten_dang": "số đo góc, tính chất tứ giác, hình thang (cân), HCN, HBH, thoi, vuông",
+      "bai_hoc": "Bài 14. Hình thoi và hình vuông",
+      "so_cau_hoi": 95,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C4.THCS8_C4_B16.TT_TrungBinhThales_Toan8",
+      "ten_dang": "lời văn + tikz vận dụng đường trung bình, Thales",
+      "bai_hoc": "Bài 16. Đường trung bình của tam giác",
+      "so_cau_hoi": 6,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C4.THCS8_C4_B17.HH_HinhHK1_Toan8",
+      "ten_dang": "bài hình 2-3 câu hỏi, KHÔNG dùng tam giác đồng dạng",
+      "bai_hoc": "Bài 17. Tính chất đường phân giác của tam giác",
+      "so_cau_hoi": 52,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C4.THCS8_C4_B17.HH_TinhChatPhanGiac_Toan8",
+      "ten_dang": "tỉ số đường phân giác của tam giác, tính độ dài",
+      "bai_hoc": "Bài 17. Tính chất đường phân giác của tam giác",
+      "so_cau_hoi": 2,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C5.THCS8_C5_B20.DS_ThongKe_Toan8",
+      "ten_dang": "thu thập, biểu diễn và phân tích số liệu qua bảng, biểu đồ cột, tròn, đoạn thẳng",
+      "bai_hoc": "Bài 20. Phân tích số liệu thống kê dựa vào biểu đồ",
+      "so_cau_hoi": 60,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C6.THCS8_C6_B21.DS_NhanBietPhanThuc_Toan8",
+      "ten_dang": "nhận biết biểu thức nào là phân thức (trắc nghiệm)",
+      "bai_hoc": "Bài 21. Phân thức đại số",
+      "so_cau_hoi": 41,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C6.THCS8_C6_B24.DS_PhanThuc_Toan8",
+      "ten_dang": "cộng trừ nhân chia; thu gọn phân thức",
+      "bai_hoc": "Bài 24. Phép nhân và phép chia phân thức đại số",
+      "so_cau_hoi": 73,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C6.THCS8_C6_B24.TT_PhanThuc_Toan8",
+      "ten_dang": "lời văn; công thức dạng phân thức, x ở mẫu",
+      "bai_hoc": "Bài 24. Phép nhân và phép chia phân thức đại số",
+      "so_cau_hoi": 4,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C7.THCS8_C7_B26.TT_LapPT_Toan8",
+      "ten_dang": "lời văn giải bằng cách gọi 1 ẩn x",
+      "bai_hoc": "Bài 26. Giải bài toán bằng cách lập phương trình",
+      "so_cau_hoi": 3,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C7.THCS8_C7_B29.DS_DoThiHamBac1_Toan8",
+      "ten_dang": "vẽ y=ax+b, giao điểm, PT đường thẳng, điểm thuộc đồ thị, hệ số góc, song song",
+      "bai_hoc": "Bài 29. Hệ số góc của đường thẳng",
+      "so_cau_hoi": 3,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C7.THCS8_C7_B29.TT_HamBac1_Toan8",
+      "ten_dang": "thực tế công thức y=ax, y=ax+b, lập công thức từ biểu đồ",
+      "bai_hoc": "Bài 29. Hệ số góc của đường thẳng",
+      "so_cau_hoi": 2,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C9.THCS8_C9_B35.HH_NhanBietPytago_TN_Toan8",
+      "ten_dang": "nhận biết công thức Pytago a^2=b^2+c^2 (trắc nghiệm)",
+      "bai_hoc": "Bài 35. Định lí Pythagore và ứng dụng",
+      "so_cau_hoi": 16,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C9.THCS8_C9_B35.TT_Pytago_Toan8",
+      "ten_dang": "bài hình thực tế sử dụng Pytago",
+      "bai_hoc": "Bài 35. Định lí Pythagore và ứng dụng",
+      "so_cau_hoi": 46,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C10.THCS8_C10_B39.HH_HinhKhongGian_Toan8",
+      "ten_dang": "hình chóp tam giác; tứ giác, diện tích, đường cao, trung đoạn (TN)",
+      "bai_hoc": "Bài 39. Hình chóp tứ giác đều",
+      "so_cau_hoi": 83,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS8.THCS8_C10.THCS8_C10_B39.TT_HinhKhongGian_Toan8",
+      "ten_dang": "thực tế Sxq, V, Stp, diện tích đáy hình chóp đều, trung đoạn",
+      "bai_hoc": "Bài 39. Hình chóp tứ giác đều",
+      "so_cau_hoi": 36,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C1.THCS7_C1_B1.DS_NhanBietSoHuuTi_Toan7",
+      "ten_dang": "nhận biết phân số cùng 1 số hữu tỉ, so sánh, trục số (trắc nghiệm)",
+      "bai_hoc": "Bài 1: Tập hợp Q các số hữu tỉ",
+      "so_cau_hoi": 65,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C1.THCS7_C1_B2.DS_SoDoi_Toan7",
+      "ten_dang": "tìm số đối của một số hữu tỉ (số đối của a là -a)",
+      "bai_hoc": "Bài 2: Cộng, trừ, nhân, chia số hữu tỉ",
+      "so_cau_hoi": 28,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C1.THCS7_C1_B2.DS_GiaTriTuyetDoi_Toan7",
+      "ten_dang": "tính giá trị tuyệt đối của số hữu tỉ, ví dụ |-2,5|",
+      "bai_hoc": "Bài 2: Cộng, trừ, nhân, chia số hữu tỉ",
+      "so_cau_hoi": 8,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C1.THCS7_C1_B2.DS_TimX_GiaTriTuyetDoi_Toan7",
+      "ten_dang": "tìm x có chứa giá trị tuyệt đối, giải |x| = a, |x - b| = c",
+      "bai_hoc": "Bài 2: Cộng, trừ, nhân, chia số hữu tỉ",
+      "so_cau_hoi": 5,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C1.THCS7_C1_B3.DS_LuyThua_Toan7",
+      "ten_dang": "tính; rút gọn biểu thức lũy thừa số hữu tỉ",
+      "bai_hoc": "Bài 3: Lũy thừa với số mũ tự nhiên của một số hữu tỉ",
+      "so_cau_hoi": 32,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C1.THCS7_C1_B4.DS_SoHuuTi_Tinh_Toan7",
+      "ten_dang": "cộng trừ nhân chia số hữu tỉ, giá trị tuyệt đối, tính hợp lí",
+      "bai_hoc": "Bài 4: Thứ tự thực hiện các phép tính. Quy tắc chuyển vế",
+      "so_cau_hoi": 114,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C1.THCS7_C1_B4.DS_TimX_SHT_LuyThua_Toan7",
+      "ten_dang": "tìm x phối hợp phép tính, lũy thừa, giá trị tuyệt đối",
+      "bai_hoc": "Bài 4: Thứ tự thực hiện các phép tính. Quy tắc chuyển vế",
+      "so_cau_hoi": 48,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C2.THCS7_C2_B6.DS_NhanBietSoVoTi_CanBac2_Toan7",
+      "ten_dang": "nhận biết số vô tỉ, căn bậc hai số học (trắc nghiệm)",
+      "bai_hoc": "Bài 6: Số vô tỉ. Căn bậc hai số học",
+      "so_cau_hoi": 39,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C2.THCS7_C2_B6.TT_CanBac2_Toan7",
+      "ten_dang": "lời văn dùng căn bậc 2 (cạnh hình vuông, bán kính, thiết kế)",
+      "bai_hoc": "Bài 6: Số vô tỉ. Căn bậc hai số học",
+      "so_cau_hoi": 7,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C2.THCS7_C2_B7.DS_LamTronSo_Toan7",
+      "ten_dang": "làm tròn số đến hàng; độ chính xác d",
+      "bai_hoc": "Bài 7: Tập hợp các số thực",
+      "so_cau_hoi": 33,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C2.THCS7_C2_B7.DS_NhanBietTapSoThuc_Toan7",
+      "ten_dang": "kí hiệu thuộc; tập con của N, Z, Q, I, R (trắc nghiệm)",
+      "bai_hoc": "Bài 7: Tập hợp các số thực",
+      "so_cau_hoi": 20,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C3.THCS7_C3_B8.HH_GocViTriDacBiet_Toan7",
+      "ten_dang": "góc đối đỉnh, góc kề bù, tia phân giác — tính số đo góc",
+      "bai_hoc": "Bài 8: Góc ở vị trí đặc biệt. Tia phân giác của một góc",
+      "so_cau_hoi": 71,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C3.THCS7_C3_B11.HH_2DuongSongSong_Toan7",
+      "ten_dang": "chứng minh; tính góc so le trong, đồng vị, trong cùng phía",
+      "bai_hoc": "Bài 11: Định lí và chứng minh định lí",
+      "so_cau_hoi": 76,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C4.THCS7_C4_B12.HH_Tong3Goc_Toan7",
+      "ten_dang": "tổng 3 góc tam giác, góc ngoài tam giác",
+      "bai_hoc": "Bài 12: Tổng các góc trong một tam giác",
+      "so_cau_hoi": 2,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C4.THCS7_C4_B16.HH_HinhHK1_Toan7",
+      "ten_dang": "tam giác bằng nhau (c-c-c, c-g-c, g-c-g, ch-gn, ch-cgv), tam giác cân",
+      "bai_hoc": "Bài 16: Tam giác cân. Đường trung trực của một đoạn thẳng",
+      "so_cau_hoi": 4,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C5.THCS7_C5_B19.DS_ThongKe_Toan7",
+      "ten_dang": "đọc, vẽ biểu đồ hình quạt tròn và biểu đồ đoạn thẳng; thu thập, phân loại dữ liệu",
+      "bai_hoc": "Bài 19: Biểu đồ đoạn thẳng",
+      "so_cau_hoi": 48,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C6.THCS7_C6_B21.DS_TiLeThuc_DayTiSo_Toan7",
+      "ten_dang": "tìm x, y, z từ tỉ lệ thức và dãy tỉ số bằng nhau",
+      "bai_hoc": "Bài 21: Tính chất dãy tỉ số bằng nhau",
+      "so_cau_hoi": 1,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C6.THCS7_C6_B23.TT_DaiLuongTiLe_Toan7",
+      "ten_dang": "thực tế đại lượng tỉ lệ thuận; nghịch (công nhân, vận tốc, thời gian)",
+      "bai_hoc": "Bài 23: Đại lượng tỉ lệ nghịch",
+      "so_cau_hoi": 1,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C10.THCS7_C10_B37.HH_HinhKhoiThucTien_TN_Toan7",
+      "ten_dang": "nhận biết đỉnh/cạnh/mặt hình hộp, lập phương, lăng trụ đứng (TN)",
+      "bai_hoc": "Bài 37. Hình lăng trụ đứng tam giác và hình lăng trụ đứng tứ giác",
+      "so_cau_hoi": 94,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS7.THCS7_C10.THCS7_C10_B37.TT_HinhKhoiThucTien_Toan7",
+      "ten_dang": "thực tế Sxq, Stp, V hình hộp; lập phương; lăng trụ đứng",
+      "bai_hoc": "Bài 37. Hình lăng trụ đứng tam giác và hình lăng trụ đứng tứ giác",
+      "so_cau_hoi": 81,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C1.THCS6_C1_B1.DS_TapHop_Toan6",
+      "ten_dang": "viết tập hợp bằng liệt kê (từ hình; bảng dữ liệu)",
+      "bai_hoc": "Bài 1. Tập hợp",
+      "so_cau_hoi": 33,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C1.THCS6_C1_B2.DS_GhiSoTuNhien_Toan6",
+      "ten_dang": "đọc; viết số tự nhiên, hệ thập phân, số La Mã",
+      "bai_hoc": "Bài 2. Cách ghi số tự nhiên",
+      "so_cau_hoi": 24,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C1.THCS6_C1_B5.DS_SoTuNhien_Tinh_Toan6",
+      "ten_dang": "+ - × ÷ số tự nhiên, tính nhanh, tính hợp lí — KHÔNG có lũy thừa",
+      "bai_hoc": "Bài 5. Phép nhân và phép chia số tự nhiên",
+      "so_cau_hoi": 5,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C1.THCS6_C1_B5.TT_SoTuNhien_Toan6",
+      "ten_dang": "lời văn +,-,×,÷ số tự nhiên (mua sắm, đếm, phân chia)",
+      "bai_hoc": "Bài 5. Phép nhân và phép chia số tự nhiên",
+      "so_cau_hoi": 24,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C1.THCS6_C1_B5.DS_TimX_SoTuNhien_Toan6",
+      "ten_dang": "tìm x số tự nhiên với 4 phép tính — KHÔNG có lũy thừa",
+      "bai_hoc": "Bài 5. Phép nhân và phép chia số tự nhiên",
+      "so_cau_hoi": 9,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C1.THCS6_C1_B6.DS_NhanBietLuyThua_Toan6",
+      "ten_dang": "định nghĩa &amp; công thức lũy thừa (nhân, chia cùng cơ số...)",
+      "bai_hoc": "Bài 6. Lũy thừa với số mũ tự nhiên",
+      "so_cau_hoi": 16,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C1.THCS6_C1_B7.DS_SoTuNhien_Tinh_LuyThua_Toan6",
+      "ten_dang": "tính; thực hiện phép tính số tự nhiên CÓ lũy thừa; phối hợp +,-,×,÷, lũy thừa và dấu ngoặc (), [], {}",
+      "bai_hoc": "Bài 7. Thứ tự thực hiện các phép tính",
+      "so_cau_hoi": 51,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C1.THCS6_C1_B7.DS_TimX_LuyThua_Toan6",
+      "ten_dang": "tìm x CÓ lũy thừa: $2^x=32$, $x^3=27$, $3^{x+1}=81$",
+      "bai_hoc": "Bài 7. Thứ tự thực hiện các phép tính",
+      "so_cau_hoi": 6,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C2.THCS6_C2_B8.DS_ChungMinhChiaHet_VDC_Toan6",
+      "ten_dang": "chứng minh chia hết: tổng lũy thừa cùng cơ số $3+3^2+\\dots+3^{12}$; chứng minh biểu thức chứa n chia hết cho a; số dư của tổng/dãy; chứng minh hai số nguyên tố cùng nhau, ƯCLN$(n,\\,n+1)=1$",
+      "bai_hoc": "Bài 8. Quan hệ chia hết và tính chất",
+      "so_cau_hoi": 10,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C2.THCS6_C2_B9.DS_DauHieuChiaHet_Toan6",
+      "ten_dang": "dấu hiệu chia hết cho 2, 3, 5, 9; tìm chữ số chưa biết",
+      "bai_hoc": "Bài 9. Dấu hiệu chia hết",
+      "so_cau_hoi": 35,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C2.THCS6_C2_B10.DS_SoNguyenTo_HopSo_Toan6",
+      "ten_dang": "nhận biết số nguyên tố; hợp số, phân tích ra thừa số nguyên tố",
+      "bai_hoc": "Bài 10. Số nguyên tố",
+      "so_cau_hoi": 29,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C2.THCS6_C2_B12.DS_UCLN_BCNN_Toan6",
+      "ten_dang": "tìm ƯC, ƯCLN, BC, BCNN của hai hay nhiều số",
+      "bai_hoc": "Bài 12. Bội chung. Bội chung nhỏ nhất",
+      "so_cau_hoi": 34,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C2.THCS6_C2_B12.TT_UCLN_BCNN_Toan6",
+      "ten_dang": "lời văn ƯCLN (chia tổ, chia phần thưởng); BCNN (chu kì, xếp hàng)",
+      "bai_hoc": "Bài 12. Bội chung. Bội chung nhỏ nhất",
+      "so_cau_hoi": 44,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C3.THCS6_C3_B13.DS_NhanBietSoNguyen_Toan6",
+      "ten_dang": "đọc/viết số nguyên âm, trục số, so sánh, số đối",
+      "bai_hoc": "Bài 13. Tập hợp các số nguyên",
+      "so_cau_hoi": 58,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C3.THCS6_C3_B14.TT_SoNguyen_Toan6",
+      "ten_dang": "thực tế số nguyên (nhiệt độ, lãi lỗ, độ cao/sâu, TCN/SCN)",
+      "bai_hoc": "Bài 14. Phép cộng và phép trừ số nguyên",
+      "so_cau_hoi": 16,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C3.THCS6_C3_B16.DS_SoNguyen_Tinh_Toan6",
+      "ten_dang": "+,-,×,÷ số nguyên, quy tắc dấu ngoặc, tính hợp lí",
+      "bai_hoc": "Bài 16. Phép nhân số nguyên",
+      "so_cau_hoi": 17,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C3.THCS6_C3_B17.DS_TimX_SoNguyen_Toan6",
+      "ten_dang": "tìm x số nguyên, chuyển vế, bội và ước của số nguyên",
+      "bai_hoc": "Bài 17. Ước và bội của một số nguyên",
+      "so_cau_hoi": 21,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C4.THCS6_C4_B19.HH_HinhHocTrucQuan_TN_Toan6",
+      "ten_dang": "nhận biết tam giác đều, hình vuông, lục giác, thoi, thang cân (TN)",
+      "bai_hoc": "Bài 19. Hình chữ nhật. Hình thoi. Hình bình hành. Hình thang cân",
+      "so_cau_hoi": 105,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C4.THCS6_C4_B20.TT_ChuViDienTich_Toan6",
+      "ten_dang": "thực tế chu vi, diện tích (mảnh vườn, nền nhà, lát gạch, hàng rào)",
+      "bai_hoc": "Bài 20. Chu vi và diện tích của một số tứ giác đã học",
+      "so_cau_hoi": 40,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C4.THCS6_C4_B20.HH_HinhHocTongHop_Toan6",
+      "ten_dang": "bài nhiều ý; nhiều hình kết hợp (vuông, chữ nhật, tam giác đều,; lục giác đều, bình hành, thoi, thang cân); chỉ yêu cầu tính chu vi, diện tích, độ dài cạnh",
+      "bai_hoc": "Bài 20. Chu vi và diện tích của một số tứ giác đã học",
+      "so_cau_hoi": 19,
+      "thong_ke_nam": ""
+    },
+    {
+      "ma_dang": "THCS6.THCS6_C9.THCS6_C9_B41.DS_XSTK_Toan6",
+      "ten_dang": "đọc bảng thống kê, biểu đồ tranh; cột; cột kép; lập bảng thống kê",
+      "bai_hoc": "Bài 41. Biểu đồ cột kép",
+      "so_cau_hoi": 65,
+      "thong_ke_nam": ""
+    }
+  ]
+}

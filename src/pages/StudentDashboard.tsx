@@ -39,6 +39,7 @@ export const StudentDashboard: React.FC = () => {
     studentSubmitAssignment,
     setRoute,
     setActiveSubjectId,
+    launchNoctoriumExam,
     addToast,
   } = useApp();
 
@@ -213,6 +214,9 @@ export const StudentDashboard: React.FC = () => {
             <UiverseMagicButton onClick={() => setRoute('exam')}>
               📝 Vào Phòng Thi Đẳng Cấu
             </UiverseMagicButton>
+            <UiverseNeoBrutalButton accent="emerald" onClick={() => setRoute('exam_hub')}>
+              📚 Kho 1.642 Đề & 415 Dạng
+            </UiverseNeoBrutalButton>
             <UiverseNeoBrutalButton accent="cyan" onClick={() => setRoute('arena')}>
               ⚔️ Đấu Trường 1v1
             </UiverseNeoBrutalButton>
@@ -222,8 +226,58 @@ export const StudentDashboard: React.FC = () => {
 
       {/* Main 12-Column Ivory Command Center Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left 8 Columns: Daily Quests + Heatmap + Mistake Notebook + 8 Subjects */}
+        {/* Left 8 Columns: National Exam Hub Strip + Daily Quests + Heatmap + Mistake Notebook + 8 Subjects */}
         <div className="lg:col-span-8 space-y-6">
+          {/* National GDPT 2018 Math Exam & Pattern Hub Entry Card */}
+          <UiverseSpotlightBentoCard spotlightColor="rgba(79, 70, 229, 0.14)">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800 font-mono text-[11px] font-bold text-[#4338CA] dark:text-[#A5B4FC]">
+                    KHO ĐỀ THI TOÁN QUỐC GIA GDPT 2018
+                  </span>
+                  <span className="font-mono text-[11px] font-bold text-[#059669] dark:text-[#34D399]">
+                    1.642 Đề Gốc · 33.694 Câu · 415 Dạng Bài · 30 PDF
+                  </span>
+                </div>
+                <h2 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+                  Luyện Đề Đẳng Cấu 3 Phần (Trắc Nghiệm · Đúng/Sai · Trả Lời Ngắn)
+                </h2>
+                <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                  Chọn đề Sở GD&ĐT / Trường Chuyên từ Lớp 6 đến Lớp 12 hoặc bốc ngay bộ 22 câu đẳng cấu chuẩn Bộ GD&ĐT.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <UiverseNeoBrutalButton
+                  accent="indigo"
+                  size="sm"
+                  onClick={() => setRoute('exam_hub')}
+                >
+                  📚 Mở Kho 1.642 Đề
+                </UiverseNeoBrutalButton>
+                <UiverseMagicButton
+                  size="sm"
+                  variant="emerald"
+                  onClick={() => {
+                    launchNoctoriumExam({
+                      requestId: `dash_gdpt2018_${Date.now()}`,
+                      mode: 'FULL_GDPT2018',
+                      title: 'Đề Thi Thử Toán 12 Chuẩn GDPT 2018 (22 Câu Đẳng Cấu)',
+                      gradeCode: 'XFM',
+                      part1Count: 12,
+                      part2Count: 4,
+                      part3Count: 6,
+                      durationMinutes: 90,
+                    });
+                    setRoute('exam');
+                  }}
+                >
+                  🧬 Thi Đề 22 Câu Ngay
+                </UiverseMagicButton>
+              </div>
+            </div>
+          </UiverseSpotlightBentoCard>
+
           {/* Daily Fair Quests */}
           <UiverseSpotlightBentoCard>
             <div className="space-y-4">

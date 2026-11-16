@@ -508,6 +508,10 @@ export function generateAlgorithmicIsomorphicQuestion(
         subjectId: baseQuestion.subjectId,
         chapterNumber: baseQuestion.chapterNumber,
         topicName: baseQuestion.topicName,
+        maDang: baseQuestion.maDang,
+        baiHoc: baseQuestion.baiHoc,
+        sourceExamName: baseQuestion.sourceExamName,
+        examSection: baseQuestion.examSection ?? 'PHAN_I',
         questionType: baseQuestion.questionType,
         difficultyTier: baseQuestion.difficultyTier,
         estimatedSeconds: baseQuestion.estimatedSeconds,
@@ -553,6 +557,10 @@ export function generateAlgorithmicIsomorphicQuestion(
       subjectId: baseQuestion.subjectId,
       chapterNumber: baseQuestion.chapterNumber,
       topicName: baseQuestion.topicName,
+      maDang: baseQuestion.maDang,
+      baiHoc: baseQuestion.baiHoc,
+      sourceExamName: baseQuestion.sourceExamName,
+      examSection: baseQuestion.examSection ?? 'PHAN_I',
       questionType: baseQuestion.questionType,
       difficultyTier: baseQuestion.difficultyTier,
       estimatedSeconds: baseQuestion.estimatedSeconds,
@@ -609,6 +617,10 @@ export function generateAlgorithmicIsomorphicQuestion(
       subjectId: baseQuestion.subjectId,
       chapterNumber: baseQuestion.chapterNumber,
       topicName: baseQuestion.topicName,
+      maDang: baseQuestion.maDang,
+      baiHoc: baseQuestion.baiHoc,
+      sourceExamName: baseQuestion.sourceExamName,
+      examSection: baseQuestion.examSection ?? 'PHAN_II',
       questionType: baseQuestion.questionType,
       difficultyTier: baseQuestion.difficultyTier,
       estimatedSeconds: baseQuestion.estimatedSeconds,
@@ -630,6 +642,10 @@ export function generateAlgorithmicIsomorphicQuestion(
       subjectId: baseQuestion.subjectId,
       chapterNumber: baseQuestion.chapterNumber,
       topicName: baseQuestion.topicName,
+      maDang: baseQuestion.maDang,
+      baiHoc: baseQuestion.baiHoc,
+      sourceExamName: baseQuestion.sourceExamName,
+      examSection: baseQuestion.examSection ?? 'PHAN_III',
       questionType: baseQuestion.questionType,
       difficultyTier: baseQuestion.difficultyTier,
       estimatedSeconds: baseQuestion.estimatedSeconds,
@@ -943,6 +959,26 @@ export function unsealQuestionInstanceAnswers(
 }
 
 /**
+ * Parses decimal strings (e.g. "-2,5", "14.2") and fraction strings (e.g. "3/4", "-5/2")
+ */
+export function parseNumericOrFractionAnswer(raw: unknown): number {
+  const cleaned = String(raw ?? '')
+    .replace(/,/g, '.')
+    .replace(/\s+/g, '')
+    .trim();
+  if (!cleaned) return NaN;
+  if (/^[+-]?\d+(\.\d+)?\/[+-]?\d+(\.\d+)?$/.test(cleaned)) {
+    const [numStr, denStr] = cleaned.split('/');
+    const num = Number(numStr);
+    const den = Number(denStr);
+    if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) return NaN;
+    return num / den;
+  }
+  const val = Number(cleaned);
+  return Number.isFinite(val) ? val : NaN;
+}
+
+/**
  * Evaluates a single question instance and returns points earned in [0, 1]
  */
 export function gradeQuestionInstance(
@@ -976,7 +1012,7 @@ export function gradeQuestionInstance(
   }
 
   if (instance.questionType === 'SHORT_ANSWER') {
-    const parsed = Number(String(userAnswer).replace(',', '.').trim());
+    const parsed = parseNumericOrFractionAnswer(userAnswer);
     const expected = instance.expectedNumericAnswer ?? 0;
     const tol = instance.numericTolerance ?? 0.05;
     const isCorrect = Number.isFinite(parsed) && Math.abs(parsed - expected) <= tol;

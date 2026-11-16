@@ -35,6 +35,11 @@ import type {
   UploadedAttachmentFile,
 } from '../types';
 
+function formatClassroomLabel(name?: string, fallback = 'THPT'): string {
+  const trimmed = (name || fallback).trim();
+  return /^lớp\b/i.test(trimmed) ? trimmed : `Lớp ${trimmed}`;
+}
+
 export const TeacherPortal: React.FC = () => {
   const {
     currentUser,
@@ -240,7 +245,7 @@ export const TeacherPortal: React.FC = () => {
       'Tổng Hợp THPT';
     const html = buildA4ExamPrintHtml({
       schoolName: activeClassroom?.schoolName || 'TRƯỜNG THPT CHUYÊN DEEP LEARNING',
-      examTitle: `Đề Kiểm Tra Định Kỳ Lớp ${activeClassroom?.className || 'THPT'}`,
+      examTitle: `Đề Kiểm Tra Định Kỳ ${formatClassroomLabel(activeClassroom?.className)}`,
       subjectName: subjName,
       durationMinutes: 45,
       examCode: code,
@@ -260,7 +265,7 @@ export const TeacherPortal: React.FC = () => {
       'Tổng Hợp THPT';
     const res = printExamPaperHtml({
       schoolName: activeClassroom?.schoolName || 'TRƯỜNG THPT CHUYÊN DEEP LEARNING',
-      examTitle: `Đề Kiểm Tra Định Kỳ Lớp ${activeClassroom?.className || 'THPT'}`,
+      examTitle: `Đề Kiểm Tra Định Kỳ ${formatClassroomLabel(activeClassroom?.className)}`,
       subjectName: subjName,
       durationMinutes: 45,
       examCode: code,
@@ -792,7 +797,7 @@ export const TeacherPortal: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                  Danh Sách Học Sinh Lớp {activeClassroom.className} (
+                  Danh Sách Học Sinh {formatClassroomLabel(activeClassroom.className)} (
                   {filteredRoster.length} học sinh)
                 </h2>
                 <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
@@ -1160,8 +1165,8 @@ export const TeacherPortal: React.FC = () => {
                 <div className="p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border-2 border-[#D97706]/40 dark:border-amber-700/50 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-mono text-xs font-extrabold text-[#B45309] dark:text-[#FBBF24]">
-                      ⚡ BỘ 4 MÃ ĐỀ ĐẲNG CẤU ĐÃ SINH TỨC THÌ ({packetGenMs} ms · 4 Dãy Bàn Lớp{' '}
-                      {activeClassroom.className}):
+                      ⚡ BỘ 4 MÃ ĐỀ ĐẲNG CẤU ĐÃ SINH TỨC THÌ ({packetGenMs} ms · 4 Dãy Bàn{' '}
+                      {formatClassroomLabel(activeClassroom.className)}):
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {(['101', '102', '103', '104'] as const).map((code) => (
@@ -1410,7 +1415,7 @@ export const TeacherPortal: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                Thống Kê Sổ Điểm & Xuất Báo Cáo Lớp {activeClassroom.className}
+                Thống Kê Sổ Điểm & Xuất Báo Cáo {formatClassroomLabel(activeClassroom.className)}
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
                 Tổng hợp điểm trung bình thang 10, tiến độ bài tập và chỉ số công bằng của toàn
@@ -1723,7 +1728,7 @@ export const TeacherPortal: React.FC = () => {
 
           <div className="flex justify-end gap-2 pt-2 border-t border-[#E6E0D4] dark:border-[#27272A]">
             <UiverseMagicButton type="submit" variant="emerald">
-              🚀 Phát Hành Bài Tập Cho Lớp {activeClassroom?.className}
+              🚀 Phát Hành Bài Tập Cho {formatClassroomLabel(activeClassroom?.className)}
             </UiverseMagicButton>
           </div>
         </form>
@@ -1797,11 +1802,22 @@ export const TeacherPortal: React.FC = () => {
               })}
             </div>
 
-            <UiverseFloatingInput
-              label="Lời phê & hướng dẫn sửa bài của Giáo viên (hỗ trợ công thức)..."
-              value={graderComment}
-              onChange={(e) => setGraderComment(e.target.value)}
-            />
+            <div className="space-y-1.5">
+              <label
+                htmlFor="teacher-grader-comment"
+                className="block text-xs font-bold text-[#57534E] dark:text-[#A1A1AA]"
+              >
+                Lời phê &amp; hướng dẫn sửa bài của Giáo viên (hỗ trợ công thức)
+              </label>
+              <textarea
+                id="teacher-grader-comment"
+                rows={3}
+                value={graderComment}
+                onChange={(e) => setGraderComment(e.target.value)}
+                placeholder="Nhập nhận xét chi tiết và gợi ý sửa bài cho học sinh..."
+                className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed text-[#1C1917] dark:text-[#F4F4F5] focus:border-[#0284C7] dark:focus:border-[#38BDF8] outline-none resize-y"
+              />
+            </div>
 
             <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1 text-[#1C1917] dark:text-[#F4F4F5]">
               <div className="text-[11px] font-mono text-[#0284C7] dark:text-[#38BDF8] font-bold">
@@ -1810,14 +1826,14 @@ export const TeacherPortal: React.FC = () => {
               <MathFormula latex="I\left(-\frac{b}{2a}; -\frac{\Delta}{4a}\right)" />
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <div className="flex items-center gap-2 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                 <span>Thưởng XP khích lệ:</span>
                 <select
                   aria-label="Chọn mức thưởng XP khích lệ"
                   value={graderXpBonus}
                   onChange={(e) => setGraderXpBonus(Number(e.target.value))}
-                  className="rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-1 font-mono text-xs text-[#1C1917] dark:text-[#F4F4F5]"
+                  className="rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-1.5 font-mono text-xs text-[#1C1917] dark:text-[#F4F4F5]"
                 >
                   <option value={0}>0 XP</option>
                   <option value={30}>+30 XP</option>
@@ -1827,6 +1843,7 @@ export const TeacherPortal: React.FC = () => {
 
               <UiverseMagicButton
                 variant="emerald"
+                className="w-full sm:w-auto"
                 onClick={() => {
                   if (!activeClassroom) return;
                   teacherGradeSubmission(
@@ -1843,7 +1860,7 @@ export const TeacherPortal: React.FC = () => {
                   setGradingContext(null);
                 }}
               >
-                ✓ Lưu Điểm ({totalRubricCalculatedScore}/10) & Trả Bài Cho Học Sinh
+                ✓ Lưu Điểm ({totalRubricCalculatedScore}/10) &amp; Trả Bài Cho Học Sinh
               </UiverseMagicButton>
             </div>
           </div>
