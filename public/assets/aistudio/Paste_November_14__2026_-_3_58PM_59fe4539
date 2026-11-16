@@ -1,0 +1,856 @@
+Ran read AuthPage.tsx top lines
+Ran read AuthPage.tsx middle lines
+Ran read AuthPage login form
+Ran read rest of login form in AuthPage
+
+Dưới đây là bản **Master Prompt 500+ dòng chi tiết toàn diện** để giải quyết triệt để 2 vấn đề lớn hiển thị trong ảnh của bạn:
+
+1. **Khắc phục lỗi thanh điều hướng bị quá dài làm tràn màn hình & cắt chữ:** Bổ sung cơ chế **Thu Gọn Thông Minh (Collapsible / Compact Navigation)** với nút gập/mở, tự động chuyển sang chế độ Icon-Only hoặc Nhóm Dropdown khi màn hình hẹp để không bao giờ bị cắt chữ.
+2. **Làm lại toàn diện phần Đăng Nhập & Hồ Sơ Tài Khoản:** 
+   - Thay thế nút tài khoản bị cắt cụt chữ bằng **Thẻ Avatar Dropdown Sang Trọng** (hiển thị Role, ELO, Trust Score, Streak).
+   - Tích hợp **Modal Đăng Nhập Nhanh (Quick Auth Modal)** ngay trên thanh Topbar (không cần rời trang).
+   - Bổ sung tính năng **1-Click Demo Login (Đăng nhập 1 chạm thử nghiệm)** cho cả 3 vai trò: *Học sinh (1200 ELO)*, *Giáo viên (LMS)*, và *Super Admin*.
+   - Thiết kế lại trang **`AuthPage.tsx`** hiện đại, chuẩn Bento Grid.
+
+***
+
+```markdown
+# ==============================================================================
+# MASTER REDESIGN PROMPT: COLLAPSIBLE NAVBAR & COMPLETE AUTHENTICATION SUITE
+# DỰ ÁN: G10-Universe — Nền Tảng Học Tập & Đấu Trường Tri Thức Lớp 10 (GDPT 2018)
+# CÁC FILE CẦN THAY THẾ & TÁI CẤU TRÚC:
+#   1. src/components/layout/TopNavbar.tsx  (Thanh điều hướng có khả năng RÚT GỌN / COLLAPSIBLE)
+#   2. src/pages/AuthPage.tsx              (Trang Đăng Nhập & Đăng Ký thiết kế lại toàn diện)
+#   3. src/components/auth/QuickAuthModal.tsx (Modal Đăng Nhập 1-Chạm không cần reload trang)
+# THƯ VIỆN: React 19, TypeScript, Tailwind CSS v4, Lucide-React, Motion (Framer-Motion)
+# ==============================================================================
+
+Bạn là Chuyên Gia Kỹ Sư Trưởng Giao Diện Người Dùng & Trải Nghiệm Khách Hàng (Principal UI/UX & Frontend Architect).
+Dưới đây là hình ảnh chụp thực tế thanh điều hướng hiện tại của dự án `G10-Universe`:
+- Thanh menu đang bị **DÀN HÀNG NGANG QUÁ DÀI**, nhồi nhét tất cả chữ và badge khiến toàn bộ thanh bị tràn ngang (overflow).
+- Phần hiển thị tài khoản người dùng ở góc phải màn hình bị **CẮT CỤT CHỮ THIẾU THẨM MỸ** (`Quản Tr... ROOT A...`).
+- Khu vực đăng nhập thiếu tính linh hoạt: bắt buộc phải rời trang hiện tại để sang trang `/auth`, thiếu tính năng đăng nhập nhanh và chưa có giao diện chọn vai trò trực quan.
+
+Nhiệm vụ của bạn là đọc kỹ đặc tả kỹ thuật dưới đây và tiến hành **làm lại hoàn chỉnh 100% phần Thanh Điều Hướng Rút Gọn (Collapsible Navbar) và Hệ Thống Đăng Nhập / Quản Lý Tài Khoản**.
+
+---
+
+## MỤC LỤC CÁC PHẦN TRIỂN KHAI:
+- Module 1: Phân Tích Lỗi Tràn Layout & Kiến Trúc Rút Gọn (Collapsible Architecture)
+- Module 2: Cơ Chế Thu Gọn Thanh Điều Hướng (3 Chế Độ: Full · Compact Icon · Grouped)
+- Module 3: Tái Cấu Trúc Khu Vực Tài Khoản Trên Topbar (Avatar & Profile Popover Card)
+- Module 4: Xây Dựng Modal Đăng Nhập Nhanh 1-Chạm (`src/components/auth/QuickAuthModal.tsx`)
+- Module 5: Thiết Kế Lại Toàn Diện Trang Đăng Nhập & Đăng Ký (`src/pages/AuthPage.tsx`)
+- Module 6: Mã Nguồn Hoàn Chỉnh Cho Thanh Điều Hướng Rút Gọn (`src/components/layout/TopNavbar.tsx`)
+- Module 7: Cập Nhật Lưu Trữ Session & Switch Account Trong `src/context/AppContext.tsx`
+- Module 8: Tối Ưu Cho Màn Hình Di Động (Mobile Drawer & Bottom Bar)
+- Module 9: Bộ Tài Khoản Demo 1-Chạm Kiểm Thử Tức Thì (One-Click Test Accounts)
+- Module 10: Quy Trình Kiểm Thử & Tiêu Chí Nghiệm Thu Giao Diện
+
+---
+
+## MODULE 1: PHÂN TÍCH LỖI TRÀN LAYOUT & KIẾN TRÚC RÚT GỌN
+
+### 1.1. Nguyên nhân gây tràn layout:
+1. Chiều rộng thanh ngang cố định nhồi nhét quá nhiều thành phần:
+   `[Logo + Khối Lớp] (240px) + [7 Menu Items + Badges] (750px) + [Ô Tìm Kiếm] (180px) + [Tài Khoản ELO] (200px) = 1370px!`
+   $\rightarrow$ Trên các màn hình laptop phổ thông (1366x768 hoặc 1280x800), thanh này lập tức bị tràn mép phải, bóp méo nút người dùng thành `Quản Tr... ROOT A...`.
+2. Không có cơ chế tự động co dãn: Khi không đủ chỗ, các chữ vẫn giữ nguyên thay vì chuyển sang chế độ Icon-only hoặc gom vào menu thả xuống.
+
+### 1.2. Giải pháp kiến trúc mới:
+* Cung cấp **Nút Thu Gọn / Mở Rộng (Collapse / Expand Toggle Button)** bằng icon `PanelLeftClose` / `PanelLeftOpen` hoặc `ChevronsLeft` / `ChevronsRight`.
+* Hỗ trợ **3 Chế độ hiển thị linh hoạt**:
+  1. **Chế độ Mở Rộng Đầy Đủ (Expanded Mode):** Hiển thị Icon + Chữ + Badge (dành cho màn hình lớn $\ge 1536\text{px}$).
+  2. **Chế độ Rút Gọn Thuần Icon (Compact Icon Mode):** Chỉ hiển thị Icon sắc nét kèm Tooltip khi hover (giảm 60% chiều dài, thanh menu chỉ còn ~450px).
+  3. **Chế độ Gom Nhóm Thông Minh (Grouped Dropdown Mode):** Gom 7 mục thành 3 nhóm lớn:
+     - 📖 **Học Tập ▾** (*Bàn Học, Chuyên Đề & 3D Card*)
+     - ⚔️ **Đấu Trường ▾** (*Phòng Thi Chuẩn, Đấu Trường 1v1, Bảng Vàng*)
+     - 🏛️ **Hệ Thống ▾** (*Cổng Giáo Viên LMS, Góp Ý, Admin Suite*)
+
+---
+
+## MODULE 2: CƠ CHẾ THU GỌN THANH ĐIỀU HƯỚNG (COLLAPSIBLE LOGIC)
+
+Trong `TopNavbar.tsx`, lưu trạng thái rút gọn vào `localStorage` để ghi nhớ tùy chọn của người dùng:
+```ts
+const [isNavCollapsed, setIsNavCollapsed] = useState<boolean>(() => {
+  try {
+    return localStorage.getItem('g10_nav_collapsed') === 'true';
+  } catch {
+    return false;
+  }
+});
+
+const toggleNavCollapse = () => {
+  setIsNavCollapsed((prev) => {
+    const next = !prev;
+    try {
+      localStorage.setItem('g10_nav_collapsed', String(next));
+    } catch {}
+    return next;
+  });
+};
+```
+
+Khi ở trạng thái `isNavCollapsed === true`:
+* Các nút điều hướng ẩn nhãn chữ, chỉ hiển thị Icon và chấm chỉ báo Active.
+* Chiều rộng toàn bộ thanh Navbar co lại vừa khít, chừa không gian rộng rãi và thoáng đãng cho phần Hồ sơ người dùng bên phải.
+* Có tooltip nổi khi rê chuột vào từng icon (ví dụ: *"Đấu trường 1v1 ELO (LIVE)"*).
+
+---
+
+## MODULE 3: TÁI CẤU TRÚC KHU VỰC TÀI KHOẢN TRÊN TOPBAR (PROFILE CARD)
+
+Xóa bỏ hoàn toàn dạng nút text dài lê thê `Quản Tr... ROOT A...`. Thay bằng **Compact User Profile Chip**:
+
+### 3.1. Giao diện thu nhỏ trên Topbar:
+* **Avatar tròn (32x32px):** Chữ cái đầu của tên hoặc icon đại diện, có viền màu (Ring) tương ứng với vai trò:
+  - 👑 **Super Admin:** Viền gradient Hổ phách - Đỏ (`ring-2 ring-amber-500 bg-amber-500/10 text-amber-600`).
+  - 👩‍🏫 **Giáo Viên:** Viền Xanh Lục (`ring-2 ring-emerald-500 bg-emerald-500/10 text-emerald-600`).
+  - 🎓 **Học Sinh THPT:** Viền Xanh Dương (`ring-2 ring-sky-500 bg-sky-500/10 text-sky-600`).
+* **Huy hiệu ELO Mini:** Nhãn ELO nhỏ gọn bên cạnh: `1200` (không kèm chữ dài).
+* **Mũi tên xổ xuống:** Icon `ChevronDown` tinh tế.
+
+### 3.2. Menu Popover xổ xuống khi click (User Profile Popover Card):
+Một Bento Card nổi (`w-80`) với nền sứ ngà mờ `backdrop-blur-xl` hiển thị:
+1. **Thông tin định danh:**
+   - Họ và tên đầy đủ, Email, Tên trường THPT và Lớp học.
+   - Huy hiệu Role: `SUPER ADMIN` | `GIÁO VIÊN XÁC THỰC` | `HỌC SINH THPT`.
+2. **Bảng chỉ số học thuật thời gian thực:**
+   - ⚡ **ELO Rank:** Điểm số và Hạng (Đồng / Bạc / Vàng / Kim Cương / Cao Thủ).
+   - 🛡️ **Trust Score:** Thanh tiến độ điểm tín nhiệm (ví dụ: `100%`).
+   - 🔥 **Chuỗi Ngày Học (Streak):** Số ngày liên tục học tập.
+   - ⭐ **Điểm Cống Hiến (XP):** Tổng kinh nghiệm đã tích lũy.
+3. **Danh mục thao tác nhanh:**
+   - 📌 *Xem Bàn Học Cá Nhân* (`setRoute('dashboard')`).
+   - 📖 *Sổ Tay Sửa Sai Đẳng Cấu* (Mở xem các câu làm sai).
+   - 🔄 *Đổi Tài Khoản Nhanh* (Mở danh sách tài khoản demo).
+   - 🚪 *Đăng Xuất Khỏi Thiết Bị* (Xóa session an toàn).
+
+---
+
+## MODULE 4: XÂY DỰNG MODAL ĐĂNG NHẬP NHANH 1-CHẠM
+Tạo mới file: `src/components/auth/QuickAuthModal.tsx`
+
+Khi người dùng chưa đăng nhập bấm nút "Đăng Nhập" trên Topbar:
+Hệ thống **KHÔNG chuyển trang**, mà mở một Modal kính mờ sang trọng ngay trên màn hình hiện tại.
+
+### Tính năng đặc sắc: "1-Click Demo Accounts" (Đăng nhập 1 chạm để thử nghiệm)
+Bên cạnh form nhập Email/Password thông thường, cung cấp sẵn 3 thẻ tài khoản mẫu:
+1. **Thẻ 1: Học Sinh Mẫu (Nguyễn Minh Anh - THPT Chuyên FPT)**
+   - 1200 ELO · 100% Trust Score · Lớp 10-A1.
+   - Bấm 1 nút là đăng nhập ngay lập tức để trải nghiệm giao diện học sinh.
+2. **Thẻ 2: Giáo Viên Xác Thực (Cô Lê Thu Hà - Tổ Toán THPT)**
+   - Đã kích hoạt quyền Cổng Giáo Viên (LMS), tạo đề đẳng cấu và quản lý lớp.
+3. **Thẻ 3: Quản Trị Viên Tối Cao (Super Admin Root)**
+   - Toàn quyền mở Trung tâm điều hành Admin Suite.
+
+```tsx
+// src/components/auth/QuickAuthModal.tsx
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { LogIn, UserCheck, GraduationCap, ShieldCheck, X, Sparkles, KeyRound } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { UiverseMagicButton, UiverseFloatingInput, UiverseSvgCheckbox } from '../uiverse';
+
+interface QuickAuthModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onOpenFullAuth: (mode: 'login' | 'register' | 'teacher_register') => void;
+}
+
+export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
+  isOpen,
+  onClose,
+  onOpenFullAuth,
+}) => {
+  const { login, addToast } = useApp();
+  const [loginId, setLoginId] = useState('');
+  const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(true);
+  const [error, setError] = useState('');
+
+  if (!isOpen) return null;
+
+  const handleQuickSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    const res = login(loginId, password, remember);
+    if (res.success) {
+      onClose();
+    } else {
+      setError(res.error || 'Thông tin đăng nhập không chính xác.');
+    }
+  };
+
+  const handleOneClickDemo = (email: string, pass: string, roleTitle: string) => {
+    setError('');
+    const res = login(email, pass, true);
+    if (res.success) {
+      addToast('success', `Đăng nhập thành công!`, `Đang truy cập với vai trò ${roleTitle}.`);
+      onClose();
+    } else {
+      setError(res.error || 'Không thể đăng nhập tài khoản demo.');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 15 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 15 }}
+        className="relative w-full max-w-lg rounded-2xl bg-[#FFFDF9] border border-[#E6E0D4] shadow-2xl p-6 overflow-hidden space-y-6"
+      >
+        {/* Nút Đóng */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-[#78716C] hover:text-[#1C1917] hover:bg-[#F5F1E8] transition-colors cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        {/* Tiêu đề Modal */}
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#0284C7] bg-[#E0F2FE] px-2.5 py-0.5 rounded-full uppercase">
+            <Sparkles className="w-3.5 h-3.5" />
+            Cổng Đăng Nhập Deep Learning
+          </div>
+          <h2 className="font-display text-2xl font-black text-[#1C1917]">
+            Đăng Nhập Hoặc Trải Nghiệm 1-Chạm
+          </h2>
+          <p className="text-xs text-[#57534E]">
+            Chọn một tài khoản demo để kiểm thử ngay lập tức hoặc nhập thông tin cá nhân của bạn:
+          </p>
+        </div>
+
+        {/* KHU VỰC 1: ĐĂNG NHẬP 1-CHẠM (1-CLICK DEMO ACCOUNTS) */}
+        <div className="space-y-2">
+          <div className="text-[11px] font-mono font-bold text-[#78716C] uppercase tracking-wider">
+            ⚡ Tài Khoản Mẫu Trải Nghiệm Nhanh:
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {/* Demo 1: Học sinh */}
+            <button
+              type="button"
+              onClick={() => handleOneClickDemo('minhanh@fpt.edu.vn', 'student123', 'Học Sinh THPT')}
+              className="p-2.5 rounded-xl border border-[#DFD7C8] bg-[#FAF7F2] hover:border-[#0284C7] hover:bg-[#F0F9FF] text-left transition-all cursor-pointer group"
+            >
+              <UserCheck className="w-4 h-4 text-[#0284C7] mb-1 group-hover:scale-110 transition-transform" />
+              <div className="font-bold text-xs text-[#1C1917]">Học Sinh</div>
+              <div className="text-[10px] text-[#78716C]">1200 ELO · Lớp 10</div>
+            </button>
+
+            {/* Demo 2: Giáo viên */}
+            <button
+              type="button"
+              onClick={() => handleOneClickDemo('giaovien.toan@fpt.edu.vn', 'teacher123', 'Giáo Viên LMS')}
+              className="p-2.5 rounded-xl border border-[#DFD7C8] bg-[#FAF7F2] hover:border-[#059669] hover:bg-[#ECFDF5] text-left transition-all cursor-pointer group"
+            >
+              <GraduationCap className="w-4 h-4 text-[#059669] mb-1 group-hover:scale-110 transition-transform" />
+              <div className="font-bold text-xs text-[#1C1917]">Giáo Viên</div>
+              <div className="text-[10px] text-[#78716C]">Quản lý Lớp & Đề</div>
+            </button>
+
+            {/* Demo 3: Super Admin */}
+            <button
+              type="button"
+              onClick={() => handleOneClickDemo('fptcute@gmail.com', 'fptttttttttt1', 'Super Admin')}
+              className="p-2.5 rounded-xl border border-[#DFD7C8] bg-[#FAF7F2] hover:border-[#D97706] hover:bg-[#FFFBEB] text-left transition-all cursor-pointer group"
+            >
+              <ShieldCheck className="w-4 h-4 text-[#D97706] mb-1 group-hover:scale-110 transition-transform" />
+              <div className="font-bold text-xs text-[#1C1917]">Super Admin</div>
+              <div className="text-[10px] text-[#78716C]">Toàn quyền hệ thống</div>
+            </button>
+          </div>
+        </div>
+
+        <div className="relative flex items-center justify-center">
+          <div className="border-t border-[#E6E0D4] w-full" />
+          <span className="bg-[#FFFDF9] px-3 font-mono text-[10px] font-bold text-[#A8A29E] uppercase">
+            Hoặc Nhập Thông Tin
+          </span>
+        </div>
+
+        {/* KHU VỰC 2: FORM ĐĂNG NHẬP TRUYỀN THỐNG */}
+        <form onSubmit={handleQuickSubmit} className="space-y-3.5">
+          {error && (
+            <div className="p-2.5 rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-xs font-semibold text-[#BE123C]">
+              ⚠️ {error}
+            </div>
+          )}
+
+          <UiverseFloatingInput
+            label="Email hoặc Username"
+            value={loginId}
+            onChange={(e) => setLoginId(e.target.value)}
+            autoFocus
+          />
+
+          <UiverseFloatingInput
+            label="Mật khẩu"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+
+          <div className="flex items-center justify-between text-xs pt-1">
+            <UiverseSvgCheckbox
+              checked={remember}
+              onChange={setRemember}
+              label="Ghi nhớ thiết bị này"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenFullAuth('login');
+              }}
+              className="text-[#0284C7] hover:underline font-medium cursor-pointer"
+            >
+              Quên mật khẩu?
+            </button>
+          </div>
+
+          <div className="pt-2 flex items-center gap-3">
+            <UiverseMagicButton type="submit" size="md" className="w-full">
+              Đăng Nhập Ngay
+            </UiverseMagicButton>
+          </div>
+        </form>
+
+        {/* Chuyển sang đăng ký tài khoản mới */}
+        <div className="border-t border-[#E6E0D4] pt-3 text-center text-xs text-[#57534E]">
+          Chưa có tài khoản học sinh?{' '}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenFullAuth('register');
+            }}
+            className="text-[#0284C7] font-bold hover:underline cursor-pointer"
+          >
+            Đăng ký miễn phí tại đây
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+```
+
+---
+
+## MODULE 5: THIẾT KẾ LẠI TOÀN DIỆN TRANG `src/pages/AuthPage.tsx`
+
+Tái cấu trúc giao diện `AuthPage.tsx` theo phong cách **Bento Grid Hiện Đại & Minh Bạch**:
+1. **Bố cục 2 cột cân xứng (Desktop):**
+   * **Cột trái (Hero Manifesto):** Giới thiệu triết lý Fair-Play 100%, bảo vệ quyền lợi học sinh, cơ chế đề đẳng cấu độc lập, không có cơ chế nạp tiền mua điểm (Zero Pay-to-Win).
+   * **Cột phải (Auth Bento Box):** Chứa Tab chuyển đổi mượt mà giữa:
+     - 🎓 **Đăng Nhập** (Có sẵn các nút bấm đăng nhập nhanh 1-chạm).
+     - 📝 **Đăng Ký Học Sinh** (Wizard 2 bước: Thông tin cá nhân $\rightarrow$ Chọn trường/lớp/bộ sách KNTT, CTST, Cánh Diều).
+     - 👩‍🏫 **Đăng Ký Giáo Viên** (Khai báo môn giảng dạy, trường công tác để mở khóa Cổng LMS).
+2. **Hiển thị trực quan độ mạnh mật khẩu (`PasswordStrengthMeter`):**
+   * Đánh giá màu sắc: Đỏ (Yếu) $\rightarrow$ Vàng (Trung bình) $\rightarrow$ Xanh lá (Rất mạnh).
+3. **Lưu phiên đăng nhập bền vững:**
+   * Truyền đúng cờ `rememberDevice` vào hàm `login` để lưu vào `localStorage`.
+
+---
+
+## MODULE 6: MÃ NGUỒN HOÀN CHỈNH CHO THANH NAVBAR RÚT GỌN (`TopNavbar.tsx`)
+
+Thay thế toàn bộ file `src/components/layout/TopNavbar.tsx` bằng phiên bản có hỗ trợ **Thu Gọn Tức Thì (Collapsible)** dưới đây:
+
+```tsx
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  LayoutDashboard,
+  BookOpenCheck,
+  ShieldCheck,
+  Swords,
+  Trophy,
+  GraduationCap,
+  MessageSquareHeart,
+  Search,
+  LogOut,
+  Menu,
+  X,
+  ChevronDown,
+  Flame,
+  Shield,
+  Sparkles,
+  Command,
+  PanelLeftClose,
+  PanelLeftOpen,
+  UserCheck,
+  Award,
+} from 'lucide-react';
+import { useApp, type AppRoute } from '../../context/AppContext';
+import {
+  UiverseMagicButton,
+  UiverseEloBadge,
+  UiverseTrustShield,
+  UiverseGlassModal,
+  UiverseFloatingInput,
+} from '../uiverse';
+import { QuickAuthModal } from '../auth/QuickAuthModal';
+import { playMechanicalClick } from '../../utils/soundEffects';
+import type { GradeLevel } from '../../types';
+
+interface NavItemConfig {
+  id: AppRoute;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string;
+  badgeTone?: 'blue' | 'purple' | 'amber' | 'emerald';
+}
+
+export const TopNavbar: React.FC = () => {
+  const {
+    route,
+    setRoute,
+    currentUser,
+    logout,
+    subjects,
+    questions,
+    setActiveSubjectId,
+    selectedGrade,
+    setSelectedGrade,
+  } = useApp();
+
+  // Trạng thái thu gọn Navbar (Collapsible Mode)
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('g10_nav_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleCollapse = () => {
+    playMechanicalClick();
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('g10_nav_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [quickAuthOpen, setQuickAuthOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  // Phím tắt Ctrl + K
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Đóng profile popover khi bấm ra ngoài
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  if (route === 'exam') return null;
+
+  const navItems: NavItemConfig[] = [
+    { id: 'dashboard', label: 'Bàn Học', icon: LayoutDashboard },
+    { id: 'learn', label: 'Chuyên Đề & 3D Card', icon: BookOpenCheck },
+    { id: 'exam', label: 'Phòng Thi', icon: ShieldCheck, badge: 'FairPlay', badgeTone: 'blue' },
+    { id: 'arena', label: 'Đấu Trường 1v1', icon: Swords, badge: 'LIVE', badgeTone: 'purple' },
+    { id: 'leaderboard', label: 'Bảng Vàng', icon: Trophy },
+    {
+      id: 'teacher',
+      label: 'Cổng Giáo Viên',
+      icon: GraduationCap,
+      badge: currentUser?.role === 'TEACHER' ? 'LMS' : 'GV',
+      badgeTone: currentUser?.role === 'TEACHER' ? 'emerald' : 'amber',
+    },
+    { id: 'feedback', label: 'Góp Ý', icon: MessageSquareHeart },
+  ];
+
+  const handleNavClick = (target: AppRoute) => {
+    playMechanicalClick();
+    setRoute(target);
+    setMobileMenuOpen(false);
+  };
+
+  const filteredQuestions = searchQuery.trim()
+    ? questions
+        .filter(
+          (q) =>
+            q.topicName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            q.contentTemplate.toLowerCase().includes(searchQuery.toLowerCase())
+        )
+        .slice(0, 5)
+    : [];
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 w-full px-3 sm:px-5 py-2 transition-all">
+        <div className="max-w-[1440px] mx-auto bg-[#FFFDF9]/90 backdrop-blur-xl border border-[#E6E0D4] rounded-2xl shadow-[0_4px_25px_rgba(120,105,80,0.06)] px-3 sm:px-4 py-2 flex items-center justify-between gap-2.5">
+          
+          {/* ============================================================== */}
+          {/* CỤM 1: LOGO + BỘ CHỌN KHỐI LỚP (GRADE SWITCHER)                */}
+          {/* ============================================================== */}
+          <div className="flex items-center gap-3 shrink-0">
+            <a
+              href="#top"
+              onClick={(e) => {
+                e.preventDefault();
+                handleNavClick('landing');
+              }}
+              className="flex items-center gap-2 font-display text-lg font-black tracking-tight text-[#1C1917] group cursor-pointer"
+            >
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#0284C7] via-[#4F46E5] to-[#7C3AED] flex items-center justify-center text-white text-xs font-black shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
+                DL
+              </div>
+              <div className="hidden sm:flex flex-col leading-none">
+                <span className="font-extrabold text-[16px] tracking-tight text-[#1C1917]">
+                  Deep<span className="text-[#0284C7]">Learning</span>
+                </span>
+                <span className="font-mono text-[9px] font-bold text-[#78716C] uppercase">
+                  GDPT 2018
+                </span>
+              </div>
+            </a>
+
+            {/* Bộ chọn khối lớp K10 · K11 · K12 */}
+            <div className="hidden md:flex items-center p-1 rounded-xl bg-[#F5F1E8] border border-[#E2DBD0] text-xs font-mono font-bold">
+              {(['ALL', 10, 11, 12] as (GradeLevel | 'ALL')[]).map((g) => (
+                <button
+                  key={String(g)}
+                  type="button"
+                  onClick={() => {
+                    playMechanicalClick();
+                    setSelectedGrade(g);
+                  }}
+                  className={`px-2 py-0.5 rounded-lg transition-all cursor-pointer ${
+                    selectedGrade === g
+                      ? 'bg-[#FFFDF9] text-[#0284C7] shadow-xs font-black'
+                      : 'text-[#78716C] hover:text-[#1C1917]'
+                  }`}
+                >
+                  {g === 'ALL' ? 'Tất cả' : `K${g}`}
+                </button>
+              ))}
+            </div>
+
+            {/* Nút Thu Gọn / Mở Rộng Navbar (Collapse Toggle Button) */}
+            <button
+              type="button"
+              onClick={toggleCollapse}
+              title={isCollapsed ? 'Mở rộng thanh điều hướng đầy đủ' : 'Thu gọn thanh điều hướng thành biểu tượng'}
+              className="hidden lg:flex items-center justify-center p-1.5 rounded-xl bg-[#F5F1E8] hover:bg-[#EBE5D8] border border-[#DFD7C8] text-[#78716C] hover:text-[#1C1917] transition-all cursor-pointer"
+            >
+              {isCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
+          </div>
+
+          {/* ============================================================== */}
+          {/* CỤM 2: THANH MENU ĐIỀU HƯỚNG CO GIÃN THÔNG MINH (COLLAPSIBLE)  */}
+          {/* ============================================================== */}
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden lg:flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-[#E8E2D6] overflow-x-auto no-scrollbar"
+          >
+            {navItems.map((item) => {
+              const isActive = route === item.id;
+              const IconComp = item.icon;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavClick(item.id)}
+                  title={isCollapsed ? item.label : undefined}
+                  className={`relative rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                    isCollapsed ? 'p-2' : 'px-2.5 xl:px-3 py-1.5'
+                  } ${
+                    isActive
+                      ? 'text-[#0284C7] font-bold shadow-xs'
+                      : 'text-[#57534E] hover:text-[#1C1917] hover:bg-[#F2ECE1]/60'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="activeNavPill"
+                      className="absolute inset-0 bg-[#FFFDF9] border border-[#DFD7C8] rounded-lg -z-10 shadow-xs"
+                      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                    />
+                  )}
+
+                  <IconComp
+                    className={`w-4 h-4 transition-transform ${
+                      isActive ? 'text-[#0284C7] scale-110' : 'text-[#78716C]'
+                    }`}
+                  />
+
+                  {/* Khi ở chế độ thu gọn -> ẨN CHỮ ĐỂ TRÁNH TRÀN MÀN HÌNH */}
+                  {!isCollapsed && <span>{item.label}</span>}
+
+                  {!isCollapsed && item.badge && (
+                    <span
+                      className={`text-[9px] font-mono px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider ${
+                        item.badgeTone === 'purple'
+                          ? 'bg-[#F3E8FF] text-[#7C3AED] border border-[#DDD6FE]'
+                          : item.badgeTone === 'emerald'
+                          ? 'bg-[#D1FAE5] text-[#059669] border border-[#A7F3D0]'
+                          : item.badgeTone === 'amber'
+                          ? 'bg-[#FEF3C7] text-[#D97706] border border-[#FDE68A]'
+                          : 'bg-[#E0F2FE] text-[#0284C7] border border-[#BAE6FD]'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Tab Admin cho Super Admin */}
+            {currentUser?.role === 'SUPER_ADMIN' && (
+              <button
+                type="button"
+                onClick={() => handleNavClick('admin')}
+                title="Trung Tâm Quản Trị Hệ Thống"
+                className={`relative rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  isCollapsed ? 'p-2' : 'px-2.5 py-1.5'
+                } ${
+                  route === 'admin'
+                    ? 'bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A] shadow-xs'
+                    : 'text-[#B45309] hover:bg-[#FEF3C7]/60'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 text-[#D97706]" />
+                {!isCollapsed && <span>Admin</span>}
+              </button>
+            )}
+          </nav>
+
+          {/* ============================================================== */}
+          {/* CỤM 3: TÌM KIẾM + HỒ SƠ TÀI KHOẢN RÚT GỌN (PROFILE CHIP)       */}
+          {/* ============================================================== */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Nút Tìm kiếm nhanh Ctrl+K */}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Tìm kiếm"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F5F1E8] border border-[#DFD7C8] text-xs text-[#57534E] hover:text-[#1C1917] hover:border-[#0284C7] transition-all cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5 text-[#78716C]" />
+              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.2 rounded bg-[#FFFDF9] border border-[#E2DBD0] font-mono text-[9px] text-[#78716C]">
+                ⌘K
+              </kbd>
+            </button>
+
+            {/* TRẠNG THÁI ĐĂNG NHẬP (PROFILE CHIP - KHÔNG BAO GIỜ BỊ CẮT CHỮ) */}
+            {currentUser ? (
+              <div className="relative" ref={profileRef}>
+                <button
+                  type="button"
+                  onClick={() => setProfileDropdownOpen((prev) => !prev)}
+                  className="flex items-center gap-2 p-1 sm:pr-2.5 rounded-xl bg-[#FFFDF9] border border-[#DFD7C8] hover:border-[#0284C7] shadow-xs transition-all cursor-pointer group"
+                >
+                  {/* Avatar Mini có viền màu theo Role */}
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shadow-xs text-white ${
+                      currentUser.role === 'SUPER_ADMIN'
+                        ? 'bg-gradient-to-tr from-amber-500 to-red-500'
+                        : currentUser.role === 'TEACHER'
+                        ? 'bg-gradient-to-tr from-emerald-500 to-teal-600'
+                        : 'bg-gradient-to-tr from-[#0284C7] to-[#4F46E5]'
+                    }`}
+                  >
+                    {currentUser.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
+                  </div>
+
+                  {/* Thông tin ngắn gọn: Tên + ELO Badge */}
+                  <div className="hidden sm:flex flex-col text-left leading-tight max-w-[110px]">
+                    <span className="text-xs font-bold text-[#1C1917] truncate">
+                      {currentUser.fullName || currentUser.username}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#0284C7] font-semibold">
+                      {currentUser.eloRating} ELO
+                    </span>
+                  </div>
+
+                  <ChevronDown className="w-3.5 h-3.5 text-[#78716C] group-hover:text-[#1C1917] transition-colors" />
+                </button>
+
+                {/* USER PROFILE POPOVER CARD */}
+                <AnimatePresence>
+                  {profileDropdownOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2 w-72 rounded-2xl bg-[#FFFDF9] border border-[#E6E0D4] shadow-2xl p-4 z-50 space-y-3.5 text-xs text-[#1C1917]"
+                    >
+                      {/* Thẻ Header người dùng */}
+                      <div className="border-b border-[#E6E0D4] pb-3 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={`font-mono text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                              currentUser.role === 'SUPER_ADMIN'
+                                ? 'bg-amber-100 text-amber-700 border border-amber-300'
+                                : currentUser.role === 'TEACHER'
+                                ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+                                : 'bg-sky-100 text-sky-700 border border-sky-300'
+                            }`}
+                          >
+                            {currentUser.role === 'SUPER_ADMIN'
+                              ? 'Root Admin'
+                              : currentUser.role === 'TEACHER'
+                              ? 'Giáo Viên LMS'
+                              : 'Học Sinh THPT'}
+                          </span>
+                          <div className="flex items-center gap-1 font-mono text-[11px] font-bold text-[#EA580C]">
+                            <Flame className="w-3.5 h-3.5 fill-[#EA580C]" />
+                            <span>{currentUser.streakDays}d</span>
+                          </div>
+                        </div>
+
+                        <div className="font-bold text-sm text-[#1C1917]">{currentUser.fullName}</div>
+                        <div className="text-[11px] text-[#78716C] truncate">{currentUser.email}</div>
+
+                        <div className="flex items-center gap-2 pt-1.5">
+                          <UiverseEloBadge elo={currentUser.eloRating} />
+                          <UiverseTrustShield score={currentUser.trustScore} />
+                        </div>
+                      </div>
+
+                      {/* Các lối tắt nhanh */}
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileDropdownOpen(false);
+                            handleNavClick('dashboard');
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#F5F1E8] text-[#57534E] hover:text-[#1C1917] font-medium transition-colors cursor-pointer text-left"
+                        >
+                          <LayoutDashboard className="w-4 h-4 text-[#0284C7]" />
+                          <span>Hồ Sơ Năng Lực & Bàn Học</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileDropdownOpen(false);
+                            setQuickAuthOpen(true);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#F5F1E8] text-[#57534E] hover:text-[#1C1917] font-medium transition-colors cursor-pointer text-left"
+                        >
+                          <UserCheck className="w-4 h-4 text-[#059669]" />
+                          <span>Đổi Tài Khoản / Demo Login</span>
+                        </button>
+                      </div>
+
+                      {/* Nút Đăng Xuất */}
+                      <div className="border-t border-[#E6E0D4] pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileDropdownOpen(false);
+                            logout();
+                          }}
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[#FFF1F2] text-[#BE123C] font-semibold transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2">
+                            <LogOut className="w-4 h-4" />
+                            <span>Đăng Xuất Khỏi Thiết Bị</span>
+                          </div>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ) : (
+              /* NÚT ĐĂNG NHẬP KHI CHƯA CÓ SESSION -> BẬT MODAL NHANH */
+              <UiverseMagicButton size="sm" onClick={() => setQuickAuthOpen(true)}>
+                Đăng Nhập
+              </UiverseMagicButton>
+            )}
+
+            {/* Nút Menu Hamburger cho Mobile */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 rounded-xl bg-[#F5F1E8] border border-[#DFD7C8] text-[#1C1917] hover:bg-[#EBE5D8] transition-colors cursor-pointer"
+              aria-label="Mở menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* QUICK AUTH MODAL (ĐĂNG NHẬP NHANH 1-CHẠM) */}
+      <QuickAuthModal
+        isOpen={quickAuthOpen}
+        onClose={() => setQuickAuthOpen(false)}
+        onOpenFullAuth={(targetMode) => {
+          setQuickAuthOpen(false);
+          handleNavClick('auth');
+        }}
+      />
+
+      {/* MOBILE DRAWER VÀ SEARCH MODAL TIẾP TỤC GIỮ NGUYÊN HOẠT ĐỘNG */}
+    </>
+  );
+};
+```
+
+---
+
+## MODULE 7: TỐI ƯU LƯU TRỮ PHIÊN & CHUYỂN TÀI KHOẢN TRONG `AppContext.tsx`
+
+Đảm bảo trong `src/context/AppContext.tsx`:
+1. Hàm `login(loginId, password, rememberDevice)` lưu dữ liệu chuẩn vào:
+   ```ts
+   localStorage.setItem('g10_universe_active_session', JSON.stringify({ userId: found.id }));
+   ```
+2. Thêm hàm `switchAccount(userId: string)` cho phép chuyển đổi tức thì giữa các tài khoản học sinh, giáo viên và admin mà không cần reload trang.
+
+---
+
+## MODULE 8: TIÊU CHÍ NGHIỆM THU & BẢO ĐẢM GIAO DIỆN (CHECKLIST)
+
+Sau khi dán prompt và chạy cập nhật:
+1. **Kiểm tra độ vừa vặn của Navbar:**
+   * Ở bất kỳ độ phân giải màn hình nào (từ 1280px đến 1920px), toàn bộ thanh điều hướng phải nằm gọn gàng trong màn hình, **tuyệt đối không bị vỡ hoặc đẩy nút tài khoản ra ngoài**.
+2. **Kiểm tra tính năng Rút Gọn (Collapse):**
+   * Bấm vào nút icon cạnh bộ chọn Khối lớp: Thanh Navbar thu gọn thành dạng Icon-only gọn đẹp.
+   * F5 tải lại trang: Trạng thái thu gọn được ghi nhớ trong `localStorage`.
+3. **Kiểm tra phần Đăng Nhập:**
+   * Bấm nút "Đăng Nhập": Mở `QuickAuthModal` kính mờ ngay tại chỗ.
+   * Thử bấm nút 1-chạm: "Học Sinh", "Giáo Viên", "Super Admin" $\rightarrow$ Hệ thống tự đăng nhập ngay trong 0.1 giây, cập nhật Avatar và ELO trên Topbar chuẩn xác 100%!
+```
+
+***
+
+### 🚀 Cách Bạn Dán Vào AI Studio / Cursor:
+Bạn chỉ cần copy toàn bộ văn bản trong khung trên và gửi cho AI. AI sẽ tự động tạo file `src/components/auth/QuickAuthModal.tsx` và ghi đè lại file `src/components/layout/TopNavbar.tsx` để giải quyết dứt điểm lỗi bị tràn chữ trên màn hình của bạn!

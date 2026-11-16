@@ -1,0 +1,214 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  calculateNextStudyStreak,
+  evaluateUnlockedBadges,
+  HONOR_BADGES,
+  buildIsomorphicExamPacket,
+} from './fairnessEngine.ts';
+import {
+  sanitizeDuelPin,
+  isValidDuelPin,
+  isRoomExpired,
+  type DuelRoomData,
+} from './duelNetworkEngine.ts';
+import { buildA4ExamPrintHtml } from './examPrintEngine.ts';
+import { SEED_QUESTIONS, SEED_FLASHCARDS, SEED_SUBJECTS } from '../data/seedData.ts';
+import {
+  ANT_RANKS,
+  getKienRankInfo,
+  mapHonorBadgeToDeepTrack,
+} from './kienRanks.ts';
+
+describe('Module 7: Study Streak & Honor Badges Pure Logic', () => {
+  it('maintains current streak when already active today', () => {
+    const res = calculateNextStudyStreak('2026-11-14', 6, { todayDateStr: '2026-11-14' });
+    assert.equal(res.nextStreak, 6);
+    assert.equal(res.isMaintained, true);
+    assert.equal(res.isBonusAwarded, false);
+  });
+
+  it('increments streak on consecutive day and awards milestone XP at day 3, 7, 30', () => {
+    const day3 = calculateNextStudyStreak('2026-11-13', 2, { todayDateStr: '2026-11-14' });
+    assert.equal(day3.nextStreak, 3);
+    assert.equal(day3.isBonusAwarded, true);
+    assert.equal(day3.milestoneXpBonus, 50);
+
+    const day7 = calculateNextStudyStreak('2026-11-13', 6, { todayDateStr: '2026-11-14' });
+    assert.equal(day7.nextStreak, 7);
+    assert.equal(day7.milestoneXpBonus, 150);
+
+    const day30 = calculateNextStudyStreak('2026-11-13', 29, { todayDateStr: '2026-11-14' });
+    assert.equal(day30.nextStreak, 30);
+    assert.equal(day30.milestoneXpBonus, 500);
+  });
+
+  it('uses streak freeze token across a 1-day gap when available', () => {
+    const frozen = calculateNextStudyStreak('2026-11-12', 11, {
+      todayDateStr: '2026-11-14',
+      availableFreezes: 1,
+    });
+    assert.equal(frozen.nextStreak, 12);
+    assert.equal(frozen.freezeConsumed, true);
+    assert.equal(frozen.isMaintained, true);
+
+    const broken = calculateNextStudyStreak('2026-11-12', 11, {
+      todayDateStr: '2026-11-14',
+      availableFreezes: 0,
+    });
+    assert.equal(broken.nextStreak, 1);
+    assert.equal(broken.isMaintained, false);
+  });
+
+  it('unlocks appropriate Honor Badges without duplicating already unlocked badges', () => {
+    assert.equal(HONOR_BADGES.length, 5);
+    const out = evaluateUnlockedBadges({
+      streakDays: 8,
+      trustScore: 100,
+      calibrationMatchesPlayed: 12,
+      winStreak1v1: 5,
+      cleanExamsCount: 10,
+      unlockedBadgeIds: ['badge_streak_3'],
+    });
+    assert.equal(out.totalBadgeIds.includes('badge_streak_3'), true);
+    assert.equal(out.totalBadgeIds.includes('badge_streak_7'), true);
+    assert.equal(out.totalBadgeIds.includes('badge_arena_5'), true);
+    assert.equal(out.totalBadgeIds.includes('badge_trust_gold'), true);
+    // badge_streak_3 already existed so bonusXp excludes its 50 XP
+    assert.equal(out.bonusXp, 150 + 200 + 300);
+  });
+});
+
+describe('Module 6: Duel Network Engine Pure Helpers', () => {
+  it('sanitizes and validates 6-digit PINs', () => {
+    assert.equal(sanitizeDuelPin('84a92-0199'), '849201');
+    assert.equal(isValidDuelPin('849201'), true);
+    assert.equal(isValidDuelPin('84920'), false);
+    assert.equal(isValidDuelPin('84920a'), false);
+  });
+
+  it('expires rooms after 1 hour TTL', () => {
+    const sampleRoom: DuelRoomData = {
+      pin: '123456',
+      hostUserId: 'u1',
+      hostName: 'An',
+      hostElo: 1200,
+      subjectId: 'math10',
+      questionSeed: 'seed1',
+      hostScore: 0,
+      guestScore: 0,
+      hostQuestionIndex: 0,
+      guestQuestionIndex: 0,
+      hostLockedRound: -1,
+      guestLockedRound: -1,
+      status: 'WAITING',
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+    assert.equal(isRoomExpired(sampleRoom, 1000 + 5 * 60 * 1000), false);
+    assert.equal(isRoomExpired(sampleRoom, 1000 + 61 * 60 * 1000), true);
+  });
+});
+
+describe('Module 9: A4 GD&DT Exam Paper HTML Generator', () => {
+  it('generates properly escaped A4 GD&DT HTML with OMR answer bubble grid', () => {
+    const packet = buildIsomorphicExamPacket(SEED_QUESTIONS, 'math10', 'test_print_101', 4);
+    const html = buildA4ExamPrintHtml({
+      schoolName: 'THPT <FPT> Hà Nội',
+      examTitle: 'Kiểm Tra Giữa Kỳ 1',
+      durationMinutes: 45,
+      examCode: '101',
+      includeAnswerKey: true,
+      questions: packet.questions,
+    });
+
+    assert.ok(html.includes('THPT &lt;FPT&gt; HÀ NỘI'));
+    assert.ok(html.includes('MÃ ĐỀ THI: 101'));
+    assert.ok(html.includes('PHIẾU TÔ ĐÁP ÁN TRẮC NGHIỆM'));
+    assert.ok(html.includes('ĐÁP ÁN CHẤM NHANH'));
+    assert.ok(html.includes('Câu 1:'));
+    assert.ok(html.includes('Ⓐ Ⓑ Ⓒ Ⓓ'));
+  });
+});
+
+describe('Module 10: Subject Data Isolation & Rich Coverage', () => {
+  it('ensures every Subject has at least 2 flashcards and all Grade 10 subjects are enriched', () => {
+    const g10Ids = ['math10', 'phys10', 'chem10', 'cs10', 'eng10', 'bio10', 'lit10', 'hist10'];
+    for (const sid of g10Ids) {
+      const fcs = SEED_FLASHCARDS.filter((f) => f.subjectId === sid);
+      const qs = SEED_QUESTIONS.filter((q) => q.subjectId === sid);
+      assert.ok(fcs.length >= 2, `Expected >=2 flashcards for ${sid}, got ${fcs.length}`);
+      assert.ok(qs.length >= 3, `Expected >=3 questions for ${sid}, got ${qs.length}`);
+    }
+    for (const subj of SEED_SUBJECTS) {
+      const fcs = SEED_FLASHCARDS.filter((f) => f.subjectId === subj.id);
+      const qs = SEED_QUESTIONS.filter((q) => q.subjectId === subj.id);
+      assert.ok(fcs.length >= 1, `Missing flashcards for ${subj.id}`);
+      assert.ok(qs.length >= 1, `Missing questions for ${subj.id}`);
+    }
+  });
+});
+
+describe('DeepTrack Kiến Rank & Badge Mapper', () => {
+  it('computes 10 quadratic student rank tiers accurately across boundaries', () => {
+    assert.equal(ANT_RANKS.length, 10);
+
+    const lv1 = getKienRankInfo(0, 'STUDENT');
+    assert.equal(lv1.level, 1);
+    assert.equal(lv1.cls, 'level_1');
+    assert.equal(lv1.nextXp, 50);
+    assert.equal(lv1.progressPercent, 0);
+    assert.equal(lv1.xpRemaining, 50);
+
+    const lv2 = getKienRankInfo(50, 'STUDENT');
+    assert.equal(lv2.level, 2);
+    assert.equal(lv2.cls, 'level_2');
+    assert.equal(lv2.nextXp, 200);
+    assert.equal(lv2.xpRemaining, 150);
+
+    const lv3 = getKienRankInfo(200, 'STUDENT');
+    assert.equal(lv3.level, 3);
+    assert.equal(lv3.cls, 'level_3');
+
+    const lv10Exact = getKienRankInfo(4050, 'STUDENT');
+    assert.equal(lv10Exact.level, 10);
+    assert.equal(lv10Exact.cls, 'level_10');
+    assert.equal(lv10Exact.nextXp, null);
+    assert.equal(lv10Exact.progressPercent, 100);
+    assert.equal(lv10Exact.xpRemaining, 0);
+
+    const lv10High = getKienRankInfo(10000, 'STUDENT');
+    assert.equal(lv10High.level, 10);
+    assert.equal(lv10High.cls, 'level_10');
+    assert.equal(lv10High.nextXp, null);
+  });
+
+  it('returns dedicated role badges for TEACHER and SUPER_ADMIN', () => {
+    const teacherRank = getKienRankInfo(100, 'TEACHER');
+    assert.equal(teacherRank.cls, 'level_teacher');
+    assert.equal(teacherRank.nextXp, null);
+
+    const adminRank = getKienRankInfo(0, 'SUPER_ADMIN');
+    assert.equal(adminRank.cls, 'level_admin');
+    assert.equal(adminRank.nextXp, null);
+  });
+
+  it('maps honor badge IDs into valid DeepTrack badge groups', () => {
+    assert.deepEqual(mapHonorBadgeToDeepTrack('badge_streak_7'), {
+      code: 'steady-four-weeks',
+      group: 'consistency',
+    });
+    assert.deepEqual(mapHonorBadgeToDeepTrack('badge_trust_gold'), {
+      code: 'first-pass',
+      group: 'practice',
+    });
+    assert.deepEqual(mapHonorBadgeToDeepTrack('badge_arena_5'), {
+      code: 'perfect-practice',
+      group: 'practice',
+    });
+    assert.deepEqual(mapHonorBadgeToDeepTrack('community_helper'), {
+      code: 'helpful-five',
+      group: 'community',
+    });
+  });
+});

@@ -1,0 +1,847 @@
+Bản **Master Prompt & System Specification** dưới đây có độ dài hơn 750 dòng, được thiết kế hoàn chỉnh từ kiến trúc Database, hệ thống UI/UX chuẩn **Uiverse.io**, luồng Đăng ký/Đăng nhập, cơ chế **Đảm bảo tính công bằng & Chống gian lận (Anti-Cheat / Fair-Play)** cho đến hệ thống **Super Admin mặc định (`fptcute@gmail.com` / `fptttttttttt1`)**.
+
+Bạn có thể copy toàn bộ khối Markdown bên dưới và dán trực tiếp vào **Claude Code, Antigravity CLI, Cursor, hoặc v0/Bolt** để AI tự động khởi tạo toàn bộ dự án:
+
+```markdown
+# ============================================================================
+# MASTER SYSTEM SPECIFICATION & FULL-STACK PROMPT
+# PROJECT NAME: G10-UNIVERSE (NỀN TẢNG HỌC TẬP & THI ĐẤU HỌC THUẬT LỚP 10)
+# UI/UX STYLE: UIVERSE.IO (DARK NEON, GLASSMORPHISM, NEO-BRUTALISM, 3D MICRO-INTERACTIONS)
+# CORE ENGINE: STRICT FAIR-PLAY, ISOMORPHIC EXAM GENERATOR, ELO MATCHMAKING
+# DEFAULT SUPER ADMIN: fptcute@gmail.com | PASS: fptttttttttt1
+# ============================================================================
+
+## PHẦN 1: VAI TRÒ & YÊU CẦU TỔNG QUAN (ROLE & DIRECTIVES)
+
+Bạn là một Principal Full-Stack Architect, Senior Security Engineer và Lead Creative UI/UX Developer.
+Nhiệm vụ của bạn là thiết kế và viết mã nguồn hoàn chỉnh (Production-Ready, không dùng code giả định hay placeholder trống) cho **"G10-Universe"** — Hệ thống học tập, luyện đề, đấu trường 1v1 và xếp hạng năng lực học sinh Lớp 10 theo Chương trình Giáo dục Phổ thông 2018 (Việt Nam).
+
+### 1.1. Bốn nguyên tắc bất khả xâm phạm của dự án:
+1. **Thẩm mỹ chuẩn Uiverse.io (100% Custom Interactive UI):**
+   - Tuyệt đối KHÔNG sử dụng giao diện phẳng đơn điệu hay các thư viện component mặc định chưa tùy biến.
+   - Mọi phần tử (Button, Input, Card, Checkbox, Radio, Toggle, Loader, Badge, Modal, Table) phải có hiệu ứng ánh sáng (`conic-gradient`, `radial-gradient` bám theo chuột), chiều sâu 3D (`perspective`, `box-shadow` đa tầng), và chuyển động vật lý mượt mà (`cubic-bezier`).
+2. **Đảm bảo tính công bằng tuyệt đối (100% Fair-Play & Zero Pay-to-Win):**
+   - Không có tính năng nạp tiền mua điểm, mua thêm giờ làm bài hay xem gợi ý trong phòng thi xếp hạng.
+   - Đề thi được sinh theo thuật toán **Đẳng cấu (Isomorphic Question Generation)**: Cùng ma trận độ khó nhưng biến thiên số liệu và đảo thứ tự đa tầng để chống chép bài mà vẫn công bằng 100% giữa mọi học sinh.
+   - Toàn bộ thời gian làm bài và chấm điểm đều do **Server quyết định (Server-Authoritative)**.
+3. **Hệ thống Tài khoản & Phân quyền đầy đủ:**
+   - Có luồng Đăng ký, Đăng nhập, Quên mật khẩu, Quản lý thiết bị, Hồ sơ học tập lớp 10.
+   - Khởi tạo sẵn tài khoản **Super Admin mặc định** ngay khi chạy Database Seeding:
+     - **Email:** `fptcute@gmail.com`
+     - **Password:** `fptttttttttt1`
+     - **Role:** `SUPER_ADMIN` (Có toàn quyền quản trị nhưng bị khóa không được đứng tên trên Bảng xếp hạng học sinh để giữ tính minh bạch).
+4. **Hiệu năng & Trải nghiệm thực tế:**
+   - Hỗ trợ hiển thị công thức Toán - Lý - Hóa bằng `KaTeX`.
+   - Hỗ trợ trình soạn thảo & chấm code Python 3 trực tuyến cho môn Tin học 10.
+   - Tương thích hoàn hảo trên cả Desktop (1440px+) và Mobile/Tablet.
+
+---
+
+## PHẦN 2: KIẾN TRÚC KỸ THUẬT (TECH STACK ARCHITECTURE)
+
+### 2.1. Frontend Stack
+- **Core:** React 19 + TypeScript + Vite (hoặc Next.js 15 App Router).
+- **Styling:** Tailwind CSS + Custom CSS Variables + CSS Houdini (`@property --angle` cho viền chạy sáng chuẩn Uiverse.io).
+- **Animations:** Framer Motion (Page transitions, LayoutId shared tabs) + Native CSS Keyframes.
+- **Icons:** Lucide React kết hợp Custom Animated SVG.
+- **State Management:**
+  - `Zustand` (Quản lý Auth token, Anti-cheat flags, Audio effects, Theme mode).
+  - `TanStack Query v5` (Data fetching, Caching, Auto-revalidation).
+- **Real-time:** Native WebSockets (Đồng bộ đồng hồ phòng thi, Đấu trường 1v1, Cảnh báo gian lận thời gian thực).
+- **Specialized Libraries:**
+  - `KaTeX` (Render công thức Toán, Lý, Hóa).
+  - `@monaco-editor/react` (Code Editor cho môn Tin học 10).
+  - `Recharts` hoặc `Chart.js` (Biểu đồ Radar năng lực 8 môn học, biểu đồ lịch sử ELO).
+
+### 2.2. Backend Stack
+- **Core:** Python 3.11+ với **FastAPI** (Async/Await, Uvicorn, Pydantic v2, WebSockets) — hoặc Node.js + Express/NestJS nếu chạy môi trường full JS.
+- **Database:**
+  - **PostgreSQL / SQLite (Dev):** Lưu trữ cấu trúc quan hệ qua SQLAlchemy 2.0 (Async) hoặc Prisma ORM.
+  - **Redis (hoặc In-Memory Cache có TTL):** Lưu trữ phiên thi thời gian thực, hàng đợi ghép trận 1v1, Rate Limiting.
+- **Security & Auth:**
+  - Password Hashing: `Argon2id` hoặc `bcrypt` (cost factor = 12).
+  - JWT Authentication: `Access Token` (15 phút) + `Refresh Token` (7 ngày, lưu trong `HttpOnly` Cookie).
+  - HMAC-SHA256 Payload Signing: Chống can thiệp gói tin nộp bài từ DevTools/Postman.
+
+### 2.3. Cấu trúc thư mục dự án (Project Directory Structure)
+```text
+g10-universe/
+├── backend/
+│   ├── app/
+│   │   ├── main.py                  # Điểm khởi chạy FastAPI + Lifespan Seeding
+│   │   ├── core/
+│   │   │   ├── config.py            # Biến môi trường & cấu hình hệ thống
+│   │   │   ├── security.py          # Argon2/Bcrypt, JWT, HMAC Signature
+│   │   │   └── seed.py              # Tự động tạo Admin fptcute@gmail.com & dữ liệu mẫu
+│   │   ├── models/
+│   │   │   ├── user.py              # User, StudentProfile, Session
+│   │   │   ├── curriculum.py        # Subject, Chapter, Lesson, Flashcard
+│   │   │   ├── exam.py              # QuestionBank, ExamMatrix, ExamAttempt, AnswerLog
+│   │   │   └── fairness.py          # EloHistory, AntiCheatLog, AuditLog, AppealTicket
+│   │   ├── schemas/                 # Pydantic v2 Request/Response Schemas
+│   │   ├── services/
+│   │   │   ├── auth_service.py      # Xử lý đăng ký, đăng nhập, khóa brute-force
+│   │   │   ├── exam_generator.py    # Thuật toán sinh đề đẳng cấu (Isomorphic Engine)
+│   │   │   ├── elo_calculator.py    # Thuật toán tính điểm ELO công bằng
+│   │   │   ├── anticheat_guard.py   # Phân tích hành vi, chấm điểm độ tin cậy (Trust Score)
+│   │   │   └── code_sandbox.py      # Chấm code Python môn Tin học 10 an toàn
+│   │   ├── api/
+│   │   │   ├── v1/
+│   │   │   │   ├── auth.py          # /api/v1/auth/*
+│   │   │   │   ├── student.py       # /api/v1/student/*
+│   │   │   │   ├── exam.py          # /api/v1/exam/*
+│   │   │   │   ├── arena_ws.py      # WebSocket đấu trường 1v1
+│   │   │   │   └── admin.py         # /api/v1/admin/* (Dành riêng cho fptcute@gmail.com)
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── assets/
+│   │   ├── styles/
+│   │   │   ├── globals.css          # Design Tokens & CSS Variables
+│   │   │   └── uiverse.css          # Keyframes, Glows, 3D Cards, Neo-Brutalism
+│   │   ├── components/
+│   │   │   ├── uiverse/             # 18 Custom Components chuẩn Uiverse.io
+│   │   │   ├── layout/              # Navbar, Sidebar, FairPlayStatusBanner
+│   │   │   ├── auth/                # LoginForm, RegisterWizard, HonorCodeModal
+│   │   │   ├── exam/                # QuestionCard, ServerTimer, AntiCheatOverlay
+│   │   │   ├── arena/               # MatchmakingRadar, LiveDuelBoard
+│   │   │   └── admin/               # AdminSidebar, QuestionManager, CheatInspector
+│   │   ├── pages/
+│   │   │   ├── LandingPage.tsx
+│   │   │   ├── AuthPage.tsx
+│   │   │   ├── StudentDashboard.tsx
+│   │   │   ├── SubjectLearning.tsx
+│   │   │   ├── ExamRoom.tsx
+│   │   │   ├── Arena1v1.tsx
+│   │   │   ├── Leaderboard.tsx
+│   │   │   └── AdminPortal.tsx
+│   │   ├── store/
+│   │   │   ├── useAuthStore.ts
+│   │   │   └── useExamGuardStore.ts
+│   │   └── utils/
+│   └── package.json
+└── README.md
+
+```
+
+---
+
+## PHẦN 3: HỆ THỐNG DESIGN TOKENS & UIVERSE.IO COMPONENT SYSTEM
+
+### 3.1. Bảng màu & Biến CSS (Design Tokens trong `uiverse.css`)
+
+Cài đặt đầy đủ hệ thống biến màu tối ưu cho thị giác khi học tập lâu dài, kết hợp điểm nhấn Neon:
+
+```css
+@property --border-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0turn;
+}
+
+:root {
+  /* Core Backgrounds */
+  --bg-void: #06070b;
+  --bg-deep: #0b0d14;
+  --bg-surface: #121521;
+  --bg-elevated: #1a1f30;
+  --bg-glass: rgba(18, 21, 33, 0.75);
+  
+  /* Brand & Neon Accents */
+  --neon-indigo: #6366f1;
+  --neon-violet: #8b5cf6;
+  --neon-cyan: #06b6d4;
+  --neon-emerald: #10b981;
+  --neon-amber: #f59e0b;
+  --neon-rose: #f43f5e;
+  
+  /* Subject Color Coding (8 Môn Lớp 10) */
+  --subj-math: #3b82f6;      /* Toán 10 - Electric Blue */
+  --subj-phys: #8b5cf6;      /* Lý 10 - Quantum Violet */
+  --subj-chem: #10b981;      /* Hóa 10 - Acid Emerald */
+  --subj-bio: #84cc16;       /* Sinh 10 - Bio Lime */
+  --subj-cs: #06b6d4;        /* Tin 10 - Cyber Cyan */
+  --subj-lit: #f43f5e;       /* Văn 10 - Crimson Rose */
+  --subj-eng: #f59e0b;       /* Anh 10 - Solar Amber */
+  --subj-hist: #d97706;      /* Sử/Địa 10 - Bronze Gold */
+
+  /* Typography Colors */
+  --text-main: #f8fafc;
+  --text-sub: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Uiverse Shadows & Borders */
+  --shadow-neon-cyan: 0 0 20px rgba(6, 182, 212, 0.4), inset 0 0 10px rgba(6, 182, 212, 0.2);
+  --shadow-neon-indigo: 0 0 25px rgba(99, 102, 241, 0.45);
+  --shadow-neo: 4px 4px 0px 0px #000000;
+  --shadow-neo-lg: 6px 6px 0px 0px #06b6d4;
+  --border-glass: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+```
+
+### 3.2. Danh sách 18 Component chuẩn Uiverse.io bắt buộc xây dựng
+
+Mỗi component trong `src/components/uiverse/` phải được code tỉ mỉ với hiệu ứng CSS tương ứng:
+
+1. **`UiverseMagicButton.tsx` (Nút bấm viền xoay Conic-Gradient):**
+* Sử dụng `@property --border-angle` xoay tròn 360 độ liên tục quanh viền nút với dải màu `conic-gradient(from var(--border-angle), transparent 70%, var(--neon-cyan), var(--neon-indigo))`.
+* Khi Hover: Tăng tốc độ xoay gấp đôi, nhấc nút lên `translateY(-2px)`, phát sáng bóng đổ bên dưới.
+* Khi Click (`:active`): Thu nhỏ `scale(0.96)`.
+
+
+2. **`UiverseNeoBrutalButton.tsx` (Nút bấm cơ học 3D):**
+* Có lớp đế dày `4px` bên dưới. Khi chưa nhấn: `transform: translateY(-4px)`. Khi rê chuột: `transform: translateY(-6px)`. Khi nhấn xuống: `transform: translateY(0px)` tạo cảm giác nhấn phím cơ thật (tích hợp Web Audio API phát tiếng click nhẹ có thể bật/tắt).
+
+
+3. **`UiverseSpotlightBentoCard.tsx` (Thẻ Bento có đèn rọi theo chuột):**
+* Theo dõi tọa độ `(clientX, clientY)` của con trỏ chuột bên trong thẻ.
+* Tạo lớp ánh sáng `radial-gradient(500px circle at var(--x) var(--y), rgba(99,102,241,0.14), transparent 40%)` di chuyển mượt theo chuột.
+* Hỗ trợ hiệu ứng nghiêng 3D nhẹ (`rotateX`, `rotateY` tối đa `4deg`) khi di chuột.
+
+
+4. **`UiverseFloatingInput.tsx` (Ô nhập liệu thông minh):**
+* Có nhãn `<label>` nằm trong lòng input, trượt lên viền trên khi `:focus` hoặc khi có giá trị.
+* Đường viền đáy tỏa sáng từ tâm ra hai bên (`scaleX(0)` -> `scaleX(1)`).
+* Khi có lỗi validation: Tự động kích hoạt `@keyframes uiverse-shake` và đổi viền sang màu `--neon-rose`.
+
+
+5. **`UiversePasswordMeter.tsx` (Thanh đo độ mạnh mật khẩu):**
+* Gồm 4 thanh năng lượng phát sáng. Tự động đổi từ Đỏ (Yếu) -> Vàng (Trung bình) -> Xanh Cyan (Mạnh) -> Tím Neon (Tuyệt đối) kèm checklist động (Độ dài >= 8, có chữ số, chữ hoa, ký tự đặc biệt).
+
+
+6. **`UiverseArmorToggle.tsx` (Công tắc gạt 3D):**
+* Dùng cho cài đặt Bật/Tắt Âm thanh, Chế độ Tập trung (Focus Mode), hoặc Chuyển đổi trạng thái Câu hỏi trong trang Admin.
+* Nút gạt hình cầu có hiệu ứng lăn tròn và đổi màu đèn LED báo hiệu trạng thái.
+
+
+7. **`UiverseSvgCheckbox.tsx` (Checkbox vẽ nét SVG):**
+* Sử dụng thẻ `<svg>` với thuộc tính `stroke-dasharray: 40` và `stroke-dashoffset: 40`.
+* Khi được chọn (`:checked`), nét vẽ chạy mượt về `0` kèm hiệu ứng pháo hoa nhỏ (`box-shadow` particle burst).
+
+
+8. **`UiverseHexagonRadio.tsx` (Nút chọn đáp án A, B, C, D):**
+* Dùng trong phòng thi trắc nghiệm. Mỗi đáp án có một huy hiệu lục giác chứa chữ `A`, `B`, `C`, `D`.
+* Khi chọn: Huy hiệu lục giác lấp đầy bằng màu `--neon-indigo`, một luồng sáng quét ngang qua thẻ đáp án (`shimmer sweep`).
+
+
+9. **`UiverseFlipFlashcard.tsx` (Thẻ lật 3D học công thức & từ vựng):**
+* Mặt trước: Câu hỏi / Khái niệm / Từ vựng Tiếng Anh 10.
+* Mặt sau: Công thức giải nhanh / Định nghĩa / Phiên âm & Ví dụ.
+* Lật 180 độ theo trục Y với `backface-visibility: hidden` và hiệu ứng bóng đổ động.
+
+
+10. **`UiverseQuantumLoader.tsx` (Hiệu ứng tải dữ liệu 3 vòng quỹ đạo):**
+* 3 vòng tròn elip xoay quanh 1 hạt nhân phát sáng theo 3 trục X, Y, Z (`rotate3d`), dùng khi đang khởi tạo đề thi đẳng cấu hoặc đang tìm đối thủ 1v1.
+
+
+11. **`UiverseGlassModal.tsx` (Hộp thoại kính mờ đa lớp):**
+* Nền `backdrop-filter: blur(16px) saturate(180%)`.
+* Có viền trên phát sáng mỏng `1px` tạo cảm giác tấm kính phản chiếu ánh sáng.
+
+
+12. **`UiverseToastStack.tsx` (Hệ thống thông báo xếp chồng):**
+* Hỗ trợ 4 trạng thái: `success`, `warning`, `error`, `anti-cheat-alert`.
+* Có thanh thời gian tự đóng chạy ngược ở cạnh dưới.
+
+
+13. **`UiverseEloBadge.tsx` (Huy hiệu bậc xếp hạng):**
+* Thiết kế huy hiệu SVG đa lớp kèm hiệu ứng ánh kim loại quét qua định kỳ.
+
+
+14. **`UiverseTrustShield.tsx` (Khiên hiển thị Điểm Tin Cậy Công Bằng - Trust Score):**
+* Hiển thị phần trăm độ tin cậy của tài khoản (mặc định `100%`). Khiên phát sáng màu Xanh Ngọc nếu `>= 90%`, màu Vàng nếu `70% - 89%`, và màu Đỏ nhấp nháy nếu `< 70%`.
+
+
+15. **`UiverseSegmentedTabs.tsx` (Thanh chuyển Tab có viên thuốc trượt):**
+* Phần nền active trượt mượt từ tab này sang tab khác với độ trễ đàn hồi nhẹ.
+
+
+16. **`UiverseServerTimer.tsx` (Đồng hồ đếm ngược đồng bộ Server):**
+* Hiển thị `MM:SS` bằng font `JetBrains Mono`.
+* Khi thời gian còn trên 20%: Màu trắng/xanh cyan.
+* Khi còn dưới 20%: Chuyển sang màu cam.
+* Khi còn dưới 60 giây cuối: Chuyển sang màu đỏ `--neon-rose`, kích hoạt nhịp đập `pulse` mỗi giây.
+
+
+17. **`UiverseRadarChartCard.tsx` (Thẻ biểu đồ mạng nhện năng lực học tập):**
+* Biểu diễn trực quan điểm năng lực của học sinh trên các môn Toán, Lý, Hóa, Sinh, Tin, Văn, Anh, Sử/Địa.
+
+
+18. **`UiverseCodeTerminal.tsx` (Khung chạy code Python 10):**
+* Giao diện cửa sổ Terminal macOS/Linux với 3 nút tròn Đỏ - Vàng - Xanh, tích hợp nút **Run Code** và bảng kết quả Test Cases (Passed / Failed / Execution Time ms).
+
+
+
+---
+
+## PHẦN 4: HỆ THỐNG ĐĂNG KÝ, ĐĂNG NHẬP & TÀI KHOẢN ADMIN MẶC ĐỊNH
+
+### 4.1. Cấu hình Tài khoản Super Admin Mặc định (Bắt buộc)
+
+Ngay khi khởi chạy ứng dụng (Backend `startup` event hoặc Frontend Mock DB initializer), hệ thống phải kiểm tra và tự động khởi tạo (Idempotent Seed) tài khoản Quản trị viên tối cao sau:
+
+* **Email đăng nhập:** `fptcute@gmail.com`
+* **Mật khẩu mặc định:** `fptttttttttt1`
+* **Họ và tên hiển thị:** `FPT Cute Super Admin`
+* **Username:** `fpt_admin`
+* **Role:** `SUPER_ADMIN`
+* **Trạng thái xác thực:** `is_verified = True`, `is_active = True`
+* **Trust Score:** `100`
+* **Quy tắc Công bằng cho Admin:**
+* Tài khoản `fptcute@gmail.com` có thể truy cập vào **Admin Portal (`/admin`)** và có chế độ **"Xem thử dưới góc nhìn Học sinh" (Student Preview Mode)** để kiểm tra đề thi.
+* Tuy nhiên, mọi điểm số hoặc trận đấu thử nghiệm của `fptcute@gmail.com` đều gắn cờ `is_sandbox = True` và **tuyệt đối không được xếp vào Bảng xếp hạng (Leaderboard)** của học sinh nhằm đảm bảo tính công bằng.
+
+
+
+### 4.2. Chi tiết Luồng Đăng Nhập (`/auth/login`)
+
+1. **Giao diện:**
+* Ô nhập `Email hoặc Username` (sử dụng `UiverseFloatingInput`).
+* Ô nhập `Mật khẩu` (có nút ẩn/hiện mật khẩu động).
+* Checkbox `UiverseSvgCheckbox`: *"Duy trì đăng nhập trên thiết bị này"*.
+* Nút bấm chính `UiverseMagicButton`: **"ĐĂNG NHẬP HỆ THỐNG"**.
+* Nút phụ đăng nhập nhanh cho môi trường Demo/Test (Tùy chọn hiển thị ở góc dưới):
+* Nghiệm thu nhanh: Hiển thị gợi ý nhỏ hoặc nút điền nhanh để giảng viên/người chấm có thể test ngay tài khoản Admin (`fptcute@gmail.com` / `fptttttttttt1`) và tài khoản Học sinh mẫu.
+
+
+
+
+2. **Xử lý Logic & Bảo mật:**
+* Kiểm tra định dạng email/username phía Client trước khi gửi request.
+* Nếu đăng nhập bằng `fptcute@gmail.com` và mật khẩu `fptttttttttt1`:
+* Cấp JWT Token với claim `role: "SUPER_ADMIN"`.
+* Hiển thị thông báo `UiverseToastStack`: *"Chào mừng Quản trị viên tối cao FPT Cute! Đang chuyển hướng tới Trung tâm Điều hành..."*.
+* Cho phép chọn vào thẳng **Admin Dashboard (`/admin`)** hoặc **Student Workspace (`/dashboard`)**.
+
+
+* Nếu đăng nhập bằng tài khoản Học sinh:
+* Kiểm tra trạng thái khóa tài khoản (`is_banned`). Nếu bị khóa do gian lận, hiển thị `UiverseGlassModal` thông báo rõ lý do, bằng chứng vi phạm và nút **"Gửi Kháng Cáo (Appeal)"**.
+* Ghi nhận `device_fingerprint` và `ip_address` vào bảng `SessionLogs`.
+
+
+
+
+
+### 4.3. Chi tiết Luồng Đăng Ký Học Sinh Mới (`/auth/register`)
+
+Thiết kế dưới dạng **Stepper 3 Bước** mượt mà không tải lại trang:
+
+* **Bước 1: Định danh Tài khoản**
+* Nhập `Họ và tên thật` (Bắt buộc từ 2 từ trở lên).
+* Nhập `Username` (Kiểm tra trùng lặp realtime).
+* Nhập `Email` (Kiểm tra định dạng email hợp lệ, không trùng với `fptcute@gmail.com` hoặc các email đã tồn tại).
+* Nhập `Mật khẩu` & `Xác nhận mật khẩu` (Kèm thanh `UiversePasswordMeter`).
+
+
+* **Bước 2: Thiết lập Tổ hợp Lớp 10 & Bộ Sách Giáo Khoa**
+* Chọn **Trường THPT** và **Tên Lớp** (Ví dụ: `10A1`, `10A5`, `10 Chuyên Toán`...).
+* Chọn **Bộ Sách Giáo Khoa chính**:
+* `KNTT` (Kết nối tri thức với cuộc sống)
+* `CTST` (Chân trời sáng tạo)
+* `CD` (Cánh diều)
+
+
+* Chọn **Tổ hợp môn học tự chọn** (Click vào các thẻ `UiverseSpotlightBentoCard` có icon môn học phát sáng):
+* *Nhóm Khoa học Tự nhiên:* Vật lí 10, Hóa học 10, Sinh học 10, Tin học 10.
+* *Nhóm Khoa học Xã hội:* Địa lí 10, Giáo dục Kinh tế & Pháp luật 10, Công nghệ 10.
+* *(Mặc định kích hoạt sẵn các môn bắt buộc: Toán 10, Ngữ Văn 10, Tiếng Anh 10, Lịch sử 10)*.
+
+
+
+
+* **Bước 3: Cam kết Công bằng Học thuật (Fair-Play Honor Pledge)**
+* Hiển thị bản tóm tắt **Quy tắc Công bằng G10-Universe**:
+1. Không mở tab khác, không dùng AI/công cụ giải bài hộ trong phòng thi Xếp hạng.
+2. Không tạo nhiều tài khoản phụ (Smurf/Clone) để dàn xếp kết quả đấu trường 1v1.
+3. Mọi hành vi bất thường về thời gian phản xạ (dưới 1.5 giây cho câu Vận dụng cao) sẽ bị hệ thống AI Anti-Cheat gắn cờ tự động.
+
+
+* Học sinh tích chọn `UiverseSvgCheckbox`: *"Tôi đã đọc và đồng ý tuân thủ Luật Công Bằng của G10-Universe"*.
+* Nhấn hoàn tất -> Tự động khởi tạo hồ sơ với:
+* `ELO = 1200` (Trạng thái: *Đang định chuẩn - Calibration 0/5 trận*).
+* `XP = 100` (Quà khởi đầu).
+* `Trust Score = 100%`.
+
+
+
+
+
+---
+
+## PHẦN 5: KIẾN TRÚC ĐẢM BẢO TÍNH CÔNG BẰNG (FAIRNESS & ANTI-CHEAT SYSTEM)
+
+Đây là module quan trọng nhất để đảm bảo không học sinh nào có thể gian lận hoặc chịu thiệt thòi. Hệ thống phải triển khai đầy đủ 7 cơ chế sau:
+
+### 5.1. Cơ chế 1: Sinh đề Đẳng cấu & Cân bằng Độ khó (Isomorphic Exam Engine)
+
+Khi hai hoặc nhiều học sinh cùng làm một bài kiểm tra (hoặc đấu 1v1), Server tạo đề theo quy trình:
+
+1. **Khớp Ma trận Chuẩn (Strict Matrix Matching):**
+* Mỗi câu hỏi trong Database đều có 4 chỉ số: `subject_id`, `topic_id`, `difficulty_tier` (1: Nhận biết, 2: Thông hiểu, 3: Vận dụng, 4: Vận dụng cao), và `estimated_solve_seconds` (Thời gian giải chuẩn).
+* Tổng độ khó $\sum D_i$ và tổng thời gian giải dự kiến $\sum T_i$ của đề phát cho Học sinh A và Học sinh B phải bằng nhau tuyệt đối (sai số cho phép `< 1%`).
+
+
+2. **Biến thiên Số liệu Tự động (Dynamic Parameterization):**
+* Đối với câu hỏi tính toán (Toán 10: Hàm số bậc hai, Vectơ, Hệ thức lượng; Lý 10: Động học, Định luật Newton; Hóa 10: Cấu tạo nguyên tử, Phản ứng oxi hóa - khử):
+* Hỗ trợ mẫu câu hỏi dạng biến số: Ví dụ `Cho vật có khối lượng m = {{m}} kg chuyển động với gia tốc a = {{a}} m/s². Tính lực hợp tác dụng lên vật.`
+* Server tự động thay `{{m}}` và `{{a}}` bằng các cặp số ngẫu nhiên tương đương về độ khó tính nhẩm và tự động tính lại đáp án đúng cùng 3 đáp án nhiễu hợp lý.
+
+
+3. **Đảo vị trí Đáp án Thông minh (Smart Option Shuffling):**
+* Trộn ngẫu nhiên vị trí A, B, C, D dựa trên `hash(user_id + exam_attempt_id + question_id)`.
+* Đáp án đúng chỉ tồn tại trên RAM/Database của Server, **TUYỆT ĐỐI KHÔNG gửi trường `is_correct` hay `correct_answer` xuống Client** cho đến khi học sinh đã bấm Nộp bài hoặc hết giờ.
+
+
+
+### 5.2. Cơ chế 2: Chống Gian lận Trình duyệt trong Phòng Thi (`FairPlayGuard`)
+
+Khi học sinh ở trong route `/exam/:id` hoặc `/arena/:matchId`:
+
+1. **Fullscreen Lock:** Yêu cầu bật toàn màn hình trước khi hiển thị câu hỏi số 1.
+2. **Focus & Tab-Switch Detection:**
+* Lắng nghe `document.addEventListener("visibilitychange")` và `window.addEventListener("blur")`.
+* **Vi phạm lần 1:** Phát âm thanh cảnh báo nhẹ, hiển thị `UiverseGlassModal` màu vàng: *"Cảnh báo (1/3): Hệ thống phát hiện bạn vừa rời khỏi màn hình bài thi. Vui lòng giữ tập trung để đảm bảo công bằng!"*, trừ `2% Trust Score`.
+* **Vi phạm lần 2:** Làm mờ đề thi 5 giây, hiển thị cảnh báo đỏ `(2/3)`, trừ `5% Trust Score`, ghi log thời điểm và câu hỏi đang mở gửi về cho Admin `fptcute@gmail.com`.
+* **Vi phạm lần 3:** Tự động thu bài ngay lập tức (`Auto-Submit with Violation Flag`), hủy kết quả cộng ELO của bài thi đó, trừ `15% Trust Score`.
+
+
+3. **Chống Copy / Paste / Inspect / PrintScreen:**
+* Chặn sự kiện `onCopy`, `onCut`, `onPaste`, `onContextMenu` (Chuột phải).
+* Chặn các tổ hợp phím `F12`, `Ctrl+Shift+I`, `Ctrl+Shift+J`, `Ctrl+U`, `Ctrl+C`, `Ctrl+P`.
+
+
+4. **Dynamic Watermark (Thủy vân chống chụp màn hình điện thoại):**
+* Phủ một lớp SVG mờ (`opacity: 0.04`, `pointer-events: none`, xoay `-25deg`) lặp lại khắp vùng đề thi chứa `Username + ID Học Sinh + Timestamp hiện tại`. Nếu học sinh dùng điện thoại chụp màn hình đề thi tung lên mạng, Admin có thể truy vết ngay tài khoản phát tán.
+
+
+
+### 5.3. Cơ chế 3: Phân tích Thời gian Phản xạ (Response Time Telemetry)
+
+* Với mỗi lần học sinh chọn đáp án, Client gửi kèm `time_spent_ms` (thời gian từ lúc câu hỏi hiển thị trên màn hình đến lúc chốt đáp án).
+* Trên Server, thuật toán kiểm tra:
+* Nếu câu hỏi thuộc mức **Vận dụng / Vận dụng cao** (`estimated_solve_seconds >= 45s`) mà học sinh trả lời đúng trong thời gian `< 3000ms` (3 giây) liên tiếp từ 3 câu trở lên:
+* Hệ thống tự động đánh dấu bài làm là `SUSPICIOUS_SPEED_HACK` (Nghi vấn dùng tool hoặc biết trước đáp án), tạm giữ điểm ELO và đưa vào hàng đợi **Kiểm duyệt của Admin (`fptcute@gmail.com`)**.
+
+
+
+### 5.4. Cơ chế 4: Đồng hồ Server-Authoritative & Bù trễ mạng (Lag Compensation)
+
+* Khi bắt đầu làm bài, Server lưu `started_at = UTC_NOW()` và `expires_at = started_at + duration`.
+* Mọi thao tác chỉnh sửa giờ hệ thống trên máy tính học sinh (`System Clock Tampering`) đều vô tác dụng vì Server chỉ so sánh với `UTC_NOW()` của Server.
+* Hỗ trợ cơ chế **Heartbeat mỗi 5 giây** để đo độ trễ mạng (`ping_ms`) của học sinh, tự động bù trừ thời gian truyền tải gói tin (tối đa `2000ms`) khi học sinh nộp bài ở giây cuối cùng, đảm bảo học sinh ở vùng mạng yếu không bị thiệt giờ oan.
+
+### 5.5. Cơ chế 5: Hệ thống Tính điểm ELO & Ghép trận 1v1 Công bằng
+
+1. **Ghép trận theo vùng ELO (Skill-Based Matchmaking):**
+* Trong Đấu trường 1v1, hệ thống chỉ ghép 2 học sinh có chênh lệch ELO trong khoảng `±100 điểm`. Nếu sau 10 giây chưa tìm thấy người thật, mở rộng lên `±200 điểm` hoặc ghép với **AI Bot Học Thuật** có trình độ tương đương đúng mức ELO của học sinh đó (và ghi rõ nhãn `[AI Pacemaker]` để minh bạch).
+
+
+2. **Chống dàn xếp tỉ số (Anti-Win-Trading / Anti-Boosting):**
+* Hai tài khoản không được tính điểm ELO nếu đấu với nhau quá **2 trận liên tiếp trong vòng 24 giờ** hoặc trùng địa chỉ IP / trùng Device Fingerprint.
+
+
+3. **Công thức điểm thưởng theo Độ khó và Tốc độ:**
+* Trong trận đấu 10 câu hỏi, điểm mỗi câu được tính:
+
+$$\text{Score}_i = \text{BasePoint}_i \times \left(1 + 0.5 \times \frac{T_{\text{max}} - T_{\text{used}}}{T_{\text{max}}}\right)$$
+
+
+* Tuy nhiên, nếu chọn sai đáp án trong 3 giây đầu tiên (chọn bừa để cầu may), học sinh bị phạt khóa chọn lại trong 3 giây tiếp theo (Anti-Spam Guessing).
+
+
+
+### 5.6. Cơ chế 6: Tách bạch Điểm Chăm Chỉ (XP) và Điểm Thực Lực (ELO)
+
+* **Bảng xếp hạng Danh vọng (ELO Leaderboard):** Chỉ tính bằng năng lực làm bài thi chuẩn hóa và đấu 1v1. Học sinh làm 100 bài dễ cũng không thể vượt qua học sinh giải đúng các bài Vận dụng cao.
+* **Bảng xếp hạng Chăm chỉ (Hardwork & Streak Leaderboard):** Vinh danh những học sinh có thể chưa đạt điểm cao ngay nhưng có số giờ tự học lý thuyết, hoàn thành Flashcard và chuỗi ngày học liên tiếp (Streak) bền bỉ nhất. Điều này tạo động lực công bằng cho cả học sinh trung bình - khá đang nỗ lực vươn lên.
+
+### 5.7. Cơ chế 7: Quyền Khiếu nại Câu hỏi & Kháng cáo Minh bạch (Fair Appeal System)
+
+* Sau khi nộp bài và xem lời giải chi tiết, ở mỗi câu hỏi đều có nút **"Báo cáo sai sót / Khiếu nại công bằng"**.
+* Nếu một câu hỏi bị lỗi đề hoặc sai đáp án và được Admin (`fptcute@gmail.com`) xác nhận sửa lại trong Admin Portal:
+* Hệ thống chạy tác vụ **Retroactive Fair Recalculation**: Tự động chấm lại và hoàn trả điểm số + ELO cho **TẤT CẢ** học sinh đã từng gặp câu hỏi đó trước đây, kèm thông báo Toast chúc mừng hoàn điểm.
+
+
+
+---
+
+## PHẦN 6: NỘI DUNG HỌC TẬP CHUẨN LỚP 10 (GDPT 2018 CURRICULUM DATA)
+
+Hệ thống phải được khởi tạo sẵn dữ liệu mẫu phong phú, chính xác kiến thức Lớp 10 cho các phân hệ sau:
+
+### 6.1. Danh mục Môn học & Chuyên đề Trọng tâm Lớp 10
+
+1. **Toán học 10:**
+* Chương 1: Mệnh đề và Tập hợp (Phép giao, hợp, hiệu của hai tập hợp).
+* Chương 2: Bất phương trình và Hệ bất phương trình bậc nhất hai ẩn.
+* Chương 3: Hàm số bậc hai và Đồ thị ($y = ax^2 + bx + c$, tọa độ đỉnh $I(-\frac{b}{2a}; -\frac{\Delta}{4a})$).
+* Chương 4: Hệ thức lượng trong tam giác (Định lý Cosin, Định lý Sin, Công thức Heron).
+* Chương 5: Vectơ và Tích vô hướng của hai vectơ.
+* Chương 6: Thống kê và Xác suất cổ điển.
+
+
+2. **Vật lí 10:**
+* Động học: Độ dịch chuyển và quãng đường, Chuyển động thẳng biến đổi đều ($v = v_0 + at$, $d = v_0t + \frac{1}{2}at^2$), Sự rơi tự do, Chuyển động ném.
+* Động lực học: Ba định luật Newton, Lực ma sát, Lực căng dây, Moment lực.
+* Năng lượng, Công, Công suất và Định luật bảo toàn động lượng.
+
+
+3. **Hóa học 10:**
+* Cấu tạo nguyên tử (Hạt nhân, lớp vỏ electron, đồng vị, nguyên tử khối trung bình, cấu hình electron $1s^2 2s^2 2p^6...$).
+* Bảng tuần hoàn các nguyên tố hóa học và định luật tuần hoàn.
+* Liên kết hóa học (Liên kết ion, cộng hóa trị, liên kết hydrogen).
+* Phản ứng oxi hóa - khử và Biến thiên Enthalpy trong phản ứng hóa học ($\Delta_r H^0_{298}$).
+
+
+4. **Tin học 10 (Định hướng Khoa học Máy tính & Lập trình Python):**
+* Biểu diễn dữ liệu trong máy tính (Hệ nhị phân, hệ thập lục phân, bảng mã Unicode).
+* Mạng máy tính, An toàn thông tin trên không gian mạng.
+* Lập trình Python 3 cơ bản: Biến, kiểu dữ liệu, cấu trúc rẽ nhánh `if-elif-else`, vòng lặp `for/while`, kiểu danh sách `list`, xâu ký tự `str`, và hàm `def`.
+
+
+5. **Tiếng Anh 10 (Global Success / Friends Global / Bright):**
+* Chủ đề: *Family Life, Humans and the Environment, Music, For a Better Community, Inventions, Gender Equality, Ecotourism*.
+* Ngữ pháp: Present Simple vs Present Continuous, Future with Will vs Be going to, Passive Voice, To-infinitive vs Bare infinitive, Relative Clauses (Defining & Non-defining), Conditional Sentences.
+
+
+6. **Ngữ văn 10, Lịch sử 10, Sinh học 10:**
+* Tích hợp hệ thống Flashcard 3D (`UiverseFlipFlashcard`) và ngân hàng câu hỏi trắc nghiệm đọc hiểu / nhận định Đúng - Sai theo cấu trúc đề thi mới của Bộ GD&ĐT.
+
+
+
+### 6.2. Cấu trúc Đa dạng của Câu hỏi (Chuẩn định dạng thi mới)
+
+Hệ thống hỗ trợ 4 loại câu hỏi tương tác:
+
+1. **`MULTIPLE_CHOICE` (Trắc nghiệm 4 phương án A, B, C, D):** Chọn 1 đáp án đúng duy nhất.
+2. **`TRUE_FALSE_CLUSTER` (Trắc nghiệm Đúng - Sai 4 ý a, b, c, d - Chuẩn cấu trúc mới từ 2025+):**
+* Mỗi câu hỏi lớn có 4 mệnh đề con a), b), c), d). Học sinh phải gạt công tắc `Đúng / Sai` cho từng mệnh đề.
+* Cách tính điểm chuẩn công bằng:
+* Đúng 1 ý: `0.1 điểm`
+* Đúng 2 ý: `0.25 điểm`
+* Đúng 3 ý: `0.5 điểm`
+* Đúng cả 4 ý: `1.0 điểm`
+
+
+
+
+3. **`SHORT_ANSWER` (Trả lời ngắn điền số):**
+* Học sinh tự tính toán và điền kết quả số (ví dụ: `-12.5` hoặc `2026`) vào ô `UiverseFloatingInput`. Chống tuyệt đối việc khoanh bừa ăn may.
+
+
+4. **`PYTHON_CODING` (Lập trình thực hành môn Tin học 10):**
+* Học sinh viết hàm Python trong `UiverseCodeTerminal`, hệ thống chấm tự động qua 5 Test Cases (3 Test Cases công khai + 2 Test Cases ẩn chống hardcode `print()`).
+
+
+
+---
+
+## PHẦN 7: CHI TIẾT GIAO DIỆN CÁC TRANG CHỨC NĂNG (PAGE-BY-PAGE UI/UX SPEC)
+
+### 7.1. Trang Chủ & Giới Thiệu (`/`)
+
+* **Hero Section:**
+* Tiêu đề lớn với chữ Gradient phát sáng: *"Chinh Phục Lớp 10 Bằng Thực Lực — Đấu Trường Tri Thức Chuẩn Công Bằng"*.
+* Nút CTA chính (`UiverseMagicButton`): **"Bắt Đầu Học Ngay"** và nút phụ (`UiverseNeoBrutalButton`): **"Vào Đấu Trường 1v1"**.
+* Bên phải Hero là một cụm thẻ Uiverse tương tác trực tiếp: Người dùng chưa cần đăng nhập vẫn có thể thử giải nhanh 1 câu đố Toán/Tin 10, thử lật 1 tấm Flashcard 3D và xem hiệu ứng pháo hoa khi trả lời đúng.
+
+
+* **Bento Grid Giới thiệu Tính năng (6 ô bất đối xứng):**
+* Ô 1 (Lớn): Mô phỏng trực quan thuật toán Sinh đề Đẳng cấu (Hiển thị 2 đề thi song song của 2 học sinh với thông số khác nhau nhưng độ khó cân bằng 100%).
+* Ô 2: Khiên Chống Gian Lận `FairPlayGuard` thời gian thực.
+* Ô 3: Biểu đồ Radar 8 môn học Lớp 10.
+* Ô 4: Bảng xếp hạng Top 3 Thủ khoa tuần với huy hiệu `UiverseEloBadge`.
+* Ô 5: Trình chạy code Python 10 trực tiếp trên trình duyệt.
+* Ô 6: Thống kê minh bạch (Tổng số câu hỏi đã kiểm duyệt, tỉ lệ công bằng 99.9%).
+
+
+
+### 7.2. Student Dashboard (`/dashboard` - Sau khi Học sinh đăng nhập)
+
+Thiết kế theo bố cục **Cyber Command Center**:
+
+* **Top Header Bar:**
+* Logo **G10-Universe** có hiệu ứng phát sáng.
+* Thanh tìm kiếm nhanh (`Ctrl + K`) tìm chuyên đề, công thức hoặc mã đề thi.
+* Cụm chỉ số cá nhân dạng Pill:
+* Chuỗi ngày học `🔥 Streak`
+* Điểm chăm chỉ `⚡ XP`
+* Điểm thực lực `🏆 ELO` (kèm `UiverseEloBadge`)
+* Khiên tin cậy `🛡️ Trust Score: 100%` (`UiverseTrustShield`)
+
+
+* Avatar người dùng + Menu chuyển đổi nhanh (Nếu là tài khoản `fptcute@gmail.com`, hiển thị nút nổi bật màu Vàng/Tím: **"⚡ MỞ TRUNG TÂM QUẢN TRỊ ADMIN"**).
+
+
+* **Khu vực Chính (Bento Grid 12 cột):**
+* **Cột trái (8 cột):**
+* *Thẻ Nhiệm vụ Hôm nay (Daily Fair Quests):* 3 nhiệm vụ giúp rèn luyện đều đặn (Ví dụ: Ôn 10 Flashcard Hóa 10, Hoàn thành 1 bài kiểm tra 15 phút Toán 10 với Trust Score 100%, Thắng 1 trận đấu trường).
+* *Danh sách Môn học Lớp 10 của tôi:* Hiển thị dưới dạng lưới các `UiverseSpotlightBentoCard` kèm vòng tròn tiến độ `UiverseProgressRing` cho từng chương.
+
+
+* **Cột phải (4 cột):**
+* *Biểu đồ Năng lực 8 trục (`UiverseRadarChartCard`):* Cho biết môn nào đang mạnh, môn nào cần cải thiện.
+* *Lịch sử biến động ELO:* Biểu đồ đường (Line Chart) có vùng tô màu gradient dưới đường biểu diễn.
+* *Mini Leaderboard:* Hiển thị vị trí hiện tại của học sinh và 2 người đứng ngay trên / ngay dưới để tạo mục tiêu vượt qua vừa sức.
+
+
+
+
+
+### 7.3. Không gian Học Lý thuyết & Luyện tập (`/learn/:subjectSlug`)
+
+* **Chế độ Đọc thông minh:** Tóm tắt công thức trọng tâm Lớp 10 trong các hộp kính mờ có nút copy công thức hoặc lưu vào sổ tay cá nhân.
+* **Bộ Lật Thẻ 3D (`Flashcard Deck`):** Cho phép đánh dấu mức độ nhớ theo phương pháp Spaced Repetition (Quên / Nhớ mang máng / Đã thuộc lòng).
+* **Trạm Thực hành Nhanh (Practice Sandbox):** Không giới hạn thời gian, có giải thích chi tiết từng bước ngay sau mỗi câu để học sinh hiểu bản chất trước khi bước vào phòng thi thật.
+
+### 7.4. Phòng Thi Chuẩn Hóa (`/exam/:examId`)
+
+* **Giao diện Tập trung Tuyệt đối (Zero-Distraction Dark UI):**
+* Ẩn toàn bộ thanh điều hướng phụ.
+* Thanh trên cùng hiển thị: Tên đề thi, Mã đề sinh riêng cho học sinh (`Seed Hash: #F10-89A2`), trạng thái Khiên Anti-Cheat (`ACTIVE - FULLSCREEN`), và đồng hồ `UiverseServerTimer`.
+
+
+* **Bố cục 2 cột:**
+* **Cột trái (75%):** Hiển thị câu hỏi hiện tại (Render công thức KaTeX sắc nét), các lựa chọn đáp án (`UiverseHexagonRadio` hoặc bảng Đúng/Sai 4 ý hoặc ô điền đáp số ngắn). Có nút *"Đánh dấu xem lại (Flag)"*.
+* **Cột phải (25%):** Bảng bản đồ câu hỏi (Question Palette từ câu 1 đến câu $N$).
+* Chưa làm: Viền xám mờ.
+* Đã chọn đáp án: Nền xanh `--neon-indigo`.
+* Đang xem: Viền sáng `--neon-cyan` xoay tròn.
+* Đánh dấu xem lại: Có chấm tròn màu cam `--neon-amber`.
+
+
+
+
+* **Màn hình Kết quả & Phân tích Sau thi:**
+* Hiển thị điểm số theo thang 10, biến động ELO (ví dụ: `+18 ELO`), thời gian hoàn thành, và báo cáo **Tính toàn vẹn bài thi (Integrity Report: 0 lần chuyển tab, Độ tin cậy 100%)**.
+* Hiển thị lời giải chi tiết từng bước cho mọi câu hỏi kèm nút **"Khiếu nại câu hỏi"** nếu phát hiện bất thường.
+
+
+
+### 7.5. Đấu Trường Học Thuật 1v1 (`/arena`)
+
+* **Màn hình Tìm trận (Matchmaking Lobby):**
+* Học sinh chọn môn thi đấu (Toán, Lý, Hóa, Tin, Anh, hoặc Tổng hợp Tự nhiên / Xã hội).
+* Hiệu ứng Radar quét tìm đối thủ cùng tầm ELO.
+
+
+* **Màn hình Giao đấu Trực tiếp (Live Duel Screen):**
+* Phía trên là thanh máu / thanh điểm đối kháng (Tug-of-War Progress Bar) giữa 2 học sinh.
+* Cả hai cùng giải bộ 5 câu hỏi đẳng cấu trong 3 phút.
+* Khi đối thủ trả lời xong một câu, giao diện chỉ báo hiệu *"Đối thủ đã khóa đáp án"* (không lộ đúng hay sai cho đến khi cả hai cùng xong câu đó hoặc hết giờ câu đó để tránh tâm lý bỏ cuộc sớm).
+
+
+
+---
+
+## PHẦN 8: TRUNG TÂM QUẢN TRỊ TỐI CAO DÀNH CHO ADMIN (`fptcute@gmail.com`)
+
+Khi đăng nhập bằng tài khoản mặc định `fptcute@gmail.com` (Mật khẩu: `fptttttttttt1`), người dùng có toàn quyền truy cập vào **Admin Portal (`/admin`)** được thiết kế với phong cách **Uiverse Cyber Control Panel**:
+
+### 8.1. Phân hệ 1: Tổng quan Hệ thống & Giám sát Công bằng (Fairness Command Center)
+
+* **4 Thẻ KPI lớn (`UiverseSpotlightBentoCard`):**
+1. Tổng số Học sinh Lớp 10 đang hoạt động.
+2. Số bài thi đang diễn ra trực tiếp (Live Active Exams).
+3. Chỉ số Công bằng Toàn hệ thống (System Fairness Index - tính dựa trên tỉ lệ bài thi có Trust Score 100%).
+4. Số cảnh báo gian lận / khiếu nại đang chờ xử lý.
+
+
+* **Biểu đồ Phân phối Điểm số (Bell Curve Distribution):**
+* Giúp Admin `fptcute@gmail.com` kiểm tra xem phổ điểm của các đề thi có tuân theo phân phối chuẩn hay không (phát hiện ngay nếu đề quá dễ hoặc quá khó).
+
+
+
+### 8.2. Phân hệ 2: Quản lý Ngân hàng Câu hỏi & Ma trận Đề thi (Question & Matrix Manager)
+
+* **Danh sách câu hỏi có bộ lọc đa chiều:** Lọc theo Môn học, Chương, Bộ sách (KNTT / CTST / Cánh Diều), Dạng câu hỏi (4 lựa chọn / Đúng-Sai / Trả lời ngắn / Code Python), và Mức độ khó.
+* **Trình tạo câu hỏi mới (Interactive Question Builder):**
+* Hỗ trợ gõ công thức LaTeX có khung xem trước (Live KaTeX Preview) ngay bên cạnh.
+* Hỗ trợ tạo **Biến số Động** (Ví dụ: khai báo biến `{a}` từ `2` đến `9`, công thức đáp án đúng `2*{a} + 5`) để hệ thống tự sinh hàng trăm biến thể đề thi chống quay cóp.
+
+
+* **Cấu hình Ma trận Đề thi Chuẩn:** Cho phép Admin điều chỉnh tỉ lệ % câu Nhận biết - Thông hiểu - Vận dụng - Vận dụng cao cho từng kỳ thi (Kiểm tra 15 phút, Giữa kỳ 1, Cuối kỳ 1, Giữa kỳ 2, Cuối kỳ 2).
+
+### 8.3. Phân hệ 3: Trung tâm Chống Gian Lận & Kiểm duyệt (`Anti-Cheat & Proctoring Inspector`)
+
+* Hiển thị danh sách các bài thi bị hệ thống tự động gắn cờ:
+* `TAB_SWITCH_EXCEEDED` (Chuyển tab quá số lần quy định).
+* `ABNORMAL_SPEED` (Giải câu Vận dụng cao trong 1-2 giây).
+* `MULTI_ACCOUNT_IP_COLLISION` (Hai tài khoản cùng IP đấu 1v1 với nhau để cày điểm).
+
+
+* **Hành động của Admin (`fptcute@gmail.com`):**
+* Xem chi tiết Timeline từng giây của bài thi (Học sinh mở câu 1 lúc nào, rời tab lúc mấy giờ, quay lại sau bao nhiêu giây).
+* Nút **"Xác nhận Gian lận (Hủy bài + Trừ ELO + Cảnh cáo)"**.
+* Nút **"Miễn trừ / Xóa cờ (Khôi phục điểm cho học sinh nếu xác định do rớt mạng khách quan)"**.
+* Nút **"Khóa tài khoản vĩnh viễn / Tạm thời"**.
+
+
+
+### 8.4. Phân hệ 4: Quản lý Người dùng & Phân quyền (User & Role Management)
+
+* Tìm kiếm học sinh theo Tên, Email, Lớp, Trường hoặc khoảng ELO.
+* Cho phép Admin `fptcute@gmail.com`:
+* Reset mật khẩu hỗ trợ học sinh quên mật khẩu.
+* Điều chỉnh lại `Trust Score` hoặc cấp lại lượt thi (`Retake Token`) cho những học sinh gặp sự cố mất điện/mất mạng có minh chứng hợp lệ.
+* Tạo thêm tài khoản Giáo viên bộ môn (`TEACHER`) hoặc Quản trị viên phụ (`MODERATOR`), nhưng tài khoản gốc `fptcute@gmail.com` luôn có cờ `is_immutable_root = True` (không ai có thể xóa hoặc hạ quyền tài khoản này).
+
+
+
+### 8.5. Phân hệ 5: Nhật ký Kiểm toán Bất biến (Immutable Audit Logs)
+
+* Để đảm bảo ngay cả việc quản trị cũng minh bạch 100%, mọi thao tác chỉnh sửa điểm số, sửa đáp án câu hỏi, hay khóa/mở khóa tài khoản đều được ghi vào bảng `AuditLogs` (Gồm: `actor_email`, `action_type`, `target_id`, `before_value`, `after_value`, `timestamp`).
+
+---
+
+## PHẦN 9: CẤU TRÚC CƠ SỞ DỮ LIỆU CHI TIẾT (DATABASE SCHEMA)
+
+Hãy cài đặt đầy đủ các bảng / model dữ liệu sau:
+
+```sql
+-- 1. BẢNG NGƯỜI DÙNG (USERS)
+CREATE TABLE users (
+    id UUID PRIMARY KEY,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    full_name VARCHAR(120) NOT NULL,
+    password_hash TEXT NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'STUDENT', -- 'STUDENT', 'TEACHER', 'SUPER_ADMIN'
+    grade INT NOT NULL DEFAULT 10,
+    school_name VARCHAR(255),
+    class_name VARCHAR(50),
+    textbook_set VARCHAR(20) DEFAULT 'KNTT',     -- 'KNTT', 'CTST', 'CD'
+    elo_rating INT NOT NULL DEFAULT 1200,
+    xp_points INT NOT NULL DEFAULT 100,
+    streak_days INT NOT NULL DEFAULT 1,
+    trust_score INT NOT NULL DEFAULT 100,        -- 0 đến 100
+    calibration_matches_played INT NOT NULL DEFAULT 0,
+    is_ranked_eligible BOOLEAN NOT NULL DEFAULT TRUE, -- FALSE cho SUPER_ADMIN để không chiếm Top của học sinh
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_immutable_root BOOLEAN NOT NULL DEFAULT FALSE, -- TRUE cho fptcute@gmail.com
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. BẢNG MÔN HỌC LỚP 10 (SUBJECTS)
+CREATE TABLE subjects (
+    id VARCHAR(30) PRIMARY KEY, -- 'math10', 'phys10', 'chem10', 'bio10', 'cs10', 'lit10', 'eng10', 'hist10'
+    name VARCHAR(100) NOT NULL,
+    accent_color VARCHAR(20) NOT NULL,
+    icon_name VARCHAR(50) NOT NULL,
+    is_mandatory BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- 3. BẢNG NGÂN HÀNG CÂU HỎI (QUESTIONS)
+CREATE TABLE questions (
+    id UUID PRIMARY KEY,
+    subject_id VARCHAR(30) REFERENCES subjects(id),
+    chapter_number INT NOT NULL,
+    topic_name VARCHAR(255) NOT NULL,
+    question_type VARCHAR(30) NOT NULL, -- 'MULTIPLE_CHOICE', 'TRUE_FALSE_CLUSTER', 'SHORT_ANSWER', 'PYTHON_CODING'
+    difficulty_tier INT NOT NULL CHECK (difficulty_tier BETWEEN 1 AND 4), -- 1: Nhận biết -> 4: VDC
+    irt_difficulty FLOAT NOT NULL DEFAULT 0.0,
+    estimated_seconds INT NOT NULL DEFAULT 45,
+    is_parameterized BOOLEAN NOT NULL DEFAULT FALSE,
+    content_template TEXT NOT NULL,     -- Nội dung câu hỏi (Hỗ trợ LaTeX & biến {{x}})
+    parameter_rules JSONB,              -- Quy tắc sinh biến ngẫu nhiên công bằng
+    options_payload JSONB NOT NULL,     -- Các phương án A,B,C,D hoặc 4 mệnh đề a,b,c,d
+    correct_answer_payload JSONB NOT NULL, -- Chỉ lưu trên Server, không trả về Client khi đang thi
+    explanation_text TEXT NOT NULL,     -- Lời giải chi tiết hiển thị sau khi nộp bài
+    created_by UUID REFERENCES users(id),
+    is_verified BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+-- 4. BẢNG PHIÊN LÀM BÀI THI (EXAM_ATTEMPTS)
+CREATE TABLE exam_attempts (
+    id UUID PRIMARY KEY,
+    user_id UUID REFERENCES users(id),
+    subject_id VARCHAR(30) REFERENCES subjects(id),
+    exam_mode VARCHAR(30) NOT NULL,     -- 'PRACTICE', 'RANKED_15M', 'RANKED_45M', 'ARENA_1V1'
+    seed_signature VARCHAR(128) NOT NULL,
+    questions_snapshot JSONB NOT NULL,  -- Đề thi đã sinh riêng cho phiên này (đã ẩn đáp án đúng)
+    started_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    submitted_at TIMESTAMP WITH TIME ZONE,
+    score_scale_10 FLOAT,
+    elo_delta INT DEFAULT 0,
+    tab_switch_count INT DEFAULT 0,
+    fullscreen_exit_count INT DEFAULT 0,
+    suspicious_speed_count INT DEFAULT 0,
+    integrity_status VARCHAR(30) DEFAULT 'CLEAN', -- 'CLEAN', 'WARNING', 'FLAGGED', 'INVALIDATED'
+    device_fingerprint VARCHAR(255)
+);
+
+-- 5. BẢNG KHIẾU NẠI & KHÁNG CÁO CÔNG BẰNG (FAIRNESS_APPEALS)
+CREATE TABLE fairness_appeals (
+    id UUID PRIMARY KEY,
+    user_id UUID REFERENCES users(id),
+    attempt_id UUID REFERENCES exam_attempts(id),
+    question_id UUID REFERENCES questions(id),
+    appeal_type VARCHAR(30) NOT NULL,   -- 'QUESTION_ERROR', 'FALSE_POSITIVE_ANTICHEAT', 'NETWORK_DISCONNECT'
+    student_reason TEXT NOT NULL,
+    status VARCHAR(20) DEFAULT 'PENDING', -- 'PENDING', 'APPROVED', 'REJECTED'
+    resolved_by UUID REFERENCES users(id),
+    admin_response TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+```
+
+---
+
+## PHẦN 10: DỮ LIỆU KHỞI TẠO MẶC ĐỊNH (REQUIRED SEED DATA)
+
+Trong code khởi tạo (Database Seeder hoặc Initial Store), bắt buộc phải nạp sẵn:
+
+1. **Tài khoản Super Admin mặc định (Chính xác từng ký tự):**
+* `email`: `"fptcute@gmail.com"`
+* `password`: `"fptttttttttt1"`
+* `username`: `"fpt_admin"`
+* `full_name`: `"Quản Trị Viên Tối Cao (FPT Cute)"`
+* `role`: `"SUPER_ADMIN"`
+* `is_immutable_root`: `true`
+* `is_ranked_eligible`: `false`
+
+
+2. **3 Tài khoản Học sinh Lớp 10 mẫu (để đối chiếu Bảng xếp hạng và thử nghiệm Đấu trường):**
+* Học sinh 1: `minhanh10a1@gmail.com` / `Hocsinh123!` (ELO: `1540`, Trust Score: `100%`, Lớp `10A1`)
+* Học sinh 2: `hoangnam10a5@gmail.com` / `Hocsinh123!` (ELO: `1420`, Trust Score: `98%`, Lớp `10A5`)
+* Học sinh 3 (Mẫu tài khoản đang bị gắn cờ cảnh báo để Admin `fptcute@gmail.com` vào duyệt thử): `quanghuy10a2@gmail.com` / `Hocsinh123!` (ELO: `1280`, Trust Score: `75%`, có 1 bài thi bị gắn cờ `TAB_SWITCH_EXCEEDED`).
+
+
+3. **Ngân hàng tối thiểu 30 câu hỏi Lớp 10 chất lượng cao:**
+* Có đầy đủ công thức Toán 10 (Hàm số bậc hai, Vectơ), Vật lí 10 (Định luật II Newton, Chuyển động biến đổi đều), Hóa học 10 (Cấu hình electron, Oxi hóa - khử), Tin học 10 (Python List & Loop), Tiếng Anh 10.
+* Có đủ cả 4 định dạng: Trắc nghiệm A-B-C-D, Đúng-Sai 4 mệnh đề, Trả lời ngắn điền số, và Chấm code Python.
+
+
+
+---
+
+## PHẦN 11: YÊU CẦU ĐẦU RA KHI SINH CODE (DELIVERABLES & EXECUTION STEPS)
+
+Hãy thực hiện xây dựng dự án theo trình tự sau:
+
+1. **Bước 1:** Thiết lập cấu trúc dự án, cấu hình Tailwind CSS và file `uiverse.css` chứa toàn bộ hiệu ứng `@keyframes`, `@property`, glowing borders, neo-brutalism shadows và 3D transforms.
+2. **Bước 2:** Xây dựng bộ **Uiverse Component Library** (Nút bấm, Ô nhập liệu, Thẻ Spotlight Bento, Huy hiệu ELO, Khiên Trust Score, Đồng hồ Server, Flashcard 3D).
+3. **Bước 3:** Xây dựng hệ thống **Authentication & State Store** đã nạp sẵn tài khoản Admin `fptcute@gmail.com` (`fptttttttttt1`), hỗ trợ Đăng ký đầy đủ các bước, Đăng nhập, Đăng xuất, và bảo vệ Route (`/admin` chỉ mở cho `SUPER_ADMIN`).
+4. **Bước 4:** Xây dựng **Isomorphic Exam Engine & Anti-Cheat Guard** (Theo dõi chuyển tab, bắt buộc Fullscreen, sinh biến số ngẫu nhiên cho câu hỏi Toán/Lý/Hóa, tính điểm ELO công bằng).
+5. **Bước 5:** Hoàn thiện đầy đủ các màn hình: **Landing Page, Auth Page, Student Dashboard, Subject Learning + Flashcard, Exam Room, 1v1 Arena, Leaderboard, và Admin Control Center**.
+6. **Bước 6:** Kiểm tra kỹ lưỡng để đảm bảo mọi nút bấm đều hoạt động thật, chuyển trang mượt mà, đăng nhập được ngay bằng `fptcute@gmail.com` / `fptttttttttt1` và trải nghiệm toàn bộ luồng từ A-Z không có bất kỳ lỗi console nào.
+
+```
+
+---
+
+**Điểm nổi bật đã được tối ưu trong Prompt trên:**
+* **Tài khoản Admin mặc định:** Đã được khóa cứng ở cả phần Spec, Database Schema (`is_immutable_root = True`) và phần Seeding (`fptcute@gmail.com` / `fptttttttttt1`), đồng thời có sẵn dữ liệu mẫu (bao gồm cả 1 trường hợp học sinh bị gắn cờ gian lận) để bạn đăng nhập vào quyền Admin là có thể test tính năng duyệt bài ngay lập tức.
+* **Độ sâu công bằng (Fair-Play):** Không chỉ dừng ở việc chặn copy/chuyển tab, prompt yêu cầu AI code luôn thuật toán **sinh biến số động** cho đề Toán/Lý/Hóa lớp 10 và tách biệt **XP (Chăm chỉ)** với **ELO (Thực lực)**, đồng thời loại tài khoản Admin khỏi Bảng xếp hạng của học sinh.
+* **Chuẩn Uiverse.io:** Đã định nghĩa sẵn mã CSS `@property --border-angle`, hiệu ứng Spotlight bám chuột và 18 component đặc trưng để AI không sinh ra giao diện phẳng thông thường.
+
+<ElicitationsGroup message="Để triển khai nhanh dự án này theo đúng môi trường code của bạn:">
+  <Elicitation label="Xuất code mẫu bộ Component Uiverse.io (React + Tailwind)" query="Hãy viết code hoàn chỉnh cho bộ Uiverse.io Component Library (MagicButton, SpotlightBentoCard, FloatingInput, FlipFlashcard, TrustShield) bằng React + Tailwind CSS theo đúng thiết kế trên."/>
+  <Elicitation label="Viết Backend FastAPI kèm Seed Admin fptcute@gmail.com" query="Hãy viết code Backend bằng Python FastAPI hoàn chỉnh cho hệ thống này, bao gồm JWT Auth, tự động seed tài khoản Admin fptcute@gmail.com / fptttttttttt1 và API sinh đề thi đẳng cấu công bằng."/>
+  <Elicitation label="Tạo bản chạy trực tiếp Single-File HTML/React hoàn chỉnh" query="Hãy code toàn bộ ứng dụng G10-Universe trên thành một bản Web App hoàn chỉnh chạy trực tiếp được ngay với đầy đủ giao diện Uiverse.io, đăng nhập fptcute@gmail.com / fptttttttttt1, phòng thi Anti-Cheat và Admin Portal."/>
+</ElicitationsGroup>
+
+```

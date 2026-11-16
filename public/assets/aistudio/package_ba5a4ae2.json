@@ -1,0 +1,10 @@
+{
+  "name": "deeptrack-web",
+  "version": "1.0.0",
+  "description": "DeepTrack - Không gian tự học (Cloned public client-side codebase)",
+  "scripts": {
+    "start": "npx serve -p 3000 .",
+    "serve": "python -m http.server 3000"
+  }
+}
+

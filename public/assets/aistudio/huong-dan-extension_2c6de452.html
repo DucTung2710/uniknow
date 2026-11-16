@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Hướng dẫn từng bước, có ảnh chụp thật: cài extension DeepTrack cho Chrome hoặc Edge, kết nối tài khoản và gửi điểm buổi học Edunext.">
+<meta name="theme-color" content="#F37021">
+<title>Hướng dẫn cài & dùng extension · DeepTrack</title>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="96x96">
+<link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/landing.css?v=20261111">
+<link rel="stylesheet" href="/huong-dan.css?v=20261111">
+<script type="module" src="/landing.js?v=20261111"></script>
+<link rel="canonical" href="https://deeptrack.vn/huong-dan-extension">
+<meta property="og:site_name" content="DeepTrack">
+<meta property="og:url" content="https://deeptrack.vn/huong-dan-extension">
+</head>
+<body>
+<header class="lp-header">
+  <div class="lp-wrap lp-header-row">
+    <a class="lp-brand" href="/gioi-thieu" aria-label="DeepTrack · Trường Phổ thông FPT">
+      <img src="/fpt-school.png" alt="Trường Phổ thông FPT">
+      <span class="lp-brand-divider" aria-hidden="true"></span>
+      <span class="lp-wordmark-d" aria-hidden="true"><svg viewBox="24 21 89 86" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lp-d-track" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#0a67d1"/><stop offset=".5" stop-color="#159e8a"/><stop offset="1" stop-color="#f59b32"/></linearGradient></defs><path d="M32 29h26c30 0 47 15 47 35s-17 35-47 35H32V29Z" fill="none" stroke="url(#lp-d-track)" stroke-width="15" stroke-linejoin="round"/><path d="m48 76 15-16 12 8 20-23" fill="none" stroke="#126cce" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="95" cy="45" r="7" fill="#f48225"/></svg>eepTrack</span>
+    </a>
+    <nav class="lp-nav" aria-label="Điều hướng">
+      <a href="/gioi-thieu">Giới thiệu</a>
+      <a href="/huong-dan-extension" aria-current="page">Cài extension</a>
+      <a href="/privacy">Quyền riêng tư</a>
+    </nav>
+    <div class="lp-header-actions">
+      <a class="lp-btn lp-btn-ghost" href="/#signup">Đăng ký</a>
+      <a class="lp-btn lp-btn-primary" href="/#login">Đăng nhập</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="lg-hero">
+    <div class="lp-wrap lg-hero-grid">
+      <div>
+        <p class="lg-kicker">HƯỚNG DẪN · EXTENSION 0.4.4</p>
+        <h1>Cài và dùng extension DeepTrack</h1>
+        <p>Làm lần lượt từng bước, mỗi bước có ảnh chụp thật và khung cam chỉ chỗ cần bấm. Cài một lần trên máy tính, sau đó mỗi buổi học chỉ cần vài cú bấm để gửi điểm.</p>
+        <ul class="lg-summary" aria-label="Cần chuẩn bị">
+          <li>Máy tính Windows hoặc Mac, có trình duyệt Chrome hoặc Edge. Điện thoại và iPad không cài được extension.</li>
+          <li>Tài khoản DeepTrack của em (đăng nhập được trên deeptrack.vn).</li>
+          <li>Khoảng 5 phút cho lần cài đầu tiên. Không cần cài lại sau mỗi buổi.</li>
+          <li><span>Chưa cài được? Em vẫn nhập điểm tay trên web, xem <a href="#nhap-tay">cách nhập tay</a>.</span></li>
+        </ul>
+        <p class="hd-actions"><a class="lp-btn lp-btn-primary" href="/extension.zip">Tải extension</a><a class="lp-btn lp-btn-ghost" href="#loi-thuong-gap">Gặp lỗi? Xem cách sửa</a></p>
+      </div>
+      <img src="/kien-chibi.svg" alt="">
+    </div>
+  </section>
+
+  <div class="lp-wrap lg-layout">
+    <nav class="lg-toc hd-toc" aria-label="Mục lục">
+      <p>CÀI ĐẶT · MỘT LẦN</p>
+      <ol>
+        <li><a href="#tai">Tải extension</a></li>
+        <li><a href="#giai-nen">Giải nén</a></li>
+        <li><a href="#mo-tien-ich">Mở trang Tiện ích</a></li>
+        <li><a href="#nha-phat-trien">Bật chế độ nhà phát triển</a></li>
+        <li><a href="#nap">Chọn thư mục extension</a></li>
+        <li><a href="#ghim">Ghim lên thanh công cụ</a></li>
+      </ol>
+      <p>KẾT NỐI · MỘT LẦN</p>
+      <ol start="7">
+        <li><a href="#tao-ma">Tạo mã trên DeepTrack</a></li>
+        <li><a href="#nhap-ma">Nhập mã vào extension</a></li>
+      </ol>
+      <p>MỖI BUỔI HỌC</p>
+      <ol start="9">
+        <li><a href="#tong-ket">Mở tin tổng kết Edunext</a></li>
+        <li><a href="#lay-diem">Lấy điểm và kiểm tra</a></li>
+        <li><a href="#gui">Gửi và mở phiếu gợi ý</a></li>
+      </ol>
+      <p>KHI CẦN</p>
+      <ul>
+        <li><a href="#loi-thuong-gap">Gặp lỗi thường gặp</a></li>
+        <li><a href="#cap-nhat">Cập nhật bản mới</a></li>
+        <li><a href="#nhap-tay">Nhập điểm tay</a></li>
+      </ul>
+    </nav>
+
+    <article class="lg-doc hd-doc">
+      <p class="hd-part">Phần A · Cài đặt, làm một lần</p>
+
+      <section id="tai">
+        <h2>Tải extension</h2>
+        <ol>
+          <li>Bấm nút <a href="/extension.zip"><strong>Tải extension</strong></a> (cũng có trên trang Giới thiệu).</li>
+          <li>Trình duyệt tải về một tệp tên kiểu <code>deeptrack-extension-0.4.4.zip</code>. Tệp nằm trong thư mục <strong>Tải xuống</strong> (Downloads).</li>
+        </ol>
+        <p class="lg-note">Không thấy tệp? Bấm biểu tượng tải xuống ở góc trên bên phải trình duyệt (mũi tên chỉ xuống), rồi bấm <strong>Hiện trong thư mục</strong>.</p>
+      </section>
+
+      <section id="giai-nen">
+        <h2>Giải nén</h2>
+        <p>Tệp <code>.zip</code> là một gói nén. Chrome chỉ đọc được thư mục đã giải nén.</p>
+        <ol>
+          <li><strong>Windows:</strong> bấm chuột phải vào tệp <code>.zip</code>, chọn <strong>Giải nén tất cả…</strong> (máy tiếng Anh: <em>Extract All…</em>).</li>
+          <li>Một cửa sổ hiện ra, đã điền sẵn chỗ giải nén là thư mục <code>deeptrack-extension-0.4.4</code> trong <strong>Tải xuống</strong> (a). Giữ nguyên, bấm <strong>Giải nén</strong> (<em>Extract</em>, b).</li>
+          <li>Máy có WinRAR thì chọn <strong>WinRAR → Extract to "deeptrack-extension-0.4.4\"</strong> cũng được. <strong>Mac:</strong> bấm đúp vào tệp <code>.zip</code>.</li>
+          <li>Em sẽ có thư mục <code>deeptrack-extension-0.4.4</code> nằm cạnh tệp <code>.zip</code>. Mở thử: bên trong có tệp <code>manifest.json</code> là đúng.</li>
+        </ol>
+        <div class="hd-pair">
+          <figure class="hd-shot"><img src="/huong-dan/b1-giai-nen.jpg" alt="Menu chuột phải trên tệp zip trong File Explorer, mục Extract All được đánh dấu số 1" width="650" height="800" loading="lazy"><figcaption>Chuột phải vào tệp .zip → Extract All… (Giải nén tất cả…).</figcaption></figure>
+          <figure class="hd-shot"><img src="/huong-dan/b1b-noi-giai-nen.jpg" alt="Cửa sổ Extract Compressed Folders: đường dẫn giải nén điền sẵn (a) và nút Extract (b)" width="796" height="656" loading="lazy"><figcaption>Giữ nguyên đường dẫn (a), bấm Extract (b).</figcaption></figure>
+        </div>
+        <p class="lg-note is-warn"><strong>Đừng xoá thư mục này sau khi cài.</strong> Chrome chạy extension trực tiếp từ thư mục đó; xoá hoặc dọn thư mục Tải xuống là extension biến mất.</p>
+      </section>
+
+      <section id="mo-tien-ich">
+        <h2>Mở trang Tiện ích của trình duyệt</h2>
+        <p>Chọn một trong hai cách:</p>
+        <ul>
+          <li><strong>Gõ địa chỉ:</strong> bấm vào thanh địa chỉ, gõ <code>chrome://extensions</code> rồi nhấn Enter. Dùng Edge thì gõ <code>edge://extensions</code>.</li>
+          <li><strong>Dùng menu:</strong> bấm dấu ba chấm <strong>⋮</strong> ở góc trên bên phải → <strong>Tiện ích</strong> → <strong>Quản lý tiện ích</strong> (tiếng Anh: <em>Extensions → Manage Extensions</em>).</li>
+        </ul>
+      </section>
+
+      <section id="nha-phat-trien">
+        <h2>Bật “Chế độ dành cho nhà phát triển”</h2>
+        <p>Ở góc trên bên phải trang Tiện ích có công tắc <strong>Chế độ dành cho nhà phát triển</strong> (khung cam số 1). Chrome tiếng Anh ghi <strong>Developer mode</strong>. Bấm để bật, công tắc chuyển sang màu xanh. Trên Edge, công tắc này nằm ở cột bên trái.</p>
+        <figure class="hd-shot"><img src="/huong-dan/b2-che-do-nha-phat-trien.jpg" alt="Trang Tiện ích của Chrome, công tắc Chế độ dành cho nhà phát triển ở góc trên bên phải được đánh dấu số 1" width="1300" height="230" loading="lazy"><figcaption>Công tắc ở góc trên bên phải (Chrome).</figcaption></figure>
+        <p class="lg-note is-warn"><strong>Để công tắc này luôn bật.</strong> Tắt đi là Chrome tắt luôn DeepTrack (xem <a href="#loi-thuong-gap">lỗi thường gặp</a>). Chế độ này chỉ cho phép nạp extension từ một thư mục trên máy, không đổi cài đặt nào khác.</p>
+      </section>
+
+      <section id="nap">
+        <h2>Bấm “Tải tiện ích đã giải nén” và chọn thư mục</h2>
+        <ol>
+          <li>Sau khi bật công tắc, một hàng nút mới hiện ra. Bấm <strong>Tải tiện ích đã giải nén</strong> (khung cam số 2; tiếng Anh: <em>Load unpacked</em>). Trên Edge, nút có tên tương tự.</li>
+          <li>Cửa sổ chọn thư mục mở ra. Tìm tới chỗ em đã giải nén, bấm <strong>một lần</strong> vào thư mục <code>deeptrack-extension-0.4.4</code> (a), rồi bấm <strong>Chọn thư mục</strong> (<em>Select Folder</em>, b). Đừng mở vào trong thư mục.</li>
+        </ol>
+        <figure class="hd-shot"><img src="/huong-dan/b3-tai-tien-ich-da-giai-nen.jpg" alt="Nút Tải tiện ích đã giải nén ở góc trên bên trái được đánh dấu số 2" width="1300" height="330" loading="lazy"><figcaption>Nút số 2 chỉ hiện khi công tắc số 1 đã bật.</figcaption></figure>
+        <figure class="hd-shot"><img src="/huong-dan/b5-chon-thu-muc.jpg" alt="Cửa sổ chọn thư mục: thư mục deeptrack-extension-0.4.4 được chọn (a) và nút Select Folder (b)" width="1280" height="347" loading="lazy"><figcaption>Chọn thư mục (a) rồi bấm Select Folder / Chọn thư mục (b).</figcaption></figure>
+        <p>Cài xong, thẻ <strong>DeepTrack · Edunext Companion</strong> hiện trong danh sách <strong>Tiện ích của tôi</strong>. Thấy thẻ này là đã cài xong.</p>
+        <p class="lg-note is-warn">Báo lỗi <strong>“Không có tệp kê khai”</strong> (<em>Manifest file is missing</em>)? Em đã chọn nhầm thư mục ngoài, hoặc chọn tệp <code>.zip</code>. Chọn lại đúng thư mục có <code>manifest.json</code> bên trong.</p>
+      </section>
+
+      <section id="ghim">
+        <h2>Ghim DeepTrack lên thanh công cụ</h2>
+        <ol>
+          <li>Bấm biểu tượng <strong>mảnh ghép</strong> 🧩 bên phải thanh địa chỉ (số 1).</li>
+          <li>Tìm dòng <strong>DeepTrack · Edunext Companion</strong> (số 2), bấm biểu tượng <strong>đinh ghim</strong> bên cạnh cho nó chuyển màu xanh.</li>
+          <li>Biểu tượng chữ <strong>D</strong> của DeepTrack hiện cạnh thanh địa chỉ. Từ giờ em bấm vào đó để mở extension.</li>
+        </ol>
+        <figure class="hd-shot hd-shot-narrow"><img src="/huong-dan/b6-ghim.jpg" alt="Menu Tiện ích của Chrome: biểu tượng mảnh ghép (1) và dòng DeepTrack · Edunext Companion có nút ghim (2)" width="444" height="810" loading="lazy"><figcaption>Các tiện ích khác của máy đã được làm mờ.</figcaption></figure>
+        <p class="lg-note">Chrome mới thường tự ghim tiện ích vừa cài. Thấy chữ D cạnh thanh địa chỉ rồi thì bỏ qua bước này.</p>
+      </section>
+
+      <p class="hd-part">Phần B · Kết nối tài khoản, làm một lần</p>
+
+      <section id="tao-ma">
+        <h2>Tạo mã kết nối trên DeepTrack</h2>
+        <ol>
+          <li>Đăng nhập <a href="/#login">deeptrack.vn</a>.</li>
+          <li>Ở cột bên trái, bấm <strong>Hồ sơ</strong>, rồi chọn thẻ <strong>Kết nối Edunext</strong>. Hoặc mở thẳng <a href="/#extension">trang Kết nối Edunext</a>.</li>
+          <li>Bấm <strong>Tạo mã kết nối</strong> (số 1). Một mã gồm 8 chữ và số hiện ra (số 2).</li>
+        </ol>
+        <figure class="hd-shot"><img src="/huong-dan/c1-tao-ma.jpg" alt="Trang Hồ sơ, thẻ Kết nối Edunext trên DeepTrack, nút Tạo mã kết nối được đánh dấu số 1" width="1280" height="720" loading="lazy"><figcaption>Hồ sơ → Kết nối Edunext → Tạo mã kết nối.</figcaption></figure>
+        <figure class="hd-shot hd-shot-mid"><img src="/huong-dan/c1b-ma.jpg" alt="Hộp Mã kết nối extension hiện mã 8 ký tự, được đánh dấu số 2" width="1000" height="560" loading="lazy"><figcaption>Ảnh từ tài khoản minh hoạ. Mã của em sẽ khác.</figcaption></figure>
+        <p class="lg-note">Mã chỉ dùng <strong>một lần</strong> và hết hạn sau <strong>5 phút</strong>. Hết hạn thì bấm tạo mã mới, không sao cả.</p>
+      </section>
+
+      <section id="nhap-ma">
+        <h2>Nhập mã vào extension</h2>
+        <ol>
+          <li>Bấm biểu tượng chữ <strong>D</strong> của DeepTrack trên thanh công cụ. Màn hình đầu tiên là <strong>Kết nối tài khoản</strong>.</li>
+          <li>Gõ 8 ký tự của mã vào ô <strong>Mã kết nối</strong> (số 3). Popup có tự đóng khi em quay sang tab DeepTrack để xem mã cũng không sao: mở lại, phần đã gõ vẫn còn.</li>
+          <li>Chỉ tích <strong>Ghi nhớ trên máy này</strong> nếu là máy riêng của em. Máy phòng học, máy dùng chung thì để trống.</li>
+          <li>Bấm <strong>Kết nối tài khoản</strong> (số 4). Thấy tên em hiện ở đầu popup là xong.</li>
+        </ol>
+        <figure class="hd-shot hd-shot-narrow"><img src="/huong-dan/c2-nhap-ma.jpg" alt="Popup extension, màn hình Kết nối tài khoản, ô Mã kết nối và nút Kết nối tài khoản được đánh dấu" width="840" height="860" loading="lazy"><figcaption>Màn hình đầu tiên khi chưa kết nối.</figcaption></figure>
+      </section>
+
+      <p class="hd-part">Phần C · Sau mỗi buổi học trên Edunext</p>
+
+      <section id="tong-ket">
+        <h2>Mở tin tổng kết của chatbot Edunext</h2>
+        <ol>
+          <li>Học xong buổi trên Edunext như bình thường.</li>
+          <li>Ở cửa sổ chatbot, tin cuối cùng có dòng <strong>“Điểm buổi học: …/100”</strong>. Để nguyên trang đó.</li>
+          <li>Đã đóng buổi học rồi? Chọn đúng bài, bấm <strong>⋮</strong> → <strong>Lịch sử hội thoại</strong> → <strong>Load</strong> ở buổi có câu “Chúc mừng em hoàn thành buổi học”.</li>
+        </ol>
+        <figure class="hd-shot"><img src="/huong-dan/d1-tong-ket.jpg" alt="Tin tổng kết của chatbot Edunext, dòng Điểm buổi học 75 trên 100 được đánh dấu" width="1518" height="560" loading="lazy"><figcaption>Extension đọc đúng dòng “Điểm buổi học” này.</figcaption></figure>
+      </section>
+
+      <section id="lay-diem">
+        <h2>Lấy điểm và kiểm tra trước khi gửi</h2>
+        <ol>
+          <li>Bấm biểu tượng <strong>D</strong>, rồi bấm nút xanh <strong>Lấy điểm &amp; nhận xét buổi học</strong>.</li>
+          <li>Extension điền sẵn <strong>tên bài</strong>, <strong>điểm</strong> và <strong>nhận xét</strong>. Em đối chiếu với Edunext. Sai thì sửa tay.</li>
+          <li>Ở ô <strong>Ghi điểm này vào bài nào trên DeepTrack?</strong>, chọn đúng bài thầy cô đã giao cho buổi này.</li>
+          <li>Ở ô <strong>Em thấy khó nhất ở đâu?</strong>, bấm một gợi ý có sẵn hoặc tự viết thêm.</li>
+          <li>Tích <strong>Em đã kiểm tra đúng bài, điểm và nhận xét</strong>.</li>
+        </ol>
+        <div class="hd-pair">
+          <figure class="hd-shot hd-shot-narrow"><img src="/huong-dan/d2-lay-diem.jpg" alt="Popup extension với nút Lấy điểm và nhận xét buổi học" width="840" height="472" loading="lazy"><figcaption>Bấm nút xanh này.</figcaption></figure>
+          <figure class="hd-shot hd-shot-narrow"><img src="/huong-dan/d3-kiem-tra.jpg" alt="Phần Kiểm tra trước khi gửi: tên bài, bài trên DeepTrack, điểm 75, chỗ khó, ô xác nhận và nút Xác nhận và gửi về DeepTrack" width="840" height="2030" loading="lazy"><figcaption>Kiểm tra từng ô, tích xác nhận, rồi bấm nút gửi ở cuối.</figcaption></figure>
+        </div>
+      </section>
+
+      <section id="gui">
+        <h2>Gửi và mở phiếu gợi ý</h2>
+        <ol>
+          <li>Bấm <strong>Xác nhận &amp; gửi về DeepTrack</strong>.</li>
+          <li>Extension báo em đang ở <strong>mức nào</strong> theo ngưỡng thầy cô đặt và <strong>phiếu gợi ý</strong> cho em.</li>
+          <li>Bấm <strong>Mở phiếu gợi ý trên web</strong>. DeepTrack mở đúng danh sách phiếu của bài đó, em bấm <strong>Làm phiếu này</strong> để bắt đầu.</li>
+        </ol>
+        <figure class="hd-shot hd-shot-narrow"><img src="/huong-dan/d4-buoc-tiep-theo.jpg" alt="Thẻ Bước tiếp theo: em đang ở Mức 2, phiếu gợi ý Phiếu 2, nút Mở phiếu gợi ý trên web" width="840" height="490" loading="lazy"><figcaption>Gửi xong, extension chỉ luôn bước tiếp theo.</figcaption></figure>
+        <p class="lg-note">Mỗi bài chỉ nhận một kết quả. Gửi nhầm điểm thì sửa trên web DeepTrack, không gửi lại bằng extension.</p>
+      </section>
+
+      <section id="loi-thuong-gap" class="hd-plain">
+        <h2>Gặp lỗi thường gặp</h2>
+        <dl class="hd-faq">
+          <dt>Extension tự tắt, Chrome báo “có thể không an toàn” (<em>may be unsafe</em>)</dt>
+          <dd>Công tắc <strong>Chế độ dành cho nhà phát triển</strong> đã bị tắt. Chrome chỉ chạy extension cài từ thư mục khi công tắc này bật, nên nó tắt DeepTrack và gợi ý xoá trong mục Kiểm tra an toàn (<em>Safety Check</em>), vì DeepTrack không tải từ Chrome Web Store. Cách sửa: bật lại công tắc ở góc trên bên phải, rồi bật lại công tắc trên thẻ DeepTrack. <strong>Đừng bấm Xoá</strong> (<em>Remove</em>). Chỉ giữ extension em tải từ deeptrack.vn.
+            <figure class="hd-shot"><img src="/huong-dan/f1-che-do-tat.jpg" alt="Trang Tiện ích khi Developer mode tắt: cảnh báo Safety Check và thẻ DeepTrack báo cần bật chế độ nhà phát triển" width="1280" height="474" loading="lazy"><figcaption>Công tắc góc phải đang tắt nên DeepTrack bị tắt và Chrome hiện cảnh báo (khung đỏ).</figcaption></figure></dd>
+          <dt>Không thấy nút “Tải tiện ích đã giải nén”</dt>
+          <dd>Công tắc <strong>Chế độ dành cho nhà phát triển</strong> chưa bật. Bật ở góc trên bên phải trang Tiện ích (<a href="#nha-phat-trien">bước 4</a>).</dd>
+          <dt>“Không có tệp kê khai” / “Manifest file is missing”</dt>
+          <dd>Em chọn nhầm thư mục hoặc chọn tệp <code>.zip</code>. Chọn thư mục có <code>manifest.json</code> nằm ngay bên trong (<a href="#nap">bước 5</a>).</dd>
+          <dt>Trang Tiện ích báo “Máy của bạn do tổ chức quản lý” hoặc không bật được công tắc</dt>
+          <dd>Máy trường hoặc máy công ty có thể chặn cài extension. Dùng máy khác, hoặc <a href="#nhap-tay">nhập điểm tay trên web</a>.</dd>
+          <dt>Không thấy biểu tượng chữ D</dt>
+          <dd>Extension đã cài nhưng chưa ghim. Bấm biểu tượng mảnh ghép 🧩 rồi ghim DeepTrack (<a href="#ghim">bước 6</a>).</dd>
+          <dt>Mã kết nối báo hết hạn hoặc sai</dt>
+          <dd>Mã chỉ sống 5 phút và dùng một lần. Tạo mã mới, gõ đủ 8 ký tự, không có dấu cách.</dd>
+          <dt>Extension báo “Chưa thấy tin tổng kết”</dt>
+          <dd>Trang Edunext đang mở chưa có dòng “Điểm buổi học”. Kéo xuống tin cuối của chatbot, hoặc mở lại buổi đó qua <strong>⋮ → Lịch sử hội thoại → Load</strong>. Vẫn không được thì gõ điểm tay vào ô Điểm.</dd>
+          <dt>Ô “Ghi điểm này vào bài nào” trống</dt>
+          <dd>Thầy cô chưa giao bài cho buổi này trên DeepTrack, hoặc bài đã đóng. Hỏi thầy cô.</dd>
+          <dt>Extension biến mất sau khi khởi động lại máy</dt>
+          <dd>Thư mục extension đã bị xoá hoặc di chuyển. Giải nén lại tệp <code>.zip</code> rồi làm lại bước 5.</dd>
+        </dl>
+      </section>
+
+      <section id="cap-nhat" class="hd-plain">
+        <h2>Cập nhật khi có bản mới</h2>
+        <ol>
+          <li>Tải tệp <code>.zip</code> mới và giải nén <strong>đè lên</strong> thư mục cũ (chọn “Thay thế” khi máy hỏi).</li>
+          <li>Mở trang Tiện ích, bấm nút <strong>tải lại</strong> ↻ trên thẻ DeepTrack.</li>
+          <li>Tải lại trang Edunext đang mở. Kết nối tài khoản vẫn giữ nguyên.</li>
+        </ol>
+      </section>
+
+      <section id="nhap-tay" class="hd-plain">
+        <h2>Chưa cài được? Nhập điểm tay</h2>
+        <p>Trên DeepTrack, mở bài thầy cô giao và nhập điểm, nhận xét Edunext bằng tay. Kết quả và phiếu gợi ý giống hệt khi gửi bằng extension; extension chỉ giúp em khỏi gõ lại.</p>
+        <p class="lg-note">Extension chỉ đọc trang Edunext đang mở <strong>sau khi em bấm</strong>. Không đọc mật khẩu, cookie hay lịch sử duyệt web. Chi tiết ở <a href="/privacy#extension">Chính sách quyền riêng tư</a>.</p>
+      </section>
+    </article>
+  </div>
+</main>
+
+<footer class="lp-footer">
+  <div class="lp-wrap lp-footer-row">
+    <div><strong>DeepTrack</strong><span>Không gian tự học · Trường Phổ thông FPT</span></div>
+    <nav aria-label="Liên kết"><a href="/gioi-thieu">Giới thiệu</a><a href="/huong-dan-extension">Cài extension</a><a href="/privacy">Quyền riêng tư</a><a href="/terms">Điều khoản sử dụng</a><a href="mailto:thanhpt48@fpt.edu.vn">Liên hệ hỗ trợ</a></nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "short_name": "DeepLearning",
+  "name": "Deep Learning — Hệ Sinh Thái Học Tập, Thi Đẳng Cấu & LMS Cấp 3 (THPT)",
+  "description": "Nền tảng học tập GDPT 2018, Thẻ 3D Flashcard, Phòng Thi Đẳng Cấu, Bảng Nháp Điện Tử & Đấu Trường 1v1.",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "background_color": "#FAF7F2",
+  "theme_color": "#0284C7",
+  "display": "standalone",
+  "orientation": "any"
+}

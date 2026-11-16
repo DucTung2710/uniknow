@@ -1,0 +1,369 @@
+/* DeepTrack UI refresh — "Bàn làm việc của lớp".
+   Loaded last. New screens use these tokens; color carries meaning only:
+   blue = action, green = good/done, amber = waiting/attention, red = wrong/overdue. */
+:root{
+  --fs-xs:12px;--fs-sm:13.5px;--fs-md:15px;--fs-lg:17px;--fs-xl:20px;
+  --ok:#047857;--ok-bg:#ECFDF5;--ok-line:#A7F3D0;
+  --warn:#B45309;--warn-bg:#FFFBEB;--warn-line:#FDE68A;
+  --bad:#BE123C;--bad-bg:#FFF1F2;--bad-line:#FECDD3;
+  --act:#155EEF;--act-bg:#EEF4FF;--act-line:#C7D7FE;
+  --ink:#0F172A;--ink-2:#334155;--ink-3:#526077;
+  --line:#E2E8F0;--radius:14px;--radius-sm:10px;
+  --dur-fast:140ms;--dur:220ms;--ease:cubic-bezier(.22,1,.36,1);
+}
+
+/* ---------- Legibility floor (R11): nothing functional under 12px ---------- */
+.small,.muted,small,.student-code,.dash-caption,.dash-metric-link,.matrix-legend{font-size:max(12px,1em*.86)}
+.dash-caption,.matrix-legend,.todo-list small{color:var(--ink-3)}
+
+/* ---------- Shared bits ---------- */
+.score-pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-weight:700;font-size:var(--fs-sm);border:1px solid}
+.score-pill.is-good,.is-good>.score-pill{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-line)}
+.score-pill.is-fair{color:var(--warn);background:var(--warn-bg);border-color:var(--warn-line)}
+.score-pill.is-low{color:var(--bad);background:var(--bad-bg);border-color:var(--bad-line)}
+
+/* ---------- Teacher overview (D3) ---------- */
+.dash-v2{display:grid;gap:20px}
+.dash-v2 .dash-metrics{margin:0}
+.dash-v2 .dash-caption{margin:-8px 0 0}
+.dash-todo .panel-header{align-items:center}
+.todo-count{min-width:32px;height:32px;padding:0 10px;border-radius:999px;display:inline-grid;place-items:center;background:var(--act-bg);color:var(--act);font-weight:800;font-size:var(--fs-md)}
+.todo-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.todo-list li{display:grid;grid-template-columns:12px 1fr auto;gap:14px;align-items:center;padding:12px 16px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;transition:border-color var(--dur) var(--ease),transform var(--dur) var(--ease)}
+.todo-list li:hover{border-color:var(--act-line);transform:translateX(2px)}
+.todo-list strong{display:block;font-size:var(--fs-md);color:var(--ink)}
+.todo-list small{display:block;margin-top:2px;font-size:var(--fs-sm)}
+.todo-dot{width:10px;height:10px;border-radius:50%;background:var(--warn)}
+.todo-list li.is-low .todo-dot{background:var(--bad)}
+.todo-list li.is-low{border-left:4px solid var(--bad)}
+.todo-list li.is-fair{border-left:4px solid var(--warn)}
+.todo-clear{margin:0;padding:14px 16px;border-radius:var(--radius-sm);background:var(--ok-bg);color:var(--ok);font-weight:600}
+
+.dash-matrix .panel-header{align-items:flex-start;gap:16px}
+.dash-matrix .dash-question-select{margin:4px 0 12px}
+.dash-matrix .dash-question-select select{min-width:min(520px,100%)}
+.matrix-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--radius-sm);max-height:520px}
+.matrix{border-collapse:separate;border-spacing:0;width:100%;font-size:var(--fs-sm)}
+.matrix th,.matrix td{padding:6px;text-align:center;border-bottom:1px solid var(--line);background:#fff;text-transform:none;letter-spacing:normal}
+.matrix tbody tr:hover th,.matrix tbody tr:hover td{background:#F8FAFF}
+.matrix thead th{position:sticky;top:0;z-index:2;background:#F8FAFC}
+.matrix .matrix-name{position:sticky;left:0;z-index:1;text-align:left;min-width:180px;max-width:240px;padding-left:14px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.matrix thead .matrix-name{z-index:3}
+.matrix thead button{display:grid;gap:2px;justify-items:center;width:100%;min-width:56px;padding:6px 4px;border:1px solid transparent;border-radius:8px;background:none;font:inherit;font-weight:700;color:var(--ink-2);cursor:pointer}
+.matrix thead button:hover{background:var(--act-bg);color:var(--act)}
+.matrix thead button.is-hardest{border-color:var(--bad-line);background:var(--bad-bg)}
+.matrix thead small{font-size:var(--fs-xs);font-weight:700}
+small.is-good,.matrix-total.is-good{color:var(--ok)}small.is-fair,.matrix-total.is-fair{color:var(--warn)}small.is-low,.matrix-total.is-low{color:var(--bad)}
+.matrix-total{font-weight:800}
+.cell{display:inline-grid;place-items:center;width:34px;height:30px;border-radius:8px;border:1px solid;font-weight:800;font-size:15px;line-height:1}
+button.cell{cursor:pointer;transition:transform var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease)}
+button.cell:hover{transform:scale(1.08);box-shadow:0 4px 10px -4px rgba(15,23,42,.35)}
+.cell.is-correct{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-line)}
+.cell.is-wrong{color:var(--bad);background:var(--bad-bg);border-color:var(--bad-line)}
+.cell.is-blank{color:var(--ink-3);background:#F8FAFC;border-color:var(--line)}
+.cell.is-none{border:0;color:#CBD5E1}
+.matrix-legend{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;margin:0;padding:14px 20px 16px;border-top:1px solid var(--line);line-height:1.5}
+.matrix-legend-statuses{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+.matrix-legend-item{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.matrix-legend .cell{flex:0 0 24px;width:24px;height:24px;font-size:12px;margin:0}
+.matrix-legend-notes{display:flex;flex:1 1 420px;flex-wrap:wrap;gap:2px 16px}
+.matrix-legend-notes p{margin:0}
+.dash-progress .dash-chart{min-height:160px}
+@media (min-width:1600px){.dash-v2{gap:24px}}
+
+/* ---------- Submit confirmation (R6) ---------- */
+.submit-confirm{margin:10px 0;padding:14px 16px;border:1px solid var(--act-line);border-radius:var(--radius);background:var(--act-bg);box-shadow:0 12px 28px -12px rgba(21,94,239,.35);animation:rise var(--dur) var(--ease)}
+.submit-confirm p{margin:0 0 6px;font-size:var(--fs-sm);color:var(--ink-2)}
+.submit-confirm .submit-confirm-title{font-size:var(--fs-md);font-weight:800;color:var(--ink)}
+.submit-confirm-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+
+/* ---------- Composer draft (R2) ---------- */
+.composer-draft{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:12px 16px;border:1px solid var(--warn-line);border-left:4px solid var(--warn);border-radius:var(--radius-sm);background:var(--warn-bg);animation:rise var(--dur) var(--ease)}
+.composer-draft p{margin:0;font-size:var(--fs-sm);color:var(--ink-2)}
+.composer-draft-actions{display:flex;gap:8px}
+
+/* ---------- Boot error ---------- */
+.initial-loading[role=alert]{max-width:520px;margin:15vh auto;padding:28px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;text-align:center;display:grid;gap:10px;justify-items:center}
+
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
+.reduce-motion *,.reduce-motion *::before,.reduce-motion *::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
+
+/* ---------- Worksheet composer & preview (D1, GD5) ---------- */
+dialog.worksheet-studio-modal>.modal-content{overflow:visible!important}
+dialog.worksheet-studio-modal>.modal-head{position:sticky;top:0;z-index:5}
+.worksheet-studio{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,44%);align-items:start}
+.worksheet-studio-preview{position:sticky;top:84px;max-height:calc(94dvh - 110px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:0 18px 40px -24px rgba(15,23,42,.35)}
+.worksheet-studio-preview header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.worksheet-studio-preview header small{font-size:var(--fs-xs);font-weight:800;letter-spacing:.06em;color:var(--act)}
+.preview-rail{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:12px 0 4px}
+.rail-q{height:32px;border-radius:8px;border:1px solid var(--line);background:#F8FAFC;font:inherit;font-weight:800;font-size:var(--fs-sm);color:var(--ink-3);cursor:pointer;transition:transform var(--dur-fast) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease)}
+.rail-q:hover{transform:translateY(-1px)}
+.rail-q.is-done{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.rail-q.is-no-explain{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+.rail-q.is-missing{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+.rail-q.is-current{outline:2px solid var(--act);outline-offset:2px}
+.preview-student-view{margin-top:10px;padding:16px;border-radius:var(--radius);background:#F8FAFC;border:1px solid var(--line)}
+[data-preview-warning]:not(:empty){margin:10px 0;padding:10px 12px;border-radius:var(--radius-sm);background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn);font-size:var(--fs-sm);font-weight:600}
+.worksheet-studio .question-editor[open]{border-color:var(--act-line);box-shadow:0 10px 24px -18px rgba(21,94,239,.6)}
+.worksheet-studio .form-field>label{font-size:var(--fs-sm)}
+.worksheet-studio textarea,.worksheet-studio :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select){font-size:var(--fs-md)}
+input[type=file]{font-size:var(--fs-sm)}
+input[type=file]::file-selector-button{margin-right:10px;padding:8px 14px;border:1px solid var(--act-line);border-radius:9px;background:var(--act-bg);color:var(--act);font:inherit;font-weight:700;cursor:pointer}
+input[type=file]::file-selector-button:hover{background:#E0EAFF}
+@media (max-width:1100px){.worksheet-studio{grid-template-columns:1fr}.worksheet-studio-preview{position:static;max-height:none}}
+.file-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
+.file-pick{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:100%}
+.btn.file-pick-button{border-color:var(--act-line);background:var(--act-bg);color:var(--act);font-weight:700}
+.file-pick-name{font-size:var(--fs-sm);color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
+.file-pick.has-file .file-pick-name{color:var(--ink);font-weight:600}
+
+/* ---------- Exam room (D2, GD2, GD6) ---------- */
+dialog[data-study-kind=questions]>.modal-head{position:sticky;top:0;z-index:6;background:#fff}
+dialog[data-study-kind=questions] .exam-studio-toolbar{position:static}
+dialog[data-study-kind=questions] .native-question-nav{position:sticky;top:76px;align-self:start;max-height:calc(100dvh - 120px);overflow:auto}
+dialog[data-study-kind=questions] .focused-question-footer{position:sticky;bottom:0;z-index:4;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:12px 16px;margin:0 -1px -1px}
+.quiz-overview.is-compact .quiz-facts,.quiz-overview.is-compact .quiz-overview-grid,.quiz-overview.is-compact>details{display:none}
+.quiz-overview.is-compact.is-open .quiz-facts,.quiz-overview.is-compact.is-open .quiz-overview-grid,.quiz-overview.is-compact.is-open>details{display:revert}
+.quiz-overview.is-compact .quiz-overview-title{align-items:center}
+.quiz-info-toggle{margin-left:auto;align-self:center}
+.quiz-overview.is-compact.is-open .quiz-info-toggle{background:var(--act-bg);border-color:var(--act-line);color:var(--act)}
+.practice-q legend{font-size:var(--fs-lg);line-height:1.6;color:var(--ink)}
+.practice-q .question-image{max-width:100%;height:auto;max-height:420px;object-fit:contain;cursor:zoom-in;border-radius:10px;border:1px solid var(--line);background:#fff}
+.native-options .choice{transition:border-color var(--dur) var(--ease),background-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}
+.native-options .choice:hover{border-color:var(--act-line)}
+.native-options .choice:has(input:checked){border-color:var(--act);background:var(--act-bg);box-shadow:0 0 0 3px rgba(21,94,239,.12)}
+.native-options .choice:has(input:checked) input{animation:pick 260ms var(--ease)}
+.native-options .choice:active{transform:scale(.995)}
+.exam-palette-btn{transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}
+.exam-palette-btn.is-answered{animation:pick 260ms var(--ease)}
+.native-submit button[type=submit]:not(.is-ready){background:#fff;color:var(--act);border:1px solid var(--act-line);box-shadow:none}
+.native-submit button[type=submit].is-ready{animation:rise var(--dur) var(--ease)}
+[data-save]{transition:color var(--dur) var(--ease)}
+[data-save][data-state=saving]{color:var(--ink-3)}
+[data-save][data-state=saved]{color:var(--ok);animation:rise var(--dur) var(--ease)}
+[data-save][data-state=error]{color:var(--warn);font-weight:700;animation:nudge 360ms var(--ease)}
+.is-warning [data-time]{color:var(--warn)}
+.is-urgent [data-time]{color:var(--bad)}
+.is-pulse [data-time]{animation:pulse-once 900ms var(--ease)}
+.choice.right{border-color:var(--ok-line)!important;background:var(--ok-bg)!important}
+.choice.wrong{border-color:var(--bad-line)!important;background:var(--bad-bg)!important}
+.practice-q .explanation{margin-top:12px;padding:14px 16px;border-left:4px solid var(--ok);border-radius:var(--radius-sm);background:#F6FEF9}
+.practice-q .explanation strong{color:var(--ok)}
+@keyframes pick{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes nudge{0%,100%{transform:none}30%{transform:translateX(-3px)}60%{transform:translateX(3px)}}
+@keyframes pulse-once{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
+
+/* ---------- Worksheet recommendation (Bước 2, GD4) ---------- */
+.choice-evidence{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;margin:14px 0}
+.evidence-col{padding:14px 16px;border-radius:var(--radius);border:1px solid var(--line);background:#fff}
+.evidence-col h4{margin:0 0 8px;font-size:var(--fs-sm);font-weight:800;letter-spacing:.02em;text-transform:uppercase}
+.evidence-col ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm);color:var(--ink-2)}
+.evidence-col p{margin:0 0 10px;font-size:var(--fs-sm);color:var(--ink-2);line-height:1.6}
+.evidence-col.is-fact{border-left:4px solid var(--act)}.evidence-col.is-fact h4{color:var(--act)}
+.evidence-col.is-hypothesis{border-left:4px solid var(--warn);background:var(--warn-bg)}.evidence-col.is-hypothesis h4{color:var(--warn)}
+.choice-ai-note{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:10px 14px;border-radius:var(--radius-sm);background:#F5F3FF;font-size:var(--fs-sm);color:var(--ink-2)}
+.worksheet-choice-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.worksheet-choice-card{display:flex;flex-direction:column;gap:6px;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;transition:border-color var(--dur) var(--ease),transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.worksheet-choice-card:hover{transform:translateY(-2px);box-shadow:0 14px 28px -18px rgba(15,23,42,.4)}
+.worksheet-choice-card.is-next{border:2px solid var(--act);box-shadow:0 16px 32px -20px rgba(21,94,239,.6)}
+.worksheet-choice-card h3{margin:2px 0 0;font-size:var(--fs-lg)}
+.worksheet-choice-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px}
+.choice-slot{margin-left:auto;font-size:var(--fs-xs);font-weight:800;color:var(--ink-3)}
+.choice-reason{margin:0;font-size:var(--fs-sm);color:var(--ink-2)}
+.worksheet-choice-actions{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;padding-top:6px}
+.choice-empty{grid-column:1/-1;padding:16px 18px;border-radius:var(--radius);border:1px solid var(--warn-line);border-left:4px solid var(--warn);background:var(--warn-bg)}
+.choice-empty p{margin:6px 0 0;font-size:var(--fs-sm)}
+@media (max-width:900px){.choice-evidence{grid-template-columns:1fr}}
+/* ---------- Luyện lại câu sai (kết quả → làm lại → so sánh cùng câu) ---------- */
+.retry-focus{margin:0 0 14px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--act);border-radius:var(--radius);background:#fff}
+.retry-focus.is-clear{border-left-color:var(--ok)}
+.retry-focus-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.retry-focus-head h3{margin:0;font-size:var(--fs-md,1rem)}
+.retry-focus ul{margin:8px 0;padding-left:18px;display:grid;gap:4px;font-size:var(--fs-sm);color:var(--ink-2)}
+.retry-focus>p{margin:6px 0}
+.retry-last{font-weight:700;font-size:var(--fs-sm);color:var(--ink-2)}
+.retry-focus-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.retry-question{margin:0 0 12px}
+.retry-origin{margin:0 0 4px;font-size:var(--fs-xs);font-weight:800;letter-spacing:.02em;text-transform:uppercase;color:var(--ink-3)}
+.retry-form .practice-q,.retry-review .practice-q{margin:0}
+.retry-compare{display:flex;align-items:stretch;justify-content:center;gap:14px;margin:4px 0 10px}
+.retry-compare-cell{display:grid;gap:2px;min-width:120px;padding:12px 18px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;text-align:center}
+.retry-compare-cell span{font-size:var(--fs-xs);font-weight:800;text-transform:uppercase;color:var(--ink-3)}
+.retry-compare-cell b{font-size:1.75rem;line-height:1.1}
+.retry-compare-cell.is-good{border-color:var(--ok);background:#F6FEF9}.retry-compare-cell.is-good b{color:var(--ok)}
+.retry-compare-cell.is-fair{border-color:var(--warn);background:var(--warn-bg)}.retry-compare-cell.is-fair b{color:var(--warn)}
+.retry-compare-arrow{align-self:center;font-size:1.5rem;color:var(--ink-3)}
+.retry-compare-line{margin:0 0 4px;text-align:center}
+.retry-teacher-note ul{margin:6px 0;padding-left:18px;font-size:var(--fs-sm)}
+.review-context-solution{margin-top:10px;padding:12px 14px;border-left:4px solid var(--ok);border-radius:var(--radius-sm);background:#F6FEF9}
+.review-context-solution>summary{font-weight:800;color:var(--ok);cursor:pointer}
+.practice-q.is-spotlight{outline:3px solid var(--act);outline-offset:6px;border-radius:12px;animation:spotlight 1.6s var(--ease)}
+@keyframes spotlight{0%{outline-color:rgba(21,94,239,0)}25%{outline-color:var(--act)}100%{outline-color:var(--act-line)}}
+.quiz-result-summary.is-fair{background:var(--warn-bg)!important;border-color:var(--warn-line)!important}.quiz-result-summary.is-fair b{color:var(--warn)!important}
+.quiz-result-summary.is-low{background:var(--bad-bg)!important;border-color:var(--bad-line)!important}.quiz-result-summary.is-low b{color:var(--bad)!important}
+
+/* Toasts sit bottom-right so they never cover the primary action (R15). */
+#toast{left:auto;right:24px;transform:translateY(15px);font-size:var(--fs-sm);max-width:min(420px,calc(100vw - 48px))}
+#toast.visible{transform:translateY(0)}
+
+/* ---------- Legibility floor for the app shell (R11): measured labels that rendered at 9–11px ---------- */
+html body :is(.sidebar .nav-label,.workspace-caption,.dash-eyebrow,.step-badge,.companion-tap-hint,.subject-navigation-head span,.lesson-count-chip,.nav-count,.title-user-comment,.context-copy small,.workspace-copy .muted,.account-trigger-copy small,.sync-button span,.bar-label,.distribution-key *,.effort-mini-card small,.effort-wallet,.topbar-xp-trigger strong,.score-chip small,.subject-card-copy small,.task-meta span,footer span,.sidebar-name-row ~ .muted,.sidebar .muted){font-size:12px;letter-spacing:.01em}
+html body :is(.btn-sm,.pill,.context-pill,.tabs .tab,.task-right .btn,.top-feedback span,.matrix th,.dash-metric-link,.sidebar-name-row .profile-name){font-size:12.5px}
+html body .sidebar .nav-label,html body .workspace-caption,html body .dash-eyebrow{color:#526077}
+html body .brand small,html body header small:first-child{font-size:11px}
+
+/* ---------- Approve + place (R3) ---------- */
+.admin-placement{margin:14px 0 6px;padding:14px 16px;border:1px solid var(--act-line);border-radius:var(--radius);background:#F8FAFF}
+.admin-placement legend{padding:0 6px;font-weight:800;font-size:var(--fs-sm);color:var(--act)}
+.admin-placement .admin-subject-list{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.admin-placement .admin-subject-list label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:var(--fs-sm)}
+.registration-class-other{margin-top:8px}
+.notification-row.is-unread{background:#F8FAFF;border-left:3px solid var(--act)}
+.unread-dot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--act);vertical-align:middle}
+.notification-count{display:inline-block;padding:1px 8px;margin-left:4px;border-radius:999px;background:#EEF2F7;color:var(--ink-2);font-size:12px;font-weight:700}
+.doc-choice-tally{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.doc-choice-tally span{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:var(--fs-sm)}
+.doc-choice-tally span.is-right{border-color:var(--ok-line);background:var(--ok-bg);color:var(--ok)}
+.context-pill.is-waiting{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn)}
+.context-pill.is-todo{border-color:var(--act-line);background:var(--act-bg);color:var(--act)}
+
+/* ---------- Hỏi Kiến: live answer, actions, allowance ---------- */
+.ant-message.assistant .msg-bubble{max-width:min(860px,78%)}
+.ant-streaming{white-space:normal;line-height:1.65}
+.ant-streaming [data-stream-text]{display:inline}
+.ant-caret{display:inline-block;width:2px;height:1.05em;margin-left:2px;vertical-align:-2px;background:var(--act);animation:caret-blink 1s steps(1) infinite}
+.ant-message-actions{display:flex;gap:6px;margin-top:6px;opacity:.75;transition:opacity var(--dur) var(--ease)}
+.ant-message:hover .ant-message-actions,.ant-message-actions:focus-within{opacity:1}
+.ant-mini-action{padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:12px;font-weight:700;color:var(--ink-2);cursor:pointer}
+.ant-mini-action:hover{border-color:var(--act-line);color:var(--act)}
+.ant-mini-action[data-action=community-stop]{border-color:var(--bad-line);color:var(--bad)}
+.ant-message:not(:last-child) [data-action=community-ask-again]{display:none}
+.ant-allowance,.ant-memory-note{display:inline-flex;align-items:center;margin-left:8px;padding:3px 10px;border-radius:999px;background:#F1F5F9;color:var(--ink-3);font-size:12px;font-weight:700;white-space:nowrap}
+.ant-allowance.is-low{background:var(--warn-bg);color:var(--warn)}
+@keyframes caret-blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.ant-caret{animation:none}}
+.reduce-motion .ant-caret{animation:none}
+.ant-streaming [data-stream-tail]{white-space:normal}.ant-streaming [data-stream-done]:empty{display:none}
+
+/* Matrix polish: inset like the rest of the panel, one background per row, outline only the clearly hardest question */
+.dash-matrix .matrix-wrap{margin:0 20px;border-radius:var(--radius-sm)}
+.dash-matrix .matrix thead th,.dash-matrix .matrix thead .matrix-name{background:#F8FAFC}
+.dash-matrix .matrix tbody th,.dash-matrix .matrix tbody td{background:#fff}
+.dash-matrix .matrix tbody tr:hover th,.dash-matrix .matrix tbody tr:hover td{background:#F8FAFF}
+.dash-matrix .matrix thead button{border-color:transparent;background:none}
+.dash-matrix .matrix thead button.is-hardest{border-color:var(--bad-line);background:var(--bad-bg)}
+.dash-matrix .matrix-legend{padding:0 20px 16px}
+.dash-matrix .matrix-legend{margin-top:12px}
+/* Send button becomes a square Stop while Ant answers */
+.chatgpt-send-btn.is-stop{display:inline-grid;place-items:center;background:var(--act);cursor:pointer;animation:rise var(--dur) var(--ease)}
+.chatgpt-send-btn.is-stop svg{display:none}
+.chatgpt-send-btn.is-stop::before{content:"";width:11px;height:11px;border-radius:2.5px;background:#fff}
+.chatgpt-send-btn.is-stop:hover{background:#0f46b8}
+
+/* ---------- Student overview ---------- */
+.subject-cards.is-compact{display:flex;flex-wrap:wrap;gap:12px}
+.subject-cards.is-compact .subject-card{flex:0 1 260px}
+.subject-more{align-self:stretch;min-height:64px;padding:0 18px;border:1px dashed var(--line);border-radius:var(--radius);background:#fff;font:inherit;font-size:var(--fs-sm);font-weight:700;color:var(--ink-3);cursor:pointer}
+.subject-more:hover{border-color:var(--act-line);color:var(--act)}
+.next-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.next-actions .btn{flex:1 1 220px;justify-content:center}
+
+/* ---------- Kiến: hint ladder, missed-question chips, teacher hand-off ---------- */
+.hint-ladder{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 20px}
+.ladder-step{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border:1px solid var(--act-line);border-radius:999px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:var(--act);cursor:pointer;transition:background var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}
+.ladder-step:hover:not(:disabled){background:var(--act-bg);transform:translateY(-1px)}
+.ladder-step:disabled{border-color:var(--line);color:#94A3B8;cursor:not-allowed}
+.ladder-step.is-done{border-color:var(--ok-line);background:var(--ok-bg);color:var(--ok)}
+.ladder-num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--act-bg);font-size:12px}
+.ladder-step.is-done .ladder-num{background:#fff}
+.ladder-step:disabled .ladder-num{background:#F1F5F9}
+.ladder-sep{width:16px;height:2px;background:var(--line)}
+.ladder-teacher{margin-left:auto;padding:6px 14px;border:1px dashed var(--warn-line);border-radius:999px;background:var(--warn-bg);font:inherit;font-size:13px;font-weight:700;color:var(--warn);cursor:pointer}
+.ladder-teacher:disabled{opacity:.5;cursor:not-allowed}
+.ladder-pill{display:inline-flex;padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.25);font-weight:700}
+.miss-chip{border-color:var(--bad-line)!important;background:var(--bad-bg)!important;color:var(--bad)!important}
+.teacher-solution .msg-bubble{border:1px solid var(--ok-line);border-left:4px solid var(--ok);background:#F6FEF9}
+.teacher-solution .msg-sender-label{color:var(--ok);font-weight:800}
+.study-chat-consent.needs-attention{outline:2px solid var(--warn);outline-offset:4px;border-radius:8px}
+.study-chat-consent.needs-attention:has(input:checked){outline:none}
+
+/* Sync status: icon + tooltip normally; visible amber pill when data could not be refreshed */
+.sync-button:not(.has-issue) #sync-status{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sync-button.has-issue{display:inline-flex!important;width:auto!important;min-width:0;gap:6px;padding:4px 12px!important;border:1px solid var(--warn-line)!important;border-radius:999px;background:var(--warn-bg)!important;color:var(--warn)!important;font-size:12px!important;font-weight:700}
+.sync-button.has-issue #sync-status{display:inline!important;position:static;width:auto;height:auto;clip:auto}
+/* Student lessons page: rows sit inside the panel padding like the tabs above, one line per lesson on PC. */
+.content>.lesson-list article.task{margin:0 20px 12px;padding:14px 18px;border-radius:14px;align-items:center;gap:14px}
+.content>.lesson-list article.task:last-child{margin-bottom:20px}
+.content>.lesson-list .task-info{flex:1 1 auto;min-width:0}
+@media (min-width:901px){.content>.lesson-list article.task{flex-wrap:nowrap}.content>.lesson-list .task-right{width:auto;margin:0;flex:0 0 auto;justify-content:flex-end;gap:12px}}
+/* Phones and narrow tablets: one line left the title a letter wide. The title takes the row beside the subject
+   icon; score, status and the button go underneath. */
+@media (max-width:900px){.content>.lesson-list article.task{margin:0 12px 10px;padding:14px;flex-wrap:wrap;align-items:flex-start;gap:10px 12px}.content>.lesson-list .task-info{flex:1 1 calc(100% - 56px)}.content>.lesson-list .task-right{flex:1 1 100%;width:auto;margin:0;justify-content:flex-end;flex-wrap:wrap;gap:8px}.content>.lesson-list .task-right .btn{margin-left:auto}}
+.content>.lesson-list .task-right .score-chip{font-size:18px;font-weight:800;color:var(--brand-blue)}
+.content>.lesson-list .task-right .score-chip small{font-size:12px;color:var(--text-muted);font-weight:500}
+/* Rewards: second block is a section, not a second page title; steps stay grouped at the top of their card. */
+.page-heading.section-heading{margin-top:28px}
+.page-heading.section-heading h2{font-size:22px;line-height:1.25;margin:0;color:var(--text-strong,#0f172a)}
+.rewards-howto>.panel>.panel-body{display:block}
+.rewards-howto .setup-step{padding:12px 0;margin-bottom:0}
+/* Search fields with a leading icon keep room for it. */
+.search-input-wrap{position:relative}
+html body .search-input-wrap>input{padding-left:38px!important}
+/* Matrix header buttons end on the panel edge like the select below; no stray line under the last row; legend breathes. */
+.dash-matrix>.panel-header{padding:16px 20px}
+.dash-matrix>.panel-header .dash-stat-actions{padding:0;align-self:flex-start}
+.dash-matrix .matrix tbody tr:last-child>th,.dash-matrix .matrix tbody tr:last-child>td{border-bottom:0}
+.dash-matrix .matrix-legend{border-top:0;margin-top:14px}
+.content>.panel.academic-settings{margin-top:20px}
+/* The header hides the sync label with clip-path; undo it when there is a problem worth reading. */
+html body .site-header .sync-button.has-issue #sync-status,html body .sync-button.has-issue #sync-status{display:inline!important;position:static!important;width:auto!important;height:auto!important;overflow:visible!important;clip:auto!important;clip-path:none!important;white-space:nowrap;color:inherit!important;font-size:12px!important}
+html body .site-header .sync-button.has-issue{width:auto!important;max-width:none}
+/* Exam room: the form clips overflow, so the rail sticks inside it; start it level with the lesson card and fill the toolbar width. */
+dialog[data-study-kind=questions] .native-question-nav{top:0}
+@media(min-width:1100px){html body #modal .native-quiz-form.reference-quiz{max-width:none;width:100%;grid-template-columns:minmax(0,1fr) 300px}}
+/* Google sign-in row in Bảo mật tài khoản */
+.google-link-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;margin-bottom:16px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#F8FAFC}
+.google-link-row>div{display:grid;gap:3px}.google-link-row small{color:var(--ink-3)}
+.google-link-row.is-linked{justify-content:flex-start;border-color:var(--ok-line);background:var(--ok-bg)}
+.google-link-row.is-linked>.icon{flex:0 0 auto;color:var(--ok)}
+/* SVG icons that replaced Unicode glyphs (⌄ ⛶ ⚑ ✧ ↻ ▤ ◷ ▲) */
+.ui-icon{width:16px;height:16px;flex:0 0 auto;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn .ui-icon,button .ui-icon{margin-right:6px}
+.btn[data-xp-close] .ui-icon,.account-chevron,.context-chevron .ui-icon,.admin-class-group summary .ui-icon{margin:0 0 0 6px}
+.account-menu summary>.account-chevron{width:16px;height:16px;color:var(--ink-3)}
+.sync-button>.ui-icon{width:18px;height:18px;margin:0}
+.quiz-facts .ui-icon{margin-right:6px;color:var(--ink-3)}
+.quiz-subject-mark .ui-icon{width:22px;height:22px;margin:0}
+.quiz-question-hint summary .ui-icon{margin-right:6px}
+/* Readability floor: no functional text under 12px, and secondary grey dark enough for 4.5:1 on the light panels. */
+:root,html body .learning-ui{--text-muted:#55667E}
+html body :is(.site-header small,.topbar-xp-streak-pill,.effort-streak-badge,.companion-tap-hint,
+ .sidebar .muted,.workspace-copy .muted,.sidebar-name-row .profile-name,.title-user-comment,.context-copy small,
+ .content table th,.content table td .btn,.content table td small,.admin-shell table th,.admin-shell table td small,
+ .eyebrow,.eyebrow-blue,.shop-rarity-badge,.shop-studio-tags span,.shop-studio-tags strong,.shop-studio-info small,
+ .ant-rank-lv,.ant-rank-xp,.ant-rank-status,.achievement-state,.achievement-progress-label span,.achievement-progress-label strong,
+ .achievement-card small,.progress-caption span,.stat-top,.stat-note,.recent-series-legend span,.bar-legend span,.monitor-toolbar label,
+ .prompt-chip,.quick-prompt-label,.kien-sidebar-section-label,.kien-privacy-foot,.kien-mode-badge,.kien-agent-sub,.community-notice,
+ .empty-chat-eyebrow,.symbol-toggle,.chatgpt-model-pill span,.tabs .tab,.task-right .btn,.task-right .pill,.score-chip small,
+ .daily-quota-head span,.daily-quota-head strong,.daily-quota-box small,.mini-leaderboard-heading,.mini-leader-empty,
+ .community-guide .btn,.community-rules,.reward-mini-card span,.form-field small,.profile-level small,.insight-foot,
+ .lesson-flow-explainer p,.subject-card-copy small,.secondary-details>summary,.period-custom>summary,.content button small,
+ .lesson-list .panel-header p,.shop-card-meta span,.profile-numbers span,.community-filter .btn,.community-filter button){font-size:12px!important}
+/* Narrow screens (tablet, split window): keep the header on one line instead of cutting the account name. */
+@media (max-width:960px){
+ html body .site-brand-link small,html body .topbar-xp-streak-pill{display:none!important}
+ html body .account-trigger-copy{display:none!important}
+}
+/* Skip link: hidden until focused with the keyboard */
+.skip-link{position:fixed;left:12px;top:-60px;z-index:1000;padding:10px 16px;border-radius:10px;background:var(--act,#1765de);color:#fff;font-weight:700;text-decoration:none;transition:top .15s}
+.skip-link:focus{top:12px}
+#main-content:focus{outline:none}
+
+/* Wordmark with the logo's D as its first letter (brandLink in ui-icons.js); the rest keeps the gradient text. */
+.brand.brand-d{display:inline-flex;align-items:baseline;gap:0}
+.brand-d-mark{flex:none;height:.74em;width:auto;margin-right:.03em;transform:translateY(.06em)}
+.site-brand strong.brand-d{display:inline-flex;align-items:baseline}
+.brand-d-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.site-brand-link strong.brand-d span{border-left:0;padding-left:0;display:inline}
+.site-brand-link strong.brand-d{display:inline-flex!important}

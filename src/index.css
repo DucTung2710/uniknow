@@ -1,0 +1,700 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Noto Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: 'Noto Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@property --border-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0turn;
+}
+
+:root {
+  /* ==========================================================================
+     WARM IVORY & MILKY CREAM PALETTE (TRẮNG NGÀ & TRẮNG SỮA CAO CẤP)
+     ========================================================================== */
+  --bg-void: #FAF7F2;          /* Nền chính: Trắng sữa ấm (Warm Milky Alabaster) */
+  --bg-deep: #F3EFE6;          /* Nền vùng trũng / Input / Code block: Kem ngà dịu */
+  --bg-surface: #FFFDF9;       /* Bề mặt Card chính: Trắng ngà ngọc trai (Pearl Ivory) */
+  --bg-elevated: #F7F3EB;      /* Bề mặt thẻ phụ / Hover state: Kem sữa ấm */
+  --bg-glass: rgba(255, 253, 249, 0.86); /* Kính mờ trắng sữa */
+
+  /* Typography Colors (Mực in sắc nét trên nền giấy ngà) */
+  --text-main: #1C1917;        /* Đen mực ấm (Warm Charcoal Ink) */
+  --text-sub: #57534E;         /* Xám nâu dịu cho mô tả phụ */
+  --text-muted: #8A847C;       /* Xám ấm cho chú thích nhỏ */
+
+  /* Brand & Academic Accents (Độ bão hòa tinh chỉnh cho nền sáng) */
+  --neon-indigo: #4F46E5;      /* Royal Academic Indigo */
+  --neon-violet: #7C3AED;      /* Deep Violet */
+  --neon-cyan: #0284C7;        /* Cerulean Ocean Blue */
+  --neon-emerald: #059669;     /* Jade Emerald */
+  --neon-amber: #D97706;       /* Warm Honey Amber */
+  --neon-rose: #E11D48;        /* Crimson Rose */
+
+  /* Subject Color Coding (8 Môn Lớp 10 trên nền Trắng Ngà) */
+  --subj-math: #2563EB;        /* Toán 10 */
+  --subj-phys: #7C3AED;        /* Lý 10 */
+  --subj-chem: #059669;        /* Hóa 10 */
+  --subj-bio: #65A30D;         /* Sinh 10 */
+  --subj-cs: #0284C7;          /* Tin 10 */
+  --subj-lit: #E11D48;         /* Văn 10 */
+  --subj-eng: #D97706;         /* Anh 10 */
+  --subj-hist: #B45309;        /* Sử/Địa 10 */
+
+  /* Uiverse Milky 3D Shadows & Borders */
+  --border-ivory: #E6E0D4;     /* Viền kem ngà thanh mảnh */
+  --border-ivory-strong: #D5CBB8;
+  --shadow-ceramic: 0 10px 30px -8px rgba(120, 105, 80, 0.10), 0 4px 12px -2px rgba(120, 105, 80, 0.06);
+  --shadow-ceramic-hover: 0 18px 38px -8px rgba(79, 70, 229, 0.14), 0 6px 16px -3px rgba(120, 105, 80, 0.09);
+  --shadow-inset-milk: inset 0 2px 5px rgba(140, 125, 100, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark {
+  --bg-void: #121214;
+  --bg-deep: #18181B;
+  --bg-surface: #18181B;
+  --bg-elevated: #27272A;
+  --bg-glass: rgba(24, 24, 27, 0.88);
+  --text-main: #F4F4F5;
+  --text-sub: #A1A1AA;
+  --text-muted: #71717A;
+  --border-ivory: #27272A;
+  --border-ivory-strong: #3F3F46;
+  --shadow-ceramic: 0 12px 30px -8px rgba(0, 0, 0, 0.45), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
+  --shadow-ceramic-hover: 0 18px 38px -8px rgba(56, 189, 248, 0.16), 0 6px 16px -3px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+html {
+  overflow-x: clip;
+}
+
+body {
+  font-family: 'Noto Sans', sans-serif;
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  background-image: 
+    radial-gradient(at 15% 10%, rgba(254, 243, 199, 0.45) 0px, transparent 50%),
+    radial-gradient(at 85% 20%, rgba(224, 242, 254, 0.45) 0px, transparent 50%),
+    radial-gradient(at 50% 90%, rgba(238, 242, 255, 0.45) 0px, transparent 50%);
+  background-attachment: fixed;
+  overflow-x: clip;
+}
+
+.dark body {
+  background-image:
+    radial-gradient(at 15% 10%, rgba(2, 132, 199, 0.12) 0px, transparent 50%),
+    radial-gradient(at 85% 20%, rgba(79, 70, 229, 0.12) 0px, transparent 50%),
+    radial-gradient(at 50% 90%, rgba(124, 58, 237, 0.08) 0px, transparent 50%);
+}
+
+/* KaTeX legibility inside Dark Mode */
+.dark .katex {
+  color: #F4F4F5;
+}
+.dark .katex-display {
+  background: rgba(24, 24, 27, 0.72);
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Noto Sans', sans-serif;
+}
+
+.font-mono, code, pre {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   UIVERSE.IO ANIMATIONS & COMPONENT STYLES (WARM IVORY & MILKY 3D EDITION)
+   ============================================================================ */
+
+@keyframes uiverse-spin-border {
+  to {
+    --border-angle: 1turn;
+  }
+}
+
+@keyframes uiverse-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+@keyframes uiverse-shimmer {
+  0% { transform: translateX(-100%) skewX(-15deg); }
+  100% { transform: translateX(200%) skewX(-15deg); }
+}
+
+@keyframes uiverse-orbit-1 {
+  0% { transform: rotateX(65deg) rotateY(0deg) rotateZ(0deg); }
+  100% { transform: rotateX(65deg) rotateY(0deg) rotateZ(360deg); }
+}
+
+@keyframes uiverse-orbit-2 {
+  0% { transform: rotateX(35deg) rotateY(55deg) rotateZ(0deg); }
+  100% { transform: rotateX(35deg) rotateY(55deg) rotateZ(360deg); }
+}
+
+@keyframes uiverse-orbit-3 {
+  0% { transform: rotateX(-45deg) rotateY(55deg) rotateZ(0deg); }
+  100% { transform: rotateX(-45deg) rotateY(55deg) rotateZ(360deg); }
+}
+
+@keyframes uiverse-radar-sweep {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes uiverse-metal-shine {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* 1. Uiverse Magic Conic-Gradient Button (Pearl & Gold/Indigo Iridescent) */
+.uiverse-magic-btn {
+  --border-angle: 0turn;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 0.85rem;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--border-angle),
+    #E6E0D4 55%,
+    #0284C7 78%,
+    #4F46E5 92%,
+    #D97706 100%
+  );
+  animation: uiverse-spin-border 3.5s linear infinite;
+  box-shadow: 0 6px 20px -4px rgba(79, 70, 229, 0.18), 0 2px 6px rgba(120, 105, 80, 0.08);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.uiverse-magic-btn:hover:not(:disabled) {
+  animation-duration: 1.5s;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -5px rgba(2, 132, 199, 0.28), 0 4px 12px -2px rgba(79, 70, 229, 0.2);
+}
+
+.uiverse-magic-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* 2. Uiverse Neo-Brutal 3D Mechanical Keycap Button (Milky Tactile Keycap) */
+.uiverse-neobrutal-wrap {
+  position: relative;
+  display: inline-block;
+  background: #D6CFC1;
+  border-radius: 0.75rem;
+  border: 1.5px solid #292524;
+  box-shadow: 0 4px 0 0 #292524;
+}
+
+.uiverse-neobrutal-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.65rem;
+  transform: translateY(-4px);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease;
+}
+
+.uiverse-neobrutal-wrap:hover:not(:disabled) .uiverse-neobrutal-face {
+  transform: translateY(-6px);
+}
+
+.uiverse-neobrutal-wrap:active:not(:disabled) .uiverse-neobrutal-face {
+  transform: translateY(0px);
+}
+
+/* 3. Uiverse Spotlight Bento Card (Pearl Ivory Surface + Warm Sunlight Spotlight) */
+.uiverse-bento-card {
+  position: relative;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-ivory);
+  border-radius: 1.15rem;
+  box-shadow: var(--shadow-ceramic);
+  overflow: hidden;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.uiverse-bento-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    520px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    var(--spotlight-color, rgba(79, 70, 229, 0.08)),
+    transparent 45%
+  );
+  opacity: 0;
+  transition: opacity 250ms ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.uiverse-bento-card:hover::before {
+  opacity: 1;
+}
+
+.uiverse-bento-card:hover {
+  border-color: #C7B99E;
+  box-shadow: var(--shadow-ceramic-hover);
+}
+
+.dark .uiverse-bento-card:hover {
+  border-color: #3F3F46;
+}
+
+.dark .uiverse-neobrutal-wrap {
+  background: #27272A;
+  border-color: #52525B;
+  box-shadow: 0 4px 0 0 #09090B;
+}
+
+/* 4. Uiverse Shake Error */
+.uiverse-shake-error {
+  animation: uiverse-shake 0.35s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* 9. Uiverse 3D Flip Flashcard */
+.uiverse-perspective {
+  perspective: 1200px;
+}
+
+.uiverse-preserve-3d {
+  transform-style: preserve-3d;
+  transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.uiverse-backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.uiverse-rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* 10. Quantum Loader Orbits */
+.uiverse-orbit-ring-1 {
+  animation: uiverse-orbit-1 2.2s linear infinite;
+}
+.uiverse-orbit-ring-2 {
+  animation: uiverse-orbit-2 2.8s linear infinite;
+}
+.uiverse-orbit-ring-3 {
+  animation: uiverse-orbit-3 3.4s linear infinite;
+}
+
+/* Custom Ivory Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #F3EFE6;
+}
+::-webkit-scrollbar-thumb {
+  background: #D5CBB8;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B8AA93;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: #18181B;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #3F3F46;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #52525B;
+}
+
+/* ============================================================================
+   DEEPTRACK × WARM IVORY DESIGN SYSTEM ENHANCEMENTS
+   ============================================================================ */
+
+:root {
+  --brand-orange: #F37021;
+  --mint-bg: #ECFDF5;
+  --mint-border: #A7F3D0;
+  --mint-border-strong: #34D399;
+  --mint-ink: #065F46;
+  --mint-accent: #10B981;
+  --streak-bg: #FFFBEB;
+  --streak-border: #FDE68A;
+  --streak-ink: #B45309;
+  --streak-icon: #D97706;
+}
+
+.dark {
+  --mint-bg: rgba(6, 78, 59, 0.35);
+  --mint-border: rgba(16, 185, 129, 0.45);
+  --mint-border-strong: #34D399;
+  --mint-ink: #6EE7B7;
+  --mint-accent: #34D399;
+  --streak-bg: rgba(120, 53, 15, 0.45);
+  --streak-border: rgba(245, 158, 11, 0.45);
+  --streak-ink: #FDE68A;
+  --streak-icon: #FBBF24;
+}
+
+.bg-dot-grid {
+  background-image: radial-gradient(rgba(28, 25, 23, 0.055) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.dark .bg-dot-grid {
+  background-image: radial-gradient(rgba(244, 244, 245, 0.055) 1px, transparent 1px);
+}
+
+@keyframes shineText {
+  0% { background-position: 0% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes kien-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+.kien-float {
+  animation: kien-float 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kien-float {
+    animation: none;
+  }
+}
+
+/* Mint Gamification Trigger & Effort Popover */
+.topbar-xp-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 6px 4px 8px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%);
+  border: 1px solid #A7F3D0;
+  box-shadow: 0 2px 8px -2px rgba(16, 185, 129, 0.16), inset 0 1px 0 #FFFFFF;
+  color: #065F46;
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.topbar-xp-trigger:hover,
+.topbar-xp-trigger[aria-expanded="true"] {
+  border-color: #34D399;
+  box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.24), 0 0 0 3px rgba(16, 185, 129, 0.12);
+  transform: translateY(-1px);
+}
+
+.dark .topbar-xp-trigger {
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.55) 0%, rgba(6, 95, 70, 0.4) 100%);
+  border-color: rgba(52, 211, 153, 0.45);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  color: #A7F3D0;
+}
+
+.effort-card-mint {
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.98) 0%, rgba(240, 253, 244, 0.99) 100%);
+  border: 1.5px solid #A7F3D0;
+  box-shadow: 0 24px 56px -12px rgba(15, 23, 42, 0.18), 0 4px 16px -2px rgba(16, 185, 129, 0.12), inset 0 1px 0 #FFFFFF;
+}
+
+.dark .effort-card-mint {
+  background: linear-gradient(180deg, rgba(20, 32, 28, 0.98) 0%, rgba(24, 24, 27, 0.98) 100%);
+  border-color: rgba(52, 211, 153, 0.38);
+  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(52, 211, 153, 0.14);
+}
+
+.effort-mini-card {
+  background: #FFFFFF;
+  border: 1.5px solid #A7F3D0;
+  border-radius: 16px;
+  padding: 11px;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
+}
+
+.effort-mini-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -6px rgba(16, 185, 129, 0.18);
+}
+
+.effort-mini-card.locked {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: #E2E8F0;
+}
+
+.dark .effort-mini-card {
+  background: #18181B;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.dark .effort-mini-card.locked {
+  background: rgba(39, 39, 42, 0.72);
+  border-color: #3F3F46;
+}
+
+/* 4-Group DeepTrack SVG Achievement Badges */
+.dt-badge {
+  display: block;
+  flex: none;
+  --badge: #10B981;
+}
+.dt-badge-learning { --badge: #059669; }
+.dt-badge-practice { --badge: #2563EB; }
+.dt-badge-consistency { --badge: #F37021; }
+.dt-badge-community { --badge: #0F172A; }
+.dark .dt-badge-community { --badge: #38BDF8; }
+
+.dt-badge .badge-frame {
+  fill: #F1F5F9;
+  stroke: #CBD5E1;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.dark .dt-badge .badge-frame {
+  fill: #27272A;
+  stroke: #52525B;
+}
+.dt-badge .badge-ring {
+  fill: none;
+  stroke: none;
+}
+.dt-badge .badge-glyph {
+  fill: none;
+  stroke: #94A3B8;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dt-badge.is-earned .badge-frame {
+  fill: var(--badge);
+  stroke: var(--badge);
+  stroke-dasharray: none;
+}
+.dt-badge.is-earned .badge-ring {
+  stroke: #FFFFFF;
+  stroke-opacity: 0.38;
+  stroke-width: 1.4;
+}
+.dt-badge.is-earned .badge-glyph {
+  stroke: #FFFFFF;
+  stroke-width: 2.8;
+}
+
+/* 10-Tier Kiến Rank Badges (Light + Dark) */
+.title-user-comment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.title-user-comment.level_1 {
+  color: #059669;
+  border: 1.5px solid #10B981;
+  background: rgba(16, 185, 129, 0.08);
+}
+.dark .title-user-comment.level_1 {
+  color: #34D399;
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.title-user-comment.level_2 {
+  color: #0284C7;
+  border: 1.5px solid #0284C7;
+  background: rgba(2, 132, 199, 0.08);
+}
+.dark .title-user-comment.level_2 {
+  color: #38BDF8;
+  border-color: #0EA5E9;
+  background: rgba(14, 165, 233, 0.16);
+}
+
+.title-user-comment.level_3 {
+  color: #7C3AED;
+  border: 1.5px solid #8B5CF6;
+  background: rgba(124, 58, 237, 0.08);
+}
+.dark .title-user-comment.level_3 {
+  color: #C084FC;
+  border-color: #A855F7;
+  background: rgba(168, 85, 247, 0.16);
+}
+
+.title-user-comment.level_4 {
+  color: #B45309;
+  border: 1.5px solid #F59E0B;
+  background: rgba(245, 158, 11, 0.1);
+}
+.dark .title-user-comment.level_4 {
+  color: #FBBF24;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.title-user-comment.level_5 {
+  color: #D81B60;
+  border: 1.5px solid #EC4899;
+  background: rgba(236, 72, 153, 0.08);
+  box-shadow: 0 2px 6px rgba(216, 27, 96, 0.12);
+}
+.dark .title-user-comment.level_5 {
+  color: #F472B6;
+  background: rgba(236, 72, 153, 0.16);
+}
+
+.title-user-comment.level_6 {
+  border: 1.5px solid #10B981;
+  background-image: linear-gradient(125deg, #047857 0%, #0284C7 45%, #7C3AED 85%, #047857 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shineText 3.4s linear infinite;
+}
+.dark .title-user-comment.level_6 {
+  border-color: #34D399;
+  background-image: linear-gradient(125deg, #6EE7B7 0%, #38BDF8 50%, #C084FC 100%);
+}
+
+.title-user-comment.level_7 {
+  border: 1.5px solid #F43F5E;
+  background-image: linear-gradient(125deg, #BE123C 0%, #F97316 35%, #9333EA 70%, #BE123C 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shineText 3s linear infinite;
+}
+.title-user-comment.level_7::before {
+  content: "✦";
+  font-size: 10px;
+  -webkit-text-fill-color: #E11D48;
+}
+.dark .title-user-comment.level_7 {
+  border-color: #FB7185;
+  background-image: linear-gradient(125deg, #FDA4AF 0%, #FDE047 45%, #D8B4FE 100%);
+}
+
+.title-user-comment.level_8 {
+  border: 1.5px solid #A855F7;
+  background-image: linear-gradient(125deg, #1D4ED8 0%, #EC4899 35%, #7E22CE 70%, #1D4ED8 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  font-weight: 800;
+  animation: shineText 2.5s linear infinite;
+}
+.title-user-comment.level_8::before {
+  content: "★";
+  font-size: 10px;
+  -webkit-text-fill-color: #9333EA;
+}
+.dark .title-user-comment.level_8 {
+  border-color: #C084FC;
+  background-image: linear-gradient(125deg, #93C5FD 0%, #F472B6 50%, #E9D5FF 100%);
+}
+
+.title-user-comment.level_9 {
+  border: 1.5px solid #EC4899;
+  background-image: linear-gradient(125deg, #BE123C 0%, #D97706 32%, #7E22CE 66%, #BE123C 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  font-weight: 800;
+  animation: shineText 2s linear infinite;
+}
+.title-user-comment.level_9::before {
+  content: "⚡";
+  font-size: 10px;
+  -webkit-text-fill-color: #E11D48;
+}
+.dark .title-user-comment.level_9 {
+  border-color: #F472B6;
+  background-image: linear-gradient(125deg, #FDA4AF 0%, #FDE047 45%, #F0ABFC 100%);
+}
+
+.title-user-comment.level_10 {
+  border: 1.5px solid #F59E0B;
+  background-image: linear-gradient(125deg, #92400E 0%, #E11D48 30%, #7E22CE 62%, #B45309 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  font-weight: 800;
+  animation: shineText 1.6s linear infinite;
+  box-shadow: 0 2px 12px rgba(245, 158, 11, 0.28);
+}
+.title-user-comment.level_10::before {
+  content: "👑";
+  font-size: 10.5px;
+  -webkit-text-fill-color: initial;
+}
+.dark .title-user-comment.level_10 {
+  border-color: #FBBF24;
+  background-image: linear-gradient(125deg, #FDE047 0%, #FFFFFF 35%, #FB7185 70%, #FDE047 100%);
+}
+
+.title-user-comment.level_teacher {
+  color: #1D4ED8;
+  border: 1.5px solid #3B82F6;
+  background: #EFF6FF;
+}
+.title-user-comment.level_teacher::before {
+  content: "✓";
+  font-weight: 900;
+  color: #2563EB;
+}
+.dark .title-user-comment.level_teacher {
+  color: #93C5FD;
+  border-color: #60A5FA;
+  background: rgba(37, 99, 235, 0.22);
+}
+.dark .title-user-comment.level_teacher::before {
+  color: #93C5FD;
+}
+
+.title-user-comment.level_admin {
+  color: #B45309;
+  border: 1.5px solid #F59E0B;
+  background: #FFFBEB;
+}
+.dark .title-user-comment.level_admin {
+  color: #FDE68A;
+  border-color: #FBBF24;
+  background: rgba(217, 119, 6, 0.24);
+}
+

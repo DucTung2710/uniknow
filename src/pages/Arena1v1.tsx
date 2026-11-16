@@ -1,0 +1,832 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Copy, Check, KeyRound, Radio, Users } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import {
+  UiverseMagicButton,
+  UiverseNeoBrutalButton,
+  UiverseSpotlightBentoCard,
+  UiverseHexagonRadio,
+  UiverseQuantumLoader,
+  UiverseEloBadge,
+  UiverseServerTimer,
+  UiverseFloatingInput,
+  UiverseGlassModal,
+} from '../components/uiverse';
+import { MathFormula } from '../components/uiverse/MathFormula';
+import {
+  buildIsomorphicExamPacket,
+  calculateArenaQuestionScore,
+  calculateFairEloDelta,
+  sealExamPacketAnswers,
+  gradeQuestionInstance,
+} from '../utils/fairnessEngine';
+import {
+  duelNetwork,
+  sanitizeDuelPin,
+  isValidDuelPin,
+  type DuelRoomData,
+} from '../utils/duelNetworkEngine';
+import { playMechanicalClick, playSuccessChime, playWarningBuzzer } from '../utils/soundEffects';
+import type { GeneratedQuestionInstance } from '../types';
+import { KienMascot } from '../components/mascot/KienMascot';
+
+export const Arena1v1: React.FC = () => {
+  const {
+    currentUser,
+    subjects,
+    questions,
+    addToast,
+    setRoute,
+    recordArenaMatchResult,
+  } = useApp();
+
+  const player = currentUser || {
+    id: `usr_guest_${Math.floor(1000 + Math.random() * 9000)}`,
+    fullName: 'Thí Sinh Khách',
+    className: 'Cấp THPT',
+    eloRating: 1200,
+    role: 'STUDENT' as const,
+    calibrationMatchesPlayed: 0,
+  };
+
+  // Stable ID for cross-tab guest vs host identification even when both tabs use guest session
+  const sessionActorIdRef = useRef<string>(
+    currentUser?.id ||
+      `guest_${Math.random().toString(36).slice(2, 8)}_${Date.now().toString().slice(-4)}`
+  );
+  const actorId = currentUser?.id ? `${currentUser.id}` : sessionActorIdRef.current;
+
+  const [phase, setPhase] = useState<
+    'lobby' | 'searching' | 'room_waiting' | 'duel' | 'finished'
+  >('lobby');
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const [selectedSubject, setSelectedSubject] = useState<string>('all');
+  const [duelMode, setDuelMode] = useState<'RADAR' | 'PIN_ROOM'>('RADAR');
+  const [activeRoom, setActiveRoom] = useState<DuelRoomData | null>(null);
+  const [roomRole, setRoomRole] = useState<'HOST' | 'GUEST'>('HOST');
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [pinCopied, setPinCopied] = useState(false);
+
+  const [duelQuestions, setDuelQuestions] = useState<GeneratedQuestionInstance[]>([]);
+  const [qIndex, setQIndex] = useState(0);
+  const qIndexRef = useRef(qIndex);
+  qIndexRef.current = qIndex;
+  const [playerScore, setPlayerScore] = useState(0);
+  const [opponentScore, setOpponentScore] = useState(0);
+  const [playerLocked, setPlayerLocked] = useState<string | null>(null);
+  const [roundOutcome, setRoundOutcome] = useState<'CORRECT' | 'WRONG' | null>(null);
+  const [opponentLocked, setOpponentLocked] = useState(false);
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
+  const [duelSecondsLeft, setDuelSecondsLeft] = useState(180);
+  const questionStartMsRef = useRef<number>(Date.now());
+  const hasRecordedRef = useRef<boolean>(false);
+  const [savedMatchSummary, setSavedMatchSummary] = useState<{
+    eloDelta: number;
+    xpEarned: number;
+    newElo: number;
+  } | null>(null);
+
+  const isPinRoomDuel = duelMode === 'PIN_ROOM' && activeRoom !== null;
+
+  const opponent = isPinRoomDuel
+    ? {
+        name:
+          roomRole === 'HOST'
+            ? activeRoom.guestName || 'Đang chờ đối thủ...'
+            : activeRoom.hostName,
+        className: `Phòng PIN #${activeRoom.pin}`,
+        elo:
+          roomRole === 'HOST'
+            ? activeRoom.guestElo || 1200
+            : activeRoom.hostElo || 1200,
+      }
+    : {
+        name: 'AI Pacemaker [Đối Thủ Máy Chuẩn ELO]',
+        className: 'Hệ Thống Đấu Tập Cấp THPT',
+        elo: player.role === 'SUPER_ADMIN' ? 1500 : player.eloRating,
+      };
+
+  const launchDuelWithSeed = (subjectId: string, seed: string) => {
+    const mcQuestions = questions.filter((q) => q.questionType === 'MULTIPLE_CHOICE');
+    const packet = buildIsomorphicExamPacket(mcQuestions, subjectId, seed, 5);
+    setDuelQuestions(sealExamPacketAnswers(packet.questions));
+    setQIndex(0);
+    setPlayerScore(0);
+    setOpponentScore(0);
+    setPlayerLocked(null);
+    setRoundOutcome(null);
+    setOpponentLocked(false);
+    setLockoutSeconds(0);
+    setDuelSecondsLeft(180);
+    questionStartMsRef.current = Date.now();
+    setPhase('duel');
+  };
+
+  // Subscribe to cross-tab BroadcastChannel + storage events for active PIN Room
+  useEffect(() => {
+    if (!activeRoom) return;
+    const pin = activeRoom.pin;
+    duelNetwork.subscribe(pin, (updatedRoom) => {
+      setActiveRoom(updatedRoom);
+
+      if (roomRole === 'HOST' && updatedRoom.status === 'READY') {
+        addToast(
+          'success',
+          `🎮 ${updatedRoom.guestName || 'Đối thủ'} đã vào phòng PIN ${pin}!`,
+          'Bấm "Bắt Đầu Trận Đấu" để cả hai cùng bước vào 5 câu hỏi đẳng cấu.'
+        );
+      }
+
+      if (updatedRoom.status === 'PLAYING') {
+        setOpponentScore(
+          roomRole === 'HOST' ? updatedRoom.guestScore : updatedRoom.hostScore
+        );
+        const oppLockedRound =
+          roomRole === 'HOST'
+            ? updatedRoom.guestLockedRound
+            : updatedRoom.hostLockedRound;
+        setOpponentLocked(oppLockedRound >= qIndexRef.current);
+
+        if (phaseRef.current === 'room_waiting') {
+          launchDuelWithSeed(updatedRoom.subjectId, updatedRoom.questionSeed);
+        }
+      }
+
+      if (updatedRoom.status === 'FINISHED') {
+        setOpponentScore(
+          roomRole === 'HOST' ? updatedRoom.guestScore : updatedRoom.hostScore
+        );
+      }
+    });
+
+    return () => {
+      duelNetwork.unsubscribe();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRoom?.pin, roomRole]);
+
+  useEffect(() => {
+    if (phase === 'finished' && !hasRecordedRef.current) {
+      hasRecordedRef.current = true;
+      const recorded = recordArenaMatchResult({
+        opponentName: opponent.name,
+        opponentElo: opponent.elo,
+        myScore: playerScore,
+        oppScore: opponentScore,
+        subjectId: activeRoom?.subjectId || selectedSubject,
+      });
+      if (recorded) {
+        setSavedMatchSummary(recorded);
+      }
+    }
+    if (phase === 'lobby') {
+      hasRecordedRef.current = false;
+      setSavedMatchSummary(null);
+    }
+  }, [
+    phase,
+    playerScore,
+    opponentScore,
+    opponent.name,
+    opponent.elo,
+    selectedSubject,
+    activeRoom?.subjectId,
+    recordArenaMatchResult,
+  ]);
+
+  const startMatchmaking = () => {
+    playMechanicalClick();
+    setDuelMode('RADAR');
+    setActiveRoom(null);
+    hasRecordedRef.current = false;
+    setSavedMatchSummary(null);
+    setPhase('searching');
+    setTimeout(() => {
+      launchDuelWithSeed(selectedSubject, `duel_${actorId}_${Date.now()}`);
+    }, 900);
+  };
+
+  const handleCreatePrivateRoom = () => {
+    playMechanicalClick();
+    hasRecordedRef.current = false;
+    setSavedMatchSummary(null);
+    const created = duelNetwork.createRoom({
+      hostUserId: actorId,
+      hostName: player.fullName,
+      hostElo: player.eloRating,
+      subjectId: selectedSubject,
+    });
+    setDuelMode('PIN_ROOM');
+    setRoomRole('HOST');
+    setActiveRoom(created);
+    setPhase('room_waiting');
+    addToast(
+      'success',
+      `🔑 Đã tạo phòng PIN ${created.pin}`,
+      'Gửi mã PIN 6 số cho bạn bè (hoặc mở tab trình duyệt thứ 2 để tham gia).'
+    );
+  };
+
+  const handleJoinPrivateRoom = (e: React.FormEvent) => {
+    e.preventDefault();
+    playMechanicalClick();
+    setPinError('');
+    const clean = sanitizeDuelPin(pinInput);
+    if (!isValidDuelPin(clean)) {
+      setPinError('Vui lòng nhập đủ 6 chữ số mã PIN phòng.');
+      return;
+    }
+
+    const res = duelNetwork.joinRoom(
+      clean,
+      `${actorId}_guest`,
+      currentUser?.fullName ? `${currentUser.fullName} (Khách)` : 'Đối Thủ Thách Đấu',
+      player.eloRating
+    );
+
+    if (!res.success || !res.room) {
+      setPinError(res.error || 'Không thể tham gia phòng.');
+      return;
+    }
+
+    hasRecordedRef.current = false;
+    setSavedMatchSummary(null);
+    setDuelMode('PIN_ROOM');
+    setRoomRole('GUEST');
+    setActiveRoom(res.room);
+    setPinModalOpen(false);
+    setPinInput('');
+    setPhase('room_waiting');
+    addToast(
+      'success',
+      `✓ Đã vào phòng PIN ${res.room.pin}!`,
+      `Đang chờ chủ phòng ${res.room.hostName} bấm Bắt đầu...`
+    );
+  };
+
+  const handleStartPinRoomMatch = () => {
+    if (!activeRoom) return;
+    playMechanicalClick();
+    const started = duelNetwork.startMatch(activeRoom.pin);
+    if (started) {
+      setActiveRoom(started);
+      launchDuelWithSeed(started.subjectId, started.questionSeed);
+    }
+  };
+
+  // Duel global countdown & lockout timer
+  useEffect(() => {
+    if (phase !== 'duel') return;
+    const interval = setInterval(() => {
+      setDuelSecondsLeft((s) => {
+        if (s <= 1) {
+          clearInterval(interval);
+          setPhase('finished');
+          return 0;
+        }
+        return s - 1;
+      });
+      setLockoutSeconds((l) => (l > 0 ? l - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [phase]);
+
+  // Simulate Radar AI opponent locking in answer
+  useEffect(() => {
+    if (phase !== 'duel' || isPinRoomDuel) return;
+    setOpponentLocked(false);
+    const delay = 4000 + Math.floor(Math.random() * 4000);
+    const timer = setTimeout(() => {
+      setOpponentLocked(true);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [phase, qIndex, isPinRoomDuel]);
+
+  const handleSelectOption = (label: 'A' | 'B' | 'C' | 'D') => {
+    if (lockoutSeconds > 0 || playerLocked) return;
+    const currentQ = duelQuestions[qIndex];
+    const usedSec = (Date.now() - questionStartMsRef.current) / 1000;
+    const grade = gradeQuestionInstance(currentQ, label);
+    const isCorrect = grade.isFullyCorrect;
+
+    const scoreRes = calculateArenaQuestionScore({
+      isCorrect,
+      difficultyTier: currentQ.difficultyTier,
+      timeUsedSeconds: usedSec,
+      maxTimeSeconds: currentQ.estimatedSeconds || 45,
+    });
+
+    if (scoreRes.isSpamGuessPenalty) {
+      playWarningBuzzer();
+      setLockoutSeconds(scoreRes.lockoutSeconds);
+      addToast(
+        'warning',
+        'Phạt chống khoanh bừa (Anti-Spam Guessing)!',
+        'Bạn chọn sai trong 3 giây đầu tiên. Khóa chọn lại trong 3 giây!'
+      );
+      return;
+    }
+
+    setPlayerLocked(label);
+    setRoundOutcome(isCorrect ? 'CORRECT' : 'WRONG');
+    const nextScore = isCorrect ? playerScore + scoreRes.score : playerScore;
+    if (isCorrect) {
+      playSuccessChime();
+      setPlayerScore(nextScore);
+    }
+
+    if (isPinRoomDuel && activeRoom) {
+      const isLast = qIndex >= duelQuestions.length - 1;
+      const synced = duelNetwork.updatePlayerProgress(activeRoom.pin, roomRole, {
+        score: nextScore,
+        questionIndex: isLast ? qIndex : qIndex + 1,
+        lockedRound: qIndex,
+        finished: isLast,
+      });
+      if (synced) {
+        setActiveRoom(synced);
+      }
+    } else {
+      const oppCorrect = Math.random() > 0.35;
+      if (oppCorrect) {
+        setOpponentScore((s) => s + 135);
+      }
+    }
+
+    setTimeout(() => {
+      if (qIndex < duelQuestions.length - 1) {
+        setQIndex((i) => i + 1);
+        setPlayerLocked(null);
+        setRoundOutcome(null);
+        if (!isPinRoomDuel) {
+          setOpponentLocked(false);
+        }
+        questionStartMsRef.current = Date.now();
+      } else {
+        setPhase('finished');
+      }
+    }, 900);
+  };
+
+  const totalScoreSum = Math.max(1, playerScore + opponentScore);
+  const playerRatio =
+    playerScore === 0 && opponentScore === 0
+      ? 50
+      : Math.round((playerScore / totalScoreSum) * 100);
+
+  const eloResult = calculateFairEloDelta({
+    playerElo: player.eloRating,
+    opponentElo: opponent.elo,
+    actualOutcome: playerScore > opponentScore ? 1 : playerScore === opponentScore ? 0.5 : 0,
+    calibrationMatchesPlayed: player.calibrationMatchesPlayed,
+    integrityStatus: 'CLEAN',
+    isSandbox: player.role === 'SUPER_ADMIN',
+  });
+
+  return (
+    <div className="max-w-5xl mx-auto px-6 py-10 space-y-8">
+      {phase === 'lobby' && (
+        <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.14)">
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E0D4] dark:border-[#27272A] pb-4">
+              <div className="flex items-center gap-4">
+                <div className="hidden sm:block shrink-0">
+                  <KienMascot expression="guide" size={70} interactive />
+                </div>
+                <div>
+                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    SKILL-BASED ELO MATCHMAKING (±100 ELO) · PRIVATE PIN 6 SỐ
+                  </span>
+                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
+                    Đấu Trường Học Thuật 1v1 Thời Gian Thực
+                  </h1>
+                </div>
+              </div>
+              <UiverseEloBadge
+                elo={player.eloRating}
+                isSandbox={player.role === 'SUPER_ADMIN'}
+              />
+            </div>
+
+            <div className="space-y-3">
+              <label className="text-xs font-bold text-[#3F3B36] dark:text-[#D4D4D8]">
+                Chọn Môn Thi Đấu Đối Kháng (5 Câu Đẳng Cấu · 3 Phút):
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubject('all')}
+                  className={`p-3 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
+                    selectedSubject === 'all'
+                      ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0C4A6E]/40 text-[#0369A1] dark:text-[#38BDF8] shadow-[0_2px_0_#0284C7]'
+                      : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
+                  }`}
+                >
+                  ⚡ Tổng Hợp THPT
+                </button>
+                {subjects.slice(0, 4).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSelectedSubject(s.id)}
+                    className={`p-3 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
+                      selectedSubject === s.id
+                        ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0C4A6E]/40 text-[#0369A1] dark:text-[#38BDF8] shadow-[0_2px_0_#0284C7]'
+                        : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
+                    }`}
+                  >
+                    {s.shortName}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Dual Mode Selector: Radar Matchmaking vs 6-Digit PIN Private Room */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+              <div className="p-5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex flex-col justify-between space-y-4">
+                <div className="space-y-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-[#E0F2FE] dark:bg-sky-950/70 text-[#0284C7] dark:text-[#38BDF8] flex items-center justify-center">
+                    <Radio className="w-5 h-5" />
+                  </div>
+                  <div className="font-display font-bold text-base text-[#1C1917] dark:text-[#F4F4F5]">
+                    Quét Radar Toàn Quốc (±100 ELO)
+                  </div>
+                  <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+                    Tự động ghép cặp học sinh cùng trình độ hoặc đối thủ AI Pacemaker cân
+                    bằng với bộ đề đẳng cấu tốc độ 180 giây.
+                  </p>
+                </div>
+                <UiverseMagicButton onClick={startMatchmaking} className="w-full">
+                  📡 Bắt Đầu Tìm Trận (Radar)
+                </UiverseMagicButton>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex flex-col justify-between space-y-4">
+                <div className="space-y-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-[#F3E8FF] dark:bg-purple-950/70 text-[#7C3AED] dark:text-[#C4B5FD] flex items-center justify-center">
+                    <KeyRound className="w-5 h-5" />
+                  </div>
+                  <div className="font-display font-bold text-base text-[#1C1917] dark:text-[#F4F4F5]">
+                    Thách Đấu Bạn Bè (Mã PIN 6 Số)
+                  </div>
+                  <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+                    Tạo phòng riêng nhận mã PIN 6 số hoặc nhập PIN của bạn bè để so tài
+                    đồng bộ thời gian thực qua 2 tab trình duyệt cùng bộ 5 câu hỏi.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <UiverseNeoBrutalButton
+                    accent="indigo"
+                    onClick={handleCreatePrivateRoom}
+                    className="w-full"
+                  >
+                    🔑 Tạo Phòng Mới
+                  </UiverseNeoBrutalButton>
+                  <UiverseNeoBrutalButton
+                    accent="cyan"
+                    onClick={() => {
+                      setPinError('');
+                      setPinModalOpen(true);
+                    }}
+                    className="w-full"
+                  >
+                    🚪 Nhập Mã PIN
+                  </UiverseNeoBrutalButton>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1.5 text-xs text-[#57534E] dark:text-[#A1A1AA]">
+              <div className="font-bold text-[#1C1917] dark:text-[#F4F4F5]">
+                ⚖️ Cơ chế Công bằng Đấu trường 1v1:
+              </div>
+              <p>
+                • Công thức điểm tốc độ:{' '}
+                <code className="text-[#0284C7] dark:text-[#38BDF8] font-bold">
+                  Score = BasePoint * (1 + 0.5 * (T_max - T_used) / T_max)
+                </code>
+              </p>
+              <p>
+                • Chống khoanh bừa (Anti-Spam Guessing): Chọn sai trong 3 giây đầu bị khóa 3 giây.
+              </p>
+            </div>
+          </div>
+        </UiverseSpotlightBentoCard>
+      )}
+
+      {/* Room Waiting Lobby (6-Digit PIN Sync) */}
+      {phase === 'room_waiting' && activeRoom && (
+        <UiverseSpotlightBentoCard spotlightColor="rgba(124, 58, 237, 0.16)">
+          <div className="space-y-6 text-center py-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#EEF2FF] dark:bg-indigo-950/60 border border-[#C7D2FE] dark:border-indigo-800 font-mono text-xs font-bold text-[#4338CA] dark:text-[#A5B4FC]">
+              <Users className="w-4 h-4" />
+              <span>PHÒNG ĐẤU RIÊNG THỜI GIAN THỰC · PIN 6 SỐ</span>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                Chia sẻ mã PIN dưới đây cho bạn bè (hoặc mở tab trình duyệt thứ 2 → Nhập Mã PIN):
+              </div>
+              <div className="inline-flex items-center gap-3 px-6 py-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border-2 border-[#4F46E5]">
+                <span
+                  data-testid="arena-room-pin"
+                  className="font-mono text-4xl font-black tracking-[0.25em] text-[#4F46E5] dark:text-[#A5B4FC] tabular-nums"
+                >
+                  {activeRoom.pin}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playMechanicalClick();
+                    navigator.clipboard?.writeText(activeRoom.pin).catch(() => undefined);
+                    setPinCopied(true);
+                    setTimeout(() => setPinCopied(false), 1800);
+                  }}
+                  className="p-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#4F46E5] cursor-pointer flex items-center gap-1"
+                >
+                  {pinCopied ? <Check className="w-4 h-4 text-[#059669]" /> : <Copy className="w-4 h-4" />}
+                  <span>{pinCopied ? 'Đã chép' : 'Copy'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 2-Player Matchup Slots */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto text-left">
+              <div className="p-4 rounded-2xl bg-[#F0F9FF] dark:bg-sky-950/40 border border-[#BAE6FD] dark:border-sky-800 space-y-1">
+                <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  CHỦ PHÒNG (HOST)
+                </div>
+                <div className="font-bold text-base text-[#1C1917] dark:text-[#F4F4F5]">
+                  {activeRoom.hostName}
+                </div>
+                <div className="font-mono text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                  {activeRoom.hostElo} ELO · Sẵn sàng
+                </div>
+              </div>
+
+              <div
+                className={`p-4 rounded-2xl border space-y-1 ${
+                  activeRoom.guestUserId
+                    ? 'bg-[#ECFDF5] dark:bg-emerald-950/40 border-[#A7F3D0] dark:border-emerald-800'
+                    : 'bg-[#FAF7F2] dark:bg-[#202024] border-dashed border-[#D5CBB8] dark:border-[#3F3F46]'
+                }`}
+              >
+                <div className="font-mono text-[11px] font-bold text-[#7C3AED] dark:text-[#C4B5FD]">
+                  ĐỐI THỦ (GUEST)
+                </div>
+                <div className="font-bold text-base text-[#1C1917] dark:text-[#F4F4F5]">
+                  {activeRoom.guestName || 'Đang chờ bạn bè nhập PIN...'}
+                </div>
+                <div className="font-mono text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                  {activeRoom.guestUserId
+                    ? `${activeRoom.guestElo ?? 1200} ELO · Đã kết nối ✓`
+                    : 'Đồng bộ BroadcastChannel đang mở'}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              {roomRole === 'HOST' && (
+                <UiverseMagicButton
+                  variant="emerald"
+                  onClick={handleStartPinRoomMatch}
+                >
+                  {activeRoom.status === 'READY'
+                    ? '⚔️ Bắt Đầu Trận Đấu Ngay (2 Người)'
+                    : '⚡ Bắt Đầu Ngay (Cho Phép Vào Sớm)'}
+                </UiverseMagicButton>
+              )}
+              <UiverseNeoBrutalButton
+                accent="rose"
+                onClick={() => {
+                  duelNetwork.removeRoom(activeRoom.pin);
+                  setActiveRoom(null);
+                  setPhase('lobby');
+                }}
+              >
+                Hủy & Quay Lại Lobby
+              </UiverseNeoBrutalButton>
+            </div>
+          </div>
+        </UiverseSpotlightBentoCard>
+      )}
+
+      {phase === 'searching' && (
+        <UiverseSpotlightBentoCard className="py-16 text-center space-y-6">
+          <UiverseQuantumLoader label="Đang quét Radar ghép trận trong vùng ±100 ELO & Sinh bộ 5 câu đẳng cấu..." />
+          <div className="text-sm font-semibold text-[#1C1917] dark:text-[#F4F4F5]">
+            Đã tìm thấy đối thủ phù hợp: {opponent.name} ({opponent.elo} ELO)
+          </div>
+        </UiverseSpotlightBentoCard>
+      )}
+
+      {phase === 'duel' && duelQuestions[qIndex] && (
+        <div className="space-y-6">
+          <UiverseSpotlightBentoCard>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <div>
+                  <div className="font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    {player.fullName} (Bạn)
+                  </div>
+                  <div className="font-mono text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
+                    {playerScore} pts
+                  </div>
+                </div>
+
+                <UiverseServerTimer
+                  remainingSeconds={duelSecondsLeft}
+                  totalSeconds={180}
+                />
+
+                <div className="text-right">
+                  <div className="font-bold text-[#7C3AED] dark:text-[#C4B5FD]">
+                    {opponent.name}
+                  </div>
+                  <div className="font-mono text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
+                    {opponentScore} pts
+                  </div>
+                </div>
+              </div>
+
+              <div className="w-full h-3 rounded-full bg-[#EDE9FE] dark:bg-[#27272A] border border-[#DDD6FE] dark:border-[#3F3F46] overflow-hidden flex">
+                <div
+                  className="h-full bg-gradient-to-r from-[#0284C7] to-[#4F46E5] transition-all duration-300"
+                  style={{ width: `${playerRatio}%` }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between text-xs font-mono">
+                <span className="text-[#57534E] dark:text-[#A1A1AA] font-semibold">
+                  Hiệp {qIndex + 1} / {duelQuestions.length}
+                  {isPinRoomDuel && activeRoom ? ` · PIN ${activeRoom.pin}` : ''}
+                </span>
+                <span
+                  className={
+                    opponentLocked
+                      ? 'text-[#B45309] dark:text-[#FBBF24] font-bold'
+                      : 'text-[#78716C] dark:text-[#A1A1AA]'
+                  }
+                >
+                  {opponentLocked
+                    ? '🔒 Đối thủ đã khóa đáp án (Ẩn kết quả)'
+                    : '⏳ Đối thủ đang suy nghĩ...'}
+                </span>
+              </div>
+            </div>
+          </UiverseSpotlightBentoCard>
+
+          <UiverseSpotlightBentoCard className="space-y-5">
+            {lockoutSeconds > 0 && (
+              <div className="p-3 rounded-xl bg-[#FFF1F2] dark:bg-rose-950/50 border border-[#E11D48] text-xs font-mono font-bold text-[#BE123C] dark:text-[#FDA4AF] text-center">
+                ⚠️ Phạt Anti-Spam Guessing: Khóa chọn đáp án trong {lockoutSeconds} giây...
+              </div>
+            )}
+
+            <div className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+              CÂU {qIndex + 1} · {duelQuestions[qIndex].topicName} · TIER{' '}
+              {duelQuestions[qIndex].difficultyTier}
+            </div>
+
+            <p className="text-base sm:text-lg font-semibold text-[#1C1917] dark:text-[#F4F4F5]">
+              {duelQuestions[qIndex].renderedContent}
+            </p>
+
+            {duelQuestions[qIndex].formulaLatex && (
+              <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] inline-block text-[#1C1917] dark:text-[#F4F4F5]">
+                <MathFormula latex={duelQuestions[qIndex].formulaLatex} />
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {duelQuestions[qIndex].shuffledOptions?.map((opt) => (
+                <UiverseHexagonRadio
+                  key={opt.label}
+                  label={opt.label}
+                  text={opt.text}
+                  selected={playerLocked === opt.label}
+                  disabled={lockoutSeconds > 0 || !!playerLocked}
+                  isCorrectAnswer={
+                    playerLocked === opt.label && roundOutcome === 'CORRECT'
+                  }
+                  isWrongSelection={
+                    playerLocked === opt.label && roundOutcome === 'WRONG'
+                  }
+                  onSelect={() => handleSelectOption(opt.label)}
+                />
+              ))}
+            </div>
+          </UiverseSpotlightBentoCard>
+        </div>
+      )}
+
+      {phase === 'finished' && (
+        <UiverseSpotlightBentoCard className="text-center space-y-6 py-10">
+          <div className="flex justify-center">
+            <KienMascot
+              expression={playerScore >= opponentScore ? 'celebrate' : 'encourage'}
+              size={86}
+              interactive
+            />
+          </div>
+          <div className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+            KẾT QUẢ ĐẤU TRƯỜNG HỌC THUẬT 1V1
+          </div>
+          <h2 className="font-display text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+            {playerScore >= opponentScore
+              ? '🏆 Chiến Thắng Thuyết Phục!'
+              : '⚔️ Trận Đấu Kết Thúc — Cố Gắng Ở Hiệp Sau!'}
+          </h2>
+          <div className="flex items-center justify-center gap-8 font-mono text-xl">
+            <div className="text-[#0284C7] dark:text-[#38BDF8] font-bold">
+              Bạn: {playerScore} pts
+            </div>
+            <div className="text-[#78716C] dark:text-[#A1A1AA]">VS</div>
+            <div className="text-[#7C3AED] dark:text-[#C4B5FD] font-bold">
+              Đối thủ: {opponentScore} pts
+            </div>
+          </div>
+          <div className="text-sm font-mono font-bold text-[#059669] dark:text-[#34D399]">
+            {eloResult.reason}
+          </div>
+          {savedMatchSummary && (
+            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#10B981]/40 text-xs font-mono font-bold text-[#047857] dark:text-[#34D399]">
+              <span>
+                ✅ Đã lưu Hồ sơ ELO mới: {savedMatchSummary.newElo} (
+                {savedMatchSummary.eloDelta >= 0 ? '+' : ''}
+                {savedMatchSummary.eloDelta} ELO)
+              </span>
+              <span>·</span>
+              <span>+{savedMatchSummary.xpEarned} XP</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+            <UiverseMagicButton
+              onClick={() => {
+                setActiveRoom(null);
+                setPhase('lobby');
+              }}
+            >
+              ⚔️ Quay Lại Sảnh Đấu Trường
+            </UiverseMagicButton>
+            <UiverseNeoBrutalButton
+              accent="indigo"
+              onClick={() => setRoute('leaderboard')}
+            >
+              Xem Bảng Xếp Hạng ELO
+            </UiverseNeoBrutalButton>
+          </div>
+        </UiverseSpotlightBentoCard>
+      )}
+
+      {/* Join Private Room by 6-Digit PIN Modal */}
+      <UiverseGlassModal
+        isOpen={pinModalOpen}
+        onClose={() => setPinModalOpen(false)}
+        title="🔑 Nhập Mã PIN 6 Số Để Vào Phòng Bạn Bè"
+      >
+        <form onSubmit={handleJoinPrivateRoom} className="space-y-4">
+          <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+            Nhập mã PIN gồm 6 chữ số do chủ phòng chia sẻ. Hệ thống sẽ đồng bộ bộ đề 5 câu đẳng
+            cấu giữa 2 tab trình duyệt theo thời gian thực.
+          </p>
+
+          <UiverseFloatingInput
+            label="Mã PIN 6 chữ số (VD: 849201)"
+            value={pinInput}
+            onChange={(e) => {
+              setPinError('');
+              setPinInput(sanitizeDuelPin(e.target.value));
+            }}
+            maxLength={6}
+            inputMode="numeric"
+            autoFocus
+          />
+
+          {pinError && (
+            <div className="p-3 rounded-xl bg-[#FFF1F2] dark:bg-rose-950/50 border border-[#FECDD3] dark:border-rose-800 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
+              ⚠️ {pinError}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setPinModalOpen(false)}
+              className="px-4 py-2 rounded-xl border border-[#E6E0D4] dark:border-[#3F3F46] text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA] cursor-pointer"
+            >
+              Đóng
+            </button>
+            <UiverseMagicButton type="submit" variant="emerald">
+              ✓ Tham Gia Phòng Đấu
+            </UiverseMagicButton>
+          </div>
+        </form>
+      </UiverseGlassModal>
+    </div>
+  );
+};
