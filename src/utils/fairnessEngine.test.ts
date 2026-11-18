@@ -424,7 +424,7 @@ test('Autonomous Self-Diagnostics & Auto-Fix Engine passes all 8 checks and auto
 
   // 2. Tampered state (missing root admin + teacher wrongly marked ranked eligible)
   const tamperedUsers = SEED_USERS.filter(
-    (u) => u.email !== 'fptcute@gmail.com'
+    (u) => u.email !== 'quantri.deeplearning@thpt-fpt.edu.vn'
   ).map((u) => (u.role === 'TEACHER' ? { ...u, isRankedEligible: true } : u));
 
   const healedReport = runSystemSelfDiagnosticsAndAutoFix({
@@ -439,7 +439,7 @@ test('Autonomous Self-Diagnostics & Auto-Fix Engine passes all 8 checks and auto
   assert.ok(healedReport.totalAutoFixed >= 2);
   assert.ok(
     healedReport.healedUsers.some(
-      (u) => u.email === 'fptcute@gmail.com' && u.role === 'SUPER_ADMIN'
+      (u) => u.email === 'quantri.deeplearning@thpt-fpt.edu.vn' && u.role === 'SUPER_ADMIN'
     )
   );
   assert.ok(
@@ -591,7 +591,7 @@ test('Security 1: SEED_USERS stores zero plaintext passwords and verifies via PB
     assert.ok(!user.password.includes('Giaovien123!'));
   }
 
-  const rootAdmin = SEED_USERS.find((u) => u.email === 'fptcute@gmail.com');
+  const rootAdmin = SEED_USERS.find((u) => u.email === 'quantri.deeplearning@thpt-fpt.edu.vn');
   assert.ok(rootAdmin);
   assert.equal(verifyPasswordConstantTime('fptttttttttt1', rootAdmin.password), true);
   assert.equal(verifyPasswordConstantTime('wrong_pass_123', rootAdmin.password), false);
@@ -604,7 +604,7 @@ test('Security 2: Encrypted HMAC Vault detects single-character DevTools tamperi
   };
   const encrypted = encryptVaultState(vaultPayload);
   assert.ok(encrypted.includes('"v":"2.0-SECURE"'));
-  assert.equal(encrypted.includes('fptcute@gmail.com'), false);
+  assert.equal(encrypted.includes('quantri.deeplearning@thpt-fpt.edu.vn'), false);
 
   const validCheck = verifyAndDecryptVaultState<typeof vaultPayload>(encrypted);
   assert.equal(validCheck.valid, true);
@@ -694,7 +694,7 @@ test('Security 5: Signed Session Tokens reject forged SUPER_ADMIN privilege esca
   const forgedPayload = Buffer.from(
     JSON.stringify({
       sub: 'usr_admin_root',
-      email: 'fptcute@gmail.com',
+      email: 'quantri.deeplearning@thpt-fpt.edu.vn',
       role: 'SUPER_ADMIN',
       deviceHash: ok.payload?.deviceHash,
       iat: ok.payload?.iat,

@@ -6,6 +6,7 @@ import {
   UiverseEloBadge,
   UiverseTrustShield,
   UiverseFloatingInput,
+  UiverseEmptyState,
 } from '../components/uiverse';
 import { calculateNormalizedClassClanStandings } from '../utils/fairnessEngine';
 import { KienMascot } from '../components/mascot/KienMascot';
@@ -49,7 +50,7 @@ export const Leaderboard: React.FC = () => {
             </div>
             <div className="space-y-2">
               <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
-                CƠ CHẾ CÔNG BẰNG SỐ 6 & v2.0 CLAN WAR: TÁCH BẠCH ELO · XP · CHUẨN HÓA ĐẦU NGƯỜI
+                CƠ CHẾ CÔNG BẰNG SỐ 6 · TÁCH BẠCH ELO · XP · CHUẨN HÓA ĐẦU NGƯỜI
               </span>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                 Bảng Xếp Hạng Vinh Danh Toàn Cấp 3 (THPT)
@@ -68,7 +69,7 @@ export const Leaderboard: React.FC = () => {
               { id: 'hardwork', label: '🔥 Bảng Chăm Chỉ (XP & Streak)' },
               {
                 id: 'clans',
-                label: '🛡️ Đấu Trường Tập Thể Lớp (Class Clan War)',
+                label: '🛡️ Bảng Thi đua Năng lực Tập thể Lớp',
                 count: classClans.length,
               },
             ]}
@@ -80,19 +81,19 @@ export const Leaderboard: React.FC = () => {
 
       {boardMode === 'clans' ? (
         <div className="space-y-6">
-          <UiverseSpotlightBentoCard spotlightColor="rgba(5, 150, 105, 0.14)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E0D4] dark:border-[#27272A] pb-4">
                 <div>
-                  <span className="font-mono text-xs font-bold text-[#059669] dark:text-[#34D399]">
-                    NORMALIZED CLASS CLAN FORMULA: Avg(ELO) × FairPlayMultiplier
+                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    CÔNG THỨC CHUẨN HÓA TẬP THỂ LỚP: Avg(ELO) × Hệ số Liêm chính
                   </span>
                   <h2 className="text-xl font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
-                    Bảng Xếp Hạng Tập Thể Lớp Chuẩn Hóa Công Bằng
+                    Bảng Thi Đua Năng Lực Tập Thể Lớp Chuẩn Hóa Công Bằng
                   </h2>
                   <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
                     Điểm tập thể lớp được tính theo trung bình cộng chuẩn hóa nhân với Hệ số
-                    Fair-Play, đảm bảo lớp ít học sinh vẫn cạnh tranh sòng phẳng với lớp đông!
+                    Liêm chính Học thuật, đảm bảo lớp ít học sinh vẫn thi đua sòng phẳng với lớp đông.
                   </p>
                 </div>
               </div>
@@ -101,13 +102,13 @@ export const Leaderboard: React.FC = () => {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#E6E0D4] dark:border-[#27272A] bg-[#F3EFE6]/60 dark:bg-[#27272A]/60 text-xs font-mono font-bold text-[#57534E] dark:text-[#A1A1AA]">
-                      <th className="py-3 px-4">HẠNG CLAN</th>
+                      <th className="py-3 px-4">HẠNG TẬP THỂ LỚP</th>
                       <th className="py-3 px-4">TẬP THỂ LỚP THPT</th>
                       <th className="py-3 px-4">TRƯỜNG THPT</th>
                       <th className="py-3 px-4 text-right">SĨ SỐ THAM GIA</th>
                       <th className="py-3 px-4 text-right">ĐIỂM ELO CHUẨN HÓA</th>
                       <th className="py-3 px-4 text-right">XP TRUNG BÌNH / TUẦN</th>
-                      <th className="py-3 px-4 text-right">TỈ LỆ FAIR-PLAY</th>
+                      <th className="py-3 px-4 text-right">CHUẨN MỰC LIÊM CHÍNH</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E6E0D4] dark:divide-[#27272A] text-sm">
@@ -129,18 +130,23 @@ export const Leaderboard: React.FC = () => {
                           <td className="py-3.5 px-4 text-right font-mono font-extrabold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                             {clan.normalizedSquadElo} ELO
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-bold text-[#4F46E5] dark:text-[#818CF8] tabular-nums">
+                          <td className="py-3.5 px-4 text-right font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                             ⚡ {clan.weeklyNormalizedXp.toLocaleString()} XP
                           </td>
                           <td className="py-3.5 px-4 text-right font-mono font-bold text-[#059669] dark:text-[#34D399] tabular-nums">
-                            🛡️ {clan.fairPlayRate}% Clean
+                            {clan.fairPlayRate}% Tuân thủ Chuẩn mực Liêm chính
                           </td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                          Chưa có tập thể lớp nào được xếp hạng. Hãy đăng ký tài khoản học sinh để đại diện cho lớp và trường của bạn!
+                        <td colSpan={7} className="p-4">
+                          <UiverseEmptyState
+                            compact
+                            emoji="🛡️"
+                            title="Chưa có tập thể lớp được xếp hạng"
+                            description="Đăng ký tài khoản học sinh và tham gia lớp học để đại diện cho lớp và trường THPT của bạn trên bảng thi đua."
+                          />
                         </td>
                       </tr>
                     )}
@@ -153,53 +159,53 @@ export const Leaderboard: React.FC = () => {
       ) : (
         <>
           {/* Top 3 Podium Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {eligibleStudents.slice(0, 3).map((stu, idx) => (
-              <UiverseSpotlightBentoCard
-                key={stu.id}
-                spotlightColor={
-                  idx === 0
-                    ? 'rgba(217, 119, 6, 0.16)'
-                    : idx === 1
-                    ? 'rgba(2, 132, 199, 0.15)'
-                    : 'rgba(124, 58, 237, 0.15)'
-                }
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-[#D97706]">
-                      {idx === 0 ? '🥇 HẠNG 1 TOÀN CẤP THPT' : idx === 1 ? '🥈 Á QUÂN' : '🥉 HẠNG 3'}
-                    </span>
-                    <UiverseTrustShield score={stu.trustScore} />
-                  </div>
-
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">{stu.fullName}</h2>
-                      {(() => {
-                        const rank = getKienRankInfo(stu.xpPoints, stu.role);
-                        return (
-                          <span className={`title-user-comment ${rank.cls}`}>
-                            {rank.title}
-                          </span>
-                        );
-                      })()}
+          {eligibleStudents.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {eligibleStudents.slice(0, 3).map((stu, idx) => (
+                <UiverseSpotlightBentoCard
+                  key={stu.id}
+                  spotlightColor={
+                    idx === 0
+                      ? 'rgba(217, 119, 6, 0.14)'
+                      : 'rgba(2, 132, 199, 0.12)'
+                  }
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs font-bold text-[#D97706]">
+                        {idx === 0 ? '🥇 HẠNG 1 TOÀN CẤP THPT' : idx === 1 ? '🥈 Á QUÂN' : '🥉 HẠNG 3'}
+                      </span>
+                      <UiverseTrustShield score={stu.trustScore} />
                     </div>
-                    <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
-                      Lớp {stu.className} · {stu.schoolName} · Bộ SGK {stu.textbookSet}
-                    </p>
-                  </div>
 
-                  <div className="pt-2 border-t border-[#E6E0D4] dark:border-[#27272A] flex items-center justify-between">
-                    <UiverseEloBadge elo={stu.eloRating} />
-                    <span className="font-mono text-xs font-bold text-[#4F46E5] dark:text-[#818CF8] tabular-nums">
-                      ⚡ {stu.xpPoints.toLocaleString()} XP · 🔥 {stu.streakDays}d
-                    </span>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">{stu.fullName}</h2>
+                        {(() => {
+                          const rank = getKienRankInfo(stu.xpPoints, stu.role);
+                          return (
+                            <span className={`title-user-comment ${rank.cls}`}>
+                              {rank.title}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
+                        Lớp {stu.className} · {stu.schoolName} · Bộ SGK {stu.textbookSet}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-[#E6E0D4] dark:border-[#27272A] flex items-center justify-between">
+                      <UiverseEloBadge elo={stu.eloRating} />
+                      <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                        ⚡ {stu.xpPoints.toLocaleString()} XP · 🔥 {stu.streakDays}d
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </UiverseSpotlightBentoCard>
-            ))}
-          </div>
+                </UiverseSpotlightBentoCard>
+              ))}
+            </div>
+          )}
 
           {/* Full Searchable Ranking Table */}
           <UiverseSpotlightBentoCard>
@@ -268,7 +274,7 @@ export const Leaderboard: React.FC = () => {
                             <td className="py-3.5 px-4 text-right font-mono font-bold text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
                               {stu.eloRating} ELO
                             </td>
-                            <td className="py-3.5 px-4 text-right font-mono font-bold text-[#4F46E5] dark:text-[#818CF8] tabular-nums">
+                            <td className="py-3.5 px-4 text-right font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                               {stu.xpPoints.toLocaleString()} XP
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono font-bold text-[#D97706] dark:text-[#FBBF24] tabular-nums">
@@ -282,8 +288,23 @@ export const Leaderboard: React.FC = () => {
                       })
                     ) : (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                          Chưa có học sinh nào trong danh sách xếp hạng. Hãy đăng ký tài khoản mới và bắt đầu luyện đề để đứng đầu bảng xếp hạng!
+                        <td colSpan={7} className="p-4">
+                          <UiverseEmptyState
+                            compact
+                            emoji="🔍"
+                            title={
+                              searchQuery
+                                ? 'Không tìm thấy học sinh phù hợp'
+                                : 'Chưa có học sinh trong bảng xếp hạng'
+                            }
+                            description={
+                              searchQuery
+                                ? `Không có học sinh, lớp hoặc trường nào khớp với từ khóa "${searchQuery}".`
+                                : 'Hãy đăng ký tài khoản học sinh và hoàn thành bài luyện đề đầu tiên để ghi danh trên bảng vàng.'
+                            }
+                            actionLabel={searchQuery ? 'Xóa bộ lọc tìm kiếm' : undefined}
+                            onAction={searchQuery ? () => setSearchQuery('') : undefined}
+                          />
                         </td>
                       </tr>
                     )}

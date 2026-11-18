@@ -22,6 +22,7 @@ import {
   UiverseGlassModal,
 } from '../components/uiverse';
 import { KienMascot } from '../components/mascot/KienMascot';
+import { parseTeacherClassTags, removeTeacherClassTag } from '../utils/uiHelpers';
 import type { TextbookSet, User } from '../types';
 
 export const AuthPage: React.FC = () => {
@@ -112,6 +113,7 @@ export const AuthPage: React.FC = () => {
   const [tPrimarySubject, setTPrimarySubject] = useState('math10');
   const [tClassesInput, setTClassesInput] = useState('THPT-A1, THPT-A5');
   const [tExpYears, setTExpYears] = useState(5);
+  const [tShowPass, setTShowPass] = useState(false);
   const [tError, setTError] = useState('');
 
   const handleTeacherRegisterSubmit = (e: React.FormEvent) => {
@@ -207,8 +209,8 @@ export const AuthPage: React.FC = () => {
       setRegError('Định dạng Email không hợp lệ.');
       return;
     }
-    if (email.trim().toLowerCase() === 'fptcute@gmail.com') {
-      setRegError('Email này thuộc quyền sở hữu của Super Admin tối cao.');
+    if (email.trim().toLowerCase() === 'quantri.deeplearning@thpt-fpt.edu.vn') {
+      setRegError('Email này thuộc quyền sở hữu của Quản trị viên Hệ thống.');
       return;
     }
     if (password.length < 8) {
@@ -260,7 +262,7 @@ export const AuthPage: React.FC = () => {
               <img
                 src="/assets/aistudio/fpt-school_0b0beca2.png"
                 alt="Trường Phổ Thông FPT"
-                className="h-8 w-auto object-contain rounded-lg bg-white px-2 py-0.5 border border-[#E6E0D4]"
+                className="h-8 w-auto object-contain rounded-lg bg-transparent dark:bg-white/95 dark:px-1.5 py-0.5"
               />
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E0F2FE] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 text-[#0369A1] dark:text-[#38BDF8] font-mono text-[10px] font-bold uppercase">
                 <Sparkles className="w-3 h-3" />
@@ -277,7 +279,7 @@ export const AuthPage: React.FC = () => {
               <div>
                 <h1 className="font-display text-2xl sm:text-3xl font-black text-[#1C1917] dark:text-[#F4F4F5] leading-tight">
                   Cổng Truy Cập{' '}
-                  <span className="text-[#F37021]">Deep Learning</span>
+                  <span className="text-[#0284C7] dark:text-[#38BDF8]">Deep Learning</span>
                 </h1>
                 <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
                   Học tập, luyện đề đẳng cấu và thi đấu ELO chuẩn công bằng.
@@ -311,11 +313,11 @@ export const AuthPage: React.FC = () => {
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-[#FFFDF9]/90 dark:bg-[#27272A]/80 border border-[#E6E0D4] dark:border-[#3F3F46] text-center">
-                <div className="font-mono text-base font-black text-[#F37021] tabular-nums">
+                <div className="font-mono text-base font-black text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                   0₫
                 </div>
                 <div className="text-[10px] font-semibold text-[#78716C] dark:text-[#A1A1AA] mt-0.5">
-                  Zero Pay2Win
+                  Phi thương mại
                 </div>
               </div>
             </div>
@@ -341,7 +343,7 @@ export const AuthPage: React.FC = () => {
               </div>
 
               <div className="p-3 rounded-xl bg-[#FFFDF9]/90 dark:bg-[#27272A]/75 border border-[#E6E0D4] dark:border-[#3F3F46] flex items-start gap-2.5">
-                <Layers className="w-4 h-4 text-[#F37021] shrink-0 mt-0.5" />
+                <Layers className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                     2. Đề thi đẳng cấu độc lập
@@ -434,7 +436,7 @@ export const AuthPage: React.FC = () => {
                     <div className="p-3.5 rounded-xl bg-[#FFFBEB] dark:bg-[#D97706]/15 border border-[#D97706]/40 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-xs font-bold text-[#B45309] dark:text-[#FBBF24]">
-                          🛡️ XÁC MINH BẢO MẬT (CÒN CHỐNG BOT): {mathChallenge.prompt}
+                          🛡️ XÁC MINH BẢO MẬT (CỔNG CHỐNG BOT): {mathChallenge.prompt}
                         </span>
                         <button
                           type="button"
@@ -529,7 +531,7 @@ export const AuthPage: React.FC = () => {
                     onChange={(e) => setTFullName(e.target.value)}
                   />
                   <UiverseFloatingInput
-                    label="Username định danh (VD: coha_toanthpt)"
+                    label="Username (VD: coha_toan)"
                     value={tUsername}
                     onChange={(e) => setTUsername(e.target.value)}
                   />
@@ -543,42 +545,82 @@ export const AuthPage: React.FC = () => {
                     onChange={(e) => setTEmail(e.target.value)}
                   />
                   <UiverseFloatingInput
-                    label="Mật khẩu bảo mật (Tối thiểu 8 ký tự)"
-                    type="password"
+                    label="Mật khẩu (tối thiểu 8 ký tự)"
+                    type={tShowPass ? 'text' : 'password'}
                     value={tPassword}
                     onChange={(e) => setTPassword(e.target.value)}
+                    rightElement={
+                      <button
+                        type="button"
+                        onClick={() => setTShowPass(!tShowPass)}
+                        aria-label={tShowPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        className="text-xs font-mono font-semibold text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] cursor-pointer px-2 py-1 flex items-center gap-1"
+                      >
+                        {tShowPass ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                        <span>{tShowPass ? 'ẨN' : 'HIỆN'}</span>
+                      </button>
+                    }
                   />
                 </div>
 
                 <UiversePasswordMeter password={tPassword} />
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="sm:col-span-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
+                  <div>
                     <UiverseFloatingInput
-                      label="Trường THPT công tác (VD: THPT Chuyên Hà Nội - Amsterdam)"
+                      label="Trường THPT đang công tác"
                       value={tSchoolName}
                       onChange={(e) => setTSchoolName(e.target.value)}
                     />
                   </div>
-                  <div>
+                  <div className="space-y-2">
                     <UiverseFloatingInput
-                      label="Các lớp phụ trách (VD: THPT-A1, THPT-A5)"
+                      label="Các lớp phụ trách (cách nhau dấu phẩy)"
                       value={tClassesInput}
                       onChange={(e) => setTClassesInput(e.target.value)}
                     />
+                    {parseTeacherClassTags(tClassesInput).length > 0 && (
+                      <div
+                        aria-label="Danh sách lớp phụ trách đã nhận diện"
+                        className="flex flex-wrap items-center gap-1.5 pt-0.5"
+                      >
+                        {parseTeacherClassTags(tClassesInput).map((cls) => (
+                          <span
+                            key={cls}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#E0F2FE] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 font-mono text-[11px] font-bold text-[#0369A1] dark:text-[#38BDF8]"
+                          >
+                            <span>{cls}</span>
+                            <button
+                              type="button"
+                              aria-label={`Xóa lớp ${cls}`}
+                              onClick={() =>
+                                setTClassesInput((prev) => removeTeacherClassTag(prev, cls))
+                              }
+                              className="ml-0.5 hover:text-[#BE123C] dark:hover:text-[#FDA4AF] cursor-pointer leading-none font-bold"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
                   <div>
-                    <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1">
+                    <label className="text-[11px] font-bold text-[#57534E] dark:text-[#A1A1AA] block mb-1">
                       Môn giảng dạy chính
                     </label>
                     <select
                       aria-label="Chọn môn giảng dạy chính"
                       value={tPrimarySubject}
                       onChange={(e) => setTPrimarySubject(e.target.value)}
-                      className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
+                      className="w-full h-[50px] rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] focus:border-[#0284C7] outline-none"
                     >
                       {subjects.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -616,7 +658,7 @@ export const AuthPage: React.FC = () => {
                   {[
                     { step: 1, title: '1. Định danh' },
                     { step: 2, title: '2. Tổ hợp Cấp 3 (THPT)' },
-                    { step: 3, title: '3. Cam kết Fair-Play' },
+                    { step: 3, title: '3. Cam kết Liêm chính' },
                   ].map((s) => (
                     <div
                       key={s.step}
@@ -625,7 +667,7 @@ export const AuthPage: React.FC = () => {
                           ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8]'
                           : regStep > s.step
                           ? 'border-[#059669]/50 bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399]'
-                          : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A]/70 text-[#8A847C] dark:text-[#A1A1AA]'
+                          : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A]/70 text-[#686259] dark:text-[#A1A1AA]'
                       }`}
                     >
                       {regStep > s.step && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
@@ -718,7 +760,7 @@ export const AuthPage: React.FC = () => {
                             onClick={() => setTextbookSet(b.id as TextbookSet)}
                             className={`p-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                               textbookSet === b.id
-                                ? 'border-[#4F46E5] bg-[#EEF2FF] dark:bg-[#4F46E5]/20 text-[#312E81] dark:text-[#C7D2FE]'
+                                ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8]'
                                 : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A] text-[#57534E] dark:text-[#A1A1AA]'
                             }`}
                           >
@@ -745,8 +787,8 @@ export const AuthPage: React.FC = () => {
                               onClick={() => toggleElectiveSubject(subj.id, subj.isMandatory)}
                               className={`p-2.5 rounded-xl border text-left text-xs transition-all cursor-pointer ${
                                 active
-                                  ? 'border-[#4F46E5] bg-[#EEF2FF] dark:bg-[#4F46E5]/20 text-[#312E81] dark:text-[#C7D2FE]'
-                                  : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A] text-[#8A847C] dark:text-[#A1A1AA]'
+                                  ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8]'
+                                  : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A] text-[#686259] dark:text-[#A1A1AA]'
                               }`}
                             >
                               <div className="font-bold">{subj.shortName}</div>
@@ -778,19 +820,19 @@ export const AuthPage: React.FC = () => {
                   <div className="space-y-4">
                     <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#0284C7]/40 space-y-2.5 text-xs text-[#3F3B36] dark:text-[#D4D4D8] leading-relaxed">
                       <div className="font-bold text-sm text-[#0284C7] dark:text-[#38BDF8]">
-                        📜 Bản Cam Kết Danh Dự & Công Bằng Học Thuật (Fair-Play Honor Pledge)
+                        📜 Bản Cam Kết Danh Dự &amp; Liêm Chính Học Thuật (Academic Integrity Pledge)
                       </div>
                       <p>
                         1. Không mở tab khác, không sử dụng công cụ giải bài hộ trong phòng thi xếp
                         hạng ELO.
                       </p>
                       <p>
-                        2. Không tạo tài khoản phụ (Smurf/Clone) để dàn xếp tỉ số trong Đấu trường
-                        1v1.
+                        2. Không tạo tài khoản phụ (Clone) để dàn xếp tỉ số trong Giao lưu Học thuật Đối kháng
+                        1-1.
                       </p>
                       <p>
                         3. Mọi hành vi phản xạ bất thường (dưới 3 giây cho câu Vận dụng cao) sẽ được
-                        hệ thống Telemetry gửi về Trung tâm Kiểm duyệt.
+                        hệ thống Telemetry gửi về Trung tâm Thẩm định Bất thường.
                       </p>
                     </div>
 
@@ -836,7 +878,7 @@ export const AuthPage: React.FC = () => {
             <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
               Theo Cơ chế Công bằng số 7, bạn có quyền gửi đơn kháng cáo trực tiếp tới Super Admin (
               <code className="text-[#B45309] dark:text-[#FBBF24] font-semibold">
-                fptcute@gmail.com
+                quantri.deeplearning@thpt-fpt.edu.vn
               </code>
               ) nếu có minh chứng sự cố mất mạng khách quan:
             </p>

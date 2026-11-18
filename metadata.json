@@ -1,6 +1,6 @@
 {
   "name": "G10-Universe — Nền Tảng Học Tập & Đấu Trường Tri Thức Lớp 10",
-  "description": "Hệ thống học tập, luyện đề đẳng cấu, đấu trường học thuật 1v1 và xếp hạng năng lực học sinh Lớp 10 theo Chương trình GDPT 2018 chuẩn Fair-Play & Uiverse.io.",
+  "description": "Hệ thống học tập, luyện đề đẳng cấu, giao lưu học thuật đối kháng 1-1 và xếp hạng năng lực học sinh theo định hướng Chương trình GDPT 2018, bảo đảm tính khách quan, công bằng và trực quan hóa tương tác.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

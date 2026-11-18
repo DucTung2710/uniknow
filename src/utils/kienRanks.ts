@@ -9,16 +9,16 @@ export interface KienRankTier {
 }
 
 export const ANT_RANKS: readonly KienRankTier[] = [
-  { level: 1, vi: 'Kiến Tân Binh', en: 'Ant Rookie', cls: 'level_1', minXp: 0 },
-  { level: 2, vi: 'Kiến Chăm Chỉ', en: 'Diligent Ant', cls: 'level_2', minXp: 50 },
-  { level: 3, vi: 'Kiến Cần Cù', en: 'Hardworking Ant', cls: 'level_3', minXp: 200 },
-  { level: 4, vi: 'Kiến Bền Bỉ', en: 'Resilient Ant', cls: 'level_4', minXp: 450 },
-  { level: 5, vi: 'Kiến Tinh Anh', en: 'Elite Ant', cls: 'level_5', minXp: 800 },
-  { level: 6, vi: 'Kiến Thông Thái', en: 'Wise Ant', cls: 'level_6', minXp: 1250 },
-  { level: 7, vi: 'Kiến Tiên Phong', en: 'Pioneer Ant', cls: 'level_7', minXp: 1800 },
-  { level: 8, vi: 'Kiến Học Giả', en: 'Scholar Ant', cls: 'level_8', minXp: 2450 },
-  { level: 9, vi: 'Kiến Đại Sư', en: 'Grandmaster Ant', cls: 'level_9', minXp: 3200 },
-  { level: 10, vi: 'Kiến Huyền Thoại', en: 'Legendary Ant', cls: 'level_10', minXp: 4050 },
+  { level: 1, vi: 'Bậc Năng lực Khởi đầu (Cấp 1)', en: 'Foundational Level 1', cls: 'level_1', minXp: 0 },
+  { level: 2, vi: 'Bậc Năng lực Khởi đầu (Cấp 2)', en: 'Foundational Level 2', cls: 'level_2', minXp: 50 },
+  { level: 3, vi: 'Bậc Năng lực Khởi đầu (Cấp 3)', en: 'Foundational Level 3', cls: 'level_3', minXp: 200 },
+  { level: 4, vi: 'Bậc Năng lực Vững vàng (Cấp 4)', en: 'Proficient Level 4', cls: 'level_4', minXp: 450 },
+  { level: 5, vi: 'Bậc Năng lực Vững vàng (Cấp 5)', en: 'Proficient Level 5', cls: 'level_5', minXp: 800 },
+  { level: 6, vi: 'Bậc Năng lực Vững vàng (Cấp 6)', en: 'Proficient Level 6', cls: 'level_6', minXp: 1250 },
+  { level: 7, vi: 'Bậc Năng lực Chuyên sâu (Cấp 7)', en: 'Advanced Level 7', cls: 'level_7', minXp: 1800 },
+  { level: 8, vi: 'Bậc Năng lực Chuyên sâu (Cấp 8)', en: 'Advanced Level 8', cls: 'level_8', minXp: 2450 },
+  { level: 9, vi: 'Bậc Năng lực Xuất sắc (Cấp 9)', en: 'Distinguished Level 9', cls: 'level_9', minXp: 3200 },
+  { level: 10, vi: 'Bậc Năng lực Xuất sắc (Cấp 10)', en: 'Distinguished Level 10', cls: 'level_10', minXp: 4050 },
 ];
 
 export interface KienRankProgress {

@@ -20,6 +20,7 @@ import {
   UiverseQuantumLoader,
   UiverseSpotlightBentoCard,
   UiverseGlassModal,
+  UiverseEmptyState,
 } from '../components/uiverse';
 import {
   NOCTORIUM_GRADE_LABELS,
@@ -30,6 +31,11 @@ import {
   normalizeNoctoriumExamEntry,
   normalizeNoctoriumPatternEntry,
 } from '../utils/noctoriumBankEngine';
+import {
+  K12WorksheetStudio,
+  type K12StudioPreset,
+} from '../components/k12/K12WorksheetStudio';
+import type { K12Grade } from '../utils/k12WorksheetEngine';
 import { playMechanicalClick } from '../utils/soundEffects';
 import type {
   NoctoriumExamCatalogEntry,
@@ -44,14 +50,35 @@ import type {
 let cachedExams: NoctoriumExamCatalogEntry[] | null = null;
 let cachedPatterns: NoctoriumPatternEntry[] | null = null;
 
-type HubTab = 'exams' | 'patterns' | 'pdfs';
+type HubTab = 'exams' | 'patterns' | 'pdfs' | 'k12';
 
 const PAGE_SIZE = 24;
 
+function mapGradeCodeToK12Grade(code: NoctoriumGradeCode): K12Grade {
+  switch (code) {
+    case 'XFM':
+      return 12;
+    case '81V':
+      return 11;
+    case 'K68':
+      return 10;
+    case 'THCS9':
+      return 9;
+    case 'THCS8':
+      return 8;
+    case 'THCS7':
+      return 7;
+    case 'THCS6':
+    default:
+      return 6;
+  }
+}
+
 export const ExamHub: React.FC = () => {
-  const { launchNoctoriumExam, launchNoctoriumArena, setRoute } = useApp();
+  const { launchNoctoriumExam, launchNoctoriumArena, setRoute, addToast } = useApp();
 
   const [activeTab, setActiveTab] = useState<HubTab>('exams');
+  const [k12Preset, setK12Preset] = useState<K12StudioPreset | null>(null);
   const [loading, setLoading] = useState<boolean>(!cachedExams || !cachedPatterns);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exams, setExams] = useState<NoctoriumExamCatalogEntry[]>(cachedExams || []);
@@ -236,6 +263,17 @@ export const ExamHub: React.FC = () => {
     });
   };
 
+  const openK12StudioFromPattern = (pattern: NoctoriumPatternEntry) => {
+    playMechanicalClick();
+    setK12Preset({
+      grade: mapGradeCodeToK12Grade(pattern.gradeCode),
+      subject: 'Toán',
+      topic: `${pattern.ten_dang} (${pattern.bai_hoc})`,
+      maDang: pattern.ma_dang,
+    });
+    setActiveTab('k12');
+  };
+
   const gradeCountBadges: {
     id: NoctoriumGradeCode | 'ALL' | 'THCS_ALL';
     label: string;
@@ -264,23 +302,23 @@ export const ExamHub: React.FC = () => {
       <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.14)">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2.5 max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF7ED] dark:bg-[#F37021]/15 border border-[#FED7AA] dark:border-[#F37021]/35 text-[11px] font-mono font-bold text-[#C2410C] dark:text-[#FB923C]">
-              <LibraryBig className="w-3.5 h-3.5 text-[#F37021]" />
-              <span>KHO HỌC LIỆU QUỐC GIA TOÁN GDPT 2018 · ISOMORPHIC ENGINE</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E0F2FE] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 text-[11px] font-mono font-bold text-[#0369A1] dark:text-[#38BDF8]">
+              <LibraryBig className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+              <span>KHO HỌC LIỆU QUỐC GIA GDPT 2018 · LỚP 6–12 · ISOMORPHIC & K-12 ENGINE</span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] leading-tight">
-              Kho 1.642 Đề Thi Gốc & Ngân Hàng 415 Dạng Bài (33.694 Câu Hỏi)
+              Kho Đề Tham Khảo &amp; Phiếu Năng Lực K-12
             </h1>
             <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
               Tra cứu đề thi thật từ các Trường Chuyên & Sở GD&ĐT toàn quốc (Lớp 6–12), đọc 30 bộ đề
-              PDF kèm lời giải chi tiết, hoặc kích hoạt Engine Sinh Đề Đẳng Cấu 3 Phần (Trắc nghiệm 4
-              lựa chọn, Đúng/Sai 4 ý, Trả lời ngắn) với thông số hoàn toàn mới.
+              PDF kèm lời giải chi tiết, sinh Đề Đẳng Cấu 3 Phần hoặc tạo Phiếu Bài Tập Rèn Năng Lực
+              toàn diện cho Cấp 2 (KHTN/Sử-Địa) và Cấp 3.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <UiverseMagicButton
-              variant="emerald"
+              variant="primary"
               onClick={() =>
                 launchNoctoriumExam({
                   requestId: `quick_gdpt2018_${Date.now()}`,
@@ -298,16 +336,16 @@ export const ExamHub: React.FC = () => {
               <Zap className="w-4 h-4 mr-1 inline" />
               Sinh Đề Thi Thử 22 Câu Ngay
             </UiverseMagicButton>
-            <UiverseNeoBrutalButton accent="indigo" onClick={() => setRoute('arena')}>
-              ⚔️ Đấu Trường 1v1
+            <UiverseNeoBrutalButton accent="cyan" onClick={() => setRoute('arena')}>
+              ⚔️ Đấu trí Học thuật 1-1
             </UiverseNeoBrutalButton>
           </div>
         </div>
 
-        {/* Hero KPI Strip */}
+        {/* Hero KPI Strip (Single Primary #0284C7 + Crisp Ink Hierarchy) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 pt-5 mt-5 border-t border-[#E6E0D4] dark:border-[#27272A]">
-          <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
-            <div className="text-[11px] font-mono font-bold text-[#78716C] dark:text-[#A1A1AA]">
+          <div className="p-3.5 rounded-2xl bg-[#F0F9FF] dark:bg-[#0284C7]/15 border border-[#BAE6FD] dark:border-[#0284C7]/35">
+            <div className="text-[11px] font-mono font-bold text-[#0369A1] dark:text-[#7DD3FC]">
               TỔNG ĐỀ GỐC TOÀN QUỐC
             </div>
             <div className="font-mono text-2xl sm:text-3xl font-black text-[#0284C7] dark:text-[#38BDF8] tabular-nums mt-1">
@@ -322,7 +360,7 @@ export const ExamHub: React.FC = () => {
             <div className="text-[11px] font-mono font-bold text-[#78716C] dark:text-[#A1A1AA]">
               CÂU HỎI ĐÃ PHÂN DẠNG
             </div>
-            <div className="font-mono text-2xl sm:text-3xl font-black text-[#059669] dark:text-[#34D399] tabular-nums mt-1">
+            <div className="font-mono text-2xl sm:text-3xl font-black text-[#1C1917] dark:text-[#F4F4F5] tabular-nums mt-1">
               33.694
             </div>
             <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
@@ -334,7 +372,7 @@ export const ExamHub: React.FC = () => {
             <div className="text-[11px] font-mono font-bold text-[#78716C] dark:text-[#A1A1AA]">
               MA TRẬN PHỦ KÍN CHƯƠNG TRÌNH
             </div>
-            <div className="font-mono text-2xl sm:text-3xl font-black text-[#7C3AED] dark:text-[#C4B5FD] tabular-nums mt-1">
+            <div className="font-mono text-2xl sm:text-3xl font-black text-[#1C1917] dark:text-[#F4F4F5] tabular-nums mt-1">
               415 Dạng
             </div>
             <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
@@ -344,22 +382,22 @@ export const ExamHub: React.FC = () => {
 
           <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
             <div className="text-[11px] font-mono font-bold text-[#78716C] dark:text-[#A1A1AA]">
-              PDF MẪU KÈM LỜI GIẢI
+              PDF &amp; PHIẾU RÈN K-12
             </div>
-            <div className="font-mono text-2xl sm:text-3xl font-black text-[#D97706] dark:text-[#FBBF24] tabular-nums mt-1">
-              30 Bộ PDF
+            <div className="font-mono text-2xl sm:text-[26px] font-black text-[#1C1917] dark:text-[#F4F4F5] tabular-nums mt-1 whitespace-nowrap">
+              30 PDF · 6–12
             </div>
             <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
-              Xem trực tiếp hoặc tải về từng khối 6–12
+              Xem đề gốc hoặc sinh phiếu rèn năng lực
             </div>
           </div>
         </div>
       </UiverseSpotlightBentoCard>
 
-      {/* Main Navigation Tabs */}
+      {/* Main Navigation Tabs (4 Unified Tabs) */}
       <div
         role="tablist"
-        aria-label="Phân khu Kho Đề & Ngân hàng Dạng bài"
+        aria-label="Phân khu Kho Đề, Ngân hàng Dạng bài & Phiếu K-12"
         className="flex flex-wrap gap-2 p-1.5 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-xs"
       >
         {(
@@ -371,13 +409,18 @@ export const ExamHub: React.FC = () => {
             },
             {
               id: 'patterns',
-              label: `Ngân Hàng 415 Dạng Bài (ma_dang)`,
+              label: `Ngân Hàng 415 Dạng Bài`,
               Icon: Layers,
             },
             {
               id: 'pdfs',
               label: `30 Đề PDF Kèm Lời Giải`,
               Icon: FileText,
+            },
+            {
+              id: 'k12',
+              label: `Phiếu Bài Tập K-12 (6–12)`,
+              Icon: Sparkles,
             },
           ] as const
         ).map(({ id, label, Icon }) => {
@@ -392,7 +435,7 @@ export const ExamHub: React.FC = () => {
                 playMechanicalClick();
                 setActiveTab(id);
               }}
-              className={`flex-1 min-w-[200px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              className={`flex-1 min-w-[175px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                 active
                   ? 'bg-[#0284C7] text-white shadow-[0_4px_12px_-2px_rgba(2,132,199,0.4)]'
                   : 'text-[#57534E] dark:text-[#A1A1AA] hover:bg-[#FAF7F2] dark:hover:bg-[#27272A] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
@@ -431,7 +474,7 @@ export const ExamHub: React.FC = () => {
                   <Filter className="w-4 h-4" />
                   <span>BỘ LỌC ĐA CHIỀU · KHỐI LỚP, NIÊN KHÓA, NGUỒN ĐỀ & TÌM KIẾM</span>
                 </div>
-                <span className="font-mono text-xs font-bold text-[#059669] dark:text-[#34D399] tabular-nums">
+                <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                   Tìm thấy {filteredExams.length.toLocaleString('vi-VN')} / {exams.length.toLocaleString('vi-VN')} đề
                 </span>
               </div>
@@ -474,7 +517,7 @@ export const ExamHub: React.FC = () => {
                       setExamPage(1);
                     }}
                     placeholder="Tìm tên trường (VD: Phan Huy Chú, Chuyên Vinh, Hà Tĩnh...)"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#0284C7] text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#8A847C] outline-none"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#0284C7] text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#686259] dark:placeholder:text-[#A1A1AA] outline-none"
                   />
                 </div>
 
@@ -544,14 +587,20 @@ export const ExamHub: React.FC = () => {
           </UiverseSpotlightBentoCard>
 
           {pagedExams.length === 0 ? (
-            <UiverseSpotlightBentoCard className="py-12 text-center space-y-3">
-              <div className="text-base font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                Không tìm thấy đề thi phù hợp với bộ lọc hiện tại
-              </div>
-              <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                Hãy thử bỏ bớt điều kiện lọc hoặc tìm theo từ khóa tỉnh thành / tên trường ngắn hơn.
-              </p>
-            </UiverseSpotlightBentoCard>
+            <UiverseEmptyState
+              emoji="📚"
+              title="Không tìm thấy đề thi phù hợp với bộ lọc hiện tại"
+              description="Hãy thử đặt lại bộ lọc hoặc tìm theo từ khóa tên trường, tỉnh thành ngắn gọn hơn (VD: Vinh, Hà Nội, Chuyên)."
+              actionLabel="Đặt lại bộ lọc đề thi"
+              onAction={() => {
+                setExamSearch('');
+                setExamGradeFilter('ALL');
+                setExamYearFilter('ALL');
+                setExamSourceFilter('ALL');
+                setOnlyMixable(false);
+                setExamPage(1);
+              }}
+            />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {pagedExams.map((exam) => (
@@ -568,7 +617,7 @@ export const ExamHub: React.FC = () => {
                         <span className="px-2 py-0.5 rounded-md bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-[#57534E] dark:text-[#D4D4D8]">
                           {exam.nienKhoa}
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399]">
+                        <span className="px-2 py-0.5 rounded-md bg-[#F0F9FF] dark:bg-[#0284C7]/15 text-[#0369A1] dark:text-[#38BDF8]">
                           {exam.soCau} câu
                         </span>
                       </div>
@@ -618,7 +667,7 @@ export const ExamHub: React.FC = () => {
                           if (found) setPreviewPdf(found);
                         }}
                         aria-label={`Xem PDF mẫu của ${exam.ten}`}
-                        className="px-2.5 py-2 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/40 hover:bg-[#FEF3C7] border border-[#FDE68A] dark:border-amber-800 text-xs font-bold text-[#B45309] dark:text-[#FBBF24] cursor-pointer"
+                        className="px-2.5 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] hover:bg-[#F0F9FF] dark:hover:bg-[#0284C7]/15 border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#0284C7] text-xs font-bold text-[#0369A1] dark:text-[#38BDF8] cursor-pointer"
                       >
                         📄 PDF
                       </button>
@@ -666,11 +715,11 @@ export const ExamHub: React.FC = () => {
           <UiverseSpotlightBentoCard>
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#7C3AED] dark:text-[#C4B5FD]">
+                <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
                   <Target className="w-4 h-4" />
                   <span>NGÂN HÀNG 415 DẠNG BÀI PHÂN LOẠI THEO MÃ `ma_dang` (33.694 CÂU)</span>
                 </div>
-                <span className="font-mono text-xs font-bold text-[#059669] dark:text-[#34D399] tabular-nums">
+                <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                   {filteredPatterns.length} dạng ·{' '}
                   {filteredPatterns.reduce((acc, p) => acc + p.so_cau_hoi, 0).toLocaleString('vi-VN')}{' '}
                   câu hỏi
@@ -701,8 +750,8 @@ export const ExamHub: React.FC = () => {
                     }}
                     className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                       patternGradeFilter === item.id
-                        ? 'bg-[#7C3AED] border-[#7C3AED] text-white shadow-xs'
-                        : 'bg-[#FAF7F2] dark:bg-[#202024] border-[#E6E0D4] dark:border-[#3F3F46] text-[#57534E] dark:text-[#D4D4D8] hover:border-[#7C3AED]'
+                        ? 'bg-[#0284C7] border-[#0284C7] text-white shadow-xs'
+                        : 'bg-[#FAF7F2] dark:bg-[#202024] border-[#E6E0D4] dark:border-[#3F3F46] text-[#57534E] dark:text-[#D4D4D8] hover:border-[#0284C7]'
                     }`}
                   >
                     {item.label}
@@ -721,24 +770,37 @@ export const ExamHub: React.FC = () => {
                     setPatternPage(1);
                   }}
                   placeholder="Tìm theo mã dạng (VD: XFM.1VN, 81V.KWU) hoặc tên dạng bài (cực trị, tích phân, phương trình mặt cầu...)"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#7C3AED] text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#8A847C] outline-none"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#0284C7] text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#686259] dark:placeholder:text-[#A1A1AA] outline-none"
                 />
               </div>
             </div>
           </UiverseSpotlightBentoCard>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {pagedPatterns.map((pat) => (
+          {pagedPatterns.length === 0 ? (
+            <UiverseEmptyState
+              emoji="🎯"
+              title="Không tìm thấy dạng bài phù hợp"
+              description="Chưa có mã dạng ma_dang hoặc chuyên đề nào khớp với bộ lọc hiện tại."
+              actionLabel="Hiển thị tất cả 415 dạng bài"
+              onAction={() => {
+                setPatternSearch('');
+                setPatternGradeFilter('ALL');
+                setPatternPage(1);
+              }}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {pagedPatterns.map((pat) => (
               <div
                 key={pat.ma_dang}
-                className="p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#7C3AED] transition-all flex flex-col justify-between gap-3.5 shadow-2xs"
+                className="p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#0284C7] transition-all flex flex-col justify-between gap-3.5 shadow-2xs"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-[#F3E8FF] dark:bg-[#7C3AED]/20 text-[#6D28D9] dark:text-[#C4B5FD] font-mono text-[10px] font-bold truncate max-w-[68%]">
+                    <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8] font-mono text-[10px] font-bold truncate max-w-[68%]">
                       {pat.ma_dang}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399] font-mono text-[11px] font-bold tabular-nums shrink-0">
+                    <span className="px-2 py-0.5 rounded-md bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] font-mono text-[11px] font-bold tabular-nums shrink-0">
                       {pat.so_cau_hoi} câu
                     </span>
                   </div>
@@ -770,30 +832,38 @@ export const ExamHub: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => launchFromPattern(pat, 5)}
-                    className="flex-1 min-w-[125px] px-3 py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold transition-colors cursor-pointer"
+                    className="flex-1 min-w-[115px] px-3 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold transition-colors cursor-pointer"
                   >
                     🎯 Luyện 5 Câu
                   </button>
                   <button
                     type="button"
                     onClick={() => launchFromPattern(pat, 10)}
-                    className="px-3 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] hover:bg-[#F5F1E8] dark:hover:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
+                    className="px-2.5 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] hover:bg-[#F5F1E8] dark:hover:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
                   >
                     10 Câu
                   </button>
                   <button
                     type="button"
+                    onClick={() => openK12StudioFromPattern(pat)}
+                    className="px-2.5 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] hover:bg-[#F0F9FF] dark:hover:bg-[#0284C7]/15 border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#0284C7] text-xs font-bold text-[#0369A1] dark:text-[#38BDF8] cursor-pointer"
+                  >
+                    📝 Phiếu K-12
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => launchArenaFromPattern(pat)}
-                    aria-label={`Đấu 1v1 dạng ${pat.ten_dang}`}
-                    className="px-3 py-2 rounded-xl bg-[#F0F9FF] dark:bg-[#0284C7]/20 hover:bg-[#E0F2FE] border border-[#BAE6FD] dark:border-[#0284C7]/40 text-xs font-bold text-[#0369A1] dark:text-[#38BDF8] cursor-pointer inline-flex items-center gap-1"
+                    aria-label={`Đấu trí 1-1 dạng ${pat.ten_dang}`}
+                    className="px-2.5 py-2 rounded-xl bg-[#F0F9FF] dark:bg-[#0284C7]/20 hover:bg-[#E0F2FE] border border-[#BAE6FD] dark:border-[#0284C7]/40 text-xs font-bold text-[#0369A1] dark:text-[#38BDF8] cursor-pointer inline-flex items-center gap-1"
                   >
                     <Swords className="w-3.5 h-3.5" />
-                    <span>1v1</span>
+                    <span>1-1</span>
                   </button>
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+          )}
 
           {patternTotalPages > 1 && (
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -849,15 +919,15 @@ export const ExamHub: React.FC = () => {
                     }}
                     className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                       pdfGradeFilter === item.id
-                        ? 'bg-[#D97706] border-[#D97706] text-white shadow-xs'
-                        : 'bg-[#FAF7F2] dark:bg-[#202024] border-[#E6E0D4] dark:border-[#3F3F46] text-[#57534E] dark:text-[#D4D4D8] hover:border-[#D97706]'
+                        ? 'bg-[#0284C7] border-[#0284C7] text-white shadow-xs'
+                        : 'bg-[#FAF7F2] dark:bg-[#202024] border-[#E6E0D4] dark:border-[#3F3F46] text-[#57534E] dark:text-[#D4D4D8] hover:border-[#0284C7]'
                     }`}
                   >
                     {item.label}
                   </button>
                 ))}
               </div>
-              <span className="font-mono text-xs font-bold text-[#059669] dark:text-[#34D399]">
+              <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
                 Đầy đủ Đề gốc + Lời giải chi tiết
               </span>
             </div>
@@ -867,11 +937,11 @@ export const ExamHub: React.FC = () => {
             {filteredPdfs.map((pdf) => (
               <div
                 key={pdf.slug}
-                className="p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#D97706] transition-all flex flex-col justify-between gap-4 shadow-2xs"
+                className="p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#0284C7] transition-all flex flex-col justify-between gap-4 shadow-2xs"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2.5 py-0.5 rounded-lg bg-[#FFFBEB] dark:bg-[#D97706]/20 text-[#B45309] dark:text-[#FBBF24] font-mono text-[11px] font-bold">
+                    <span className="px-2.5 py-0.5 rounded-lg bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8] font-mono text-[11px] font-bold">
                       {pdf.gradeLabel} · {pdf.termLabel}
                     </span>
                     <span className="font-mono text-[11px] text-[#78716C] dark:text-[#A1A1AA]">
@@ -898,7 +968,7 @@ export const ExamHub: React.FC = () => {
                       playMechanicalClick();
                       setPreviewPdf(pdf);
                     }}
-                    className="flex-1 min-w-[130px] px-3 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+                    className="flex-1 min-w-[130px] px-3 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     <span>Đọc PDF Lời Giải</span>
@@ -906,7 +976,7 @@ export const ExamHub: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => launchFromPdf(pdf)}
-                    className="px-3 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
+                    className="px-3 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] hover:bg-[#F0F9FF] dark:hover:bg-[#0284C7]/15 border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#0284C7] text-[#0369A1] dark:text-[#38BDF8] text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Thi Đẳng Cấu</span>
@@ -924,6 +994,13 @@ export const ExamHub: React.FC = () => {
             ))}
           </div>
         </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* TAB 4: UNIVERSAL K-12 WORKSHEET STUDIO (GRADES 6–12)               */}
+      {/* ================================================================== */}
+      {activeTab === 'k12' && (
+        <K12WorksheetStudio initialPreset={k12Preset} onToast={addToast} />
       )}
 
       {/* Embedded PDF Reader Glass Modal */}

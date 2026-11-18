@@ -103,17 +103,27 @@ export const LandingPage: React.FC = () => {
 
   const heroQuestion = questions[0];
   const heroInstance = useMemo(
-    () => generateIsomorphicQuestion(heroQuestion, `hero_guest_${isomorphicSeedTick}`),
+    () =>
+      heroQuestion
+        ? generateIsomorphicQuestion(heroQuestion, `hero_guest_${isomorphicSeedTick}`)
+        : null,
     [heroQuestion, isomorphicSeedTick]
   );
 
+  const demoPairQuestion = questions[6] ?? questions[0];
   const studentAInstance = useMemo(
-    () => generateIsomorphicQuestion(questions[6], `student_A_${isomorphicSeedTick}`),
-    [questions, isomorphicSeedTick]
+    () =>
+      demoPairQuestion
+        ? generateIsomorphicQuestion(demoPairQuestion, `student_A_${isomorphicSeedTick}`)
+        : null,
+    [demoPairQuestion, isomorphicSeedTick]
   );
   const studentBInstance = useMemo(
-    () => generateIsomorphicQuestion(questions[6], `student_B_${isomorphicSeedTick + 99}`),
-    [questions, isomorphicSeedTick]
+    () =>
+      demoPairQuestion
+        ? generateIsomorphicQuestion(demoPairQuestion, `student_B_${isomorphicSeedTick + 99}`)
+        : null,
+    [demoPairQuestion, isomorphicSeedTick]
   );
 
   const top3Students = useMemo(
@@ -125,7 +135,8 @@ export const LandingPage: React.FC = () => {
     [users]
   );
 
-  const pythonDemoQuestion = questions.find((q) => q.questionType === 'PYTHON_CODING')!;
+  const pythonDemoQuestion =
+    questions.find((q) => q.questionType === 'PYTHON_CODING') ?? questions[0];
 
   const handleAskKienSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,36 +164,30 @@ export const LandingPage: React.FC = () => {
         }`}
       >
         <div
-          className="pointer-events-none absolute -top-36 left-1/2 -translate-x-1/2 w-[920px] h-[420px] rounded-full opacity-55 dark:opacity-25 blur-[130px]"
+          className="pointer-events-none absolute -top-36 left-1/2 -translate-x-1/2 w-[920px] h-[420px] rounded-full opacity-45 dark:opacity-25 blur-[130px]"
           style={{
             background:
-              'radial-gradient(circle, rgba(243,112,33,0.32) 0%, rgba(2,132,199,0.28) 52%, transparent 82%)',
+              'radial-gradient(circle, rgba(2,132,199,0.24) 0%, rgba(56,189,248,0.14) 52%, transparent 82%)',
           }}
         />
 
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Left Column */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF7ED] dark:bg-[#F37021]/15 border border-[#FED7AA] dark:border-[#F37021]/35 text-[11px] font-mono font-bold text-[#C2410C] dark:text-[#FB923C]">
-              <Sparkles className="w-3.5 h-3.5 text-[#F37021]" />
-              <span>FPT SCHOOL × DEEP LEARNING · GDPT 2018 · 100% FAIR-PLAY</span>
+            <div className="inline-flex items-start sm:items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-xl sm:rounded-full bg-[#F0F9FF] dark:bg-[#0284C7]/15 border border-[#BAE6FD] dark:border-[#0284C7]/35 text-[10.5px] sm:text-[11px] leading-snug font-mono font-bold text-[#0369A1] dark:text-[#38BDF8]">
+              <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5 sm:mt-0 text-[#0284C7] dark:text-[#38BDF8]" />
+              <span>FPT SCHOOL × DEEP LEARNING · GDPT 2018 · HỌC THUẬT THỰC CHẤT</span>
             </div>
 
             <h1
-              className="font-display text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight leading-[1.12] text-[#1C1917] dark:text-[#F4F4F5]"
+              className="font-display text-3xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.12] text-[#1C1917] dark:text-[#F4F4F5]"
               style={{ textWrap: 'balance' }}
             >
               Chinh Phục THPT Bằng Thực Lực —{' '}
-              <span className="bg-gradient-to-r from-[#F37021] via-[#0284C7] to-[#4F46E5] dark:from-[#FB923C] dark:via-[#38BDF8] dark:to-[#818CF8] bg-clip-text text-transparent">
-                Học & Thi Đẳng Cấu Cùng Kiến
+              <span className="text-[#0369A1] dark:text-[#38BDF8]">
+                Học &amp; Thi Đẳng Cấu Cùng Kiến
               </span>
             </h1>
-
-            <p className="text-base sm:text-[17px] text-[#57534E] dark:text-[#A1A1AA] max-w-2xl leading-relaxed">
-              Hệ thống luyện đề đẳng cấu chống chép bài, thẻ lật 3D Spaced Repetition, trình chạy code
-              Python 3 trực tuyến và đấu trường 1v1 tính điểm ELO chuẩn mực cho cả 3 bộ SGK
-              (Kết nối tri thức, Chân trời sáng tạo, Cánh diều).
-            </p>
 
             {/* Interactive "Hỏi Kiến" Prompt Bar */}
             <form
@@ -197,12 +202,12 @@ export const LandingPage: React.FC = () => {
                   onChange={(e) => setAskInput(e.target.value)}
                   aria-label="Hỏi Kiến bất kỳ chuyên đề nào"
                   placeholder="Hỏi Kiến chuyên đề Toán, Lý, Hóa, Tin THPT..."
-                  className="w-full bg-transparent text-xs sm:text-sm font-medium text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#8A847C] outline-none py-2"
+                  className="w-full bg-transparent text-xs sm:text-sm font-medium text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#686259] dark:placeholder:text-[#A1A1AA] outline-none py-2"
                 />
               </div>
               <button
                 type="submit"
-                className="px-4 py-2.5 rounded-xl bg-[#F37021] hover:bg-[#EA580C] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
+                className="px-4 py-2.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
               >
                 <span>Hỏi Kiến ngay</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -225,7 +230,7 @@ export const LandingPage: React.FC = () => {
                   }}
                   className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-all cursor-pointer ${
                     askSubjectId === item.subjectId
-                      ? 'bg-[#FFF7ED] dark:bg-[#F37021]/20 border-[#F37021] text-[#C2410C] dark:text-[#FB923C]'
+                      ? 'bg-[#F0F9FF] dark:bg-[#0284C7]/20 border-[#0284C7] text-[#0369A1] dark:text-[#38BDF8]'
                       : 'bg-[#FFFDF9] dark:bg-[#18181B] border-[#E6E0D4] dark:border-[#3F3F46] text-[#57534E] dark:text-[#A1A1AA] hover:border-[#0284C7]'
                   }`}
                 >
@@ -235,24 +240,24 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Primary CTAs */}
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <UiverseMagicButton
-                size="lg"
+                size="md"
                 onClick={() => setRoute(currentUser ? 'dashboard' : 'auth')}
               >
-                🚀 {currentUser ? 'Vào Bàn Học Ngay' : 'Bắt Đầu Học Ngay'}
+                🚀 {currentUser ? 'Vào Bàn Học' : 'Bắt Đầu Học'}
               </UiverseMagicButton>
 
-              <UiverseNeoBrutalButton accent="emerald" size="lg" onClick={() => setRoute('exam_hub')}>
-                📚 Kho 1.642 Đề & 415 Dạng
+              <UiverseNeoBrutalButton accent="cyan" size="md" onClick={() => setRoute('exam_hub')}>
+                📚 Kho Đề Tham Khảo
               </UiverseNeoBrutalButton>
 
-              <UiverseNeoBrutalButton accent="cyan" size="lg" onClick={() => setRoute('arena')}>
-                ⚔️ Đấu Trường 1v1
+              <UiverseNeoBrutalButton accent="indigo" size="md" onClick={() => setRoute('arena')}>
+                ⚔️ Đấu trí Học thuật 1-1
               </UiverseNeoBrutalButton>
 
-              <UiverseNeoBrutalButton accent="indigo" size="lg" onClick={() => setRoute('exam')}>
-                🛡️ Phòng Thi FairPlay
+              <UiverseNeoBrutalButton accent="emerald" size="md" onClick={() => setRoute('exam')}>
+                🛡️ Phòng Thi Chuẩn Hóa
               </UiverseNeoBrutalButton>
             </div>
 
@@ -263,7 +268,7 @@ export const LandingPage: React.FC = () => {
                   1.642 Đề
                 </div>
                 <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
-                  Sở GD&ĐT & Chuyên (6–12)
+                  Kho Đề Tham Khảo (6–12)
                 </div>
               </div>
               <div>
@@ -275,7 +280,7 @@ export const LandingPage: React.FC = () => {
                 </div>
               </div>
               <div>
-                <div className="font-mono text-xl sm:text-2xl font-black text-[#4F46E5] dark:text-[#818CF8] tabular-nums">
+                <div className="font-mono text-xl sm:text-2xl font-black text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
                   8 Môn
                 </div>
                 <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
@@ -283,11 +288,11 @@ export const LandingPage: React.FC = () => {
                 </div>
               </div>
               <div>
-                <div className="font-mono text-xl sm:text-2xl font-black text-[#059669] dark:text-[#34D399] tabular-nums">
+                <div className="font-mono text-xl sm:text-2xl font-black text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                   100%
                 </div>
                 <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
-                  Fair-Play Zero Pay2Win
+                  Học thuật Thực chất · Phi thương mại
                 </div>
               </div>
             </div>
@@ -297,19 +302,19 @@ export const LandingPage: React.FC = () => {
           <div className="lg:col-span-5">
             <div className="relative rounded-[28px] bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-[0_24px_54px_-14px_rgba(120,105,80,0.16)] dark:shadow-[0_24px_54px_-14px_rgba(0,0,0,0.55)] p-6 sm:p-8 overflow-hidden">
               <div
-                className="pointer-events-none absolute inset-4 rounded-[36px] opacity-80 dark:opacity-35"
+                className="pointer-events-none absolute inset-4 rounded-[36px] opacity-70 dark:opacity-35"
                 style={{
                   background:
-                    'radial-gradient(circle at 50% 45%, rgba(254, 215, 170, 0.55) 0%, rgba(186, 230, 253, 0.35) 55%, transparent 78%)',
+                    'radial-gradient(circle at 50% 45%, rgba(186, 230, 253, 0.50) 0%, rgba(224, 242, 254, 0.30) 55%, transparent 78%)',
                 }}
               />
 
               {/* Top Floating Pill */}
               <div className="relative z-10 flex items-center justify-between gap-2 mb-3">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] dark:bg-[#064E3B]/60 border border-[#A7F3D0] dark:border-[#10B981]/40 text-[#065F46] dark:text-[#6EE7B7] font-mono text-[11px] font-bold">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F0F9FF] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 text-[#0369A1] dark:text-[#7DD3FC] font-mono text-[11px] font-bold">
                   ✓ +20 XP Nhịp Học Hôm Nay
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFFBEB] dark:bg-[#78350F]/60 border border-[#FDE68A] dark:border-[#F59E0B]/40 text-[#B45309] dark:text-[#FDE68A] font-mono text-[11px] font-bold">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] font-mono text-[11px] font-bold">
                   <Flame className="w-3.5 h-3.5 fill-[#D97706] text-[#D97706]" />
                   Chuỗi Ngày
                 </span>
@@ -320,12 +325,12 @@ export const LandingPage: React.FC = () => {
                 <img
                   src="/assets/aistudio/kien-chibi_4b2a782e.svg"
                   alt="Linh vật Kiến Deep Learning"
-                  className="w-56 sm:w-64 h-auto object-contain kien-float drop-shadow-[0_18px_28px_rgba(243,112,33,0.22)]"
+                  className="w-56 sm:w-64 h-auto object-contain kien-float drop-shadow-[0_18px_28px_rgba(2,132,199,0.20)]"
                 />
               </div>
 
               {/* Bottom Mission Strip inside Hero Card */}
-              <div className="relative z-10 mt-3 grid grid-cols-2 gap-2.5">
+              <div className="relative z-10 mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -334,24 +339,24 @@ export const LandingPage: React.FC = () => {
                     }
                     setRoute('learn');
                   }}
-                  className="p-3 rounded-2xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7] text-left transition-all cursor-pointer group"
+                  className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7] dark:hover:border-[#38BDF8] text-left transition-all cursor-pointer group shadow-2xs"
                 >
-                  <div className="text-[10px] font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] uppercase">
+                  <div className="text-[10.5px] font-mono font-bold text-[#0369A1] dark:text-[#7DD3FC] uppercase">
                     Nhiệm vụ gợi ý
                   </div>
-                  <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5 group-hover:text-[#0284C7]">
-                    Thử 3D Flashcard & Lý thuyết →
+                  <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5 group-hover:text-[#0369A1] dark:group-hover:text-[#7DD3FC]">
+                    Thử 3D Flashcard &amp; Lý thuyết →
                   </div>
                 </button>
                 <button
                   type="button"
                   onClick={() => setRoute('exam')}
-                  className="p-3 rounded-2xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#F37021] text-left transition-all cursor-pointer group"
+                  className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7] dark:hover:border-[#38BDF8] text-left transition-all cursor-pointer group shadow-2xs"
                 >
-                  <div className="text-[10px] font-mono font-bold text-[#F37021] uppercase">
+                  <div className="text-[10.5px] font-mono font-bold text-[#0369A1] dark:text-[#7DD3FC] uppercase">
                     Kiểm tra công bằng
                   </div>
-                  <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5 group-hover:text-[#F37021]">
+                  <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5 group-hover:text-[#0369A1] dark:group-hover:text-[#7DD3FC]">
                     Làm đề Đẳng cấu 15p →
                   </div>
                 </button>
@@ -367,113 +372,117 @@ export const LandingPage: React.FC = () => {
           {/* INTERACTIVE LIVE SANDBOX: ISOMORPHIC QUIZ + 3D FLIP FLASHCARD      */}
           {/* ================================================================== */}
           <section className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-12 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-mono font-bold text-[#F37021] uppercase tracking-wider">
-                  TRẢI NGHIỆM TRỰC TIẾP · ĐÃ MỞ KHÓA THÀNH VIÊN
-                </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
-              Thử Nghiệm Đề Toán Đẳng Cấu & Thẻ Lật 3D SM-2
-            </h2>
-          </div>
-          <KienMascot
-            expression={heroAnswer === heroInstance.correctOptionLabel ? 'praise' : 'guide'}
-            size={60}
-            interactive
-            speech="Bấm vào Kiến để đổi biểu cảm, hoặc thử chọn đáp án bên dưới nhé!"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          <UiverseSpotlightBentoCard
-            enableTilt
-            spotlightColor="rgba(2, 132, 199, 0.10)"
-            className="lg:col-span-7 flex flex-col justify-between"
-          >
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                  TOÁN CẤP 3 (THPT) · ĐỘNG CƠ SINH SỐ LIỆU ĐỘC LẬP
+          {heroInstance ? (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] uppercase tracking-wider">
+                    TRẢI NGHIỆM TRỰC TIẾP · ĐÃ MỞ KHÓA THÀNH VIÊN
+                  </p>
+                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
+                    Thử Nghiệm Đề Toán Đẳng Cấu & Thẻ Lật 3D SM-2
+                  </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playMechanicalClick();
-                    setHeroAnswer(null);
-                    setIsomorphicSeedTick((t) => t + 1);
-                  }}
-                  className="px-3 py-1 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] hover:bg-[#F3EFE6] dark:hover:bg-[#3F3F46] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs font-mono text-[#3F3B36] dark:text-[#E4E4E7] cursor-pointer"
-                >
-                  🎲 Đổi biến số (#Seed {isomorphicSeedTick})
-                </button>
+                <KienMascot
+                  expression={heroAnswer === heroInstance.correctOptionLabel ? 'praise' : 'guide'}
+                  size={60}
+                  interactive
+                  speech="Bấm vào Kiến để đổi biểu cảm, hoặc thử chọn đáp án bên dưới nhé!"
+                />
               </div>
 
-              <p className="text-sm sm:text-base text-[#1C1917] dark:text-[#F4F4F5] font-medium leading-relaxed">
-                {heroInstance.renderedContent}
-              </p>
-
-              {heroInstance.formulaLatex && (
-                <div className="px-3 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-center text-[#1C1917] dark:text-[#F4F4F5]">
-                  <MathFormula latex={heroInstance.formulaLatex} />
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {heroInstance.shuffledOptions?.map((opt) => {
-                  const isSelected = heroAnswer === opt.label;
-                  const isCorrect =
-                    heroAnswer !== null && opt.label === heroInstance.correctOptionLabel;
-                  const isWrong = isSelected && opt.label !== heroInstance.correctOptionLabel;
-
-                  return (
-                    <UiverseHexagonRadio
-                      key={opt.label}
-                      label={opt.label}
-                      text={opt.text}
-                      selected={isSelected}
-                      isCorrectAnswer={isCorrect}
-                      isWrongSelection={isWrong}
-                      onSelect={() => {
-                        setHeroAnswer(opt.label);
-                        if (opt.label === heroInstance.correctOptionLabel) {
-                          playSuccessChime();
-                        }
-                      }}
-                    />
-                  );
-                })}
-              </div>
-
-              {heroAnswer && (
-                <div
-                  className={`p-3.5 rounded-xl border text-xs ${
-                    heroAnswer === heroInstance.correctOptionLabel
-                      ? 'bg-[#ECFDF5] dark:bg-[#059669]/15 border-[#059669]/40 text-[#065F46] dark:text-[#34D399]'
-                      : 'bg-[#FFF1F2] dark:bg-[#E11D48]/15 border-[#E11D48]/40 text-[#9F1239] dark:text-[#FB7185]'
-                  }`}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                <UiverseSpotlightBentoCard
+                  enableTilt
+                  spotlightColor="rgba(2, 132, 199, 0.10)"
+                  className="lg:col-span-7 flex flex-col justify-between"
                 >
-                  <div className="font-bold">
-                    {heroAnswer === heroInstance.correctOptionLabel
-                      ? '🎉 Chính xác tuyệt đối! Bạn vừa giải đề sinh tự động.'
-                      : `Chưa chính xác! Đáp án đúng của mã đề này là ${heroInstance.correctOptionLabel}.`}
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                        TOÁN CẤP 3 (THPT) · ĐỘNG CƠ SINH SỐ LIỆU ĐỘC LẬP
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playMechanicalClick();
+                          setHeroAnswer(null);
+                          setIsomorphicSeedTick((t) => t + 1);
+                        }}
+                        className="px-3 py-1 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] hover:bg-[#F3EFE6] dark:hover:bg-[#3F3F46] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs font-mono text-[#3F3B36] dark:text-[#E4E4E7] cursor-pointer"
+                      >
+                        🎲 Đổi biến số (#Seed {isomorphicSeedTick})
+                      </button>
+                    </div>
+
+                    <p className="text-sm sm:text-base text-[#1C1917] dark:text-[#F4F4F5] font-medium leading-relaxed">
+                      {heroInstance.renderedContent}
+                    </p>
+
+                    {heroInstance.formulaLatex && (
+                      <div className="px-3 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-center text-[#1C1917] dark:text-[#F4F4F5]">
+                        <MathFormula latex={heroInstance.formulaLatex} />
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {heroInstance.shuffledOptions?.map((opt) => {
+                        const isSelected = heroAnswer === opt.label;
+                        const isCorrect =
+                          heroAnswer !== null && opt.label === heroInstance.correctOptionLabel;
+                        const isWrong = isSelected && opt.label !== heroInstance.correctOptionLabel;
+
+                        return (
+                          <UiverseHexagonRadio
+                            key={opt.label}
+                            label={opt.label}
+                            text={opt.text}
+                            selected={isSelected}
+                            isCorrectAnswer={isCorrect}
+                            isWrongSelection={isWrong}
+                            onSelect={() => {
+                              setHeroAnswer(opt.label);
+                              if (opt.label === heroInstance.correctOptionLabel) {
+                                playSuccessChime();
+                              }
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    {heroAnswer && (
+                      <div
+                        className={`p-3.5 rounded-xl border text-xs ${
+                          heroAnswer === heroInstance.correctOptionLabel
+                            ? 'bg-[#ECFDF5] dark:bg-[#059669]/15 border-[#059669]/40 text-[#065F46] dark:text-[#34D399]'
+                            : 'bg-[#FFF1F2] dark:bg-[#E11D48]/15 border-[#E11D48]/40 text-[#9F1239] dark:text-[#FB7185]'
+                        }`}
+                      >
+                        <div className="font-bold">
+                          {heroAnswer === heroInstance.correctOptionLabel
+                            ? '🎉 Chính xác tuyệt đối! Bạn vừa giải đề sinh tự động.'
+                            : `Chưa chính xác! Đáp án đúng của mã đề này là ${heroInstance.correctOptionLabel}.`}
+                        </div>
+                        <div className="mt-1 opacity-90">{heroInstance.explanationText}</div>
+                      </div>
+                    )}
                   </div>
-                  <div className="mt-1 opacity-90">{heroInstance.explanationText}</div>
-                </div>
-              )}
-            </div>
-          </UiverseSpotlightBentoCard>
+                </UiverseSpotlightBentoCard>
 
-          <div className="lg:col-span-5 flex flex-col justify-center">
-            <UiverseFlipFlashcard
-              frontTitle="Thẻ Lật 3D · Vật Lí THPT (Chạm để lật)"
-              frontPrompt="Định luật II Newton và mối liên hệ giữa Hợp lực F, khối lượng m và gia tốc a?"
-              frontLatex="\vec{a} = \frac{\vec{F}_{hl}}{m}"
-              backTitle="Công Thức Trọng Tâm Chương 2"
-              backExplanation="Gia tốc của một vật cùng hướng với lực tác dụng lên vật. Độ lớn của gia tốc tỉ lệ thuận với độ lớn của lực và tỉ lệ nghịch với khối lượng của vật."
-              backLatex="F = m \cdot a \quad (\text{Đơn vị: } 1\text{ N} = 1\text{ kg}\cdot\text{m/s}^2)"
-            />
-          </div>
-        </div>
+                <div className="lg:col-span-5 flex flex-col justify-center">
+                  <UiverseFlipFlashcard
+                    frontTitle="Thẻ Lật 3D · Vật Lí THPT (Chạm để lật)"
+                    frontPrompt="Định luật II Newton và mối liên hệ giữa Hợp lực F, khối lượng m và gia tốc a?"
+                    frontLatex="\vec{a} = \frac{\vec{F}_{hl}}{m}"
+                    backTitle="Công Thức Trọng Tâm Chương 2"
+                    backExplanation="Gia tốc của một vật cùng hướng với lực tác dụng lên vật. Độ lớn của gia tốc tỉ lệ thuận với độ lớn của lực và tỉ lệ nghịch với khối lượng của vật."
+                    backLatex="F = m \cdot a \quad (\text{Đơn vị: } 1\text{ N} = 1\text{ kg}\cdot\text{m/s}^2)"
+                  />
+                </div>
+              </div>
+            </>
+          ) : null}
       </section>
 
       {/* ================================================================== */}
@@ -546,10 +555,10 @@ export const LandingPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
-              01. KIẾN TRÚC CÔNG BẰNG HỌC THUẬT & UIVERSE ENGINE
+              01. KIẾN TRÚC KHẢO THÍ CÔNG BẰNG & TRỰC QUAN HÓA GDPT 2018
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
-              6 Trụ Cột Công Nghệ Đảm Bảo 100% Fair-Play Cho Học Sinh Cấp 3 (THPT)
+              6 Trụ Cột Công Nghệ Bảo Đảm Học Thuật Thực Chất 100% — Bình Đẳng & Phi Thương Mại
             </h2>
           </div>
           <button
@@ -567,14 +576,14 @@ export const LandingPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <UiverseSpotlightBentoCard
             className="lg:col-span-7"
-            spotlightColor="rgba(79, 70, 229, 0.08)"
+            spotlightColor="rgba(2, 132, 199, 0.08)"
           >
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                   1. Thuật Toán Sinh Đề Đẳng Cấu (Isomorphic Exam Engine)
                 </h3>
-                <span className="text-xs font-mono font-semibold text-[#059669] dark:text-[#34D399] shrink-0">
+                <span className="text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8] shrink-0">
                   Sai số độ khó &lt; 1%
                 </span>
               </div>
@@ -584,72 +593,74 @@ export const LandingPage: React.FC = () => {
                 thứ tự đáp án A, B, C, D được biến thiên độc lập theo định danh phiên thi:
               </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#93C5FD] dark:border-[#38BDF8]/40 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                    <span>ĐỀ HỌC SINH A</span>
-                    <span>Seed #A-{isomorphicSeedTick}1</span>
+              {studentAInstance && studentBInstance && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                  <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#BAE6FD] dark:border-[#38BDF8]/40 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                      <span>ĐỀ HỌC SINH A</span>
+                      <span>Seed #A-{isomorphicSeedTick}1</span>
+                    </div>
+                    <p className="text-xs text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
+                      {studentAInstance.renderedContent}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      {studentAInstance.shuffledOptions?.map((o) => (
+                        <div
+                          key={o.label}
+                          className={`px-2.5 py-1.5 rounded text-xs font-mono border ${
+                            o.label === studentAInstance.correctOptionLabel
+                              ? 'border-[#059669] bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399] font-semibold'
+                              : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#A1A1AA]'
+                          }`}
+                        >
+                          {o.label}. {o.text}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <p className="text-xs text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                    {studentAInstance.renderedContent}
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5 pt-1">
-                    {studentAInstance.shuffledOptions?.map((o) => (
-                      <div
-                        key={o.label}
-                        className={`px-2.5 py-1.5 rounded text-xs font-mono border ${
-                          o.label === studentAInstance.correctOptionLabel
-                            ? 'border-[#059669] bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399] font-semibold'
-                            : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#A1A1AA]'
-                        }`}
-                      >
-                        {o.label}. {o.text}
-                      </div>
-                    ))}
-                  </div>
-                </div>
 
-                <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#C4B5FD] dark:border-[#A78BFA]/40 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#7C3AED] dark:text-[#C084FC]">
-                    <span>ĐỀ HỌC SINH B</span>
-                    <span>Seed #B-{isomorphicSeedTick}9</span>
-                  </div>
-                  <p className="text-xs text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                    {studentBInstance.renderedContent}
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5 pt-1">
-                    {studentBInstance.shuffledOptions?.map((o) => (
-                      <div
-                        key={o.label}
-                        className={`px-2.5 py-1.5 rounded text-xs font-mono border ${
-                          o.label === studentBInstance.correctOptionLabel
-                            ? 'border-[#059669] bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399] font-semibold'
-                            : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#A1A1AA]'
-                        }`}
-                      >
-                        {o.label}. {o.text}
-                      </div>
-                    ))}
+                  <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#DFD7C8] dark:border-[#3F3F46] space-y-2">
+                    <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#0369A1] dark:text-[#7DD3FC]">
+                      <span>ĐỀ HỌC SINH B</span>
+                      <span>Seed #B-{isomorphicSeedTick}9</span>
+                    </div>
+                    <p className="text-xs text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
+                      {studentBInstance.renderedContent}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      {studentBInstance.shuffledOptions?.map((o) => (
+                        <div
+                          key={o.label}
+                          className={`px-2.5 py-1.5 rounded text-xs font-mono border ${
+                            o.label === studentBInstance.correctOptionLabel
+                              ? 'border-[#059669] bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399] font-semibold'
+                              : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#A1A1AA]'
+                          }`}
+                        >
+                          {o.label}. {o.text}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
           </UiverseSpotlightBentoCard>
 
           <UiverseSpotlightBentoCard
             className="lg:col-span-5"
-            spotlightColor="rgba(5, 150, 105, 0.08)"
+            spotlightColor="rgba(2, 132, 199, 0.08)"
           >
             <div className="h-full flex flex-col justify-between space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                    2. Khiên Chống Gian Lận FairPlayGuard
+                    2. Hệ Thống Giám Sát Liêm Chính Học Thuật (Academic Integrity Shield)
                   </h3>
                   <UiverseTrustShield score={100} />
                 </div>
                 <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA]">
-                  Giám sát thời gian thực trong Phòng thi & Đấu trường 1v1, bảo vệ tuyệt đối nỗ lực
+                  Giám sát thời gian thực trong Phòng Thi Chuẩn Hóa & Đấu trí Học thuật Đối kháng 1-1, bảo vệ tuyệt đối nỗ lực
                   của học sinh trung thực:
                 </p>
               </div>
@@ -736,7 +747,7 @@ export const LandingPage: React.FC = () => {
                         className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46] flex items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="w-6 h-6 rounded-lg bg-[#EEF2FF] dark:bg-[#4F46E5]/20 border border-[#4F46E5]/40 font-mono text-xs font-bold text-[#3730A3] dark:text-[#A5B4FC] flex items-center justify-center shrink-0">
+                          <span className="w-6 h-6 rounded-lg bg-[#F0F9FF] dark:bg-[#0284C7]/20 border border-[#0284C7]/35 font-mono text-xs font-bold text-[#0369A1] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
                             #{idx + 1}
                           </span>
                           <div className="truncate">
@@ -805,7 +816,7 @@ export const LandingPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46]">
-                  <div className="font-mono text-2xl font-extrabold text-[#059669] dark:text-[#34D399] tabular-nums">
+                  <div className="font-mono text-2xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
                     99.9%
                   </div>
                   <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
@@ -813,7 +824,7 @@ export const LandingPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46]">
-                  <div className="font-mono text-2xl font-extrabold text-[#7C3AED] dark:text-[#C084FC] tabular-nums">
+                  <div className="font-mono text-2xl font-extrabold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                     4 Dạng
                   </div>
                   <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
@@ -821,11 +832,11 @@ export const LandingPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46]">
-                  <div className="font-mono text-2xl font-extrabold text-[#F37021] tabular-nums">
+                  <div className="font-mono text-2xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
                     10 Cấp
                   </div>
                   <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
-                    Danh Hiệu Kiến Tri Thức
+                    Bậc Năng Lực Học Tập
                   </div>
                 </div>
               </div>
@@ -858,11 +869,13 @@ export const LandingPage: React.FC = () => {
                 </div>
               </div>
               <div className="lg:col-span-8">
-                <UiverseCodeTerminal
-                  starterCode={pythonDemoQuestion.starterCode!}
-                  functionName={pythonDemoQuestion.functionName!}
-                  testCases={pythonDemoQuestion.testCases!}
-                />
+                {pythonDemoQuestion && (
+                  <UiverseCodeTerminal
+                    starterCode={pythonDemoQuestion.starterCode ?? ''}
+                    functionName={pythonDemoQuestion.functionName ?? 'solve'}
+                    testCases={pythonDemoQuestion.testCases ?? []}
+                  />
+                )}
               </div>
             </div>
           </UiverseSpotlightBentoCard>
@@ -875,7 +888,7 @@ export const LandingPage: React.FC = () => {
       <section id="lo-trinh" className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-16 space-y-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-mono font-bold text-[#F37021] uppercase tracking-wider">
+            <p className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] uppercase tracking-wider">
               LỘ TRÌNH 4 BƯỚC CÙNG LINH VẬT KIẾN
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
@@ -886,7 +899,7 @@ export const LandingPage: React.FC = () => {
             expression="celebrate"
             size={70}
             interactive
-            speech="Hoàn thành đều 4 bước mỗi tuần để mở khóa huy hiệu Kiến Thông Thái!"
+            speech="Hoàn thành đều 4 bước mỗi tuần để chinh phục Bậc Năng lực Xuất sắc!"
           />
         </div>
 
@@ -897,35 +910,35 @@ export const LandingPage: React.FC = () => {
               title: 'Chẩn Đoán & Ôn 3D Card',
               desc: 'Ôn công thức KaTeX và lật thẻ 3D SM-2 để ghi nhớ sâu kiến thức nền.',
               icon: BookOpen,
-              tone: 'border-t-[#2563EB] text-[#2563EB]',
+              tone: 'border-t-[#0284C7] text-[#0284C7]',
               actionLabel: 'Mở Chuyên đề',
               route: 'learn' as const,
             },
             {
               step: '2',
               title: 'Hỏi Kiến Theo Phương Pháp Socratic',
-              desc: 'Kiến gợi ý từng bước tư duy thay vì chép hộ đáp án, giúp hiểu bản chất.',
+              desc: 'Gợi ý từng bước tư duy phản biện thay vì cung cấp đáp án sẵn, giúp hiểu bản chất.',
               icon: Compass,
-              tone: 'border-t-[#F37021] text-[#F37021]',
+              tone: 'border-t-[#0284C7] text-[#0284C7]',
               actionLabel: 'Thực hành ngay',
               route: 'learn' as const,
             },
             {
               step: '3',
-              title: 'Thi Đẳng Cấu FairPlay',
+              title: 'Phòng Thi Chuẩn Hóa Đẳng Cấu',
               desc: 'Mỗi học sinh nhận một bộ biến số riêng, chấm tự động cả Python 3 Worker.',
               icon: Cpu,
-              tone: 'border-t-[#059669] text-[#059669]',
+              tone: 'border-t-[#0284C7] text-[#0284C7]',
               actionLabel: 'Vào Phòng Thi',
               route: 'exam' as const,
             },
             {
               step: '★',
-              title: 'Đấu 1v1 & Leo Rank Kiến',
-              desc: 'Thách đấu phòng PIN, tích lũy XP, chuỗi Streak và 10 cấp danh hiệu Kiến.',
+              title: 'Giao Lưu Học Thuật 1-1 & Thăng Tiến Bậc Năng Lực',
+              desc: 'Giao lưu học thuật qua mã PIN, tích lũy XP và thăng tiến 10 Bậc Năng lực chuẩn GDPT 2018.',
               icon: Swords,
-              tone: 'border-t-[#7C3AED] text-[#7C3AED]',
-              actionLabel: 'Vào Đấu Trường',
+              tone: 'border-t-[#0284C7] text-[#0284C7]',
+              actionLabel: 'Vào Đấu trí 1-1',
               route: 'arena' as const,
             },
           ].map((item) => {
@@ -940,7 +953,7 @@ export const LandingPage: React.FC = () => {
                     <span className="w-8 h-8 rounded-full bg-[#FAF7F2] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] font-mono text-xs font-black flex items-center justify-center text-[#1C1917] dark:text-[#F4F4F5]">
                       {item.step}
                     </span>
-                    <Icon className={`w-5 h-5 ${item.tone.split(' ')[1]}`} />
+                    <Icon className="w-5 h-5 text-[#0284C7] dark:text-[#38BDF8]" />
                   </div>
                   <h3 className="font-display text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                     {item.title}
@@ -962,13 +975,13 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {/* Teacher LMS Spotlight Strip */}
-        <div className="rounded-3xl bg-gradient-to-r from-[#FFF7ED] via-[#FFFDF9] to-[#EFF6FF] dark:from-[#27272A] dark:via-[#18181B] dark:to-[#1E293B] border border-[#E6E0D4] dark:border-[#3F3F46] p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="rounded-3xl bg-gradient-to-r from-[#F0F9FF] via-[#FFFDF9] to-[#FAF7F2] dark:from-[#18181B] dark:via-[#18181B] dark:to-[#0C4A6E]/25 border border-[#E6E0D4] dark:border-[#3F3F46] p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#3F3F46] flex items-center justify-center shrink-0">
-              <GraduationCap className="w-7 h-7 text-[#F37021]" />
+              <GraduationCap className="w-7 h-7 text-[#0284C7] dark:text-[#38BDF8]" />
             </div>
             <div className="space-y-1">
-              <div className="font-mono text-[11px] font-bold uppercase text-[#F37021]">
+              <div className="font-mono text-[11px] font-bold uppercase text-[#0284C7] dark:text-[#38BDF8]">
                 DÀNH CHO GIÁO VIÊN THPT · LMS TÍCH HỢP
               </div>
               <h3 className="font-display text-lg sm:text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -980,7 +993,7 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
           <UiverseNeoBrutalButton
-            accent="emerald"
+            accent="cyan"
             size="md"
             onClick={() => setRoute('teacher')}
           >

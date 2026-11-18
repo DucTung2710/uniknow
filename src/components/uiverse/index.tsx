@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useId } from 'react';
 import { playMechanicalClick } from '../../utils/soundEffects';
 import { MathFormula } from './MathFormula';
+export { UiverseEmptyState, type UiverseEmptyStateProps } from './EmptyState';
 import {
   evaluatePythonCodeSubmission,
   inspectPythonCodeQuality,
@@ -42,13 +43,13 @@ export const UiverseMagicButton: React.FC<MagicButtonProps> = ({
     lg: 'px-7 py-3.5 text-base',
   }[size];
 
+  const primarySurface =
+    'bg-gradient-to-b from-[#0284C7] to-[#0369A1] hover:from-[#0EA5E9] hover:to-[#0284C7] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]';
+
   const innerBg = {
-    primary:
-      'bg-gradient-to-b from-[#FFFDF9] to-[#F4EFE6] dark:from-[#27272A] dark:to-[#18181B] hover:from-[#FFFFFF] hover:to-[#FAF6EE] dark:hover:from-[#303036] dark:hover:to-[#222227] text-[#1C1917] dark:text-[#F4F4F5] shadow-[inset_0_1px_0_#FFFFFF] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
-    amber:
-      'bg-gradient-to-b from-[#FFFBEB] to-[#FEF3C7] dark:from-[#451A03] dark:to-[#291002] hover:from-[#FEF3C7] hover:to-[#FDE68A] dark:hover:from-[#78350F] dark:hover:to-[#451A03] text-[#92400E] dark:text-[#FDE68A]',
-    emerald:
-      'bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] dark:from-[#064E3B] dark:to-[#022C22] hover:from-[#D1FAE5] hover:to-[#A7F3D0] dark:hover:from-[#065F46] dark:hover:to-[#064E3B] text-[#065F46] dark:text-[#A7F3D0]',
+    primary: primarySurface,
+    amber: primarySurface,
+    emerald: primarySurface,
     rose:
       'bg-gradient-to-b from-[#FFF1F2] to-[#FFE4E6] dark:from-[#4C0519] dark:to-[#2D0310] hover:from-[#FFE4E6] hover:to-[#FECDD3] dark:hover:from-[#881337] dark:hover:to-[#4C0519] text-[#9F1239] dark:text-[#FECDD3]',
   }[variant];
@@ -73,7 +74,7 @@ export const UiverseMagicButton: React.FC<MagicButtonProps> = ({
 };
 
 // ============================================================================
-// 2. UiverseNeoBrutalButton — Nút bấm cơ học 3D Keycap Kem Sữa có đế dày 4px
+// 2. UiverseNeoBrutalButton — Nút Bento Tactile Ceramic (Unified Glass/Ivory UI)
 // ============================================================================
 interface NeoBrutalButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode;
@@ -89,17 +90,22 @@ export const UiverseNeoBrutalButton: React.FC<NeoBrutalButtonProps> = ({
   onClick,
   ...props
 }) => {
+  const neutralSecondary =
+    'border-[#DFD7C8] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#27272A] text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_2px_8px_-2px_rgba(28,25,23,0.08)] dark:shadow-[0_2px_10px_-2px_rgba(0,0,0,0.45)] hover:border-[#0284C7] dark:hover:border-[#38BDF8] hover:text-[#0369A1] dark:hover:text-[#7DD3FC] hover:bg-[#F0F9FF] dark:hover:bg-[#1E293B] hover:shadow-[0_6px_16px_-4px_rgba(2,132,199,0.18)]';
+
   const accentStyles = {
-    cyan: 'border-[#0284C7] dark:border-[#38BDF8] shadow-[0_4px_0_0_#0284C7] dark:shadow-[0_4px_0_0_#0369A1] bg-[#F0F9FF] dark:bg-[#0C4A6E]/40 text-[#0369A1] dark:text-[#7DD3FC] hover:bg-[#E0F2FE] dark:hover:bg-[#075985]/50',
-    indigo: 'border-[#4F46E5] dark:border-[#818CF8] shadow-[0_4px_0_0_#4F46E5] dark:shadow-[0_4px_0_0_#3730A3] bg-[#EEF2FF] dark:bg-[#312E81]/40 text-[#3730A3] dark:text-[#C7D2FE] hover:bg-[#E0E7FF] dark:hover:bg-[#3730A3]/50',
-    amber: 'border-[#D97706] dark:border-[#FBBF24] shadow-[0_4px_0_0_#D97706] dark:shadow-[0_4px_0_0_#B45309] bg-[#FFFBEB] dark:bg-[#78350F]/40 text-[#B45309] dark:text-[#FDE68A] hover:bg-[#FEF3C7] dark:hover:bg-[#92400E]/50',
-    rose: 'border-[#E11D48] dark:border-[#FB7185] shadow-[0_4px_0_0_#E11D48] dark:shadow-[0_4px_0_0_#9F1239] bg-[#FFF1F2] dark:bg-[#881337]/40 text-[#BE123C] dark:text-[#FECDD3] hover:bg-[#FFE4E6] dark:hover:bg-[#9F1239]/50',
-    emerald: 'border-[#059669] dark:border-[#34D399] shadow-[0_4px_0_0_#059669] dark:shadow-[0_4px_0_0_#047857] bg-[#ECFDF5] dark:bg-[#064E3B]/40 text-[#047857] dark:text-[#A7F3D0] hover:bg-[#D1FAE5] dark:hover:bg-[#065F46]/50',
+    cyan: 'border-[#BAE6FD] dark:border-[#0284C7]/50 bg-[#F0F9FF] dark:bg-[#0C4A6E]/45 text-[#0369A1] dark:text-[#7DD3FC] shadow-[0_2px_8px_-2px_rgba(2,132,199,0.14)] hover:bg-[#E0F2FE] dark:hover:bg-[#075985]/60 hover:border-[#0284C7] dark:hover:border-[#38BDF8] hover:shadow-[0_6px_16px_-4px_rgba(2,132,199,0.22)]',
+    indigo: neutralSecondary,
+    amber:
+      'border-[#FDE68A] dark:border-[#D97706]/45 bg-[#FFFBEB] dark:bg-[#78350F]/30 text-[#92400E] dark:text-[#FDE68A] shadow-[0_2px_8px_-2px_rgba(217,119,6,0.12)] hover:bg-[#FEF3C7] dark:hover:bg-[#78350F]/45 hover:border-[#D97706] dark:hover:border-[#FBBF24]',
+    emerald:
+      'border-[#A7F3D0] dark:border-[#059669]/45 bg-[#ECFDF5] dark:bg-[#064E3B]/30 text-[#047857] dark:text-[#6EE7B7] shadow-[0_2px_8px_-2px_rgba(5,150,105,0.12)] hover:bg-[#D1FAE5] dark:hover:bg-[#064E3B]/45 hover:border-[#059669] dark:hover:border-[#34D399]',
+    rose: 'border-[#FECDD3] dark:border-[#E11D48]/50 bg-[#FFF1F2] dark:bg-[#881337]/40 text-[#BE123C] dark:text-[#FECDD3] shadow-[0_2px_8px_-2px_rgba(225,29,72,0.12)] hover:bg-[#FFE4E6] dark:hover:bg-[#9F1239]/55 hover:border-[#E11D48] dark:hover:border-[#FB7185]',
   }[accent];
 
   const sizeClasses = {
-    sm: 'px-3 py-1.5 text-xs',
-    md: 'px-4 py-2 text-sm',
+    sm: 'px-3.5 py-2 text-xs',
+    md: 'px-4 py-2.5 text-sm',
     lg: 'px-6 py-3 text-base',
   }[size];
 
@@ -136,7 +142,7 @@ interface SpotlightBentoCardProps {
 export const UiverseSpotlightBentoCard: React.FC<SpotlightBentoCardProps> = ({
   children,
   className = '',
-  spotlightColor = 'rgba(79, 70, 229, 0.08)',
+  spotlightColor = 'rgba(2, 132, 199, 0.08)',
   enableTilt = false,
   onClick,
 }) => {
@@ -205,14 +211,15 @@ export const UiverseFloatingInput: React.FC<FloatingInputProps> = ({
   ...props
 }) => {
   const [focused, setFocused] = useState(false);
+  const reactId = useId();
   const hasValue = value !== undefined && String(value).length > 0;
   const isFloating = focused || hasValue;
-  const inputId = id || `uiverse-input-${label.replace(/\s+/g, '-').toLowerCase()}`;
+  const inputId = id || `uiverse-input-${reactId}`;
 
   return (
     <div className={`w-full ${error ? 'uiverse-shake-error' : ''} ${className}`}>
       <div
-        className={`relative rounded-xl border transition-all duration-200 ${
+        className={`relative overflow-hidden rounded-xl border transition-all duration-200 ${
           error
             ? 'bg-[#FFF1F2] dark:bg-[#E11D48]/15 border-[#E11D48]'
             : focused
@@ -231,15 +238,19 @@ export const UiverseFloatingInput: React.FC<FloatingInputProps> = ({
             setFocused(false);
             props.onBlur?.(e);
           }}
-          className="w-full bg-transparent px-4 pt-5 pb-2 text-sm text-[#1C1917] dark:text-[#F4F4F5] outline-none placeholder-transparent"
+          className={`w-full bg-transparent pl-4 ${
+            rightElement ? 'pr-20' : 'pr-4'
+          } pt-5.5 pb-2 text-sm text-[#1C1917] dark:text-[#F4F4F5] outline-none placeholder-transparent`}
           placeholder={label}
           {...props}
         />
         <label
           htmlFor={inputId}
-          className={`pointer-events-none absolute left-4 transition-all duration-200 ${
+          className={`pointer-events-none absolute left-4 ${
+            rightElement ? 'right-20' : 'right-4'
+          } truncate transition-all duration-200 ${
             isFloating
-              ? 'top-1.5 text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8]'
+              ? 'top-1.5 text-[11px] font-semibold text-[#0369A1] dark:text-[#38BDF8]'
               : 'top-3.5 text-sm text-[#57534E] dark:text-[#A1A1AA]'
           }`}
         >
@@ -254,7 +265,7 @@ export const UiverseFloatingInput: React.FC<FloatingInputProps> = ({
             error
               ? 'scale-x-100 bg-[#E11D48]'
               : focused
-              ? 'scale-x-100 bg-gradient-to-r from-[#4F46E5] via-[#0284C7] to-[#4F46E5]'
+              ? 'scale-x-100 bg-[#0284C7]'
               : 'scale-x-0 bg-[#0284C7]'
           }`}
         />
@@ -277,7 +288,7 @@ export const UiversePasswordMeter: React.FC<{ password: string }> = ({ password 
   const score = checks.filter((c) => c.valid).length;
 
   const levelMeta = [
-    { text: 'Chưa nhập', color: 'bg-[#E2DBD0] dark:bg-[#3F3F46]', textCol: 'text-[#8A847C] dark:text-[#A1A1AA]' },
+    { text: 'Chưa nhập', color: 'bg-[#E2DBD0] dark:bg-[#3F3F46]', textCol: 'text-[#686259] dark:text-[#A1A1AA]' },
     { text: 'Yếu', color: 'bg-[#E11D48]', textCol: 'text-[#E11D48] dark:text-[#FDA4AF]' },
     { text: 'Trung bình', color: 'bg-[#D97706]', textCol: 'text-[#B45309] dark:text-[#FBBF24]' },
     { text: 'Mạnh', color: 'bg-[#0284C7]', textCol: 'text-[#0284C7] dark:text-[#38BDF8]' },
@@ -360,14 +371,14 @@ export const UiverseArmorToggle: React.FC<ArmorToggleProps> = ({
           } ${
             checked
               ? size === 'sm'
-                ? 'translate-x-5.5 bg-gradient-to-br from-[#0284C7] to-[#4F46E5] shadow-md'
-                : 'translate-x-6.5 bg-gradient-to-br from-[#0284C7] to-[#4F46E5] shadow-md'
+                ? 'translate-x-5.5 bg-[#0284C7] shadow-md'
+                : 'translate-x-6.5 bg-[#0284C7] shadow-md'
               : 'translate-x-0.5 bg-[#FFFDF9] dark:bg-[#52525B] border border-[#D5CBB8] dark:border-[#71717A] shadow-md'
           }`}
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              checked ? 'bg-white' : 'bg-[#8A847C] dark:bg-[#D4D4D8]'
+              checked ? 'bg-white' : 'bg-[#686259] dark:bg-[#D4D4D8]'
             }`}
           />
         </div>
@@ -409,7 +420,7 @@ export const UiverseSvgCheckbox: React.FC<SvgCheckboxProps> = ({
       <div
         className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center transition-all duration-200 shrink-0 ${
           checked
-            ? 'bg-[#4F46E5] border-[#4F46E5] shadow-[0_4px_12px_rgba(79,70,229,0.3)]'
+            ? 'bg-[#0284C7] border-[#0284C7] shadow-[0_4px_12px_rgba(2,132,199,0.28)]'
             : 'bg-[#FFFDF9] dark:bg-[#27272A] border-[#C7B99E] dark:border-[#52525B] group-hover:border-[#0284C7]'
         }`}
       >
@@ -456,7 +467,7 @@ export const UiverseHexagonRadio: React.FC<HexagonRadioProps> = ({
   onSelect,
 }) => {
   let borderStyle =
-    'bg-[#FAF7F2] dark:bg-[#1E1E22] border-[#E6E0D4] dark:border-[#27272A] hover:border-[#4F46E5]/60 hover:bg-[#FFFDF9] dark:hover:bg-[#27272A]';
+    'bg-[#FAF7F2] dark:bg-[#1E1E22] border-[#E6E0D4] dark:border-[#27272A] hover:border-[#0284C7]/60 hover:bg-[#FFFDF9] dark:hover:bg-[#27272A]';
   let hexFill = 'bg-[#EFECE4] dark:bg-[#27272A] text-[#57534E] dark:text-[#D4D4D8] border-[#D5CBB8] dark:border-[#3F3F46]';
 
   if (isCorrectAnswer) {
@@ -469,7 +480,7 @@ export const UiverseHexagonRadio: React.FC<HexagonRadioProps> = ({
     borderStyle =
       'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0284C7]/20 shadow-[0_6px_20px_rgba(2,132,199,0.12)]';
     hexFill =
-      'bg-gradient-to-br from-[#4F46E5] to-[#0284C7] text-white border-[#0284C7] shadow-sm';
+      'bg-[#0284C7] text-white border-[#0284C7] shadow-sm';
   }
 
   return (
@@ -588,7 +599,7 @@ export const UiverseFlipFlashcard: React.FC<FlipFlashcardProps> = ({
               </div>
             )}
           </div>
-          <div className="text-[11px] text-[#8A847C] dark:text-[#71717A] text-center">
+          <div className="text-[11px] text-[#686259] dark:text-[#A1A1AA] text-center">
             Mặt trước: Khái niệm & Câu hỏi trọng tâm Cấp 3 (THPT)
           </div>
         </div>
@@ -628,9 +639,9 @@ export const UiverseQuantumLoader: React.FC<{ label?: string }> = ({
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-6">
       <div className="relative w-20 h-20 flex items-center justify-center">
-        <div className="uiverse-orbit-ring-1 absolute inset-0 rounded-full border-2 border-[#0284C7] opacity-80" />
-        <div className="uiverse-orbit-ring-2 absolute inset-0 rounded-full border-2 border-[#4F46E5] opacity-80" />
-        <div className="uiverse-orbit-ring-3 absolute inset-0 rounded-full border-2 border-[#7C3AED] opacity-80" />
+        <div className="uiverse-orbit-ring-1 absolute inset-0 rounded-full border-2 border-[#0284C7] opacity-85" />
+        <div className="uiverse-orbit-ring-2 absolute inset-0 rounded-full border-2 border-[#0EA5E9] opacity-75" />
+        <div className="uiverse-orbit-ring-3 absolute inset-0 rounded-full border-2 border-[#38BDF8] opacity-65" />
         <div className="w-4 h-4 rounded-full bg-[#0284C7] shadow-[0_0_14px_rgba(2,132,199,0.5)]" />
       </div>
       {label && <p className="text-xs font-mono text-[#57534E] dark:text-[#A1A1AA]">{label}</p>}
@@ -732,7 +743,7 @@ export const UiverseEloBadge: React.FC<{ elo: number; isSandbox?: boolean }> = (
         <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
       </svg>
       <span>{elo} ELO</span>
-      <span className="text-[#8A847C] dark:text-[#71717A]">·</span>
+      <span className="text-[#686259] dark:text-[#A1A1AA]">·</span>
       <span>{tierName}</span>
     </span>
   );
@@ -1580,7 +1591,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
           )}
         </div>
 
-        <div className="pt-4 border-t border-[#E6E0D4] dark:border-[#27272A] text-[11px] font-mono text-[#8A847C] dark:text-[#71717A] flex items-center justify-between">
+        <div className="pt-4 border-t border-[#E6E0D4] dark:border-[#27272A] text-[11px] font-mono text-[#686259] dark:text-[#A1A1AA] flex items-center justify-between">
           <span>Zero-Spoiler Socratic Pedagogy</span>
           <span>GDPT 2018 Chuẩn Hóa</span>
         </div>
@@ -1769,55 +1780,63 @@ export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
   );
 };
 
+import {
+  K12_LEVEL_OPTIONS,
+  filterK12Formulas,
+  filterPeriodicElements,
+  filterPhysicsConstants,
+  type K12FormulaLevel,
+  type K12FormulaTab,
+} from '../../data/k12FormulaCatalog';
+
 // ============================================================================
-// 23. UiverseFormulaSheetDrawer — Sổ tay Tra cứu Hợp lệ trong Phòng Thi (v2.0)
+// 23. UiverseFormulaSheetDrawer — Sổ Tay Công Thức & Hằng Số Toàn Diện Lớp 1–12
 // ============================================================================
 export const UiverseFormulaSheetDrawer: React.FC<{
   isOpen: boolean;
   onClose: () => void;
 }> = ({ isOpen, onClose }) => {
-  const [tab, setTab] = useState<'periodic' | 'trig' | 'physics'>('periodic');
+  const [tab, setTab] = useState<K12FormulaTab>('periodic');
+  const [level, setLevel] = useState<K12FormulaLevel>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [zoomPercent, setZoomPercent] = useState<80 | 100 | 125>(100);
 
   if (!isOpen) return null;
 
-  const elements20 = [
-    { z: 1, sym: 'H', name: 'Hydrogen', m: '1.008', cfg: '1s¹' },
-    { z: 2, sym: 'He', name: 'Helium', m: '4.003', cfg: '1s²' },
-    { z: 3, sym: 'Li', name: 'Lithium', m: '6.94', cfg: '[He]2s¹' },
-    { z: 6, sym: 'C', name: 'Carbon', m: '12.01', cfg: '[He]2s²2p²' },
-    { z: 7, sym: 'N', name: 'Nitrogen', m: '14.01', cfg: '[He]2s²2p³' },
-    { z: 8, sym: 'O', name: 'Oxygen', m: '16.00', cfg: '[He]2s²2p⁴' },
-    { z: 9, sym: 'F', name: 'Fluorine', m: '19.00', cfg: '[He]2s²2p⁵' },
-    { z: 11, sym: 'Na', name: 'Sodium', m: '22.99', cfg: '[Ne]3s¹' },
-    { z: 12, sym: 'Mg', name: 'Magnesium', m: '24.31', cfg: '[Ne]3s²' },
-    { z: 13, sym: 'Al', name: 'Aluminium', m: '26.98', cfg: '[Ne]3s²3p¹' },
-    { z: 14, sym: 'Si', name: 'Silicon', m: '28.09', cfg: '[Ne]3s²3p²' },
-    { z: 15, sym: 'P', name: 'Phosphorus', m: '30.97', cfg: '[Ne]3s²3p³' },
-    { z: 16, sym: 'S', name: 'Sulfur', m: '32.06', cfg: '[Ne]3s²3p⁴' },
-    { z: 17, sym: 'Cl', name: 'Chlorine', m: '35.45', cfg: '[Ne]3s²3p⁵' },
-    { z: 19, sym: 'K', name: 'Potassium', m: '39.10', cfg: '[Ar]4s¹' },
-    { z: 20, sym: 'Ca', name: 'Calcium', m: '40.08', cfg: '[Ar]4s²' },
-    { z: 24, sym: 'Cr', name: 'Chromium', m: '52.00', cfg: '[Ar]3d⁵4s¹' },
-    { z: 26, sym: 'Fe', name: 'Iron', m: '55.85', cfg: '[Ar]3d⁶4s²' },
-    { z: 29, sym: 'Cu', name: 'Copper', m: '63.55', cfg: '[Ar]3d¹⁰4s¹' },
-    { z: 30, sym: 'Zn', name: 'Zinc', m: '65.38', cfg: '[Ar]3d¹⁰4s²' },
-  ];
+  const filteredElements = filterPeriodicElements(searchQuery);
+  const filteredMath = filterK12Formulas({ level, subject: 'math', query: searchQuery });
+  const filteredPhysicsFormulas = filterK12Formulas({
+    level,
+    subject: 'physics',
+    query: searchQuery,
+  });
+  const filteredPhysicsConstants = filterPhysicsConstants({ level, query: searchQuery });
+  const filteredChemistry = filterK12Formulas({
+    level,
+    subject: 'chemistry',
+    query: searchQuery,
+  });
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/35 dark:bg-black/60 backdrop-blur-sm">
-      <div className="w-full max-w-xl bg-[#FFFDF9] dark:bg-[#18181B] border-l border-[#E6E0D4] dark:border-[#27272A] h-full flex flex-col justify-between overflow-y-auto p-6 shadow-2xl text-[#1C1917] dark:text-[#F4F4F5]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Sổ Tay Công Thức và Hằng Số Toàn Diện Từ Lớp 1 Đến Lớp 12"
+      className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/35 dark:bg-black/60 backdrop-blur-sm"
+    >
+      <div className="w-full max-w-2xl bg-[#FFFDF9] dark:bg-[#18181B] border-l border-[#E6E0D4] dark:border-[#27272A] h-full flex flex-col justify-between overflow-y-auto p-5 sm:p-6 shadow-2xl text-[#1C1917] dark:text-[#F4F4F5]">
         <div className="space-y-4">
+          {/* Header */}
           <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E6E0D4] dark:border-[#27272A]">
             <div>
-              <div className="text-xs font-mono text-[#059669] dark:text-[#34D399] font-bold">
+              <div className="text-[11px] font-mono text-[#059669] dark:text-[#34D399] font-bold">
                 ✓ TRA CỨU NỘI BỘ HỢP LỆ — KHÔNG BỊ TÍNH LÀ RỜI TAB PHÒNG THI
               </div>
-              <h3 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
-                Bảng Tuần Hoàn & Hằng Số Khoa Học Cấp 3 (THPT)
+              <h3 className="text-lg sm:text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
+                Sổ Tay Công Thức &amp; Hằng Số Toàn Diện Từ Lớp 1 Đến Lớp 12
               </h3>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {([80, 100, 125] as const).map((pct) => (
                 <button
                   key={pct}
@@ -1842,97 +1861,230 @@ export const UiverseFormulaSheetDrawer: React.FC<{
             </div>
           </div>
 
+          {/* Search Bar + K-12 Grade Level Filter */}
+          <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Tìm kiếm công thức, ký hiệu hoặc hằng số"
+              placeholder="🔍 Tìm nhanh theo tên công thức, ký hiệu (VD: Heron, Vi-ét, Planck, 24.79, mol, hình tròn)..."
+              className="w-full px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#686259] dark:placeholder:text-[#A1A1AA] focus:border-[#0284C7] outline-none"
+            />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-mono font-bold text-[#57534E] dark:text-[#A1A1AA] mr-1">
+                CẤP HỌC:
+              </span>
+              {K12_LEVEL_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setLevel(opt.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                    level === opt.id
+                      ? 'bg-[#0284C7] text-white border-[#0284C7]'
+                      : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#D4D4D8] border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 4 Subject Tabs */}
           <UiverseSegmentedTabs
             tabs={[
-              { id: 'periodic', label: '🧪 Bảng Tuần Hoàn Hóa THPT' },
-              { id: 'trig', label: '📐 Lượng Giác & Toán THPT' },
-              { id: 'physics', label: '⚡ Hằng Số Vật Lí THPT' },
+              { id: 'periodic', label: '🧪 Bảng Tuần Hoàn Hóa Học' },
+              { id: 'math', label: '📐 Toán Học (1–12)' },
+              { id: 'physics', label: '⚡ Vật Lí & Hằng Số' },
+              { id: 'chemistry', label: '⚗️ Hóa Học (8–12)' },
             ]}
             activeId={tab}
-            onChange={(id) => setTab(id as 'periodic' | 'trig' | 'physics')}
+            onChange={(id) => setTab(id as K12FormulaTab)}
           />
 
-          <div
-            className="overflow-x-auto pb-2"
-            style={{ fontSize: `${zoomPercent}%` }}
-          >
+          <div className="overflow-x-auto pb-2" style={{ fontSize: `${zoomPercent}%` }}>
+            {/* TAB 1: PERIODIC TABLE */}
             {tab === 'periodic' && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 min-w-[360px]">
-                {elements20.map((el) => (
-                  <div
-                    key={el.z}
-                    className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7] transition-colors"
-                  >
-                    <div className="flex items-center justify-between text-xs font-mono text-[#57534E] dark:text-[#A1A1AA]">
-                      <span>Z={el.z}</span>
-                      <span>M={el.m}</span>
-                    </div>
-                    <div className="text-lg font-extrabold text-[#0284C7] dark:text-[#38BDF8] mt-0.5">
-                      {el.sym}{' '}
-                      <span className="text-xs font-normal text-[#1C1917] dark:text-[#F4F4F5]">{el.name}</span>
-                    </div>
-                    <div className="text-[11px] font-mono text-[#4F46E5] dark:text-[#A5B4FC] mt-1">{el.cfg}</div>
+                {filteredElements.length === 0 ? (
+                  <div className="col-span-full text-center py-6 text-xs text-[#57534E]">
+                    Không tìm thấy nguyên tố khớp từ khóa “{searchQuery}”.
                   </div>
-                ))}
+                ) : (
+                  filteredElements.map((el) => (
+                    <div
+                      key={el.z}
+                      className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7] transition-colors"
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-mono text-[#57534E] dark:text-[#A1A1AA]">
+                        <span>Z={el.z} · {el.groupLabel}</span>
+                        <span>M={el.m}</span>
+                      </div>
+                      <div className="text-lg font-extrabold text-[#0284C7] dark:text-[#38BDF8] mt-0.5">
+                        {el.sym}{' '}
+                        <span className="text-xs font-normal text-[#1C1917] dark:text-[#F4F4F5]">
+                          {el.viName}
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-mono text-[#0369A1] dark:text-[#7DD3FC] mt-0.5">
+                        {el.cfg} · Hóa trị {el.valence}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* TAB 2: MATHEMATICS GRADES 1-12 */}
+            {tab === 'math' && (
+              <div className="space-y-3 pt-2">
+                {filteredMath.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-[#57534E]">
+                    Không tìm thấy công thức Toán khớp bộ lọc hiện tại.
+                  </div>
+                ) : (
+                  filteredMath.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                          {item.topic.toUpperCase()} — {item.title}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/25 text-[#0369A1] dark:text-[#7DD3FC] font-mono text-[10px] font-bold">
+                          {item.gradeRange}
+                        </span>
+                      </div>
+                      <div className="text-[#0284C7] dark:text-[#38BDF8]">
+                        <MathFormula tex={item.tex} displayMode />
+                      </div>
+                      <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+                        {item.note}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: PHYSICS CONSTANTS + FORMULAS GRADES 6-12 */}
+            {tab === 'physics' && (
+              <div className="space-y-4 pt-2">
+                {level === 'TIEU_HOC' ? (
+                  <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                    Môn Vật Lí chuyên sâu bắt đầu từ cấp THCS (Lớp 6–9) và THPT (Lớp 10–12). Hãy chọn{' '}
+                    <strong>THCS (Lớp 6–9)</strong>, <strong>THPT (Lớp 10–12)</strong> hoặc{' '}
+                    <strong>Tất cả (Lớp 1–12)</strong> ở bộ lọc phía trên.
+                  </div>
+                ) : (
+                  <>
+                    {filteredPhysicsConstants.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="text-xs font-mono font-extrabold text-[#0284C7] dark:text-[#38BDF8]">
+                          HẰNG SỐ VẬT LÍ CHUẨN QUỐC TẾ ({filteredPhysicsConstants.length})
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {filteredPhysicsConstants.map((c) => (
+                            <div
+                              key={c.id}
+                              className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-1"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-[11px]">
+                                <span className="font-bold text-[#1C1917] dark:text-[#F4F4F5]">
+                                  {c.name}
+                                </span>
+                                <span className="font-mono text-[10px] text-[#78716C] dark:text-[#A1A1AA]">
+                                  {c.gradeRange}
+                                </span>
+                              </div>
+                              <div className="text-[#0284C7] dark:text-[#38BDF8] overflow-x-auto">
+                                <MathFormula tex={c.tex} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {filteredPhysicsFormulas.length > 0 && (
+                      <div className="space-y-2.5">
+                        <div className="text-xs font-mono font-extrabold text-[#0284C7] dark:text-[#38BDF8]">
+                          CÔNG THỨC VẬT LÍ THEO CHUYÊN ĐỀ ({filteredPhysicsFormulas.length})
+                        </div>
+                        {filteredPhysicsFormulas.map((item) => (
+                          <div
+                            key={item.id}
+                            className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                                {item.topic.toUpperCase()} — {item.title}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/25 text-[#0369A1] dark:text-[#7DD3FC] font-mono text-[10px] font-bold">
+                                {item.gradeRange}
+                              </span>
+                            </div>
+                            <div className="text-[#0284C7] dark:text-[#38BDF8]">
+                              <MathFormula tex={item.tex} displayMode />
+                            </div>
+                            <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+                              {item.note}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* TAB 4: CHEMISTRY FORMULAS GRADES 8-12 */}
+            {tab === 'chemistry' && (
+              <div className="space-y-3 pt-2">
+                {level === 'TIEU_HOC' ? (
+                  <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                    Công thức tính toán Hóa Học bắt đầu từ Lớp 8 (THCS) đến Lớp 12 (THPT). Vui lòng chọn{' '}
+                    <strong>THCS (Lớp 6–9)</strong>, <strong>THPT (Lớp 10–12)</strong> hoặc{' '}
+                    <strong>Tất cả (Lớp 1–12)</strong>.
+                  </div>
+                ) : filteredChemistry.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-[#57534E]">
+                    Không tìm thấy công thức Hóa Học khớp bộ lọc hiện tại.
+                  </div>
+                ) : (
+                  filteredChemistry.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                          {item.topic.toUpperCase()} — {item.title}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/25 text-[#0369A1] dark:text-[#7DD3FC] font-mono text-[10px] font-bold">
+                          {item.gradeRange}
+                        </span>
+                      </div>
+                      <div className="text-[#0284C7] dark:text-[#38BDF8]">
+                        <MathFormula tex={item.tex} displayMode />
+                      </div>
+                      <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+                        {item.note}
+                      </p>
+                    </div>
+                  ))
+                )}
               </div>
             )}
           </div>
-
-          {tab === 'trig' && (
-            <div className="space-y-3 pt-2">
-              <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2">
-                <div className="text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                  ĐỊNH LÝ COSIN & ĐỊNH LÝ SIN TRONG TAM GIÁC
-                </div>
-                <MathFormula
-                  tex="a^2 = b^2 + c^2 - 2bc\cos A, \quad \frac{a}{\sin A} = \frac{b}{\sin B} = \frac{c}{\sin C} = 2R"
-                  displayMode
-                />
-              </div>
-              <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2">
-                <div className="text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                  CÔNG THỨC DIỆN TÍCH TAM GIÁC & HERON
-                </div>
-                <MathFormula
-                  tex="S = \frac{1}{2}bc\sin A = \frac{abc}{4R} = pr = \sqrt{p(p-a)(p-b)(p-c)}"
-                  displayMode
-                />
-              </div>
-              <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2">
-                <div className="text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                  ĐỈNH PARABOL HÀM SỐ BẬC HAI
-                </div>
-                <MathFormula
-                  tex="y = ax^2 + bx + c \ (a \neq 0) \implies I\left(-\frac{b}{2a}; -\frac{\Delta}{4a}\right)"
-                  displayMode
-                />
-              </div>
-            </div>
-          )}
-
-          {tab === 'physics' && (
-            <div className="space-y-2.5 pt-2 font-mono text-xs">
-              {[
-                { name: 'Gia tốc rơi tự do chuẩn (g)', val: 'g = 9.8 m/s² (hoặc 10 m/s² tùy đề)' },
-                { name: 'Hằng số hấp dẫn vũ trụ (G)', val: 'G = 6.67 × 10⁻¹¹ N·m²/kg²' },
-                { name: 'Số Avogadro (N_A)', val: 'N_A = 6.022 × 10²³ mol⁻¹' },
-                { name: 'Thể tích mol chất khí ở đkc (25°C, 1 bar)', val: 'V = 24.79 L/mol' },
-                { name: 'Hằng số Planck (h)', val: 'h = 6.626 × 10⁻³⁴ J·s' },
-              ].map((c) => (
-                <div
-                  key={c.name}
-                  className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] flex items-center justify-between gap-2"
-                >
-                  <span className="text-[#3F3B36] dark:text-[#D4D4D8]">{c.name}</span>
-                  <span className="text-[#0284C7] dark:text-[#38BDF8] font-bold">{c.val}</span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="pt-4 border-t border-[#E6E0D4] dark:border-[#27272A] text-[11px] font-mono text-[#57534E] dark:text-[#A1A1AA]">
-          Sổ tay tích hợp giúp học sinh tra cứu nguyên tử khối & hằng số mà không cần chuyển cửa sổ trình duyệt.
+          Sổ tay công thức &amp; hằng số tích hợp toàn diện Lớp 1–12 chuẩn GDPT 2018 (KaTeX sắc nét).
         </div>
       </div>
     </div>
@@ -2126,10 +2278,10 @@ export const UiverseUpvoteButton: React.FC<UiverseUpvoteButtonProps> = ({
         playMechanicalClick();
         onToggle();
       }}
-      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 font-mono text-xs font-extrabold transition-all duration-150 cursor-pointer select-none active:translate-y-[2px] active:shadow-[0_1px_0_0_#292524] ${
+      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border font-mono text-xs font-bold transition-all duration-150 cursor-pointer select-none shadow-xs hover:shadow-sm active:scale-[0.98] ${
         active
-          ? 'bg-[#E0F2FE] dark:bg-[#0284C7]/25 border-[#0284C7] dark:border-[#38BDF8] text-[#0369A1] dark:text-[#7DD3FC] shadow-[0_3px_0_0_#0284C7]'
-          : 'bg-[#FFFDF9] dark:bg-[#27272A] border-[#292524] dark:border-[#52525B] text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_3px_0_0_#292524] dark:shadow-[0_3px_0_0_#000000] hover:bg-[#FAF7F2] dark:hover:bg-[#3F3F46]'
+          ? 'bg-[#E0F2FE] dark:bg-[#0284C7]/25 border-[#0284C7] dark:border-[#38BDF8] text-[#0369A1] dark:text-[#7DD3FC]'
+          : 'bg-[#FFFDF9] dark:bg-[#27272A] border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] hover:bg-[#FAF7F2] dark:hover:bg-[#3F3F46] hover:border-[#0284C7]'
       }`}
     >
       <span className="text-xs leading-none">{active ? '▲ Đã đồng tình' : '▲ Đồng tình'}</span>
@@ -2218,7 +2370,7 @@ export const UiverseFeedbackCard: React.FC<UiverseFeedbackCardProps> = ({
       badgeClass: 'bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] border-[#BAE6FD] dark:border-[#0284C7]/40',
     },
     FAIRPLAY_ANTICHEAT: {
-      label: '🛡️ Công bằng & Anti-Cheat',
+      label: '🛡️ Liêm chính & Thẩm định Bất thường',
       badgeClass: 'bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#6EE7B7] border-[#A7F3D0] dark:border-[#059669]/40',
     },
     UI_UX_UIVERSE: {
@@ -2585,7 +2737,7 @@ export const UiverseCanvaEmailAndProofCard: React.FC<
               ✓ <strong>Email hợp lệ (Xác thực Sư phạm):</strong> Hệ thống chấp nhận mọi
               Email cá nhân (<code className="font-mono">@gmail.com, @outlook.com...</code>) kèm
               ảnh chụp giấy tờ xác nhận giảng dạy để Super Admin{' '}
-              <code className="font-mono font-bold">fptcute@gmail.com</code> xét duyệt 3 tiêu chí.
+              <code className="font-mono font-bold">quantri.deeplearning@thpt-fpt.edu.vn</code> xét duyệt 3 tiêu chí.
             </span>
           )}
         </div>
@@ -2620,7 +2772,7 @@ export const UiverseCanvaEmailAndProofCard: React.FC<
       {/* File Upload + Sample Proof Templates */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border-2 border-[#292524] dark:border-[#52525B] shadow-[0_3px_0_0_#292524] hover:bg-[#F5F1E8] dark:hover:bg-[#3F3F46] text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all">
+          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#0284C7] hover:bg-[#F0F9FF] dark:hover:bg-[#3F3F46] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all">
             <span>{isSanitizing ? '⏳ Đang xóa EXIF & Đóng dấu...' : '📤 Tải Ảnh Minh Chứng Từ Máy Tính'}</span>
             <input
               type="file"
@@ -2753,7 +2905,7 @@ export const UiverseClassroomInviteTicket: React.FC<
         <button
           type="button"
           onClick={handleCopyCode}
-          className="px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border-2 border-[#292524] dark:border-[#52525B] shadow-[0_3px_0_0_#292524] hover:bg-[#FAF7F2] dark:hover:bg-[#3F3F46] active:translate-y-[2px] active:shadow-[0_1px_0_0_#292524] font-mono text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
+          className="px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#0284C7] hover:bg-[#F0F9FF] dark:hover:bg-[#3F3F46] active:scale-[0.98] font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all"
         >
           {copied ? '✓ Đã chép mã' : '📋 Copy Mã'}
         </button>

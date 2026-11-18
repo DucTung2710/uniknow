@@ -99,13 +99,13 @@ export function runSystemSelfDiagnosticsAndAutoFix(
   let totalAutoFixed = 0;
 
   // ============================================================================
-  // CHECK 1: ADMIN_IMMUTABILITY_GUARD (Root Super Admin fptcute@gmail.com)
+  // CHECK 1: ADMIN_IMMUTABILITY_GUARD (Root Super Admin quantri.deeplearning@thpt-fpt.edu.vn)
   // ============================================================================
   const t1 = Date.now();
   const defaultAdminPasswordHash =
     '$thpt-v2$10000$a1b2c3d4e5f60718293a4b5c6d7e8f90$f185b2a1102430f38e11adf7b221bf58b5a6b70b4406c916dfe4680fead08ae7';
   const rootIdx = healedUsers.findIndex(
-    (u) => u.email.toLowerCase() === 'fptcute@gmail.com'
+    (u) => u.email.toLowerCase() === 'quantri.deeplearning@thpt-fpt.edu.vn'
   );
   let adminFixed = false;
   let adminFixDetail: string | undefined;
@@ -114,13 +114,13 @@ export function runSystemSelfDiagnosticsAndAutoFix(
     adminFixed = true;
     totalAutoFixed++;
     adminFixDetail =
-      'Đã tự động khôi phục tài khoản Super Admin gốc (fptcute@gmail.com) với mã băm PBKDF2-SHA256.';
+      'Đã tự động khôi phục tài khoản Quản trị Hệ thống gốc (quantri.deeplearning@thpt-fpt.edu.vn) với mã băm PBKDF2-SHA256.';
     healedUsers = [
       {
         id: 'usr_super_admin_root',
-        email: 'fptcute@gmail.com',
+        email: 'quantri.deeplearning@thpt-fpt.edu.vn',
         username: 'fpt_admin',
-        fullName: 'Quản Trị Viên Tối Cao (FPT Cute)',
+        fullName: 'Quản Trị Viên Hệ Thống THPT',
         password: defaultAdminPasswordHash,
         role: 'SUPER_ADMIN',
         grade: 10,
@@ -155,7 +155,7 @@ export function runSystemSelfDiagnosticsAndAutoFix(
       adminFixed = true;
       totalAutoFixed++;
       adminFixDetail =
-        'Đã chuẩn hóa quyền bất biến, mã băm PBKDF2-SHA256, khóa Sandbox ELO và gỡ trạng thái khóa cho fptcute@gmail.com.';
+        'Đã chuẩn hóa quyền bất biến, mã băm PBKDF2-SHA256, khóa Sandbox ELO và gỡ trạng thái khóa cho quantri.deeplearning@thpt-fpt.edu.vn.';
       healedUsers[rootIdx] = {
         ...rootUser,
         password: hasValidHash ? rootUser.password : defaultAdminPasswordHash,
@@ -171,10 +171,10 @@ export function runSystemSelfDiagnosticsAndAutoFix(
   results.push({
     checkId: 'CHK_01_ADMIN_GUARD',
     category: 'ADMIN_INTEGRITY',
-    title: '1. Bảo Toàn Tài Khoản Root Super Admin (fptcute@gmail.com)',
+    title: '1. Bảo Toàn Tài Khoản Quản Trị Hệ Thống (quantri.deeplearning@thpt-fpt.edu.vn)',
     status: adminFixed ? 'AUTO_FIXED' : 'PASSED',
     detailMessage:
-      'Xác nhận tài khoản fptcute@gmail.com giữ quyền SUPER_ADMIN bất biến, băm PBKDF2-HMAC-SHA256 (Zero Plaintext) và tách biệt khỏi BXH Học sinh.',
+      'Xác nhận tài khoản quantri.deeplearning@thpt-fpt.edu.vn giữ quyền SUPER_ADMIN bất biến, băm PBKDF2-HMAC-SHA256 (Zero Plaintext) và tách biệt khỏi BXH Học sinh.',
     autoFixApplied: adminFixDetail,
     executionMs: Math.max(1, Date.now() - t1),
   });

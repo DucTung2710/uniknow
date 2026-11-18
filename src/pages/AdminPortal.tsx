@@ -7,6 +7,7 @@ import {
   UiverseSegmentedTabs,
   UiverseFloatingInput,
   UiverseTrustShield,
+  UiverseEmptyState,
 } from '../components/uiverse';
 import { MathFormula } from '../components/uiverse/MathFormula';
 import {
@@ -259,7 +260,7 @@ export const AdminPortal: React.FC = () => {
               <span>·</span>
               <span>is_immutable_root = true</span>
               <span>·</span>
-              <span>is_ranked_eligible = false (Fair-Play Locked)</span>
+              <span>is_ranked_eligible = false (Chế độ Quản trị Độc lập)</span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
               Trung Tâm Điều Hành & Giám Sát Công Bằng Deep Learning v2.0
@@ -354,7 +355,7 @@ export const AdminPortal: React.FC = () => {
                 {studentUsers.length} Học sinh
               </div>
               <div className="text-xs font-semibold text-[#059669] dark:text-[#34D399] mt-1">
-                100% Đã ký Cam kết Danh dự Fair-Play
+                100% Đã ký Cam kết Liêm chính Học thuật
               </div>
             </UiverseSpotlightBentoCard>
 
@@ -699,7 +700,7 @@ export const AdminPortal: React.FC = () => {
             </h2>
             <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
               Hỗ trợ khai báo biến động <code className="text-[#0284C7] dark:text-[#38BDF8] font-bold">{'{{a}}, {{b}}'}</code>{' '}
-              để tự động sinh hàng trăm biến thể chống chép bài:
+              Hệ thống khảo thí đồng cấu triệt tiêu hành vi sao chép kết quả thông qua tham số hóa cá nhân:
             </p>
 
             <form onSubmit={handleCreateQuestionSubmit} className="space-y-4">
@@ -818,7 +819,20 @@ export const AdminPortal: React.FC = () => {
             </div>
 
             <div className="space-y-3 max-h-[620px] overflow-y-auto pr-1">
-              {filteredQuestions.map((q) => {
+              {filteredQuestions.length === 0 ? (
+                <UiverseEmptyState
+                  compact
+                  emoji="🧩"
+                  title="Chưa có câu hỏi nào khớp bộ lọc"
+                  description="Thử chuyển sang môn học khác hoặc chọn tất cả định dạng câu hỏi."
+                  actionLabel="Xem tất cả câu hỏi"
+                  onAction={() => {
+                    setQSubjectFilter('all');
+                    setQTypeFilter('all');
+                  }}
+                />
+              ) : (
+                filteredQuestions.map((q) => {
                 const sanity = sanityResultsMap[q.id];
                 return (
                   <div
@@ -880,7 +894,8 @@ export const AdminPortal: React.FC = () => {
                     )}
                   </div>
                 );
-              })}
+                })
+              )}
             </div>
           </UiverseSpotlightBentoCard>
         </div>
@@ -895,7 +910,7 @@ export const AdminPortal: React.FC = () => {
           <UiverseSpotlightBentoCard className="space-y-5">
             <div>
               <h2 className="text-xl font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                Trung Tâm Kiểm Duyệt Cờ Chống Gian Lận (Anti-Cheat Inspector)
+                Trung Tâm Thẩm Định Bất Thường &amp; Bảo Toàn Tính Trung Thực Thi Cử
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
                 Xem Timeline từng giây của các bài thi bị gắn cờ `TAB_SWITCH_EXCEEDED` hoặc
@@ -904,7 +919,15 @@ export const AdminPortal: React.FC = () => {
             </div>
 
             <div className="space-y-4">
-              {examAttempts.map((att) => (
+              {examAttempts.length === 0 ? (
+                <UiverseEmptyState
+                  compact
+                  emoji="🛡️"
+                  title="Chưa có phiên thi nào cần thẩm định"
+                  description="Hệ thống đang giữ 100% Fair-Play sạch. Mọi bài thi có dấu hiệu bất thường sẽ hiển thị tại đây cùng timeline từng giây."
+                />
+              ) : (
+                examAttempts.map((att) => (
                 <div
                   key={att.id}
                   className={`p-5 rounded-2xl border space-y-4 ${
@@ -993,7 +1016,8 @@ export const AdminPortal: React.FC = () => {
                     </UiverseNeoBrutalButton>
                   </div>
                 </div>
-              ))}
+                ))
+              )}
             </div>
           </UiverseSpotlightBentoCard>
 
@@ -1003,7 +1027,15 @@ export const AdminPortal: React.FC = () => {
               Hàng Đợi Khiếu Nại Câu Hỏi & Kháng Cáo Minh Bạch (Fair Appeal System)
             </h2>
             <div className="space-y-4">
-              {appeals.map((app) => (
+              {appeals.length === 0 ? (
+                <UiverseEmptyState
+                  compact
+                  emoji="⚖️"
+                  title="Hàng đợi kháng cáo đang trống"
+                  description="Chưa có khiếu nại câu hỏi hay kháng cáo điểm số nào từ học sinh."
+                />
+              ) : (
+                appeals.map((app) => (
                 <div
                   key={app.id}
                   className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-3"
@@ -1030,7 +1062,7 @@ export const AdminPortal: React.FC = () => {
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                       <div className="flex-1">
                         <UiverseFloatingInput
-                          label="Phản hồi của Super Admin fptcute@gmail.com..."
+                          label="Phản hồi của Quản trị viên quantri.deeplearning@thpt-fpt.edu.vn..."
                           value={appealReplyMap[app.id] ?? ''}
                           onChange={(e) =>
                             setAppealReplyMap((p) => ({
@@ -1074,7 +1106,8 @@ export const AdminPortal: React.FC = () => {
                     </div>
                   )}
                 </div>
-              ))}
+                ))
+              )}
             </div>
           </UiverseSpotlightBentoCard>
         </div>
@@ -1091,7 +1124,7 @@ export const AdminPortal: React.FC = () => {
                 Quản Lý Người Dùng & Điều Chỉnh Trust Score / Khóa Tài Khoản
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                Tài khoản gốc `fptcute@gmail.com` có cờ `is_immutable_root = true` không thể
+                Tài khoản gốc `quantri.deeplearning@thpt-fpt.edu.vn` có cờ `is_immutable_root = true` không thể
                 bị xóa hoặc hạ quyền.
               </p>
             </div>
@@ -1105,13 +1138,25 @@ export const AdminPortal: React.FC = () => {
           </div>
 
           <div className="space-y-3">
-            {users
-              .filter(
+            {(() => {
+              const matchedUsers = users.filter(
                 (u) =>
                   u.fullName.toLowerCase().includes(userSearch.toLowerCase()) ||
                   u.email.toLowerCase().includes(userSearch.toLowerCase())
-              )
-              .map((u) => (
+              );
+              if (matchedUsers.length === 0) {
+                return (
+                  <UiverseEmptyState
+                    compact
+                    emoji="👤"
+                    title="Không tìm thấy người dùng phù hợp"
+                    description={`Không có tài khoản nào khớp với từ khóa "${userSearch}".`}
+                    actionLabel={userSearch ? 'Xóa từ khóa tìm kiếm' : undefined}
+                    onAction={userSearch ? () => setUserSearch('') : undefined}
+                  />
+                );
+              }
+              return matchedUsers.map((u) => (
                 <div
                   key={u.id}
                   className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
@@ -1180,7 +1225,8 @@ export const AdminPortal: React.FC = () => {
                     )}
                   </div>
                 </div>
-              ))}
+              ));
+            })()}
           </div>
         </UiverseSpotlightBentoCard>
       )}
@@ -1213,18 +1259,31 @@ export const AdminPortal: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6E0D4] dark:divide-[#27272A]">
-                {auditLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#FAF7F2] dark:hover:bg-[#202024]/70">
-                    <td className="py-3 px-3 text-[#57534E] dark:text-[#A1A1AA]">{log.timestamp}</td>
-                    <td className="py-3 px-3 text-[#B45309] dark:text-[#FBBF24] font-bold">
-                      {log.actorEmail}
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-4">
+                      <UiverseEmptyState
+                        compact
+                        emoji="📜"
+                        title="Chưa có bản ghi kiểm toán"
+                        description="Mọi hành động quản trị viên và thay đổi trạng thái hệ thống sẽ được ghi nhận bất biến tại đây."
+                      />
                     </td>
-                    <td className="py-3 px-3 text-[#0284C7] dark:text-[#38BDF8] font-bold">{log.actionType}</td>
-                    <td className="py-3 px-3 text-[#1C1917] dark:text-[#F4F4F5] font-semibold">{log.targetId}</td>
-                    <td className="py-3 px-3 text-[#57534E] dark:text-[#A1A1AA]">{log.beforeValue}</td>
-                    <td className="py-3 px-3 text-[#059669] dark:text-[#34D399] font-bold">{log.afterValue}</td>
                   </tr>
-                ))}
+                ) : (
+                  auditLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-[#FAF7F2] dark:hover:bg-[#202024]/70">
+                      <td className="py-3 px-3 text-[#57534E] dark:text-[#A1A1AA]">{log.timestamp}</td>
+                      <td className="py-3 px-3 text-[#B45309] dark:text-[#FBBF24] font-bold">
+                        {log.actorEmail}
+                      </td>
+                      <td className="py-3 px-3 text-[#0284C7] dark:text-[#38BDF8] font-bold">{log.actionType}</td>
+                      <td className="py-3 px-3 text-[#1C1917] dark:text-[#F4F4F5] font-semibold">{log.targetId}</td>
+                      <td className="py-3 px-3 text-[#57534E] dark:text-[#A1A1AA]">{log.beforeValue}</td>
+                      <td className="py-3 px-3 text-[#059669] dark:text-[#34D399] font-bold">{log.afterValue}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -1674,7 +1733,7 @@ export const AdminPortal: React.FC = () => {
                 7. Quản Lý Feedback, Phản Hồi Chính Thức & Thưởng +50 XP Chăm Chỉ
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                Khi Super Admin (`fptcute@gmail.com`) duyệt trạng thái{' '}
+                Khi Quản trị viên (`quantri.deeplearning@thpt-fpt.edu.vn`) duyệt trạng thái{' '}
                 <strong className="text-[#059669] dark:text-[#34D399]">IMPLEMENTED</strong>, hệ thống tự động cộng{' '}
                 <strong className="text-[#059669] dark:text-[#34D399]">+50 XP & +2% Trust Score</strong> cho học sinh
                 đóng góp và ghi vào Nhật ký Kiểm toán.
@@ -1691,7 +1750,15 @@ export const AdminPortal: React.FC = () => {
           </div>
 
           <div className="space-y-4">
-            {feedbackItems.map((fb) => (
+            {feedbackItems.length === 0 ? (
+              <UiverseEmptyState
+                compact
+                emoji="💬"
+                title="Chưa có góp ý nào từ học sinh"
+                description="Khi học sinh gửi đánh giá hoặc báo lỗi câu hỏi qua Feedback Hub, bạn có thể thẩm định và thưởng +50 XP tại đây."
+              />
+            ) : (
+              feedbackItems.map((fb) => (
               <div
                 key={fb.id}
                 className={`p-5 rounded-2xl border space-y-3 ${
@@ -1746,7 +1813,7 @@ export const AdminPortal: React.FC = () => {
 
                 <div className="pt-2 space-y-3">
                   <UiverseFloatingInput
-                    label="Nhập phản hồi chính thức từ Super Admin fptcute@gmail.com..."
+                    label="Nhập phản hồi chính thức từ Quản trị viên quantri.deeplearning@thpt-fpt.edu.vn..."
                     value={
                       feedbackReplyDrafts[fb.id] ??
                       fb.adminOfficialReply?.message ??
@@ -1822,7 +1889,8 @@ export const AdminPortal: React.FC = () => {
                   </div>
                 </div>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </UiverseSpotlightBentoCard>
       )}
@@ -1853,28 +1921,39 @@ export const AdminPortal: React.FC = () => {
               </UiverseNeoBrutalButton>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {classrooms.map((cls) => (
-                <div
-                  key={cls.id}
-                  className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-2"
-                >
-                  <div className="flex items-center justify-between text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
-                    <span>MÃ MỜI: {cls.inviteCode}</span>
-                    <span>Sĩ số: {cls.students.length} HS</span>
+            {classrooms.length === 0 ? (
+              <UiverseEmptyState
+                compact
+                emoji="🏫"
+                title="Chưa có lớp học nào được tạo trên hệ thống"
+                description="Mở Cổng Giáo Viên (Teacher LMS) để khởi tạo lớp học mới và cấp mã mời cho học sinh."
+                actionLabel="👩‍🏫 Mở Cổng Giáo Viên (Teacher LMS)"
+                onAction={() => setRoute('teacher')}
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {classrooms.map((cls) => (
+                  <div
+                    key={cls.id}
+                    className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                      <span>MÃ MỜI: {cls.inviteCode}</span>
+                      <span>Sĩ số: {cls.students.length} HS</span>
+                    </div>
+                    <div className="text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+                      {cls.className}
+                    </div>
+                    <div className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                      {cls.schoolName} · GV: <strong>{cls.teacherFullName}</strong> ({cls.teacherEmail})
+                    </div>
+                    <div className="text-xs font-mono text-[#059669] dark:text-[#34D399] font-bold">
+                      Số bài tập đã giao: {cls.assignments.length} bài
+                    </div>
                   </div>
-                  <div className="text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                    {cls.className}
-                  </div>
-                  <div className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                    {cls.schoolName} · GV: <strong>{cls.teacherFullName}</strong> ({cls.teacherEmail})
-                  </div>
-                  <div className="text-xs font-mono text-[#059669] dark:text-[#34D399] font-bold">
-                    Số bài tập đã giao: {cls.assignments.length} bài
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </UiverseSpotlightBentoCard>
         </div>
       )}

@@ -136,17 +136,17 @@ export const SubjectLearning: React.FC = () => {
             { id: 'ALL', label: 'Tất Cả Chuyên Đề Cấp 3 (THPT)', count: subjects.length },
             {
               id: '10',
-              label: 'Cấp THPT (Nền tảng)',
+              label: 'Lớp 10 · Nền tảng',
               count: subjects.filter((s) => (s.grade ?? 10) === 10).length,
             },
             {
               id: '11',
-              label: 'Cấp THPT (Chuyên sâu)',
+              label: 'Lớp 11 · Chuyên sâu',
               count: subjects.filter((s) => s.grade === 11).length,
             },
             {
               id: '12',
-              label: 'Cấp THPT (Ôn Tốt Nghiệp)',
+              label: 'Lớp 12 · Tốt nghiệp',
               count: subjects.filter((s) => s.grade === 12).length,
             },
           ]}
@@ -178,8 +178,8 @@ export const SubjectLearning: React.FC = () => {
                 }}
                 className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   isSelected
-                    ? 'bg-[#0284C7] text-white border-[#0284C7] shadow-[0_3px_0_#0369A1]'
-                    : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#D4D4D8] border-[#E6E0D4] dark:border-[#27272A] shadow-[0_2px_0_#E6E0D4] dark:shadow-[0_2px_0_#09090B] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#FAF7F2] dark:hover:bg-[#27272A]'
+                    ? 'bg-[#0284C7] text-white border-[#0284C7] shadow-sm'
+                    : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#D4D4D8] border-[#E6E0D4] dark:border-[#27272A] shadow-2xs hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#FAF7F2] dark:hover:bg-[#27272A]'
                 }`}
               >
                 {subj.shortName}
@@ -455,7 +455,7 @@ export const SubjectLearning: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setSocraticTarget(inst)}
-                          className="px-3 py-1 rounded-lg bg-[#EEF2FF] dark:bg-[#4F46E5]/20 hover:bg-[#E0E7FF] dark:hover:bg-[#4F46E5]/30 border border-[#4F46E5]/40 text-[#4338CA] dark:text-[#A5B4FC] font-bold cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/50 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/60 border border-[#0284C7]/40 text-[#0369A1] dark:text-[#38BDF8] font-bold cursor-pointer"
                         >
                           🤖 Hỏi Gia Sư Socratic (3 Bước)
                         </button>
@@ -573,10 +573,10 @@ export const SubjectLearning: React.FC = () => {
                     {/* Type 4: PYTHON_CODING */}
                     {inst.questionType === 'PYTHON_CODING' && (
                       <UiverseCodeTerminal
-                        starterCode={inst.starterCode!}
-                        functionName={inst.functionName!}
-                        testCases={inst.testCases!}
-                        value={userAns ?? inst.starterCode}
+                        starterCode={inst.starterCode ?? ''}
+                        functionName={inst.functionName ?? 'solve'}
+                        testCases={inst.testCases ?? []}
+                        value={userAns ?? inst.starterCode ?? ''}
                         onChange={(code) =>
                           setPracticeAnswers((p) => ({
                             ...p,

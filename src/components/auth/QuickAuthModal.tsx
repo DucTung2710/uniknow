@@ -151,7 +151,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                 <img
                   src="/assets/aistudio/fpt-school_0b0beca2.png"
                   alt="Trường Phổ Thông FPT"
-                  className="h-6 w-auto object-contain rounded-md bg-white px-1.5 py-0.5 border border-[#E6E0D4]"
+                  className="h-6 w-auto object-contain rounded-md px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-1.5"
                 />
               </div>
               <h2

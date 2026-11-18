@@ -10,6 +10,7 @@ import {
   UiverseNeoBrutalButton,
   UiverseArmorToggle,
   UiverseGlassModal,
+  UiverseEmptyState,
 } from '../components/uiverse';
 import type { FeedbackCategory, FeedbackItem } from '../types';
 import { playMechanicalClick } from '../utils/soundEffects';
@@ -154,8 +155,8 @@ export const FeedbackHub: React.FC = () => {
               </h1>
               <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
                 Mọi đóng góp về câu hỏi đẳng cấu, công thức KaTeX, bộ chấm Python AST hay ý tưởng
-                tính năng mới từ học sinh Cấp 3 (THPT) đều được thẩm định công khai bởi Quản trị viên tối
-                cao (<span className="font-mono font-bold text-[#B45309] dark:text-[#FBBF24]">fptcute@gmail.com</span>).
+                đều được thẩm định công khai bởi Quản trị viên Hệ thống (
+                <span className="font-mono font-bold text-[#B45309] dark:text-[#FBBF24]">quantri.deeplearning@thpt-fpt.edu.vn</span>).
                 Đề xuất được triển khai sẽ nhận ngay{' '}
                 <strong className="text-[#059669] dark:text-[#34D399]">+50 XP Chăm chỉ & +2% Trust Score</strong>!
               </p>
@@ -197,13 +198,13 @@ export const FeedbackHub: React.FC = () => {
 
         <UiverseSpotlightBentoCard spotlightColor="rgba(5, 150, 105, 0.14)">
           <div className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
-            2. Chỉ Số Tin Cậy Công Bằng (Fair-Play Confidence)
+            2. Chỉ Số Tin Cậy Liêm Chính Học Thuật (Integrity Confidence)
           </div>
           <div className="font-mono text-3xl font-extrabold text-[#059669] dark:text-[#34D399] mt-2 tabular-nums">
             99.4%
           </div>
           <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
-            Đồng thuận chống học vẹt & chống chép bài
+            Đồng thuận chống học vẹt · Hệ thống khảo thí đồng cấu triệt tiêu sao chép kết quả
           </div>
         </UiverseSpotlightBentoCard>
 
@@ -282,7 +283,7 @@ export const FeedbackHub: React.FC = () => {
                     📚 Nội dung SGK & Câu hỏi Cấp THPT
                   </option>
                   <option value="FAIRPLAY_ANTICHEAT">
-                    🛡️ Công bằng & Anti-Cheat
+                    🛡️ Liêm chính &amp; Thẩm định Bất thường
                   </option>
                   <option value="UI_UX_UIVERSE">
                     ✨ Giao diện Trắng Ngà & 3D Card
@@ -405,7 +406,7 @@ export const FeedbackHub: React.FC = () => {
               tabs={[
                 { id: 'ALL', label: 'Tất cả', count: feedbackItems.length },
                 { id: 'CURRICULUM_CONTENT', label: 'Nội dung Môn học' },
-                { id: 'FAIRPLAY_ANTICHEAT', label: 'Công bằng & Anti-Cheat' },
+                { id: 'FAIRPLAY_ANTICHEAT', label: 'Liêm chính & Thẩm định Bất thường' },
                 { id: 'FEATURE_REQUEST', label: 'Đề xuất Tính năng' },
                 {
                   id: 'IMPLEMENTED',
@@ -451,17 +452,24 @@ export const FeedbackHub: React.FC = () => {
             })}
 
             {displayedFeedbacks.length === 0 && (
-              <UiverseSpotlightBentoCard>
-                <div className="text-center py-8 space-y-3">
-                  <div className="text-2xl">✨</div>
-                  <div className="text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                    Chưa có góp ý nào trong danh mục lọc này
-                  </div>
-                  <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                    Hãy là học sinh đầu tiên gửi đề xuất cải tiến ở khung bên trái để nhận +50 XP!
-                  </p>
-                </div>
-              </UiverseSpotlightBentoCard>
+              <UiverseEmptyState
+                emoji="💬"
+                title="Chưa có góp ý nào trong danh mục lọc này"
+                description="Hãy gửi đề xuất cải tiến ở khung bên trái để nhận +50 XP khi được duyệt, hoặc xem tất cả góp ý cộng đồng!"
+                actionLabel={
+                  activeCategoryTab !== 'ALL' || subjectFilter !== 'all'
+                    ? 'Xem tất cả danh mục'
+                    : undefined
+                }
+                onAction={
+                  activeCategoryTab !== 'ALL' || subjectFilter !== 'all'
+                    ? () => {
+                        setActiveCategoryTab('ALL');
+                        setSubjectFilter('all');
+                      }
+                    : undefined
+                }
+              />
             )}
           </div>
         </div>
@@ -521,7 +529,7 @@ export const UiverseFloatingFeedbackWidget: React.FC = () => {
             playMechanicalClick();
             setOpen(true);
           }}
-          className="group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-md border-2 border-[#292524] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_4px_0_0_#292524,0_10px_24px_rgba(28,25,23,0.12)] dark:shadow-[0_4px_0_0_#09090B,0_10px_24px_rgba(0,0,0,0.45)] hover:bg-[#FAF7F2] dark:hover:bg-[#27272A] active:translate-y-[2px] active:shadow-[0_1px_0_0_#292524] transition-all cursor-pointer"
+          className="group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-md border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_10px_28px_-6px_rgba(28,25,23,0.16)] dark:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.5)] hover:border-[#0284C7] dark:hover:border-[#38BDF8] hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer"
         >
           <span className="text-base group-hover:scale-110 transition-transform">💬</span>
           <div className="text-left">

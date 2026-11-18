@@ -51,8 +51,11 @@ interface NavItemConfig {
 
 function formatCompactUserName(fullName?: string, username?: string): string {
   const raw = (fullName || username || 'Học Sinh').trim();
-  // Extract friendly short name if long title with parentheses (e.g. "Quản Trị Viên Tối Cao (FPT Cute)" -> "FPT Cute"),
+  // Extract friendly short name if long title with parentheses (e.g. "Quản Trị Viên Hệ Thống (Admin)" -> "Admin"),
   // while ignoring role/subject tags like "(GV Toán - Lý - Tin THPT)"
+  if (/^Quản Trị Viên/i.test(raw)) {
+    return 'Quản Trị Viên';
+  }
   const parenMatch = raw.match(/\(([^)]+)\)/);
   if (raw.length > 18 && parenMatch?.[1] && !/^GV\b/i.test(parenMatch[1])) {
     return parenMatch[1];
@@ -235,16 +238,16 @@ export const TopNavbar: React.FC = () => {
     },
     {
       id: 'exam',
-      label: 'Phòng Thi',
+      label: 'Phòng Thi Chuẩn Hóa',
       compactLabel: 'Phòng Thi',
       icon: ShieldCheck,
-      badge: 'FairPlay',
+      badge: 'Chuẩn hóa',
       badgeTone: 'blue',
     },
     {
       id: 'arena',
-      label: 'Đấu Trường 1v1',
-      compactLabel: 'Đấu 1v1',
+      label: 'Đấu trí Học thuật Đối kháng 1-1',
+      compactLabel: 'Đối kháng 1-1',
       icon: Swords,
       badge: 'LIVE',
       badgeTone: 'purple',
@@ -324,7 +327,7 @@ export const TopNavbar: React.FC = () => {
               <img
                 src="/assets/aistudio/fpt-school_0b0beca2.png"
                 alt="Trường Phổ Thông FPT"
-                className="h-8 w-auto object-contain rounded-lg bg-white px-1.5 py-0.5 border border-[#E6E0D4]"
+                className="h-7 w-auto object-contain rounded-lg px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-1.5"
               />
             </a>
 

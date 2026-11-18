@@ -38,6 +38,7 @@ import {
   UiverseTrustShield,
   UiverseGlassModal,
   UiverseFloatingInput,
+  UiverseFormulaSheetDrawer,
 } from '../uiverse';
 import { PWAInstallButton } from '../uiverse/PWAComponents';
 import { QuickAuthModal } from '../auth/QuickAuthModal';
@@ -61,9 +62,9 @@ const ROUTE_META: Record<AppRoute, { title: string; parent: string }> = {
   auth: { title: 'Cổng Xác Thực', parent: 'Deep Learning' },
   dashboard: { title: 'Bàn Học Cá Nhân', parent: 'Học tập' },
   learn: { title: 'Chuyên Đề & 3D Card', parent: 'Học tập' },
-  exam_hub: { title: 'Kho Đề 1.642 · 415 Dạng', parent: 'Kiểm tra' },
+  exam_hub: { title: 'Kho Đề Tham Khảo', parent: 'Kiểm tra' },
   exam: { title: 'Phòng Thi Đẳng Cấu', parent: 'Kiểm tra' },
-  arena: { title: 'Đấu Trường 1v1', parent: 'Thi đấu' },
+  arena: { title: 'Đấu trí Học thuật Đối kháng 1-1', parent: 'Thi đấu' },
   leaderboard: { title: 'Bảng Vàng Vinh Danh', parent: 'Cộng đồng' },
   feedback: { title: 'Góp Ý & Kiến Nghị', parent: 'Cộng đồng' },
   teacher: { title: 'Cổng Giáo Viên (LMS)', parent: 'Quản lý' },
@@ -72,6 +73,9 @@ const ROUTE_META: Record<AppRoute, { title: string; parent: string }> = {
 
 function formatCompactUserName(fullName?: string, username?: string): string {
   const raw = (fullName || username || 'Học Sinh').trim();
+  if (/^Quản Trị Viên/i.test(raw)) {
+    return 'Quản Trị Viên';
+  }
   const parenMatch = raw.match(/\(([^)]+)\)/);
   if (raw.length > 18 && parenMatch?.[1] && !/^GV\b/i.test(parenMatch[1])) {
     return parenMatch[1];
@@ -103,6 +107,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     isSoundMuted,
     toggleSoundMuted,
     addToast,
+    formulaHandbookOpen,
+    setFormulaHandbookOpen,
   } = useApp();
 
   const shouldReduceMotion = useReducedMotion();
@@ -254,7 +260,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       addToast(
         'warning',
         'Cần đăng nhập',
-        'Vui lòng đăng nhập để mở khóa các chuyên đề, Đề đẳng cấu và Lộ trình Kiến.'
+        'Vui lòng đăng nhập để mở khóa các chuyên đề, Đề đẳng cấu và Lộ trình Năng lực.'
       );
       return;
     }
@@ -308,26 +314,24 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     },
     {
       id: 'exam_hub',
-      label: 'Kho Đề 1.642 · 415 Dạng',
+      label: 'Kho Đề Tham Khảo',
       compactLabel: 'Kho Đề',
       icon: LibraryBig,
       section: 'study',
-      badge: '1.642',
-      badgeTone: 'amber',
     },
     {
       id: 'exam',
-      label: 'Phòng Thi Đẳng Cấu',
+      label: 'Phòng Thi Chuẩn Hóa',
       compactLabel: 'Phòng Thi',
       icon: ShieldCheck,
       section: 'study',
-      badge: 'FairPlay',
+      badge: 'Chuẩn hóa',
       badgeTone: 'blue',
     },
     {
       id: 'arena',
-      label: 'Đấu Trường 1v1',
-      compactLabel: 'Đấu 1v1',
+      label: 'Đấu trí Học thuật 1-1',
+      compactLabel: 'Đối kháng 1-1',
       icon: Swords,
       section: 'compete',
       badge: 'LIVE',
@@ -360,9 +364,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const badgeToneClasses: Record<NonNullable<NavItemConfig['badgeTone']>, string> = {
     blue: 'bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0284C7] dark:text-[#38BDF8] border-[#BAE6FD] dark:border-[#0284C7]/35',
-    purple: 'bg-[#F3E8FF] dark:bg-[#7C3AED]/20 text-[#7C3AED] dark:text-[#C4B5FD] border-[#DDD6FE] dark:border-[#7C3AED]/35',
-    amber: 'bg-[#FEF3C7] dark:bg-[#D97706]/20 text-[#B45309] dark:text-[#FBBF24] border-[#FDE68A] dark:border-[#D97706]/35',
-    emerald: 'bg-[#D1FAE5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399] border-[#A7F3D0] dark:border-[#059669]/35',
+    purple: 'bg-[#F0F9FF] dark:bg-[#0284C7]/15 text-[#0369A1] dark:text-[#7DD3FC] border-[#BAE6FD] dark:border-[#0284C7]/35',
+    amber: 'bg-[#FAF7F2] dark:bg-[#27272A] text-[#57534E] dark:text-[#D4D4D8] border-[#DFD7C8] dark:border-[#3F3F46]',
+    emerald: 'bg-[#F0F9FF] dark:bg-[#0284C7]/15 text-[#0284C7] dark:text-[#38BDF8] border-[#BAE6FD] dark:border-[#0284C7]/35',
   };
 
   const routeMeta = ROUTE_META[route];
@@ -379,18 +383,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           className="absolute right-0 top-[calc(100%+12px)] w-[400px] max-w-[calc(100vw-24px)] z-50 effort-card-mint rounded-[24px] p-5 space-y-4 text-left"
         >
           <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#A7F3D0] dark:border-[#34D399]/40 flex items-center justify-center text-[#10B981] shrink-0 shadow-xs">
+            <div className="w-11 h-11 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#BAE6FD] dark:border-[#38BDF8]/40 flex items-center justify-center text-[#0284C7] dark:text-[#38BDF8] shrink-0 shadow-xs">
               <Check className="w-5 h-5 stroke-[2.4]" />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-[15px] font-extrabold text-[#1C1917] dark:text-[#F4F4F5] truncate">
                   Nhịp Học Hôm Nay ·{' '}
-                  <span className="text-[#059669] dark:text-[#34D399] tabular-nums">
+                  <span className="text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                     {xpDisplay} XP
                   </span>
                 </h3>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFFBEB] dark:bg-[#78350F]/45 border border-[#FDE68A] dark:border-[#F59E0B]/40 text-[#B45309] dark:text-[#FDE68A] font-mono text-[11px] font-bold shrink-0 tabular-nums">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FAF7F2] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] font-mono text-[11px] font-bold shrink-0 tabular-nums">
                   <Flame className="w-3.5 h-3.5 fill-[#D97706] text-[#D97706]" />
                   {streakDisplay} ngày
                 </span>
@@ -400,12 +404,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 <span className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
                   {nextRankTier
                     ? `Còn ${rankInfo.xpRemaining} XP lên ${nextRankTier.vi}`
-                    : 'Đạt đỉnh cấp bậc Kiến!'}
+                    : 'Đạt đỉnh Bậc Năng lực Xuất sắc!'}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 rounded-full bg-[#D1FAE5] dark:bg-[#064E3B] overflow-hidden">
+              <div className="mt-2 h-1.5 rounded-full bg-[#E0F2FE] dark:bg-[#27272A] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#0284C7] transition-all duration-300"
+                  className="h-full rounded-full bg-[#0284C7] transition-all duration-300"
                   style={{ width: `${rankInfo.progressPercent}%` }}
                 />
               </div>
@@ -530,13 +534,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           className="flex items-center gap-2 p-1 sm:pr-2.5 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#0284C7] shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
         >
           <div
-            className={`w-7 h-7 rounded-lg text-white flex items-center justify-center font-bold text-xs shadow-xs ${
-              currentUser.role === 'SUPER_ADMIN'
-                ? 'bg-gradient-to-tr from-[#F59E0B] to-[#E11D48]'
-                : currentUser.role === 'TEACHER'
-                ? 'bg-gradient-to-tr from-[#10B981] to-[#0D9488]'
-                : 'bg-gradient-to-tr from-[#0284C7] to-[#F37021]'
-            }`}
+            className="w-7 h-7 rounded-lg bg-[#0284C7] text-white flex items-center justify-center font-bold text-xs shadow-xs"
           >
             {compactUserLabel.charAt(0).toUpperCase()}
           </div>
@@ -721,18 +719,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           {/* ============================================================== */}
           <header className="sticky top-0 z-40 w-full border-b border-[#E6E0D4]/90 dark:border-[#27272A] bg-[#FFFDF9]/90 dark:bg-[#18181B]/90 backdrop-blur-xl">
             <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-[68px] flex items-center justify-between gap-2 sm:gap-3">
-              {/* Brand Cluster: Deep Learning + Divider + FPT School Logo */}
-              <div className="flex items-center gap-1.5 sm:gap-3.5 min-w-0">
+              {/* Brand Cluster: Deep Learning + Divider + FPT School Logo (Never crushed) */}
+              <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 relative z-10">
                 <button
                   type="button"
                   onClick={() => handleNavClick('landing')}
-                  className="flex items-center gap-1.5 sm:gap-3.5 cursor-pointer group min-w-0"
+                  className="flex items-center gap-1.5 sm:gap-3 cursor-pointer group shrink-0"
                 >
                   <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     <KienMascot expression="wave" size={28} headOnly animate={false} />
                     <div className="flex flex-col text-left leading-none shrink-0">
-                      <span className="font-display font-extrabold text-[13.5px] sm:text-[17px] tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
-                        Deep<span className="text-[#F37021]">Learning</span>
+                      <span className="font-display font-extrabold text-[13.5px] sm:text-[16px] 2xl:text-[17px] tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
+                        Deep<span className="text-[#0284C7] dark:text-[#38BDF8]">Learning</span>
                       </span>
                       <span className="hidden sm:block font-mono text-[9px] font-bold text-[#78716C] dark:text-[#A1A1AA] tracking-widest uppercase">
                         GDPT 2018 · THPT
@@ -743,54 +741,65 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   <img
                     src="/assets/aistudio/fpt-school_0b0beca2.png"
                     alt="Trường Phổ Thông FPT"
-                    className="h-6 sm:h-10 w-auto object-contain rounded-lg sm:rounded-xl bg-white px-1.5 sm:px-2.5 py-0.5 sm:py-1 border border-[#E6E0D4] shadow-2xs group-hover:border-[#F37021]/60 transition-colors shrink-0"
+                    className="h-6 sm:h-7 2xl:h-8 w-auto object-contain rounded-lg px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-2 transition-colors shrink-0"
                   />
                 </button>
               </div>
 
-              {/* Center Anchor & Route Links (Desktop) */}
-              <nav className="hidden lg:flex items-center gap-1 px-2 py-1 rounded-full bg-[#F5F1E8]/80 dark:bg-[#27272A]/80 border border-[#E6E0D4] dark:border-[#3F3F46] text-xs font-semibold">
+              {/* Center Anchor & Route Links (Desktop xl+) */}
+              <nav
+                aria-label="Điều hướng trang chủ"
+                className="hidden xl:flex items-center min-w-0 max-w-full overflow-hidden gap-0.5 2xl:gap-1 px-1.5 py-1 rounded-full bg-[#F5F1E8]/90 dark:bg-[#27272A]/95 border border-[#DFD7C8] dark:border-[#3F3F46] text-[11px] 2xl:text-xs font-semibold shadow-2xs"
+              >
                 <button
                   type="button"
                   onClick={() => scrollToLandingSection('mon-hoc')}
-                  className="px-3 py-1.5 rounded-full text-[#57534E] dark:text-[#D4D4D8] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] transition-all cursor-pointer"
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#3F3B36] dark:text-[#E4E4E7] hover:text-[#1C1917] dark:hover:text-white hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  8 Môn THPT
+                  <span className="2xl:hidden">8 Môn</span>
+                  <span className="hidden 2xl:inline">8 Môn THPT</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => scrollToLandingSection('tinh-nang')}
-                  className="px-3 py-1.5 rounded-full text-[#57534E] dark:text-[#D4D4D8] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] transition-all cursor-pointer"
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#3F3B36] dark:text-[#E4E4E7] hover:text-[#1C1917] dark:hover:text-white hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Đề Đẳng Cấu
                 </button>
                 <button
                   type="button"
                   onClick={() => scrollToLandingSection('lo-trinh')}
-                  className="px-3 py-1.5 rounded-full text-[#57534E] dark:text-[#D4D4D8] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] transition-all cursor-pointer"
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#3F3B36] dark:text-[#E4E4E7] hover:text-[#1C1917] dark:hover:text-white hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  Lộ Trình Kiến
+                  <span className="2xl:hidden">Lộ Trình</span>
+                  <span className="hidden 2xl:inline">Lộ Trình Năng Lực</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavClick('exam_hub')}
-                  className="px-3 py-1.5 rounded-full text-[#B45309] dark:text-[#FBBF24] hover:bg-[#FFFBEB] dark:hover:bg-[#D97706]/15 font-bold transition-all cursor-pointer"
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#1C1917] dark:text-[#F4F4F5] hover:text-[#0369A1] dark:hover:text-[#7DD3FC] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  Kho Đề 1.642
+                  <span className="2xl:hidden">Kho Đề</span>
+                  <span className="hidden 2xl:inline">Kho Đề Tham Khảo</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleNavClick('leaderboard')}
-                  className="px-3 py-1.5 rounded-full text-[#57534E] dark:text-[#D4D4D8] hover:text-[#0284C7] dark:hover:text-[#38BDF8] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] transition-all cursor-pointer"
+                  onClick={() => {
+                    playMechanicalClick();
+                    setFormulaHandbookOpen(true);
+                  }}
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#3F3B36] dark:text-[#E4E4E7] hover:text-[#0369A1] dark:hover:text-[#7DD3FC] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  Bảng Vàng
+                  <span className="2xl:hidden">Sổ Tay</span>
+                  <span className="hidden 2xl:inline">Sổ Tay 1–12</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavClick('dashboard')}
-                  className="px-3 py-1.5 rounded-full text-[#F37021] hover:bg-[#FFF7ED] dark:hover:bg-[#F37021]/15 font-bold transition-all cursor-pointer"
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#0369A1] dark:text-[#7DD3FC] hover:bg-[#E0F2FE] dark:hover:bg-[#0284C7]/25 font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  Vào Bàn Học →
+                  <span className="2xl:hidden">Bàn Học →</span>
+                  <span className="hidden 2xl:inline">Vào Bàn Học →</span>
                 </button>
               </nav>
 
@@ -806,7 +815,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       } catch {}
                       handleNavClick('auth');
                     }}
-                    className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#27272A] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F37021] transition-colors cursor-pointer"
+                    className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#27272A] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#0284C7] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Đăng Ký
                   </button>
@@ -818,7 +827,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     playMechanicalClick();
                     setMobileMenuOpen(true);
                   }}
-                  className="lg:hidden p-1.5 sm:p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
+                  className="xl:hidden p-1.5 sm:p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
                   aria-label="Mở menu điều hướng"
                 >
                   <Menu className="w-5 h-5" />
@@ -849,14 +858,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 className="flex items-center gap-2 min-w-0 cursor-pointer group"
                 title="Về trang chủ Deep Learning"
               >
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#F37021] via-[#EA580C] to-[#0284C7] flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                <div className="w-8 h-8 rounded-xl bg-[#0284C7] flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
                   <KienMascot expression="guide" size={26} headOnly animate={false} />
                 </div>
                 {!isCollapsed && (
                   <>
                     <div className="flex flex-col text-left leading-none shrink-0">
                       <span className="font-display font-extrabold text-[14px] tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
-                        Deep<span className="text-[#F37021]">Learning</span>
+                        Deep<span className="text-[#0284C7] dark:text-[#38BDF8]">Learning</span>
                       </span>
                       <span className="font-mono text-[8.5px] font-bold text-[#78716C] dark:text-[#A1A1AA] uppercase tracking-wider mt-0.5 whitespace-nowrap">
                         GDPT 2018
@@ -866,7 +875,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     <img
                       src="/assets/aistudio/fpt-school_0b0beca2.png"
                       alt="Trường Phổ Thông FPT"
-                      className="h-8 w-auto object-contain rounded-lg bg-white px-1.5 py-0.5 border border-[#E6E0D4] shadow-2xs shrink-0"
+                      className="h-7 w-auto object-contain rounded-lg px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-1.5 shrink-0"
                     />
                   </>
                 )}
@@ -899,7 +908,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       {selectedGrade === 'ALL' ? 'Toàn cấp THPT (10–12)' : `Khối Lớp ${selectedGrade}`}
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md bg-[#FFF7ED] dark:bg-[#F37021]/15 border border-[#FED7AA] dark:border-[#F37021]/30 font-mono text-[10px] font-bold text-[#F37021] shrink-0">
+                  <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/35 font-mono text-[10px] font-bold text-[#0284C7] dark:text-[#38BDF8] shrink-0">
                     THPT
                   </span>
                 </div>
@@ -919,7 +928,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 return (
                   <div key={group.key} className="space-y-1">
                     {!isCollapsed && (
-                      <div className="px-2.5 pb-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#8A847C] dark:text-[#71717A]">
+                      <div className="px-2.5 pb-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#686259] dark:text-[#A1A1AA]">
                         {group.title}
                       </div>
                     )}
@@ -1000,11 +1009,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className={`w-8 h-8 rounded-lg text-white flex items-center justify-center font-bold text-xs shrink-0 ${
-                        currentUser.role === 'TEACHER'
-                          ? 'bg-gradient-to-tr from-[#10B981] to-[#0D9488]'
-                          : 'bg-gradient-to-tr from-[#0284C7] to-[#F37021]'
-                      }`}
+                      className="w-8 h-8 rounded-lg bg-[#0284C7] text-white flex items-center justify-center font-bold text-xs shrink-0"
                     >
                       {compactUserLabel.charAt(0).toUpperCase()}
                     </div>
@@ -1076,13 +1081,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 >
                   {isCollapsed && (
                     <span className="font-display font-extrabold text-sm tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
-                      Deep<span className="text-[#F37021]">Learning</span>
+                      Deep<span className="text-[#0284C7] dark:text-[#38BDF8]">Learning</span>
                     </span>
                   )}
                   <img
                     src="/assets/aistudio/fpt-school_0b0beca2.png"
                     alt="Trường Phổ Thông FPT"
-                    className="h-7 w-auto object-contain rounded-md bg-white px-1.5 py-0.5 border border-[#E6E0D4] shrink-0"
+                    className="h-6 w-auto object-contain rounded-md px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-1.5 shrink-0"
                   />
                   <span className="w-px h-4 bg-[#DFD7C8] dark:bg-[#3F3F46]" />
                 </div>
@@ -1121,6 +1126,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   ))}
                 </div>
 
+                {/* K-12 Formula Handbook Drawer Trigger */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playMechanicalClick();
+                    setFormulaHandbookOpen(true);
+                  }}
+                  aria-label="Mở Sổ Tay Công Thức và Hằng Số Lớp 1 đến 12"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F0F9FF] dark:bg-[#0284C7]/15 border border-[#BAE6FD] dark:border-[#0284C7]/40 text-xs text-[#0369A1] dark:text-[#38BDF8] hover:border-[#0284C7] font-bold transition-all cursor-pointer"
+                >
+                  <BookMarked className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline text-[11px]">Sổ Tay 1–12</span>
+                </button>
+
                 {/* Search Trigger (Ctrl + K) */}
                 <button
                   type="button"
@@ -1153,13 +1172,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     aria-label="Mở bảng nhịp học XP và Streak"
                     className="topbar-xp-trigger cursor-pointer"
                   >
-                    <span className="w-5 h-5 rounded-[7px] bg-[#FFFFFF] dark:bg-[#18181B] border border-[#A7F3D0] dark:border-[#34D399]/50 text-[#10B981] flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-[7px] bg-[#FFFFFF] dark:bg-[#18181B] border border-[#BAE6FD] dark:border-[#38BDF8]/50 text-[#0284C7] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
                       <Check className="w-3 h-3 stroke-[2.5]" />
                     </span>
                     <strong className="font-mono text-xs font-extrabold tabular-nums">
                       {xpDisplay} XP
                     </strong>
-                    <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFFBEB] dark:bg-[#78350F]/60 border border-[#FDE68A] dark:border-[#F59E0B]/40 text-[#B45309] dark:text-[#FDE68A] font-mono text-[11px] font-bold tabular-nums">
+                    <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FAF7F2] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] font-mono text-[11px] font-bold tabular-nums">
                       <Flame className="w-3 h-3 fill-[#D97706] text-[#D97706]" />
                       {streakDisplay}d
                     </span>
@@ -1177,47 +1196,45 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       )}
 
       {/* ================================================================== */}
-      {/* GLOBAL FOOTER (HIDDEN ON PUBLIC LANDING BEFORE AUTHENTICATION)     */}
+      {/* GLOBAL FOOTER (VISIBLE ACROSS ALL SCREENS INCLUDING LANDING)       */}
       {/* ================================================================== */}
-      {!(!currentUser && route === 'landing') && (
-        <footer className="border-t border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9] dark:bg-[#18181B] py-6 px-6 text-xs text-[#57534E] dark:text-[#A1A1AA] transition-colors">
-          <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5 font-semibold text-[#1C1917] dark:text-[#F4F4F5]">
-              <img
-                src="/assets/aistudio/fpt-school_0b0beca2.png"
-                alt="Trường Phổ Thông FPT"
-                className="h-5 w-auto object-contain rounded bg-white px-1 border border-[#E6E0D4]"
-              />
-              <span>© 2026 Deep Learning — Make by FPT Student</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                onClick={() => handleNavClick('feedback')}
-                className="hover:text-[#059669] dark:hover:text-[#34D399] font-medium transition-colors cursor-pointer"
-              >
-                Góp Ý & Lộ Trình Minh Bạch
-              </button>
-              <span>·</span>
-              <button
-                type="button"
-                onClick={() => handleNavClick('leaderboard')}
-                className="hover:text-[#0284C7] dark:hover:text-[#38BDF8] font-medium transition-colors cursor-pointer"
-              >
-                Bảng Vàng Minh Bạch
-              </button>
-              <span>·</span>
-              <button
-                type="button"
-                onClick={() => handleNavClick('admin')}
-                className="hover:text-[#B45309] dark:hover:text-[#FBBF24] font-medium transition-colors cursor-pointer"
-              >
-                Trung Tâm Quản Trị
-              </button>
-            </div>
+      <footer className="border-t border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9] dark:bg-[#18181B] py-6 px-6 text-xs text-[#57534E] dark:text-[#A1A1AA] transition-colors">
+        <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 font-semibold text-[#1C1917] dark:text-[#F4F4F5]">
+            <img
+              src="/assets/aistudio/fpt-school_0b0beca2.png"
+              alt="Trường Phổ Thông FPT"
+              className="h-5 w-auto object-contain rounded px-1 py-0.5 bg-transparent dark:bg-white/95"
+            />
+            <span>@FPT School - Make by FPT Student</span>
           </div>
-        </footer>
-      )}
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => handleNavClick('feedback')}
+              className="hover:text-[#059669] dark:hover:text-[#34D399] font-medium transition-colors cursor-pointer"
+            >
+              Góp Ý & Lộ Trình Minh Bạch
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => handleNavClick('leaderboard')}
+              className="hover:text-[#0284C7] dark:hover:text-[#38BDF8] font-medium transition-colors cursor-pointer"
+            >
+              Bảng Vàng Minh Bạch
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => handleNavClick('admin')}
+              className="hover:text-[#B45309] dark:hover:text-[#FBBF24] font-medium transition-colors cursor-pointer"
+            >
+              Trung Tâm Quản Trị
+            </button>
+          </div>
+        </div>
+      </footer>
 
       {/* ================================================================== */}
       {/* QUICK AUTH MODAL (IN-PLACE PRODUCTION LOGIN)                       */}
@@ -1245,7 +1262,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
-            className="fixed inset-0 z-50 lg:hidden"
+            className={`fixed inset-0 z-50 ${isPublicLayout ? 'xl:hidden' : 'lg:hidden'}`}
           >
             <div
               onClick={() => setMobileMenuOpen(false)}
@@ -1270,13 +1287,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   <div className="flex items-center gap-2 font-display text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5] min-w-0">
                     <KienMascot expression="wave" size={30} headOnly animate={false} />
                     <span className="whitespace-nowrap">
-                      Deep<span className="text-[#F37021]">Learning</span>
+                      Deep<span className="text-[#0284C7] dark:text-[#38BDF8]">Learning</span>
                     </span>
                     <span className="w-px h-5 bg-[#DFD7C8] dark:bg-[#3F3F46] shrink-0" />
                     <img
                       src="/assets/aistudio/fpt-school_0b0beca2.png"
                       alt="Trường Phổ Thông FPT"
-                      className="h-7 w-auto object-contain rounded-md bg-white px-1.5 py-0.5 border border-[#E6E0D4] shrink-0"
+                      className="h-6 w-auto object-contain rounded-md px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-1.5 shrink-0"
                     />
                   </div>
                   <button
@@ -1608,6 +1625,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           )}
         </div>
       </UiverseGlassModal>
+
+      {/* Global K-12 Comprehensive Formula & Constant Handbook Drawer */}
+      <UiverseFormulaSheetDrawer
+        isOpen={formulaHandbookOpen}
+        onClose={() => setFormulaHandbookOpen(false)}
+      />
     </div>
   );
 };

@@ -206,7 +206,7 @@ export const InteractiveScratchpad: React.FC<InteractiveScratchpadProps> = ({
         className={`fixed z-50 transition-all ${
           isMinimized
             ? 'bottom-5 right-5 w-72 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-xl overflow-hidden'
-            : 'bottom-4 right-4 md:bottom-6 md:right-6 w-[94vw] md:w-[600px] h-[470px] rounded-3xl bg-[#FFFDF9] dark:bg-[#18181B] border-2 border-[#292524] dark:border-[#3F3F46] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.32)] flex flex-col overflow-hidden'
+            : 'bottom-4 right-4 md:bottom-6 md:right-6 w-[94vw] md:w-[600px] h-[470px] rounded-3xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.28)] flex flex-col overflow-hidden'
         }`}
       >
         {/* Title Bar */}

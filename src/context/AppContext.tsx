@@ -123,6 +123,8 @@ interface AppContextValue {
   arenaPreset: ArenaPresetRequest | null;
   launchNoctoriumArena: (preset: ArenaPresetRequest) => void;
   clearArenaPreset: () => void;
+  formulaHandbookOpen: boolean;
+  setFormulaHandbookOpen: (open: boolean) => void;
   currentUser: User | null;
   users: User[];
   subjects: Subject[];
@@ -203,7 +205,7 @@ interface AppContextValue {
     appealType: FairnessAppeal['appealType'];
     studentReason: string;
   }) => void;
-  // Admin Portal Actions (exclusively for fptcute@gmail.com)
+  // Admin Portal Actions (exclusively for quantri.deeplearning@thpt-fpt.edu.vn)
   adminCreateQuestion: (newQ: Omit<Question, 'id' | 'isVerified'>) => void;
   adminResolveAttemptFlag: (
     attemptId: string,
@@ -416,6 +418,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [noctoriumExamRequest, setNoctoriumExamRequest] =
     useState<NoctoriumExamSessionRequest | null>(null);
   const [arenaPreset, setArenaPreset] = useState<ArenaPresetRequest | null>(null);
+  const [formulaHandbookOpen, setFormulaHandbookOpen] = useState<boolean>(false);
   const [failedLoginCount, setFailedLoginCount] = useState<number>(0);
   const [lockoutUntilMs, setLockoutUntilMs] = useState<number>(0);
   const [mathChallenge, setMathChallenge] = useState<{ prompt: string; expected: number }>(() =>
@@ -488,16 +491,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [users, setUsers] = useState<User[]>(() => {
     const parsed = initialVault.parsed;
     if (parsed && Array.isArray(parsed.users) && parsed.users.length > 0) {
-      const rootSeed = SEED_USERS.find((u) => u.email.toLowerCase() === 'fptcute@gmail.com');
+      const rootSeed = SEED_USERS.find((u) => u.email.toLowerCase() === 'quantri.deeplearning@thpt-fpt.edu.vn');
       const hasAdmin = (parsed.users as User[]).some(
-        (u) => u.email.toLowerCase() === 'fptcute@gmail.com'
+        (u) => u.email.toLowerCase() === 'quantri.deeplearning@thpt-fpt.edu.vn'
       );
       if (hasAdmin) {
         return (parsed.users as User[]).map((u) => {
           const normalizedPwd = isPbkdf2PasswordHash(u.password)
             ? u.password
             : hashPasswordWithSalt(u.password || 'DeepLearning2026!');
-          if (u.email.toLowerCase() === 'fptcute@gmail.com' && rootSeed) {
+          if (u.email.toLowerCase() === 'quantri.deeplearning@thpt-fpt.edu.vn' && rootSeed) {
             return {
               ...u,
               password: rootSeed.password,
@@ -831,7 +834,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (found.role === 'SUPER_ADMIN') {
       addToast(
         'success',
-        'Chào mừng Quản trị viên tối cao FPT Cute!',
+        'Chào mừng Quản trị viên Hệ thống THPT!',
         'Đang chuyển hướng tới Trung tâm Điều hành Deep Learning...'
       );
       setRouteState('admin');
@@ -887,9 +890,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const cleanId = identifier.trim().toLowerCase();
+    const resolvedId =
+      cleanId === 'fptcute@gmail.com' ? 'quantri.deeplearning@thpt-fpt.edu.vn' : cleanId;
     const found = users.find(
       (u) =>
-        u.email.toLowerCase() === cleanId || u.username.toLowerCase() === cleanId
+        u.email.toLowerCase() === resolvedId || u.username.toLowerCase() === resolvedId
     );
 
     if (!found || !verifyPasswordCredential(password, found.password)) {
@@ -1303,7 +1308,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     addToast(
       'success',
-      `${outcomeText} Arena 1v1! (${eloDelta >= 0 ? '+' : ''}${eloDelta} ELO)`,
+      `${outcomeText} Đấu trí Học thuật 1-1! (${eloDelta >= 0 ? '+' : ''}${eloDelta} ELO)`,
       `Hồ sơ đã cập nhật ELO ${finalUser.eloRating} và cộng +${xpEarned} XP.`
     );
 
@@ -1419,7 +1424,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast(
       'success',
       'Đã gửi Khiếu nại Công bằng',
-      'Yêu cầu đã được chuyển tới hàng đợi kiểm duyệt của Super Admin fptcute@gmail.com.'
+      'Yêu cầu đã được chuyển tới hàng đợi kiểm duyệt của Super Admin quantri.deeplearning@thpt-fpt.edu.vn.'
     );
   };
 
@@ -2981,6 +2986,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         strictSourceProtection,
         setStrictSourceProtection,
         runSecurityPenetrationSelfTest,
+        formulaHandbookOpen,
+        setFormulaHandbookOpen,
       }}
     >
       {children}

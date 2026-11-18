@@ -645,9 +645,9 @@ export const SEED_SUBJECTS: Subject[] = [
 export const SEED_USERS: User[] = [
   {
     id: 'usr_super_admin_root',
-    email: 'fptcute@gmail.com',
+    email: 'quantri.deeplearning@thpt-fpt.edu.vn',
     username: 'fpt_admin',
-    fullName: 'Quản Trị Viên Tối Cao (FPT Cute)',
+    fullName: 'Quản Trị Viên Hệ Thống THPT',
     password:
       '$thpt-v2$10000$a1b2c3d4e5f60718293a4b5c6d7e8f90$f185b2a1102430f38e11adf7b221bf58b5a6b70b4406c916dfe4680fead08ae7',
     role: 'SUPER_ADMIN',
@@ -3189,7 +3189,7 @@ export const SEED_AUDIT_LOGS: AuditLogEntry[] = [
     actionType: 'SYSTEM_PRODUCTION_INIT',
     targetId: 'deep_learning_v2',
     beforeValue: 'NONE',
-    afterValue: 'Initialized Production Environment (Fair-Play Engine Ready)',
+    afterValue: 'Initialized Production Environment (Academic Integrity Engine Ready)',
     timestamp: '2026-11-12 07:00:00 UTC',
   },
 ];
@@ -3217,7 +3217,7 @@ export const SEED_DAILY_QUESTS: DailyQuest[] = [
   },
   {
     id: 'dq_3',
-    title: 'Chiến thắng 1 trận Đấu Trường Học Thuật 1v1',
+    title: 'Hoàn thành 1 lượt Đấu trí Học thuật Đối kháng 1-1',
     description: 'Thi đấu trực tiếp 5 câu hỏi đẳng cấu với đối thủ cùng tầm ELO.',
     xpReward: 150,
     progress: 0,
@@ -3314,7 +3314,7 @@ export const SEED_FEEDBACK_ITEMS: FeedbackItem[] = [
     status: 'IMPLEMENTED',
     isPinned: true,
     adminOfficialReply: {
-      repliedByEmail: 'fptcute@gmail.com',
+      repliedByEmail: 'quantri.deeplearning@thpt-fpt.edu.vn',
       repliedAt: '2026-11-12 09:40 UTC',
       message:
         'Cảm ơn góp ý rất chất lượng của Minh Anh! Ban Quản Trị đã cập nhật thêm mẫu câu hỏi đẳng cấu Bảo toàn Electron vào Ngân hàng Hóa THPT và trao thưởng +50 XP Chăm chỉ cho em.',
@@ -3347,7 +3347,7 @@ export const SEED_FEEDBACK_ITEMS: FeedbackItem[] = [
     status: 'PLANNED',
     isPinned: false,
     adminOfficialReply: {
-      repliedByEmail: 'fptcute@gmail.com',
+      repliedByEmail: 'quantri.deeplearning@thpt-fpt.edu.vn',
       repliedAt: '2026-11-12 10:05 UTC',
       message:
         'Đề xuất tuyệt vời! Tính năng phân tích độ phức tạp thuật toán trực quan cho môn Tin học THPT đã được đưa vào lộ trình nâng cấp tuần tới.',
@@ -3468,7 +3468,7 @@ export const SEED_TEACHER_APPLICATIONS: CanvaTeacherApplication[] = [
     },
     status: 'VERIFIED_EDUCATOR',
     submittedAt: '2026-11-10 08:30 UTC',
-    reviewedByAdminEmail: 'fptcute@gmail.com',
+    reviewedByAdminEmail: 'quantri.deeplearning@thpt-fpt.edu.vn',
     reviewedAt: '2026-11-10 09:00 UTC',
     adminReviewFeedback:
       'Đã xác minh đầy đủ 3 tiêu chí Sư phạm THPT. Mở khóa toàn bộ quyền Quản lý Lớp học & Giao đề Đẳng cấu.',
@@ -3583,7 +3583,7 @@ export const SEED_CLASSROOMS: ClassroomGrade10[] = [
         classroomId: 'cls_fpt_10a5',
         title: 'Kiểm tra 15 phút: Hàm số bậc hai & Định luật II Newton (Đề Đẳng Cấu)',
         description:
-          'Mỗi học sinh nhận một bộ số liệu (a, b, c) và khối lượng m, gia tốc a độc lập. Bật khiên chống chuyển tab FairPlayGuard.',
+          'Mỗi học sinh nhận một bộ số liệu (a, b, c) và khối lượng m, gia tốc a độc lập. Kích hoạt Hệ thống Giám sát Liêm chính Học thuật (Academic Integrity Shield).',
         subjectId: 'phys10',
         chapterNumber: 2,
         deliveryMode: 'ISOMORPHIC_AUTO_EXAM',

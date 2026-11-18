@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/fairnessEngine.test.ts src/utils/mathEngine.test.ts src/utils/upgradeModules.test.ts src/utils/noctoriumBank.test.ts"
+    "test": "tsx --test src/utils/fairnessEngine.test.ts src/utils/mathEngine.test.ts src/utils/upgradeModules.test.ts src/utils/noctoriumBank.test.ts src/utils/uiHelpers.test.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.0",

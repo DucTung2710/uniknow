@@ -11,6 +11,7 @@ import {
   UiverseEloBadge,
   UiverseGlassModal,
   UiverseClassroomInviteTicket,
+  UiverseEmptyState,
 } from '../components/uiverse';
 import { MathFormula } from '../components/uiverse/MathFormula';
 import {
@@ -320,7 +321,7 @@ export const TeacherPortal: React.FC = () => {
             </h1>
             <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA] max-w-xl mx-auto leading-relaxed">
               Không gian dành cho Giáo viên khởi tạo Lớp học Cấp 3 (THPT), cấp mã mời học sinh,
-              upload phiếu bài tập, giao Đề Đẳng cấu chống chép bài và chấm điểm theo thang Rubric.
+              upload phiếu bài tập, giao Đề Đẳng cấu (hệ thống khảo thí đồng cấu triệt tiêu hành vi sao chép kết quả thông qua tham số hóa cá nhân) và chấm điểm theo thang Rubric.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
               <UiverseMagicButton size="lg" onClick={() => setRoute('auth')}>
@@ -534,7 +535,7 @@ export const TeacherPortal: React.FC = () => {
               },
               {
                 id: 'gradebook',
-                label: '4. Chấm Bài Rubric & Anti-Cheat',
+                label: '4. Chấm Bài Rubric & Thẩm Định Bất Thường',
                 count:
                   activeClassroom?.assignments.reduce(
                     (acc, a) => acc + a.submissions.length,
@@ -882,7 +883,25 @@ export const TeacherPortal: React.FC = () => {
 
           {/* Student Roster Cards */}
           <div className="space-y-4">
-            {filteredRoster.map((st) => (
+            {filteredRoster.length === 0 ? (
+              <UiverseEmptyState
+                compact
+                emoji="👩‍🎓"
+                title={
+                  rosterFilter !== 'ALL'
+                    ? 'Không có học sinh nào khớp bộ lọc trạng thái này'
+                    : 'Lớp học chưa có học sinh nào trong danh sách'
+                }
+                description={
+                  rosterFilter !== 'ALL'
+                    ? 'Thử chuyển về "Tất cả" để xem toàn bộ sĩ số lớp học hiện tại.'
+                    : 'Chia sẻ mã mời lớp ở trên hoặc thêm nhanh học sinh vào lớp bằng biểu mẫu phía trên.'
+                }
+                actionLabel={rosterFilter !== 'ALL' ? 'Hiển thị tất cả học sinh' : undefined}
+                onAction={rosterFilter !== 'ALL' ? () => setRosterFilter('ALL') : undefined}
+              />
+            ) : (
+              filteredRoster.map((st) => (
               <div
                 key={st.userId}
                 className="p-5 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-sm space-y-4"
@@ -998,7 +1017,8 @@ export const TeacherPortal: React.FC = () => {
                   </UiverseNeoBrutalButton>
                 </div>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       )}
@@ -1227,7 +1247,16 @@ export const TeacherPortal: React.FC = () => {
           </UiverseSpotlightBentoCard>
 
           <div className="space-y-4">
-            {activeClassroom.assignments.map((asg) => (
+            {activeClassroom.assignments.length === 0 ? (
+              <UiverseEmptyState
+                emoji="📝"
+                title="Lớp học chưa có bài tập hoặc đề kiểm tra nào"
+                description="Tạo đề đẳng cấu tự sinh tham số riêng cho từng học sinh hoặc tải lên phiếu bài tập PDF / Python kèm Rubric."
+                actionLabel="➕ Tạo Bài Tập / Đề Kiểm Tra Mới"
+                onAction={() => setCreateAsgModalOpen(true)}
+              />
+            ) : (
+              activeClassroom.assignments.map((asg) => (
               <UiverseSpotlightBentoCard key={asg.id} className="space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
@@ -1241,7 +1270,7 @@ export const TeacherPortal: React.FC = () => {
                       <span className="text-[#B45309] dark:text-[#FBBF24]">📅 Hạn nộp: {asg.dueDate}</span>
                       {asg.strictAntiCheat && (
                         <span className="px-2 py-0.5 rounded bg-[#FFF1F2] dark:bg-rose-950/60 text-[#BE123C] dark:text-[#FB7185]">
-                          🛡️ FairPlayGuard Bật
+                          🛡️ Giám Sát Liêm Chính Bật
                         </span>
                       )}
                     </div>
@@ -1291,7 +1320,8 @@ export const TeacherPortal: React.FC = () => {
                   ))}
                 </div>
               </UiverseSpotlightBentoCard>
-            ))}
+              ))
+            )}
           </div>
         </div>
       )}
@@ -1301,7 +1331,16 @@ export const TeacherPortal: React.FC = () => {
           ============================================================================ */}
       {activeTab === 'gradebook' && activeClassroom && (
         <div className="space-y-6">
-          {activeClassroom.assignments.map((asg) => (
+          {activeClassroom.assignments.length === 0 ? (
+            <UiverseEmptyState
+              emoji="📊"
+              title="Chưa có bài tập nào để chấm điểm trong sổ điểm"
+              description="Hãy giao ít nhất một bài tập hoặc đề kiểm tra đẳng cấu ở tab Kho Bài Tập trước khi theo dõi bài nộp."
+              actionLabel="➕ Tạo Bài Tập / Đề Kiểm Tra Mới"
+              onAction={() => setCreateAsgModalOpen(true)}
+            />
+          ) : (
+            activeClassroom.assignments.map((asg) => (
             <UiverseSpotlightBentoCard key={asg.id} className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1315,9 +1354,12 @@ export const TeacherPortal: React.FC = () => {
               </div>
 
               {asg.submissions.length === 0 ? (
-                <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                  Chưa có học sinh nào nộp bài cho nhiệm vụ này.
-                </div>
+                <UiverseEmptyState
+                  compact
+                  emoji="⏳"
+                  title="Chưa có học sinh nào nộp bài cho nhiệm vụ này"
+                  description="Khi học sinh hoàn thành bài làm trong lớp, hệ thống sẽ tự động đồng bộ bài nộp và chỉ số chống gian lận về đây."
+                />
               ) : (
                 <div className="space-y-3">
                   {asg.submissions.map((sub) => (
@@ -1403,7 +1445,8 @@ export const TeacherPortal: React.FC = () => {
                 </div>
               )}
             </UiverseSpotlightBentoCard>
-          ))}
+            ))
+          )}
         </div>
       )}
 
@@ -1500,7 +1543,7 @@ export const TeacherPortal: React.FC = () => {
             tabs={[
               { id: 'questions', label: '1. Câu Hỏi Đẳng Cấu' },
               { id: 'upload', label: '2. Upload File Đề & Rubric' },
-              { id: 'settings', label: '3. Anti-Cheat & Hạn Nộp' },
+              { id: 'settings', label: '3. Giám Sát Liêm Chính & Hạn Nộp' },
             ]}
             activeId={asgBuilderTab}
             onChange={(id) => setAsgBuilderTab(id as any)}
@@ -1632,7 +1675,7 @@ export const TeacherPortal: React.FC = () => {
           {asgBuilderTab === 'upload' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] border-2 border-[#292524] dark:border-[#52525B] shadow-[0_3px_0_0_#292524] dark:shadow-[0_3px_0_0_#000000] text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer">
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#0284C7] dark:hover:border-[#38BDF8] text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer">
                   <span>📎 Chọn File Đề Bài (PDF / Ảnh / .py / LaTeX)</span>
                   <input
                     type="file"
@@ -1716,7 +1759,7 @@ export const TeacherPortal: React.FC = () => {
               <UiverseArmorToggle
                 checked={asgStrictAntiCheat}
                 onChange={setAsgStrictAntiCheat}
-                label="Bật Khiên Chống Gian Lận FairPlayGuard (Cảnh báo chuyển tab 3 lần)"
+                label="Kích hoạt Hệ thống Giám sát Liêm chính Học thuật (Cảnh báo chuyển tab 3 lần)"
               />
               <UiverseArmorToggle
                 checked={asgAllowFormula}
