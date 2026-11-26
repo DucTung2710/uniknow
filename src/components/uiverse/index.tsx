@@ -2,19 +2,20 @@ import React, { useState, useRef, useEffect, useId } from 'react';
 import { playMechanicalClick } from '../../utils/soundEffects';
 import { MathFormula } from './MathFormula';
 export { UiverseEmptyState, type UiverseEmptyStateProps } from './EmptyState';
+export {
+  UiverseSocraticChatDrawer,
+  type SocraticChatDrawerProps,
+} from './SocraticChatDrawer';
+export { UiverseActivityHeatmap } from './ActivityHeatmap';
+export { UiverseFormulaSheetDrawer } from './FormulaSheetDrawer';
 import {
   evaluatePythonCodeSubmission,
   inspectPythonCodeQuality,
-  generateSocraticTutorResponse,
-  generateIsomorphicQuestion,
 } from '../../utils/fairnessEngine';
 import { executeCodeInWorker } from '../../utils/pythonWorkerSandbox';
-import { askGeminiSocraticMentor } from '../../services/geminiService';
 import type {
   PythonTestCase,
   Question,
-  GeneratedQuestionInstance,
-  StudyActivityDay,
   SrsCardMetadata,
   PythonComplexityReport,
   PythonDiagnosticItem,
@@ -44,7 +45,7 @@ export const UiverseMagicButton: React.FC<MagicButtonProps> = ({
   }[size];
 
   const primarySurface =
-    'bg-gradient-to-b from-[#0284C7] to-[#0369A1] hover:from-[#0EA5E9] hover:to-[#0284C7] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]';
+    'bg-gradient-to-b from-[#F97316] to-[#C2410C] hover:from-[#0EA5E9] hover:to-[#F97316] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]';
 
   const innerBg = {
     primary: primarySurface,
@@ -61,11 +62,11 @@ export const UiverseMagicButton: React.FC<MagicButtonProps> = ({
         playMechanicalClick();
         onClick?.(e);
       }}
-      className={`uiverse-magic-btn group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed max-w-full sm:whitespace-nowrap sm:shrink-0 ${className}`}
+      className={`uiverse-magic-btn group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed max-w-full min-w-0 ${className}`}
       {...props}
     >
       <span
-        className={`relative z-10 w-full min-h-[2.5rem] inline-flex items-center justify-center gap-2 rounded-[11px] font-semibold leading-normal tracking-wide text-center whitespace-normal sm:whitespace-nowrap ${sizeClasses} ${innerBg}`}
+        className={`relative z-10 w-full min-w-0 min-h-[2.5rem] inline-flex flex-wrap items-center justify-center gap-1.5 rounded-[11px] font-semibold leading-snug tracking-wide text-center whitespace-normal break-words ${sizeClasses} ${innerBg}`}
       >
         {children}
       </span>
@@ -91,10 +92,10 @@ export const UiverseNeoBrutalButton: React.FC<NeoBrutalButtonProps> = ({
   ...props
 }) => {
   const neutralSecondary =
-    'border-[#DFD7C8] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#27272A] text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_2px_8px_-2px_rgba(28,25,23,0.08)] dark:shadow-[0_2px_10px_-2px_rgba(0,0,0,0.45)] hover:border-[#0284C7] dark:hover:border-[#38BDF8] hover:text-[#0369A1] dark:hover:text-[#7DD3FC] hover:bg-[#F0F9FF] dark:hover:bg-[#1E293B] hover:shadow-[0_6px_16px_-4px_rgba(2,132,199,0.18)]';
+    'border-[#DFD7C8] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#27272A] text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_2px_8px_-2px_rgba(28,25,23,0.08)] dark:shadow-[0_2px_10px_-2px_rgba(0,0,0,0.45)] hover:border-[#F97316] dark:hover:border-[#FB923C] hover:text-[#C2410C] dark:hover:text-[#FDBA74] hover:bg-[#FFF7ED] dark:hover:bg-[#1E293B] hover:shadow-[0_6px_16px_-4px_rgba(2,132,199,0.18)]';
 
   const accentStyles = {
-    cyan: 'border-[#BAE6FD] dark:border-[#0284C7]/50 bg-[#F0F9FF] dark:bg-[#0C4A6E]/45 text-[#0369A1] dark:text-[#7DD3FC] shadow-[0_2px_8px_-2px_rgba(2,132,199,0.14)] hover:bg-[#E0F2FE] dark:hover:bg-[#075985]/60 hover:border-[#0284C7] dark:hover:border-[#38BDF8] hover:shadow-[0_6px_16px_-4px_rgba(2,132,199,0.22)]',
+    cyan: 'border-[#FED7AA] dark:border-[#F97316]/50 bg-[#FFF7ED] dark:bg-[#0C4A6E]/45 text-[#C2410C] dark:text-[#FDBA74] shadow-[0_2px_8px_-2px_rgba(2,132,199,0.14)] hover:bg-[#FFEDD5] dark:hover:bg-[#075985]/60 hover:border-[#F97316] dark:hover:border-[#FB923C] hover:shadow-[0_6px_16px_-4px_rgba(2,132,199,0.22)]',
     indigo: neutralSecondary,
     amber:
       'border-[#FDE68A] dark:border-[#D97706]/45 bg-[#FFFBEB] dark:bg-[#78350F]/30 text-[#92400E] dark:text-[#FDE68A] shadow-[0_2px_8px_-2px_rgba(217,119,6,0.12)] hover:bg-[#FEF3C7] dark:hover:bg-[#78350F]/45 hover:border-[#D97706] dark:hover:border-[#FBBF24]',
@@ -116,11 +117,11 @@ export const UiverseNeoBrutalButton: React.FC<NeoBrutalButtonProps> = ({
         playMechanicalClick();
         onClick?.(e);
       }}
-      className={`uiverse-neobrutal-wrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed max-w-full sm:whitespace-nowrap sm:shrink-0 ${className}`}
+      className={`uiverse-neobrutal-wrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed max-w-full min-w-0 ${className}`}
       {...props}
     >
       <span
-        className={`uiverse-neobrutal-face w-full border font-semibold text-center whitespace-normal sm:whitespace-nowrap ${accentStyles} ${sizeClasses}`}
+        className={`uiverse-neobrutal-face w-full min-w-0 border font-semibold text-center leading-snug whitespace-normal break-words flex-wrap ${accentStyles} ${sizeClasses}`}
       >
         {children}
       </span>
@@ -142,7 +143,7 @@ interface SpotlightBentoCardProps {
 export const UiverseSpotlightBentoCard: React.FC<SpotlightBentoCardProps> = ({
   children,
   className = '',
-  spotlightColor = 'rgba(2, 132, 199, 0.08)',
+  spotlightColor = 'rgba(249, 115, 22, 0.08)',
   enableTilt = false,
   onClick,
 }) => {
@@ -217,13 +218,13 @@ export const UiverseFloatingInput: React.FC<FloatingInputProps> = ({
   const inputId = id || `uiverse-input-${reactId}`;
 
   return (
-    <div className={`w-full ${error ? 'uiverse-shake-error' : ''} ${className}`}>
+    <div className={`w-full min-w-0 ${error ? 'uiverse-shake-error' : ''} ${className}`}>
       <div
         className={`relative overflow-hidden rounded-xl border transition-all duration-200 ${
           error
             ? 'bg-[#FFF1F2] dark:bg-[#E11D48]/15 border-[#E11D48]'
             : focused
-            ? 'bg-[#FFFDF9] dark:bg-[#18181B] border-[#0284C7] shadow-[0_0_0_3px_rgba(2,132,199,0.12)]'
+            ? 'bg-[#FFFDF9] dark:bg-[#18181B] border-[#F97316] shadow-[0_0_0_3px_rgba(249,115,22,0.14)]'
             : 'bg-[#F5F1E8] dark:bg-[#27272A] border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#C7B99E] dark:hover:border-[#52525B] shadow-[inset_0_2px_4px_rgba(120,105,80,0.08)] dark:shadow-none'
         }`}
       >
@@ -238,9 +239,9 @@ export const UiverseFloatingInput: React.FC<FloatingInputProps> = ({
             setFocused(false);
             props.onBlur?.(e);
           }}
-          className={`w-full bg-transparent pl-4 ${
+          className={`w-full min-w-0 bg-transparent pl-4 ${
             rightElement ? 'pr-20' : 'pr-4'
-          } pt-5.5 pb-2 text-sm text-[#1C1917] dark:text-[#F4F4F5] outline-none placeholder-transparent`}
+          } pt-6 pb-2 text-sm text-[#1C1917] dark:text-[#F4F4F5] outline-none placeholder-transparent`}
           placeholder={label}
           {...props}
         />
@@ -248,9 +249,9 @@ export const UiverseFloatingInput: React.FC<FloatingInputProps> = ({
           htmlFor={inputId}
           className={`pointer-events-none absolute left-4 ${
             rightElement ? 'right-20' : 'right-4'
-          } truncate transition-all duration-200 ${
+          } truncate leading-tight transition-all duration-200 ${
             isFloating
-              ? 'top-1.5 text-[11px] font-semibold text-[#0369A1] dark:text-[#38BDF8]'
+              ? 'top-1.5 text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]'
               : 'top-3.5 text-sm text-[#57534E] dark:text-[#A1A1AA]'
           }`}
         >
@@ -265,8 +266,8 @@ export const UiverseFloatingInput: React.FC<FloatingInputProps> = ({
             error
               ? 'scale-x-100 bg-[#E11D48]'
               : focused
-              ? 'scale-x-100 bg-[#0284C7]'
-              : 'scale-x-0 bg-[#0284C7]'
+              ? 'scale-x-100 bg-[#F97316]'
+              : 'scale-x-0 bg-[#F97316]'
           }`}
         />
       </div>
@@ -291,7 +292,7 @@ export const UiversePasswordMeter: React.FC<{ password: string }> = ({ password 
     { text: 'Chưa nhập', color: 'bg-[#E2DBD0] dark:bg-[#3F3F46]', textCol: 'text-[#686259] dark:text-[#A1A1AA]' },
     { text: 'Yếu', color: 'bg-[#E11D48]', textCol: 'text-[#E11D48] dark:text-[#FDA4AF]' },
     { text: 'Trung bình', color: 'bg-[#D97706]', textCol: 'text-[#B45309] dark:text-[#FBBF24]' },
-    { text: 'Mạnh', color: 'bg-[#0284C7]', textCol: 'text-[#0284C7] dark:text-[#38BDF8]' },
+    { text: 'Mạnh', color: 'bg-[#F97316]', textCol: 'text-[#F97316] dark:text-[#FB923C]' },
     { text: 'Tuyệt đối', color: 'bg-[#7C3AED]', textCol: 'text-[#7C3AED] dark:text-[#C4B5FD]' },
   ][score];
 
@@ -311,7 +312,7 @@ export const UiversePasswordMeter: React.FC<{ password: string }> = ({ password 
           />
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-1.5 pt-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
         {checks.map((c) => (
           <div
             key={c.label}
@@ -354,14 +355,14 @@ export const UiverseArmorToggle: React.FC<ArmorToggleProps> = ({
         playMechanicalClick();
         onChange(!checked);
       }}
-      className="inline-flex items-center gap-2.5 cursor-pointer group"
+      className="inline-flex items-start sm:items-center gap-2.5 text-left max-w-full min-w-0 cursor-pointer group"
     >
       <div
-        className={`relative rounded-full border transition-all duration-200 ${
+        className={`relative shrink-0 mt-0.5 sm:mt-0 rounded-full border transition-all duration-200 ${
           size === 'sm' ? 'w-11 h-6' : 'w-13 h-7'
         } ${
           checked
-            ? 'bg-[#E0F2FE] dark:bg-[#0284C7]/30 border-[#0284C7] shadow-inner'
+            ? 'bg-[#FFEDD5] dark:bg-[#F97316]/30 border-[#F97316] shadow-inner'
             : 'bg-[#E9E3D8] dark:bg-[#27272A] border-[#D5CBB8] dark:border-[#3F3F46] shadow-inner'
         }`}
       >
@@ -371,8 +372,8 @@ export const UiverseArmorToggle: React.FC<ArmorToggleProps> = ({
           } ${
             checked
               ? size === 'sm'
-                ? 'translate-x-5.5 bg-[#0284C7] shadow-md'
-                : 'translate-x-6.5 bg-[#0284C7] shadow-md'
+                ? 'translate-x-5.5 bg-[#F97316] shadow-md'
+                : 'translate-x-6.5 bg-[#F97316] shadow-md'
               : 'translate-x-0.5 bg-[#FFFDF9] dark:bg-[#52525B] border border-[#D5CBB8] dark:border-[#71717A] shadow-md'
           }`}
         >
@@ -384,7 +385,7 @@ export const UiverseArmorToggle: React.FC<ArmorToggleProps> = ({
         </div>
       </div>
       {label && (
-        <span className="text-xs font-medium text-[#3F3B36] dark:text-[#D4D4D8] group-hover:text-[#1C1917] dark:group-hover:text-[#F4F4F5] transition-colors whitespace-nowrap">
+        <span className="min-w-0 text-xs font-medium text-[#3F3B36] dark:text-[#D4D4D8] group-hover:text-[#1C1917] dark:group-hover:text-[#F4F4F5] transition-colors whitespace-normal break-words leading-snug">
           {label}
         </span>
       )}
@@ -420,8 +421,8 @@ export const UiverseSvgCheckbox: React.FC<SvgCheckboxProps> = ({
       <div
         className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center transition-all duration-200 shrink-0 ${
           checked
-            ? 'bg-[#0284C7] border-[#0284C7] shadow-[0_4px_12px_rgba(2,132,199,0.28)]'
-            : 'bg-[#FFFDF9] dark:bg-[#27272A] border-[#C7B99E] dark:border-[#52525B] group-hover:border-[#0284C7]'
+            ? 'bg-[#F97316] border-[#F97316] shadow-[0_4px_12px_rgba(2,132,199,0.28)]'
+            : 'bg-[#FFFDF9] dark:bg-[#27272A] border-[#C7B99E] dark:border-[#52525B] group-hover:border-[#F97316]'
         }`}
       >
         <svg
@@ -467,7 +468,7 @@ export const UiverseHexagonRadio: React.FC<HexagonRadioProps> = ({
   onSelect,
 }) => {
   let borderStyle =
-    'bg-[#FAF7F2] dark:bg-[#1E1E22] border-[#E6E0D4] dark:border-[#27272A] hover:border-[#0284C7]/60 hover:bg-[#FFFDF9] dark:hover:bg-[#27272A]';
+    'bg-[#FAF7F2] dark:bg-[#1E1E22] border-[#E6E0D4] dark:border-[#27272A] hover:border-[#F97316]/60 hover:bg-[#FFFDF9] dark:hover:bg-[#27272A]';
   let hexFill = 'bg-[#EFECE4] dark:bg-[#27272A] text-[#57534E] dark:text-[#D4D4D8] border-[#D5CBB8] dark:border-[#3F3F46]';
 
   if (isCorrectAnswer) {
@@ -478,9 +479,9 @@ export const UiverseHexagonRadio: React.FC<HexagonRadioProps> = ({
     hexFill = 'bg-[#E11D48] text-white border-[#E11D48] font-bold';
   } else if (selected) {
     borderStyle =
-      'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0284C7]/20 shadow-[0_6px_20px_rgba(2,132,199,0.12)]';
+      'border-[#F97316] bg-[#FFF7ED] dark:bg-[#F97316]/20 shadow-[0_6px_20px_rgba(2,132,199,0.12)]';
     hexFill =
-      'bg-[#0284C7] text-white border-[#0284C7] shadow-sm';
+      'bg-[#F97316] text-white border-[#F97316] shadow-sm';
   }
 
   return (
@@ -513,7 +514,7 @@ export const UiverseHexagonRadio: React.FC<HexagonRadioProps> = ({
       </div>
 
       {selected && (
-        <span className="text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8] shrink-0">
+        <span className="text-xs font-mono font-semibold text-[#F97316] dark:text-[#FB923C] shrink-0">
           ĐÃ CHỌN
         </span>
       )}
@@ -582,12 +583,12 @@ export const UiverseFlipFlashcard: React.FC<FlipFlashcardProps> = ({
       >
         {/* Front Side */}
         <div
-          className="uiverse-backface-hidden absolute inset-0 rounded-2xl bg-gradient-to-br from-[#FFFDF9] to-[#F5F0E6] dark:from-[#1E1E24] dark:to-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] p-6 flex flex-col justify-between hover:border-[#0284C7]/60"
+          className="uiverse-backface-hidden absolute inset-0 rounded-2xl bg-gradient-to-br from-[#FFFDF9] to-[#F5F0E6] dark:from-[#1E1E24] dark:to-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] p-6 flex flex-col justify-between hover:border-[#F97316]/60"
           style={{ boxShadow: '0 14px 32px -10px rgba(120, 105, 80, 0.16)' }}
         >
           <div className="flex items-center justify-between text-xs text-[#57534E] dark:text-[#A1A1AA]">
             <span className="font-medium">{frontTitle}</span>
-            <span className="font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8]">NHẤN ĐỂ LẬT 3D ↻</span>
+            <span className="font-mono font-semibold text-[#F97316] dark:text-[#FB923C]">NHẤN ĐỂ LẬT 3D ↻</span>
           </div>
           <div className="my-auto space-y-3 text-center">
             <p className="text-base sm:text-lg font-semibold text-[#1C1917] dark:text-[#F4F4F5] leading-snug">
@@ -606,17 +607,17 @@ export const UiverseFlipFlashcard: React.FC<FlipFlashcardProps> = ({
 
         {/* Back Side */}
         <div
-          className="uiverse-backface-hidden uiverse-rotate-y-180 absolute inset-0 rounded-2xl bg-gradient-to-br from-[#F0F9FF] via-[#FFFDF9] to-[#EEF2FF] dark:from-[#0F172A] dark:via-[#18181B] dark:to-[#1E1B4B] border border-[#0284C7]/50 dark:border-[#38BDF8]/40 p-6 flex flex-col justify-between"
-          style={{ boxShadow: '0 16px 36px -10px rgba(2, 132, 199, 0.18)' }}
+          className="uiverse-backface-hidden uiverse-rotate-y-180 absolute inset-0 rounded-2xl bg-gradient-to-br from-[#FFF7ED] via-[#FFFDF9] to-[#EEF2FF] dark:from-[#0F172A] dark:via-[#18181B] dark:to-[#1E1B4B] border border-[#F97316]/50 dark:border-[#FB923C]/40 p-6 flex flex-col justify-between"
+          style={{ boxShadow: '0 16px 36px -10px rgba(249, 115, 22, 0.18)' }}
         >
-          <div className="flex items-center justify-between text-xs text-[#0284C7] dark:text-[#38BDF8]">
+          <div className="flex items-center justify-between text-xs text-[#F97316] dark:text-[#FB923C]">
             <span className="font-semibold">{backTitle}</span>
             <span className="font-mono font-semibold">ĐÁP ÁN & CÔNG THỨC ↺</span>
           </div>
           <div className="my-auto space-y-3 text-center">
             <p className="text-sm text-[#3F3B36] dark:text-[#E4E4E7] leading-relaxed">{backExplanation}</p>
             {backLatex && (
-              <div className="py-2.5 px-4 rounded-xl bg-[#FFFDF9] dark:bg-[#1E293B] border border-[#0284C7]/40 dark:border-[#38BDF8]/40 inline-block text-[#0369A1] dark:text-[#7DD3FC] shadow-sm">
+              <div className="py-2.5 px-4 rounded-xl bg-[#FFFDF9] dark:bg-[#1E293B] border border-[#F97316]/40 dark:border-[#FB923C]/40 inline-block text-[#C2410C] dark:text-[#FDBA74] shadow-sm">
                 <MathFormula latex={backLatex} />
               </div>
             )}
@@ -639,10 +640,10 @@ export const UiverseQuantumLoader: React.FC<{ label?: string }> = ({
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-6">
       <div className="relative w-20 h-20 flex items-center justify-center">
-        <div className="uiverse-orbit-ring-1 absolute inset-0 rounded-full border-2 border-[#0284C7] opacity-85" />
+        <div className="uiverse-orbit-ring-1 absolute inset-0 rounded-full border-2 border-[#F97316] opacity-85" />
         <div className="uiverse-orbit-ring-2 absolute inset-0 rounded-full border-2 border-[#0EA5E9] opacity-75" />
-        <div className="uiverse-orbit-ring-3 absolute inset-0 rounded-full border-2 border-[#38BDF8] opacity-65" />
-        <div className="w-4 h-4 rounded-full bg-[#0284C7] shadow-[0_0_14px_rgba(2,132,199,0.5)]" />
+        <div className="uiverse-orbit-ring-3 absolute inset-0 rounded-full border-2 border-[#FB923C] opacity-65" />
+        <div className="w-4 h-4 rounded-full bg-[#F97316] shadow-[0_0_14px_rgba(2,132,199,0.5)]" />
       </div>
       {label && <p className="text-xs font-mono text-[#57534E] dark:text-[#A1A1AA]">{label}</p>}
     </div>
@@ -682,25 +683,28 @@ export const UiverseGlassModal: React.FC<GlassModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/35 dark:bg-black/60 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#1C1917]/35 dark:bg-black/60 backdrop-blur-md"
     >
       <div
-        className={`relative w-full ${maxWidthClass} rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-xl border p-6 text-[#1C1917] dark:text-[#F4F4F5] ${borderTone}`}
+        className={`relative w-full ${maxWidthClass} max-h-[90vh] flex flex-col overflow-hidden rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-xl border p-5 sm:p-6 text-[#1C1917] dark:text-[#F4F4F5] ${borderTone}`}
       >
         <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#DFD7C8] dark:via-[#3F3F46] to-transparent" />
-        <div className="flex items-center justify-between pb-4 border-b border-[#E6E0D4] dark:border-[#27272A]">
-          <h3 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">{title}</h3>
+        <div className="shrink-0 flex items-start sm:items-center justify-between gap-3 pb-3.5 border-b border-[#E6E0D4] dark:border-[#27272A]">
+          <h3 className="min-w-0 flex-1 text-base sm:text-lg font-bold leading-snug break-words text-[#1C1917] dark:text-[#F4F4F5]">
+            {title}
+          </h3>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="px-2.5 py-1 rounded-lg text-xs text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#F3EFE6] dark:hover:bg-[#27272A] transition-colors cursor-pointer"
+              className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#F3EFE6] dark:hover:bg-[#27272A] transition-colors cursor-pointer"
             >
-              Đóng ✕
+              <span>Đóng</span>
+              <span aria-hidden="true">✕</span>
             </button>
           )}
         </div>
-        <div className="mt-4">{children}</div>
+        <div className="mt-4 overflow-y-auto flex-1 min-w-0 pr-0.5">{children}</div>
       </div>
     </div>
   );
@@ -725,7 +729,7 @@ export const UiverseEloBadge: React.FC<{ elo: number; isSandbox?: boolean }> = (
   let colorClass = 'text-[#57534E] dark:text-[#A1A1AA]';
   if (elo >= 1500) {
     tierName = 'Thách Đấu Tri Thức';
-    colorClass = 'text-[#0284C7] dark:text-[#38BDF8]';
+    colorClass = 'text-[#F97316] dark:text-[#FB923C]';
   } else if (elo >= 1400) {
     tierName = 'Cao Thủ Toàn Cấp THPT';
     colorClass = 'text-[#7C3AED] dark:text-[#C4B5FD]';
@@ -792,7 +796,7 @@ export const UiverseSegmentedTabs: React.FC<SegmentedTabsProps> = ({
   onChange,
 }) => {
   return (
-    <div className="flex flex-wrap max-w-full overflow-x-auto items-center gap-1 p-1 rounded-xl bg-[#F2EDE3] dark:bg-[#27272A] border border-[#E2DBD0] dark:border-[#3F3F46] shadow-inner">
+    <div className="flex flex-wrap max-w-full items-center gap-1 p-1 rounded-xl bg-[#F2EDE3] dark:bg-[#27272A] border border-[#E2DBD0] dark:border-[#3F3F46] shadow-inner">
       {tabs.map((tab) => {
         const active = tab.id === activeId;
         return (
@@ -803,7 +807,7 @@ export const UiverseSegmentedTabs: React.FC<SegmentedTabsProps> = ({
               playMechanicalClick();
               onChange(tab.id);
             }}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer max-w-full text-left whitespace-normal sm:whitespace-nowrap sm:shrink-0 ${
+            className={`px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer max-w-full min-w-0 text-center whitespace-normal sm:whitespace-nowrap ${
               active
                 ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#1C1917] dark:text-[#F4F4F5] border border-[#E6E0D4] dark:border-[#3F3F46] shadow-[0_2px_8px_rgba(120,105,80,0.12)]'
                 : 'text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#FFFDF9]/50 dark:hover:bg-[#18181B]/60'
@@ -838,7 +842,7 @@ export const UiverseServerTimer: React.FC<ServerTimerProps> = ({
   const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
   const ratio = totalSeconds > 0 ? safeSec / totalSeconds : 1;
-  let toneClass = 'bg-[#FFFDF9] dark:bg-[#18181B] border-[#DFD7C8] dark:border-[#3F3F46] text-[#0369A1] dark:text-[#38BDF8] shadow-sm';
+  let toneClass = 'bg-[#FFFDF9] dark:bg-[#18181B] border-[#DFD7C8] dark:border-[#3F3F46] text-[#C2410C] dark:text-[#FB923C] shadow-sm';
   if (safeSec <= 60) {
     toneClass = 'bg-[#FFF1F2] dark:bg-[#E11D48]/15 border-[#E11D48] text-[#BE123C] dark:text-[#FDA4AF]';
   } else if (ratio <= 0.2) {
@@ -947,8 +951,8 @@ export const UiverseRadarChartCard: React.FC<RadarChartCardProps> = ({ mastery }
         {/* Student Mastery Polygon */}
         <polygon
           points={polygonPoints}
-          fill="rgba(2, 132, 199, 0.18)"
-          stroke="#0284C7"
+          fill="rgba(249, 115, 22, 0.18)"
+          stroke="#F97316"
           strokeWidth="2"
         />
 
@@ -962,7 +966,7 @@ export const UiverseRadarChartCard: React.FC<RadarChartCardProps> = ({ mastery }
               cx={pt.x}
               cy={pt.y}
               r="3.5"
-              className="fill-[#0284C7] dark:fill-[#38BDF8] stroke-[#FFFDF9] dark:stroke-[#18181B] stroke-2"
+              className="fill-[#F97316] dark:fill-[#FB923C] stroke-[#FFFDF9] dark:stroke-[#18181B] stroke-2"
             />
           );
         })}
@@ -1122,7 +1126,7 @@ export const UiverseCodeTerminal: React.FC<CodeTerminalProps> = ({
             type="button"
             disabled={isRunningWorker}
             onClick={handleRunCode}
-            className="px-3.5 py-1 rounded-lg text-xs font-mono font-semibold bg-[#0284C7] text-white hover:bg-[#0369A1] disabled:opacity-60 transition-colors cursor-pointer shadow-sm"
+            className="px-3.5 py-1 rounded-lg text-xs font-mono font-semibold bg-[#F97316] text-white hover:bg-[#C2410C] disabled:opacity-60 transition-colors cursor-pointer shadow-sm"
           >
             {isRunningWorker ? '⏳ Đang chạy Worker...' : '▶ Run & Chấm Test Cases'}
           </button>
@@ -1140,7 +1144,7 @@ export const UiverseCodeTerminal: React.FC<CodeTerminalProps> = ({
           }}
           rows={7}
           spellCheck={false}
-          className="w-full font-mono text-sm text-[#1E293B] dark:text-[#E4E4E7] bg-[#FAF7F2] dark:bg-[#121214] p-4 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#0284C7] focus:bg-[#FFFDF9] dark:focus:bg-[#18181B] outline-none leading-relaxed resize-y shadow-[inset_0_2px_4px_rgba(120,105,80,0.06)] dark:shadow-none"
+          className="w-full font-mono text-sm text-[#1E293B] dark:text-[#E4E4E7] bg-[#FAF7F2] dark:bg-[#121214] p-4 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#F97316] focus:bg-[#FFFDF9] dark:focus:bg-[#18181B] outline-none leading-relaxed resize-y shadow-[inset_0_2px_4px_rgba(120,105,80,0.06)] dark:shadow-none"
         />
 
         {/* v2.0 Live Python Diagnostic & Big-O Complexity Panel */}
@@ -1211,7 +1215,7 @@ export const UiverseDiagnosticPanel: React.FC<{ report: PythonComplexityReport }
     report.estimatedTimeComplexity === 'O(1)'
       ? 'text-[#047857] dark:text-[#34D399] border-[#059669]/40 bg-[#ECFDF5] dark:bg-[#059669]/15'
       : report.estimatedTimeComplexity === 'O(N)'
-      ? 'text-[#0369A1] dark:text-[#38BDF8] border-[#0284C7]/40 bg-[#F0F9FF] dark:bg-[#0284C7]/15'
+      ? 'text-[#C2410C] dark:text-[#FB923C] border-[#F97316]/40 bg-[#FFF7ED] dark:bg-[#F97316]/15'
       : 'text-[#B45309] dark:text-[#FBBF24] border-[#D97706]/40 bg-[#FFFBEB] dark:bg-[#D97706]/15';
 
   const isOptimal = report.estimatedTimeComplexity !== 'O(N^2)' && !report.usesForbiddenEval;
@@ -1279,403 +1283,9 @@ export const UiverseDiagnosticPanel: React.FC<{ report: PythonComplexityReport }
 };
 
 // ============================================================================
-// 20. UiverseSocraticChatDrawer — Ngăn kéo AI Gia sư Socratic G10-Mentor (v2.0)
+// 20-21. UiverseSocraticChatDrawer & UiverseActivityHeatmap -> Modularized into
+// ./SocraticChatDrawer.tsx and ./ActivityHeatmap.tsx (re-exported at top of file)
 // ============================================================================
-interface SocraticChatDrawerProps {
-  isOpen: boolean;
-  onClose: () => void;
-  question: Question | GeneratedQuestionInstance | null;
-  studentAnswer?: string;
-  isLockedDuringRankedExam?: boolean;
-}
-
-export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
-  isOpen,
-  onClose,
-  question,
-  studentAnswer = '',
-  isLockedDuringRankedExam = false,
-}) => {
-  const [unlockedStep, setUnlockedStep] = useState<1 | 2 | 3>(1);
-  const [aiStepMessages, setAiStepMessages] = useState<Partial<Record<1 | 2 | 3, string>>>({});
-  const [isLoadingAiStep, setIsLoadingAiStep] = useState<1 | 2 | 3 | null>(null);
-  const [practiceVariant, setPracticeVariant] = useState<GeneratedQuestionInstance | null>(null);
-  const [variantSeedCounter, setVariantSeedCounter] = useState(1);
-  const [variantInput, setVariantInput] = useState('');
-  const [variantChecked, setVariantChecked] = useState(false);
-
-  const qKey = question
-    ? 'instanceId' in question
-      ? question.instanceId
-      : question.id
-    : '';
-
-  useEffect(() => {
-    setUnlockedStep(1);
-    setAiStepMessages({});
-    setIsLoadingAiStep(null);
-    setPracticeVariant(null);
-    setVariantInput('');
-    setVariantChecked(false);
-  }, [qKey, isOpen]);
-
-  const instanceObj: GeneratedQuestionInstance | null = question
-    ? 'instanceId' in question
-      ? question
-      : generateIsomorphicQuestion(question, 'socratic_preview_seed')
-    : null;
-
-  useEffect(() => {
-    if (!isOpen || !instanceObj || isLockedDuringRankedExam) return;
-    if (aiStepMessages[unlockedStep]) return;
-
-    let cancelled = false;
-    setIsLoadingAiStep(unlockedStep);
-    askGeminiSocraticMentor({
-      questionContent: instanceObj.renderedContent,
-      subjectName: instanceObj.topicName,
-      studentAnswer: String(studentAnswer || ''),
-      stepNumber: unlockedStep,
-    })
-      .then((reply) => {
-        if (!cancelled && reply) {
-          setAiStepMessages((prev) => ({ ...prev, [unlockedStep]: reply }));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingAiStep(null);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    isOpen,
-    unlockedStep,
-    qKey,
-    isLockedDuringRankedExam,
-    instanceObj,
-    studentAnswer,
-    aiStepMessages,
-  ]);
-
-  if (!isOpen || !question || !instanceObj) return null;
-
-  const step1Msg = generateSocraticTutorResponse({
-    instance: instanceObj,
-    studentAnswer,
-    hintStep: 1,
-    isLockedDuringRankedExam,
-  });
-  const step2Msg = generateSocraticTutorResponse({
-    instance: instanceObj,
-    studentAnswer,
-    hintStep: 2,
-    isLockedDuringRankedExam,
-  });
-  const step3Msg = generateSocraticTutorResponse({
-    instance: instanceObj,
-    studentAnswer,
-    hintStep: 3,
-    isLockedDuringRankedExam,
-  });
-
-  const handleSpawnSimilarProblem = () => {
-    playMechanicalClick();
-    const nextCounter = variantSeedCounter + 1;
-    setVariantSeedCounter(nextCounter);
-    const inst =
-      'instanceId' in question
-        ? question
-        : generateIsomorphicQuestion(
-            question,
-            `mentor_clone_${Date.now()}_${nextCounter}`
-          );
-    setPracticeVariant(inst);
-    setVariantInput('');
-    setVariantChecked(false);
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/35 dark:bg-black/60 backdrop-blur-sm">
-      <div className="w-full max-w-xl bg-[#FFFDF9] dark:bg-[#18181B] border-l border-[#E6E0D4] dark:border-[#27272A] h-full flex flex-col justify-between overflow-y-auto p-6 shadow-2xl text-[#1C1917] dark:text-[#F4F4F5]">
-        <div className="space-y-5">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#E6E0D4] dark:border-[#27272A]">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] animate-pulse" />
-                <span className="font-mono text-xs uppercase tracking-wider font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                  DEEP-MENTOR SOCRATIC AI ENGINE v2.0
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-[#F0F9FF] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 font-mono text-[10px] font-bold text-[#0369A1] dark:text-[#7DD3FC]">
-                  ⚡ Powered by Gemini AI Socratic Engine
-                </span>
-              </div>
-              <h3 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
-                Gia Sư Gợi Mở 3 Bước — {question.topicName}
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 rounded-lg text-xs font-mono text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#F3EFE6] dark:hover:bg-[#27272A] transition-colors cursor-pointer"
-            >
-              Đóng ✕
-            </button>
-          </div>
-
-          {/* Fair-Play Guard Banner */}
-          {isLockedDuringRankedExam ? (
-            <div className="p-4 rounded-2xl bg-[#FFF1F2] dark:bg-[#E11D48]/15 border border-[#E11D48]/40 space-y-2">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#BE123C] dark:text-[#FDA4AF]">
-                <span>🔒</span>
-                <span>CHẾ ĐỘ KHÓA GIA SƯ AI TRONG PHÒNG THI XẾP HẠNG (FAIR-PLAY LOCK)</span>
-              </div>
-              <p className="text-xs text-[#9F1239] dark:text-[#FECDD3] leading-relaxed">
-                {step1Msg.content}
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Current Question Context */}
-              <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2">
-                <div className="text-xs font-mono text-[#57534E] dark:text-[#A1A1AA]">ĐỀ BÀI ĐANG PHÂN TÍCH:</div>
-                <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                  {instanceObj.renderedContent}
-                </p>
-                {studentAnswer !== undefined && studentAnswer !== '' && (
-                  <div className="text-xs font-mono text-[#B45309] dark:text-[#FBBF24]">
-                    Phương án bạn đã chọn/nhập: <span className="font-bold">{String(studentAnswer)}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* 3-Step Progressive Socratic Cards */}
-              <div className="space-y-3">
-                {/* Step 1 */}
-                <div className="p-4 rounded-xl bg-[#EEF2FF] dark:bg-[#4F46E5]/15 border border-[#4F46E5]/30 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold text-[#3730A3] dark:text-[#C7D2FE]">
-                      BƯỚC 1/3 · CÂU HỎI GỢI MỞ KHÁI NIỆM (SOCRATIC INQUIRY)
-                    </span>
-                    <span className="text-[11px] font-mono text-[#4F46E5] dark:text-[#A5B4FC]">
-                      {isLoadingAiStep === 1 ? 'Đang suy luận...' : 'Đã mở'}
-                    </span>
-                  </div>
-                  <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                    {aiStepMessages[1] || step1Msg.content}
-                  </p>
-                </div>
-
-                {/* Step 2 */}
-                {unlockedStep >= 2 ? (
-                  <div className="p-4 rounded-xl bg-[#F0F9FF] dark:bg-[#0284C7]/15 border border-[#0284C7]/35 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono font-bold text-[#0369A1] dark:text-[#7DD3FC]">
-                        BƯỚC 2/3 · ĐỊNH HƯỚNG CÔNG THỨC & PHÁT HIỆN BẪY TƯ DUY
-                      </span>
-                      <span className="text-[11px] font-mono text-[#0284C7] dark:text-[#38BDF8]">
-                        {isLoadingAiStep === 2 ? 'Đang suy luận...' : 'Đã mở'}
-                      </span>
-                    </div>
-                    <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                      {aiStepMessages[2] || step2Msg.content}
-                    </p>
-                    {step2Msg.formulaLatex && (
-                      <div className="p-2.5 rounded-lg bg-[#FFFDF9] dark:bg-[#1E293B] border border-[#E6E0D4] dark:border-[#3F3F46]">
-                        <MathFormula latex={step2Msg.formulaLatex} />
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playMechanicalClick();
-                      setUnlockedStep(2);
-                    }}
-                    className="w-full p-3.5 rounded-xl border border-dashed border-[#0284C7]/60 text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8] hover:bg-[#F0F9FF] dark:hover:bg-[#0284C7]/15 transition-colors cursor-pointer"
-                  >
-                    💡 Mở Bước 2: Định hướng Công thức & Phân tích lỗi sai thường gặp
-                  </button>
-                )}
-
-                {/* Step 3 */}
-                {unlockedStep >= 3 ? (
-                  <div className="p-4 rounded-xl bg-[#ECFDF5] dark:bg-[#059669]/15 border border-[#059669]/35 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono font-bold text-[#047857] dark:text-[#6EE7B7]">
-                        BƯỚC 3/3 · KIỂM CHỨNG ĐÁP SỐ & LỜI GIẢI CHI TIẾT
-                      </span>
-                      <span className="text-[11px] font-mono text-[#059669] dark:text-[#34D399]">
-                        {isLoadingAiStep === 3 ? 'Đang suy luận...' : 'Hoàn tất'}
-                      </span>
-                    </div>
-                    <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                      {aiStepMessages[3] || step3Msg.content}
-                    </p>
-                    {step3Msg.formulaLatex && (
-                      <div className="p-2.5 rounded-lg bg-[#FFFDF9] dark:bg-[#1E293B] border border-[#E6E0D4] dark:border-[#3F3F46]">
-                        <MathFormula latex={step3Msg.formulaLatex} />
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  unlockedStep >= 2 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playMechanicalClick();
-                        setUnlockedStep(3);
-                      }}
-                      className="w-full p-3.5 rounded-xl border border-dashed border-[#059669]/60 text-xs font-mono font-semibold text-[#059669] dark:text-[#34D399] hover:bg-[#ECFDF5] dark:hover:bg-[#059669]/15 transition-colors cursor-pointer"
-                    >
-                      🔓 Mở Bước 3: Kiểm chứng đáp số cuối cùng
-                    </button>
-                  )
-                )}
-              </div>
-
-              {/* Isomorphic Twin Generator inside Drawer */}
-              <div className="pt-3 border-t border-[#E6E0D4] dark:border-[#27272A] space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono text-[#57534E] dark:text-[#A1A1AA]">
-                    LUYỆN THÊM BIẾN THỂ ĐẲNG CẤU CÙNG DẠNG:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleSpawnSimilarProblem}
-                    className="px-3 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold transition-colors cursor-pointer shadow-sm"
-                  >
-                    🎲 Cho em 1 bài tương tự đổi số khác!
-                  </button>
-                </div>
-
-                {practiceVariant && (
-                  <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#4F46E5]/35 space-y-3">
-                    <div className="text-xs font-mono font-semibold text-[#4F46E5] dark:text-[#A5B4FC]">
-                      Biến thể đẳng cấu #{variantSeedCounter} (Mã biến thể: {practiceVariant.instanceId}):
-                    </div>
-                    <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                      {practiceVariant.renderedContent}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={variantInput}
-                        onChange={(e) => setVariantInput(e.target.value)}
-                        placeholder="Nhập đáp số của bạn..."
-                        className="flex-1 px-3 py-2 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#0284C7]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setVariantChecked(true)}
-                        className="px-3.5 py-2 rounded-lg bg-[#0284C7] text-white font-mono text-xs font-bold cursor-pointer"
-                      >
-                        Kiểm tra
-                      </button>
-                    </div>
-                    {variantChecked && (
-                      <div className="text-xs font-mono text-[#047857] dark:text-[#34D399]">
-                        Lời giải chuẩn của biến thể này:{' '}
-                        <span className="font-bold">
-                          {practiceVariant.expectedNumericAnswer ?? practiceVariant.explanationText}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="pt-4 border-t border-[#E6E0D4] dark:border-[#27272A] text-[11px] font-mono text-[#686259] dark:text-[#A1A1AA] flex items-center justify-between">
-          <span>Zero-Spoiler Socratic Pedagogy</span>
-          <span>GDPT 2018 Chuẩn Hóa</span>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ============================================================================
-// 21. UiverseActivityHeatmap — Biểu đồ nhiệt Chuyên cần 12 tuần / 84 ngày trên nền Sứ Ngà (v2.0)
-// ============================================================================
-export const UiverseActivityHeatmap: React.FC<{ days: StudyActivityDay[] }> = ({ days }) => {
-  const [hoveredDay, setHoveredDay] = useState<StudyActivityDay | null>(
-    days[days.length - 1] || null
-  );
-
-  const getCellClass = (level: StudyActivityDay['intensityLevel']) => {
-    switch (level) {
-      case 0:
-        return 'bg-[#EFECE4] dark:bg-[#27272A] border-[#DFD7C8] dark:border-[#3F3F46]';
-      case 1:
-        return 'bg-[#E0E7FF] dark:bg-[#312E81] border-[#818CF8] dark:border-[#4F46E5]';
-      case 2:
-        return 'bg-[#BAE6FD] dark:bg-[#075985] border-[#38BDF8] dark:border-[#0284C7]';
-      case 3:
-        return 'bg-[#0284C7] border-[#0369A1]';
-      case 4:
-        return 'bg-[#059669] border-[#047857]';
-    }
-  };
-
-  const totalQuestions = days.reduce((acc, d) => acc + d.questionsSolved, 0);
-  const totalMinutes = days.reduce((acc, d) => acc + d.studyMinutes, 0);
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-        <div className="flex items-center gap-4 text-[#3F3B36] dark:text-[#D4D4D8]">
-          <span>
-            Tổng câu đã giải: <strong className="text-[#0284C7] dark:text-[#38BDF8]">{totalQuestions}</strong>
-          </span>
-          <span>
-            Thời lượng tích lũy: <strong className="text-[#059669] dark:text-[#34D399]">{totalMinutes} phút</strong>
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5 text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
-          <span>Ít</span>
-          {[0, 1, 2, 3, 4].map((lv) => (
-            <span
-              key={lv}
-              className={`w-3 h-3 rounded-[3px] border ${getCellClass(lv as 0 | 1 | 2 | 3 | 4)}`}
-            />
-          ))}
-          <span>Nhiều</span>
-        </div>
-      </div>
-
-      {/* Heatmap Grid */}
-      <div className="grid grid-cols-12 sm:grid-cols-14 md:grid-cols-21 gap-1.5 p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#121214] border border-[#E6E0D4] dark:border-[#27272A]">
-        {days.map((d) => (
-          <button
-            key={d.date}
-            type="button"
-            onMouseEnter={() => setHoveredDay(d)}
-            onClick={() => setHoveredDay(d)}
-            title={`${d.date}: ${d.questionsSolved} câu hỏi, ${d.flashcardsReviewed} thẻ, ${d.studyMinutes} phút`}
-            className={`h-4 rounded-[4px] border transition-transform hover:scale-125 cursor-pointer ${getCellClass(
-              d.intensityLevel
-            )}`}
-          />
-        ))}
-      </div>
-
-      {hoveredDay && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#FAF7F2] dark:bg-[#121214] border border-[#E6E0D4] dark:border-[#27272A] text-xs font-mono text-[#3F3B36] dark:text-[#D4D4D8]">
-          <span>📅 Ngày: {hoveredDay.date}</span>
-          <span>✓ {hoveredDay.questionsSolved} câu hỏi đẳng cấu</span>
-          <span>🎴 {hoveredDay.flashcardsReviewed} thẻ Flashcard SM-2</span>
-          <span className="text-[#0284C7] dark:text-[#38BDF8] font-semibold">⏱ {hoveredDay.studyMinutes} phút tập trung</span>
-        </div>
-      )}
-    </div>
-  );
-};
 
 // ============================================================================
 // 22. UiverseSrsTimelineBar — Thanh điều phối Ôn tập Ngắt quãng Anki SM-2 (v2.0)
@@ -1701,7 +1311,7 @@ export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
     <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#1E1E22] border border-[#E6E0D4] dark:border-[#27272A] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
         <div className="flex items-center gap-2">
-          <span className="text-[#0284C7] dark:text-[#38BDF8] font-bold">🧠 THUẬT TOÁN ANKI SM-2:</span>
+          <span className="text-[#F97316] dark:text-[#FB923C] font-bold">🧠 THUẬT TOÁN ANKI SM-2:</span>
           <span className="text-[#57534E] dark:text-[#A1A1AA]">
             Hệ số EF hiện tại:{' '}
             <strong className="text-[#1C1917] dark:text-[#F4F4F5]">
@@ -1754,10 +1364,10 @@ export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
             playMechanicalClick();
             onRateQuality(4);
           }}
-          className="p-2.5 rounded-xl bg-[#F0F9FF] dark:bg-[#0284C7]/15 hover:bg-[#E0F2FE] dark:hover:bg-[#0284C7]/25 border border-[#7DD3FC] dark:border-[#0284C7]/40 text-left transition-colors cursor-pointer"
+          className="p-2.5 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 hover:bg-[#FFEDD5] dark:hover:bg-[#F97316]/25 border border-[#FDBA74] dark:border-[#F97316]/40 text-left transition-colors cursor-pointer"
         >
-          <div className="text-xs font-bold text-[#0369A1] dark:text-[#38BDF8]">3. Nhớ tốt</div>
-          <div className="text-[11px] font-mono text-[#0284C7] dark:text-[#7DD3FC] mt-0.5">
+          <div className="text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">3. Nhớ tốt</div>
+          <div className="text-[11px] font-mono text-[#F97316] dark:text-[#FDBA74] mt-0.5">
             Chu kỳ chuẩn (+5 đến 7 ngày)
           </div>
         </button>
@@ -1780,316 +1390,9 @@ export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
   );
 };
 
-import {
-  K12_LEVEL_OPTIONS,
-  filterK12Formulas,
-  filterPeriodicElements,
-  filterPhysicsConstants,
-  type K12FormulaLevel,
-  type K12FormulaTab,
-} from '../../data/k12FormulaCatalog';
-
 // ============================================================================
-// 23. UiverseFormulaSheetDrawer — Sổ Tay Công Thức & Hằng Số Toàn Diện Lớp 1–12
+// 23. UiverseFormulaSheetDrawer -> Modularized into ./FormulaSheetDrawer.tsx (re-exported above)
 // ============================================================================
-export const UiverseFormulaSheetDrawer: React.FC<{
-  isOpen: boolean;
-  onClose: () => void;
-}> = ({ isOpen, onClose }) => {
-  const [tab, setTab] = useState<K12FormulaTab>('periodic');
-  const [level, setLevel] = useState<K12FormulaLevel>('ALL');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [zoomPercent, setZoomPercent] = useState<80 | 100 | 125>(100);
-
-  if (!isOpen) return null;
-
-  const filteredElements = filterPeriodicElements(searchQuery);
-  const filteredMath = filterK12Formulas({ level, subject: 'math', query: searchQuery });
-  const filteredPhysicsFormulas = filterK12Formulas({
-    level,
-    subject: 'physics',
-    query: searchQuery,
-  });
-  const filteredPhysicsConstants = filterPhysicsConstants({ level, query: searchQuery });
-  const filteredChemistry = filterK12Formulas({
-    level,
-    subject: 'chemistry',
-    query: searchQuery,
-  });
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Sổ Tay Công Thức và Hằng Số Toàn Diện Từ Lớp 1 Đến Lớp 12"
-      className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/35 dark:bg-black/60 backdrop-blur-sm"
-    >
-      <div className="w-full max-w-2xl bg-[#FFFDF9] dark:bg-[#18181B] border-l border-[#E6E0D4] dark:border-[#27272A] h-full flex flex-col justify-between overflow-y-auto p-5 sm:p-6 shadow-2xl text-[#1C1917] dark:text-[#F4F4F5]">
-        <div className="space-y-4">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E6E0D4] dark:border-[#27272A]">
-            <div>
-              <div className="text-[11px] font-mono text-[#059669] dark:text-[#34D399] font-bold">
-                ✓ TRA CỨU NỘI BỘ HỢP LỆ — KHÔNG BỊ TÍNH LÀ RỜI TAB PHÒNG THI
-              </div>
-              <h3 className="text-lg sm:text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
-                Sổ Tay Công Thức &amp; Hằng Số Toàn Diện Từ Lớp 1 Đến Lớp 12
-              </h3>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {([80, 100, 125] as const).map((pct) => (
-                <button
-                  key={pct}
-                  type="button"
-                  onClick={() => setZoomPercent(pct)}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-colors cursor-pointer ${
-                    zoomPercent === pct
-                      ? 'bg-[#0284C7] text-white border-[#0284C7]'
-                      : 'bg-[#FAF7F2] dark:bg-[#27272A] text-[#57534E] dark:text-[#A1A1AA] border-[#E6E0D4] dark:border-[#3F3F46] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
-                  }`}
-                >
-                  {pct}%
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-3 py-1.5 rounded-lg text-xs font-mono text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#F3EFE6] dark:hover:bg-[#27272A] transition-colors cursor-pointer"
-              >
-                Đóng ✕
-              </button>
-            </div>
-          </div>
-
-          {/* Search Bar + K-12 Grade Level Filter */}
-          <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Tìm kiếm công thức, ký hiệu hoặc hằng số"
-              placeholder="🔍 Tìm nhanh theo tên công thức, ký hiệu (VD: Heron, Vi-ét, Planck, 24.79, mol, hình tròn)..."
-              className="w-full px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#686259] dark:placeholder:text-[#A1A1AA] focus:border-[#0284C7] outline-none"
-            />
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-mono font-bold text-[#57534E] dark:text-[#A1A1AA] mr-1">
-                CẤP HỌC:
-              </span>
-              {K12_LEVEL_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setLevel(opt.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                    level === opt.id
-                      ? 'bg-[#0284C7] text-white border-[#0284C7]'
-                      : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#D4D4D8] border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* 4 Subject Tabs */}
-          <UiverseSegmentedTabs
-            tabs={[
-              { id: 'periodic', label: '🧪 Bảng Tuần Hoàn Hóa Học' },
-              { id: 'math', label: '📐 Toán Học (1–12)' },
-              { id: 'physics', label: '⚡ Vật Lí & Hằng Số' },
-              { id: 'chemistry', label: '⚗️ Hóa Học (8–12)' },
-            ]}
-            activeId={tab}
-            onChange={(id) => setTab(id as K12FormulaTab)}
-          />
-
-          <div className="overflow-x-auto pb-2" style={{ fontSize: `${zoomPercent}%` }}>
-            {/* TAB 1: PERIODIC TABLE */}
-            {tab === 'periodic' && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 min-w-[360px]">
-                {filteredElements.length === 0 ? (
-                  <div className="col-span-full text-center py-6 text-xs text-[#57534E]">
-                    Không tìm thấy nguyên tố khớp từ khóa “{searchQuery}”.
-                  </div>
-                ) : (
-                  filteredElements.map((el) => (
-                    <div
-                      key={el.z}
-                      className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7] transition-colors"
-                    >
-                      <div className="flex items-center justify-between text-[11px] font-mono text-[#57534E] dark:text-[#A1A1AA]">
-                        <span>Z={el.z} · {el.groupLabel}</span>
-                        <span>M={el.m}</span>
-                      </div>
-                      <div className="text-lg font-extrabold text-[#0284C7] dark:text-[#38BDF8] mt-0.5">
-                        {el.sym}{' '}
-                        <span className="text-xs font-normal text-[#1C1917] dark:text-[#F4F4F5]">
-                          {el.viName}
-                        </span>
-                      </div>
-                      <div className="text-[10px] font-mono text-[#0369A1] dark:text-[#7DD3FC] mt-0.5">
-                        {el.cfg} · Hóa trị {el.valence}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-
-            {/* TAB 2: MATHEMATICS GRADES 1-12 */}
-            {tab === 'math' && (
-              <div className="space-y-3 pt-2">
-                {filteredMath.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-[#57534E]">
-                    Không tìm thấy công thức Toán khớp bộ lọc hiện tại.
-                  </div>
-                ) : (
-                  filteredMath.map((item) => (
-                    <div
-                      key={item.id}
-                      className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
-                          {item.topic.toUpperCase()} — {item.title}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/25 text-[#0369A1] dark:text-[#7DD3FC] font-mono text-[10px] font-bold">
-                          {item.gradeRange}
-                        </span>
-                      </div>
-                      <div className="text-[#0284C7] dark:text-[#38BDF8]">
-                        <MathFormula tex={item.tex} displayMode />
-                      </div>
-                      <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
-                        {item.note}
-                      </p>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-
-            {/* TAB 3: PHYSICS CONSTANTS + FORMULAS GRADES 6-12 */}
-            {tab === 'physics' && (
-              <div className="space-y-4 pt-2">
-                {level === 'TIEU_HOC' ? (
-                  <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                    Môn Vật Lí chuyên sâu bắt đầu từ cấp THCS (Lớp 6–9) và THPT (Lớp 10–12). Hãy chọn{' '}
-                    <strong>THCS (Lớp 6–9)</strong>, <strong>THPT (Lớp 10–12)</strong> hoặc{' '}
-                    <strong>Tất cả (Lớp 1–12)</strong> ở bộ lọc phía trên.
-                  </div>
-                ) : (
-                  <>
-                    {filteredPhysicsConstants.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="text-xs font-mono font-extrabold text-[#0284C7] dark:text-[#38BDF8]">
-                          HẰNG SỐ VẬT LÍ CHUẨN QUỐC TẾ ({filteredPhysicsConstants.length})
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {filteredPhysicsConstants.map((c) => (
-                            <div
-                              key={c.id}
-                              className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-1"
-                            >
-                              <div className="flex items-center justify-between gap-2 text-[11px]">
-                                <span className="font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                                  {c.name}
-                                </span>
-                                <span className="font-mono text-[10px] text-[#78716C] dark:text-[#A1A1AA]">
-                                  {c.gradeRange}
-                                </span>
-                              </div>
-                              <div className="text-[#0284C7] dark:text-[#38BDF8] overflow-x-auto">
-                                <MathFormula tex={c.tex} />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {filteredPhysicsFormulas.length > 0 && (
-                      <div className="space-y-2.5">
-                        <div className="text-xs font-mono font-extrabold text-[#0284C7] dark:text-[#38BDF8]">
-                          CÔNG THỨC VẬT LÍ THEO CHUYÊN ĐỀ ({filteredPhysicsFormulas.length})
-                        </div>
-                        {filteredPhysicsFormulas.map((item) => (
-                          <div
-                            key={item.id}
-                            className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
-                                {item.topic.toUpperCase()} — {item.title}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/25 text-[#0369A1] dark:text-[#7DD3FC] font-mono text-[10px] font-bold">
-                                {item.gradeRange}
-                              </span>
-                            </div>
-                            <div className="text-[#0284C7] dark:text-[#38BDF8]">
-                              <MathFormula tex={item.tex} displayMode />
-                            </div>
-                            <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
-                              {item.note}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* TAB 4: CHEMISTRY FORMULAS GRADES 8-12 */}
-            {tab === 'chemistry' && (
-              <div className="space-y-3 pt-2">
-                {level === 'TIEU_HOC' ? (
-                  <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                    Công thức tính toán Hóa Học bắt đầu từ Lớp 8 (THCS) đến Lớp 12 (THPT). Vui lòng chọn{' '}
-                    <strong>THCS (Lớp 6–9)</strong>, <strong>THPT (Lớp 10–12)</strong> hoặc{' '}
-                    <strong>Tất cả (Lớp 1–12)</strong>.
-                  </div>
-                ) : filteredChemistry.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-[#57534E]">
-                    Không tìm thấy công thức Hóa Học khớp bộ lọc hiện tại.
-                  </div>
-                ) : (
-                  filteredChemistry.map((item) => (
-                    <div
-                      key={item.id}
-                      className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
-                          {item.topic.toUpperCase()} — {item.title}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/25 text-[#0369A1] dark:text-[#7DD3FC] font-mono text-[10px] font-bold">
-                          {item.gradeRange}
-                        </span>
-                      </div>
-                      <div className="text-[#0284C7] dark:text-[#38BDF8]">
-                        <MathFormula tex={item.tex} displayMode />
-                      </div>
-                      <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
-                        {item.note}
-                      </p>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="pt-4 border-t border-[#E6E0D4] dark:border-[#27272A] text-[11px] font-mono text-[#57534E] dark:text-[#A1A1AA]">
-          Sổ tay công thức &amp; hằng số tích hợp toàn diện Lớp 1–12 chuẩn GDPT 2018 (KaTeX sắc nét).
-        </div>
-      </div>
-    </div>
-  );
-};
 
 // ============================================================================
 // 24. UiverseIntegrityCertificate — Chứng chỉ Học thuật Minh bạch 3D trên nền Trắng Ngà (v2.0)
@@ -2124,10 +1427,10 @@ export const UiverseIntegrityCertificate: React.FC<IntegrityCertificateProps> = 
   };
 
   return (
-    <div className="relative rounded-2xl p-6 bg-gradient-to-br from-[#FFFDF9] via-[#FAF7F2] to-[#F0F9FF] dark:from-[#18181B] dark:via-[#1E1E24] dark:to-[#0F172A] border border-[#0284C7]/35 shadow-[0_12px_32px_-8px_rgba(2,132,199,0.14)] overflow-hidden">
+    <div className="relative rounded-2xl p-6 bg-gradient-to-br from-[#FFFDF9] via-[#FAF7F2] to-[#FFF7ED] dark:from-[#18181B] dark:via-[#1E1E24] dark:to-[#0F172A] border border-[#F97316]/35 shadow-[0_12px_32px_-8px_rgba(2,132,199,0.14)] overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <div className="text-[11px] font-mono uppercase tracking-widest font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+          <div className="text-[11px] font-mono uppercase tracking-widest font-semibold text-[#F97316] dark:text-[#FB923C]">
             VERIFIED ACADEMIC INTEGRITY CREDENTIAL · GDPT 2018
           </div>
           <h3 className="text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">{fullName}</h3>
@@ -2149,7 +1452,7 @@ export const UiverseIntegrityCertificate: React.FC<IntegrityCertificateProps> = 
         <button
           type="button"
           onClick={handleCopyHash}
-          className="px-3.5 py-1.5 rounded-lg bg-[#F0F9FF] dark:bg-[#0284C7]/20 hover:bg-[#E0F2FE] dark:hover:bg-[#0284C7]/30 border border-[#0284C7]/40 text-xs font-mono font-semibold text-[#0369A1] dark:text-[#7DD3FC] transition-colors cursor-pointer"
+          className="px-3.5 py-1.5 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/20 hover:bg-[#FFEDD5] dark:hover:bg-[#F97316]/30 border border-[#F97316]/40 text-xs font-mono font-semibold text-[#C2410C] dark:text-[#FDBA74] transition-colors cursor-pointer"
         >
           {copied ? '✓ Đã sao chép Hash xác thực' : '📋 Sao chép Mã xác thực SHA-256'}
         </button>
@@ -2203,7 +1506,7 @@ export const UiverseMoodSelector: React.FC<UiverseMoodSelectorProps> = ({
       emoji: '😊',
       label: 'Ổn định',
       activeClass:
-        'bg-[#F0F9FF] dark:bg-sky-950/60 border-[#0284C7] dark:border-sky-500 text-[#0369A1] dark:text-[#38BDF8] shadow-[0_6px_16px_rgba(2,132,199,0.18)]',
+        'bg-[#FFF7ED] dark:bg-orange-950/60 border-[#F97316] dark:border-orange-500 text-[#C2410C] dark:text-[#FB923C] shadow-[0_6px_16px_rgba(2,132,199,0.18)]',
     },
     {
       stars: 4,
@@ -2280,15 +1583,15 @@ export const UiverseUpvoteButton: React.FC<UiverseUpvoteButtonProps> = ({
       }}
       className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border font-mono text-xs font-bold transition-all duration-150 cursor-pointer select-none shadow-xs hover:shadow-sm active:scale-[0.98] ${
         active
-          ? 'bg-[#E0F2FE] dark:bg-[#0284C7]/25 border-[#0284C7] dark:border-[#38BDF8] text-[#0369A1] dark:text-[#7DD3FC]'
-          : 'bg-[#FFFDF9] dark:bg-[#27272A] border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] hover:bg-[#FAF7F2] dark:hover:bg-[#3F3F46] hover:border-[#0284C7]'
+          ? 'bg-[#FFEDD5] dark:bg-[#F97316]/25 border-[#F97316] dark:border-[#FB923C] text-[#C2410C] dark:text-[#FDBA74]'
+          : 'bg-[#FFFDF9] dark:bg-[#27272A] border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] hover:bg-[#FAF7F2] dark:hover:bg-[#3F3F46] hover:border-[#F97316]'
       }`}
     >
       <span className="text-xs leading-none">{active ? '▲ Đã đồng tình' : '▲ Đồng tình'}</span>
       <span
         className={`px-2 py-0.5 rounded-md text-[11px] tabular-nums ${
           active
-            ? 'bg-[#0284C7] text-white'
+            ? 'bg-[#F97316] text-white'
             : 'bg-[#F3EFE6] dark:bg-[#18181B] text-[#1C1917] dark:text-[#F4F4F5] border border-[#DFD7C8] dark:border-[#3F3F46]'
         }`}
       >
@@ -2367,7 +1670,7 @@ export const UiverseFeedbackCard: React.FC<UiverseFeedbackCardProps> = ({
   > = {
     CURRICULUM_CONTENT: {
       label: '📚 Nội dung SGK & Câu hỏi Cấp THPT',
-      badgeClass: 'bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] border-[#BAE6FD] dark:border-[#0284C7]/40',
+      badgeClass: 'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74] border-[#FED7AA] dark:border-[#F97316]/40',
     },
     FAIRPLAY_ANTICHEAT: {
       label: '🛡️ Liêm chính & Thẩm định Bất thường',
@@ -2397,7 +1700,7 @@ export const UiverseFeedbackCard: React.FC<UiverseFeedbackCardProps> = ({
     },
     UNDER_REVIEW: {
       label: '🔍 ADMIN ĐANG THẨM ĐỊNH',
-      badgeClass: 'bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0284C7] dark:text-[#38BDF8] border-[#7DD3FC] dark:border-[#0284C7]/40',
+      badgeClass: 'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] border-[#FDBA74] dark:border-[#F97316]/40',
     },
     PLANNED: {
       label: '🗓️ ĐÃ ĐƯA VÀO LỘ TRÌNH',
@@ -2493,7 +1796,7 @@ export const UiverseFeedbackCard: React.FC<UiverseFeedbackCardProps> = ({
         </span>
 
         {attachedContext?.seedSignature && (
-          <span className="px-2.5 py-1 rounded-lg bg-[#F0F9FF] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 font-mono text-[11px] text-[#0369A1] dark:text-[#7DD3FC]">
+          <span className="px-2.5 py-1 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/40 font-mono text-[11px] text-[#C2410C] dark:text-[#FDBA74]">
             Mã đề: {attachedContext.seedSignature}
           </span>
         )}
@@ -2622,7 +1925,7 @@ export const UiverseCanvaEmailAndProofCard: React.FC<
       <text x="44" y="160" font-family="sans-serif" font-size="15" fill="#57534E">1. Họ và tên Giáo viên giảng dạy:</text>
       <text x="310" y="160" font-family="sans-serif" font-size="16" font-weight="bold" fill="#1C1917">${displayTeacher}</text>
       <text x="44" y="205" font-family="sans-serif" font-size="15" fill="#57534E">2. Đơn vị Trường THPT công tác:</text>
-      <text x="310" y="205" font-family="sans-serif" font-size="16" font-weight="bold" fill="#0284C7">${displaySchool}</text>
+      <text x="310" y="205" font-family="sans-serif" font-size="16" font-weight="bold" fill="#F97316">${displaySchool}</text>
       <text x="44" y="250" font-family="sans-serif" font-size="15" fill="#57534E">3. Năm học &amp; Phân công chuyên môn:</text>
       <text x="310" y="250" font-family="monospace" font-size="15" font-weight="bold" fill="#059669">Năm học 2026 - 2027 · Cấp 3 (THPT)</text>
       <rect x="44" y="285" width="430" height="90" rx="12" fill="#FAF7F2" stroke="#E6E0D4"/>
@@ -2723,7 +2026,7 @@ export const UiverseCanvaEmailAndProofCard: React.FC<
           className={`p-3 rounded-xl border text-xs font-medium leading-relaxed ${
             isEduDomain
               ? 'bg-[#ECFDF5] dark:bg-[#059669]/15 border-[#059669]/40 text-[#065F46] dark:text-[#6EE7B7]'
-              : 'bg-[#F0F9FF] dark:bg-[#0284C7]/15 border-[#0284C7]/40 text-[#0369A1] dark:text-[#7DD3FC]'
+              : 'bg-[#FFF7ED] dark:bg-[#F97316]/15 border-[#F97316]/40 text-[#C2410C] dark:text-[#FDBA74]'
           }`}
         >
           {isEduDomain ? (
@@ -2752,7 +2055,7 @@ export const UiverseCanvaEmailAndProofCard: React.FC<
           aria-label="Chọn loại giấy tờ minh chứng sư phạm"
           value={proofDocType}
           onChange={(e) => onChangeDocType(e.target.value as any)}
-          className="w-full rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#0284C7]"
+          className="w-full rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
         >
           <option value="TEACHER_ID_CARD">
             🪪 Thẻ Giáo viên / Thẻ Viên chức nhà trường THPT
@@ -2772,7 +2075,7 @@ export const UiverseCanvaEmailAndProofCard: React.FC<
       {/* File Upload + Sample Proof Templates */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#0284C7] hover:bg-[#F0F9FF] dark:hover:bg-[#3F3F46] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all">
+          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#F97316] hover:bg-[#FFF7ED] dark:hover:bg-[#3F3F46] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all">
             <span>{isSanitizing ? '⏳ Đang xóa EXIF & Đóng dấu...' : '📤 Tải Ảnh Minh Chứng Từ Máy Tính'}</span>
             <input
               type="file"
@@ -2811,11 +2114,11 @@ export const UiverseCanvaEmailAndProofCard: React.FC<
             onClick={() =>
               generateSampleSvg(
                 'SỔ ĐIỂM ĐIỆN TỬ VNEDU / SMAS CẤP THPT',
-                '#0284C7',
+                '#F97316',
                 'VNEDU_SMAS_SCREENSHOT'
               )
             }
-            className="p-2 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] hover:bg-[#F0F9FF] dark:hover:bg-[#0284C7]/20 border border-[#D8D0C5] dark:border-[#3F3F46] hover:border-[#0284C7] text-[11px] font-semibold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer"
+            className="p-2 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] hover:bg-[#FFF7ED] dark:hover:bg-[#F97316]/20 border border-[#D8D0C5] dark:border-[#3F3F46] hover:border-[#F97316] text-[11px] font-semibold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer"
           >
             💻 Mẫu 2: Ảnh Sổ Điểm vnEdu/SMAS
           </button>
@@ -2879,9 +2182,9 @@ export const UiverseClassroomInviteTicket: React.FC<
   };
 
   return (
-    <div className="rounded-2xl p-5 bg-gradient-to-br from-[#FFFDF9] via-[#FAF7F2] to-[#F0F9FF] dark:from-[#18181B] dark:via-[#1E1E24] dark:to-[#0F172A] border-2 border-[#0284C7]/40 shadow-[0_10px_28px_-8px_rgba(2,132,199,0.15)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="rounded-2xl p-5 bg-gradient-to-br from-[#FFFDF9] via-[#FAF7F2] to-[#FFF7ED] dark:from-[#18181B] dark:via-[#1E1E24] dark:to-[#0F172A] border-2 border-[#F97316]/40 shadow-[0_10px_28px_-8px_rgba(2,132,199,0.15)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
       <div className="space-y-1.5">
-        <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] font-mono text-[11px] font-bold">
+        <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74] font-mono text-[11px] font-bold">
           <span>🎟️ VÉ MỜI LỚP HỌC CẤP 3 (THPT) · INVITE CODE</span>
         </div>
         <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -2898,14 +2201,14 @@ export const UiverseClassroomInviteTicket: React.FC<
           <div className="text-[10px] font-mono text-[#78716C] dark:text-[#A1A1AA] uppercase">
             Mã tham gia lớp
           </div>
-          <div className="font-mono text-xl font-extrabold text-[#0284C7] dark:text-[#38BDF8] tracking-wider">
+          <div className="font-mono text-xl font-extrabold text-[#F97316] dark:text-[#FB923C] tracking-wider">
             {inviteCode}
           </div>
         </div>
         <button
           type="button"
           onClick={handleCopyCode}
-          className="px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#0284C7] hover:bg-[#F0F9FF] dark:hover:bg-[#3F3F46] active:scale-[0.98] font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all"
+          className="px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#F97316] hover:bg-[#FFF7ED] dark:hover:bg-[#3F3F46] active:scale-[0.98] font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all"
         >
           {copied ? '✓ Đã chép mã' : '📋 Copy Mã'}
         </button>
@@ -2975,7 +2278,7 @@ export const UiverseAdminCanvaReviewCard: React.FC<
   const statusBadge = {
     PENDING_REVIEW: 'bg-[#FFFBEB] dark:bg-[#D97706]/20 text-[#B45309] dark:text-[#FBBF24] border-[#FDE68A] dark:border-[#D97706]/40',
     VERIFIED_EDUCATOR: 'bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399] border-[#A7F3D0] dark:border-[#059669]/40',
-    NEEDS_MORE_INFO: 'bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] border-[#BAE6FD] dark:border-[#0284C7]/40',
+    NEEDS_MORE_INFO: 'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74] border-[#FED7AA] dark:border-[#F97316]/40',
     REJECTED: 'bg-[#FFF1F2] dark:bg-[#E11D48]/20 text-[#BE123C] dark:text-[#FDA4AF] border-[#FECDD3] dark:border-[#E11D48]/40',
   }[application.status] || 'bg-[#F3EFE6] dark:bg-[#27272A] text-[#57534E] dark:text-[#D4D4D8] border-[#D8D0C5] dark:border-[#3F3F46]';
 
@@ -2987,14 +2290,14 @@ export const UiverseAdminCanvaReviewCard: React.FC<
             <span className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
               {application.fullName}
             </span>
-            <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+            <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
               ({application.email})
             </span>
             <span
               className={`px-2.5 py-0.5 rounded-md border font-mono text-[11px] font-bold ${
                 application.emailDomainType === 'INSTITUTION_DOMAIN'
                   ? 'bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399] border-[#A7F3D0] dark:border-[#059669]/40'
-                  : 'bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] border-[#BAE6FD] dark:border-[#0284C7]/40'
+                  : 'bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74] border-[#FED7AA] dark:border-[#F97316]/40'
               }`}
             >
               {application.emailDomainType === 'INSTITUTION_DOMAIN'
@@ -3019,12 +2322,12 @@ export const UiverseAdminCanvaReviewCard: React.FC<
       {/* Grid: Left Proof Image Inspector + Right 3-Point Educator Checklist */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-6 p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2">
-          <div className="flex items-center justify-between text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+          <div className="flex items-center justify-between text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
             <span>LOẠI MINH CHỨNG: {application.proofDocType}</span>
             <button
               type="button"
               onClick={() => setZoomed(!zoomed)}
-              className="px-2 py-0.5 rounded bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] cursor-pointer"
+              className="px-2 py-0.5 rounded bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74] cursor-pointer"
             >
               {zoomed ? '🔍 Thu nhỏ' : '🔍 Phóng to soi dấu mộc'}
             </button>

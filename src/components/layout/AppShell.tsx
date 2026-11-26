@@ -30,6 +30,7 @@ import {
   ChevronRight,
   Lock,
   LibraryBig,
+  Heart,
 } from 'lucide-react';
 import { useApp, type AppRoute } from '../../context/AppContext';
 import {
@@ -42,6 +43,8 @@ import {
 } from '../uiverse';
 import { PWAInstallButton } from '../uiverse/PWAComponents';
 import { QuickAuthModal } from '../auth/QuickAuthModal';
+import { DonateModal } from '../donate/DonateModal';
+import { FptSchoolLogo } from '../branding/FptBrandMark';
 import { KienMascot } from '../mascot/KienMascot';
 import { getKienRankInfo, ANT_RANKS } from '../../utils/kienRanks';
 import { playMechanicalClick } from '../../utils/soundEffects';
@@ -139,6 +142,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [xpPopoverOpen, setXpPopoverOpen] = useState(false);
   const [quickAuthOpen, setQuickAuthOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [donateOpen, setDonateOpen] = useState(false);
 
   const profileRef = useRef<HTMLDivElement>(null);
   const xpPopoverRef = useRef<HTMLDivElement>(null);
@@ -363,10 +367,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   ];
 
   const badgeToneClasses: Record<NonNullable<NavItemConfig['badgeTone']>, string> = {
-    blue: 'bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0284C7] dark:text-[#38BDF8] border-[#BAE6FD] dark:border-[#0284C7]/35',
-    purple: 'bg-[#F0F9FF] dark:bg-[#0284C7]/15 text-[#0369A1] dark:text-[#7DD3FC] border-[#BAE6FD] dark:border-[#0284C7]/35',
+    blue: 'bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] border-[#FED7AA] dark:border-[#F97316]/35',
+    purple: 'bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#C2410C] dark:text-[#FDBA74] border-[#FED7AA] dark:border-[#F97316]/35',
     amber: 'bg-[#FAF7F2] dark:bg-[#27272A] text-[#57534E] dark:text-[#D4D4D8] border-[#DFD7C8] dark:border-[#3F3F46]',
-    emerald: 'bg-[#F0F9FF] dark:bg-[#0284C7]/15 text-[#0284C7] dark:text-[#38BDF8] border-[#BAE6FD] dark:border-[#0284C7]/35',
+    emerald: 'bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#F97316] dark:text-[#FB923C] border-[#FED7AA] dark:border-[#F97316]/35',
   };
 
   const routeMeta = ROUTE_META[route];
@@ -383,14 +387,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           className="absolute right-0 top-[calc(100%+12px)] w-[400px] max-w-[calc(100vw-24px)] z-50 effort-card-mint rounded-[24px] p-5 space-y-4 text-left"
         >
           <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#BAE6FD] dark:border-[#38BDF8]/40 flex items-center justify-center text-[#0284C7] dark:text-[#38BDF8] shrink-0 shadow-xs">
+            <div className="w-11 h-11 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#FED7AA] dark:border-[#FB923C]/40 flex items-center justify-center text-[#F97316] dark:text-[#FB923C] shrink-0 shadow-xs">
               <Check className="w-5 h-5 stroke-[2.4]" />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-[15px] font-extrabold text-[#1C1917] dark:text-[#F4F4F5] truncate">
                   Nhịp Học Hôm Nay ·{' '}
-                  <span className="text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                  <span className="text-[#F97316] dark:text-[#FB923C] tabular-nums">
                     {xpDisplay} XP
                   </span>
                 </h3>
@@ -407,9 +411,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     : 'Đạt đỉnh Bậc Năng lực Xuất sắc!'}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 rounded-full bg-[#E0F2FE] dark:bg-[#27272A] overflow-hidden">
+              <div className="mt-2 h-1.5 rounded-full bg-[#FFEDD5] dark:bg-[#27272A] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#0284C7] transition-all duration-300"
+                  className="h-full rounded-full bg-[#F97316] transition-all duration-300"
                   style={{ width: `${rankInfo.progressPercent}%` }}
                 />
               </div>
@@ -456,7 +460,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <button
               type="button"
               onClick={() => handleNavClick('dashboard')}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#0284C7] dark:text-[#38BDF8] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#F97316] dark:text-[#FB923C] hover:underline cursor-pointer"
             >
               <span>Xem huy hiệu & chuỗi học</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -474,15 +478,29 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     </AnimatePresence>
   );
 
-  // Shared Theme & Sound Button Pair
+  // Shared Theme, Sound & Small Donate Button
   const renderUtilityButtons = () => (
     <div className="flex items-center gap-1 shrink-0">
+      <button
+        type="button"
+        onClick={() => {
+          playMechanicalClick();
+          setDonateOpen(true);
+        }}
+        aria-label="Mở mã QR Donate ủng hộ web"
+        title="Donate ủng hộ ngân sách làm web"
+        className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#FED7AA] dark:border-[#F97316]/40 text-[#C2410C] dark:text-[#FDBA74] hover:bg-[#FFEDD5] dark:hover:bg-[#F97316]/25 hover:border-[#F97316] text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap"
+      >
+        <Heart className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#F97316] text-[#F97316] shrink-0" />
+        <span>Donate</span>
+      </button>
+
       <button
         type="button"
         onClick={toggleSoundMuted}
         aria-label={isSoundMuted ? 'Bật hiệu ứng âm thanh' : 'Tắt hiệu ứng âm thanh'}
         title={isSoundMuted ? 'Bật hiệu ứng âm thanh' : 'Tắt hiệu ứng âm thanh'}
-        className="hidden sm:inline-flex p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:border-[#0284C7] transition-all cursor-pointer"
+        className="hidden sm:inline-flex p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:border-[#F97316] transition-all cursor-pointer"
       >
         {isSoundMuted ? (
           <VolumeX className="w-4 h-4 text-[#BE123C] dark:text-[#FDA4AF]" />
@@ -505,10 +523,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             ? 'Tối (Dark)'
             : 'Sáng (Sứ Ngà)'
         }`}
-        className="hidden min-[430px]:inline-flex p-1.5 sm:p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:border-[#0284C7] transition-all cursor-pointer"
+        className="hidden min-[430px]:inline-flex p-1.5 sm:p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:border-[#F97316] transition-all cursor-pointer"
       >
         {themeMode === 'system' ? (
-          <Monitor className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+          <Monitor className="w-4 h-4 text-[#F97316] dark:text-[#FB923C]" />
         ) : resolvedTheme === 'dark' ? (
           <Moon className="w-4 h-4 text-[#FBBF24]" />
         ) : (
@@ -531,10 +549,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           }}
           aria-expanded={profileDropdownOpen}
           aria-label="Mở hồ sơ tài khoản"
-          className="flex items-center gap-2 p-1 sm:pr-2.5 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#0284C7] shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+          className="flex items-center gap-2 p-1 sm:pr-2.5 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#F97316] shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
         >
           <div
-            className="w-7 h-7 rounded-lg bg-[#0284C7] text-white flex items-center justify-center font-bold text-xs shadow-xs"
+            className="w-7 h-7 rounded-lg bg-[#F97316] text-white flex items-center justify-center font-bold text-xs shadow-xs"
           >
             {compactUserLabel.charAt(0).toUpperCase()}
           </div>
@@ -542,7 +560,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <span className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] max-w-[100px] truncate">
               {compactUserLabel}
             </span>
-            <span className="font-mono text-[10px] font-bold tabular-nums text-[#0284C7] dark:text-[#38BDF8]">
+            <span className="font-mono text-[10px] font-bold tabular-nums text-[#F97316] dark:text-[#FB923C]">
               {compactRoleOrElo}
             </span>
           </div>
@@ -635,7 +653,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       }}
                       className={`py-1 rounded-lg text-[11px] flex items-center justify-center gap-1 transition-all cursor-pointer ${
                         themeMode === id
-                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#0284C7] dark:text-[#38BDF8] shadow-xs font-bold'
+                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#F97316] dark:text-[#FB923C] shadow-xs font-bold'
                           : 'text-[#78716C] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                       }`}
                     >
@@ -653,7 +671,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   onClick={() => handleNavClick('dashboard')}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#F5F1E8] dark:hover:bg-[#27272A] text-[#57534E] dark:text-[#D4D4D8] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] font-medium transition-colors cursor-pointer text-left"
                 >
-                  <LayoutDashboard className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                  <LayoutDashboard className="w-4 h-4 text-[#F97316] dark:text-[#FB923C]" />
                   <span>Hồ Sơ Năng Lực & Bàn Học</span>
                 </button>
 
@@ -699,15 +717,28 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </AnimatePresence>
       </div>
     ) : (
-      <UiverseMagicButton
-        size="sm"
-        className="shrink-0"
-        onClick={() => {
-          setQuickAuthOpen(true);
-        }}
-      >
-        <span className="whitespace-nowrap">Đăng Nhập</span>
-      </UiverseMagicButton>
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            playMechanicalClick();
+            setQuickAuthOpen(true);
+          }}
+          className="sm:hidden shrink-0 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white text-[11px] font-bold shadow-xs hover:brightness-105 transition-all cursor-pointer whitespace-nowrap"
+        >
+          Đăng Nhập
+        </button>
+        <span className="hidden sm:inline-flex shrink-0">
+          <UiverseMagicButton
+            size="sm"
+            onClick={() => {
+              setQuickAuthOpen(true);
+            }}
+          >
+            <span className="whitespace-nowrap">Đăng Nhập</span>
+          </UiverseMagicButton>
+        </span>
+      </>
     );
 
   return (
@@ -718,30 +749,32 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           {/* PUBLIC HEADER (LANDING & AUTH)                                 */}
           {/* ============================================================== */}
           <header className="sticky top-0 z-40 w-full border-b border-[#E6E0D4]/90 dark:border-[#27272A] bg-[#FFFDF9]/90 dark:bg-[#18181B]/90 backdrop-blur-xl">
-            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-[68px] flex items-center justify-between gap-2 sm:gap-3">
+            <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 h-[64px] sm:h-[68px] flex items-center justify-between gap-1.5 sm:gap-3">
               {/* Brand Cluster: Deep Learning + Divider + FPT School Logo (Never crushed) */}
-              <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 relative z-10">
+              <div className="flex items-center gap-1 sm:gap-3 shrink-0 relative z-10 min-w-0">
                 <button
                   type="button"
                   onClick={() => handleNavClick('landing')}
-                  className="flex items-center gap-1.5 sm:gap-3 cursor-pointer group shrink-0"
+                  className="flex items-center gap-1 sm:gap-3 cursor-pointer group shrink-0"
                 >
-                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <KienMascot expression="wave" size={28} headOnly animate={false} />
+                  <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                    <span className="hidden min-[360px]:inline-flex shrink-0">
+                      <KienMascot expression="wave" size={24} headOnly animate={false} />
+                    </span>
                     <div className="flex flex-col text-left leading-none shrink-0">
-                      <span className="font-display font-extrabold text-[13.5px] sm:text-[16px] 2xl:text-[17px] tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
-                        Deep<span className="text-[#0284C7] dark:text-[#38BDF8]">Learning</span>
+                      <span className="font-display font-extrabold text-[12.5px] sm:text-[16px] 2xl:text-[17px] tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
+                        Deep<span className="text-[#F97316] dark:text-[#FB923C]">Learning</span>
                       </span>
                       <span className="hidden sm:block font-mono text-[9px] font-bold text-[#78716C] dark:text-[#A1A1AA] tracking-widest uppercase">
                         GDPT 2018 · THPT
                       </span>
                     </div>
                   </div>
-                  <span className="w-px h-5 sm:h-7 bg-[#DFD7C8] dark:bg-[#3F3F46] shrink-0" />
+                  <span className="w-px h-4 sm:h-7 bg-[#DFD7C8] dark:bg-[#3F3F46] shrink-0" />
                   <img
                     src="/assets/aistudio/fpt-school_0b0beca2.png"
                     alt="Trường Phổ Thông FPT"
-                    className="h-6 sm:h-7 2xl:h-8 w-auto object-contain rounded-lg px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-2 transition-colors shrink-0"
+                    className="h-5 sm:h-7 2xl:h-8 w-auto object-contain rounded-lg px-0.5 sm:px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-2 transition-colors shrink-0"
                   />
                 </button>
               </div>
@@ -777,7 +810,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 <button
                   type="button"
                   onClick={() => handleNavClick('exam_hub')}
-                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#1C1917] dark:text-[#F4F4F5] hover:text-[#0369A1] dark:hover:text-[#7DD3FC] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#1C1917] dark:text-[#F4F4F5] hover:text-[#C2410C] dark:hover:text-[#FDBA74] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span className="2xl:hidden">Kho Đề</span>
                   <span className="hidden 2xl:inline">Kho Đề Tham Khảo</span>
@@ -788,7 +821,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     playMechanicalClick();
                     setFormulaHandbookOpen(true);
                   }}
-                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#3F3B36] dark:text-[#E4E4E7] hover:text-[#0369A1] dark:hover:text-[#7DD3FC] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#3F3B36] dark:text-[#E4E4E7] hover:text-[#C2410C] dark:hover:text-[#FDBA74] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span className="2xl:hidden">Sổ Tay</span>
                   <span className="hidden 2xl:inline">Sổ Tay 1–12</span>
@@ -796,7 +829,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 <button
                   type="button"
                   onClick={() => handleNavClick('dashboard')}
-                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#0369A1] dark:text-[#7DD3FC] hover:bg-[#E0F2FE] dark:hover:bg-[#0284C7]/25 font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#C2410C] dark:text-[#FDBA74] hover:bg-[#FFEDD5] dark:hover:bg-[#F97316]/25 font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span className="2xl:hidden">Bàn Học →</span>
                   <span className="hidden 2xl:inline">Vào Bàn Học →</span>
@@ -804,7 +837,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </nav>
 
               {/* Right Utilities + Auth Actions */}
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                 {renderUtilityButtons()}
                 {!currentUser && (
                   <button
@@ -815,7 +848,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       } catch {}
                       handleNavClick('auth');
                     }}
-                    className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#27272A] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#0284C7] transition-colors cursor-pointer whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#27272A] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Đăng Ký
                   </button>
@@ -827,10 +860,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     playMechanicalClick();
                     setMobileMenuOpen(true);
                   }}
-                  className="xl:hidden p-1.5 sm:p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
+                  className="xl:hidden p-1.5 sm:p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer shrink-0"
                   aria-label="Mở menu điều hướng"
                 >
-                  <Menu className="w-5 h-5" />
+                  <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
               </div>
             </div>
@@ -858,14 +891,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 className="flex items-center gap-2 min-w-0 cursor-pointer group"
                 title="Về trang chủ Deep Learning"
               >
-                <div className="w-8 h-8 rounded-xl bg-[#0284C7] flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                <div className="w-8 h-8 rounded-xl bg-[#F97316] flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
                   <KienMascot expression="guide" size={26} headOnly animate={false} />
                 </div>
                 {!isCollapsed && (
                   <>
                     <div className="flex flex-col text-left leading-none shrink-0">
                       <span className="font-display font-extrabold text-[14px] tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
-                        Deep<span className="text-[#0284C7] dark:text-[#38BDF8]">Learning</span>
+                        Deep<span className="text-[#F97316] dark:text-[#FB923C]">Learning</span>
                       </span>
                       <span className="font-mono text-[8.5px] font-bold text-[#78716C] dark:text-[#A1A1AA] uppercase tracking-wider mt-0.5 whitespace-nowrap">
                         GDPT 2018
@@ -896,19 +929,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
             </div>
 
-            {/* Active Grade & Context Pill */}
+            {/* Active Grade & FPT School Context Pill */}
             {!isCollapsed && (
               <div className="px-3.5 pt-3.5 pb-1">
                 <div className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#121214] border border-[#E6E0D4] dark:border-[#27272A] flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-mono text-[9px] font-bold uppercase tracking-wider text-[#78716C] dark:text-[#A1A1AA]">
-                      Không gian học
+                    <div className="font-mono text-[9px] font-bold uppercase tracking-wider text-[#C2410C] dark:text-[#FDBA74] truncate">
+                      FPT SCHOOL · FSCHOOL
                     </div>
                     <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] truncate">
                       {selectedGrade === 'ALL' ? 'Toàn cấp THPT (10–12)' : `Khối Lớp ${selectedGrade}`}
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/35 font-mono text-[10px] font-bold text-[#0284C7] dark:text-[#38BDF8] shrink-0">
+                  <span className="px-2 py-0.5 rounded-md bg-[#FFEDD5] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/35 font-mono text-[10px] font-bold text-[#F97316] dark:text-[#FB923C] shrink-0">
                     THPT
                   </span>
                 </div>
@@ -946,7 +979,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                             isCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5'
                           } rounded-xl text-[13px] font-semibold transition-all cursor-pointer group ${
                             isActive
-                              ? 'bg-[#0284C7] text-white shadow-[0_6px_16px_-4px_rgba(2,132,199,0.4)] font-bold'
+                              ? 'bg-[#F97316] text-white shadow-[0_6px_16px_-4px_rgba(2,132,199,0.4)] font-bold'
                               : 'text-[#57534E] dark:text-[#D4D4D8] hover:bg-[#F5F1E8] dark:hover:bg-[#27272A] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                           }`}
                         >
@@ -955,7 +988,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                               className={`w-[18px] h-[18px] shrink-0 ${
                                 isActive
                                   ? 'text-white'
-                                  : 'text-[#78716C] dark:text-[#A1A1AA] group-hover:text-[#0284C7] dark:group-hover:text-[#38BDF8]'
+                                  : 'text-[#78716C] dark:text-[#A1A1AA] group-hover:text-[#F97316] dark:group-hover:text-[#FB923C]'
                               }`}
                             />
                             {!isCollapsed && <span className="truncate">{item.label}</span>}
@@ -1009,7 +1042,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className="w-8 h-8 rounded-lg bg-[#0284C7] text-white flex items-center justify-center font-bold text-xs shrink-0"
+                      className="w-8 h-8 rounded-lg bg-[#F97316] text-white flex items-center justify-center font-bold text-xs shrink-0"
                     >
                       {compactUserLabel.charAt(0).toUpperCase()}
                     </div>
@@ -1028,7 +1061,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   </div>
                   {!isCollapsed && (
                     <div className="flex items-center justify-between text-[11px] font-mono font-bold pt-1 border-t border-[#E6E0D4] dark:border-[#27272A]">
-                      <span className="text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                      <span className="text-[#F97316] dark:text-[#FB923C] tabular-nums">
                         {currentUser.eloRating} ELO
                       </span>
                       <button
@@ -1048,7 +1081,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 <button
                   type="button"
                   onClick={() => setQuickAuthOpen(true)}
-                  className="w-full py-2 px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold text-center transition-colors cursor-pointer"
+                  className="w-full py-2 px-3 rounded-xl bg-[#F97316] hover:bg-[#C2410C] text-white text-xs font-bold text-center transition-colors cursor-pointer"
                 >
                   {isCollapsed ? 'ĐN' : 'Đăng Nhập Tài Khoản'}
                 </button>
@@ -1081,7 +1114,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 >
                   {isCollapsed && (
                     <span className="font-display font-extrabold text-sm tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
-                      Deep<span className="text-[#0284C7] dark:text-[#38BDF8]">Learning</span>
+                      Deep<span className="text-[#F97316] dark:text-[#FB923C]">Learning</span>
                     </span>
                   )}
                   <img
@@ -1117,7 +1150,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       }}
                       className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
                         selectedGrade === g
-                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#0284C7] dark:text-[#38BDF8] shadow-xs font-black'
+                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#F97316] dark:text-[#FB923C] shadow-xs font-black'
                           : 'text-[#78716C] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                       }`}
                     >
@@ -1134,7 +1167,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     setFormulaHandbookOpen(true);
                   }}
                   aria-label="Mở Sổ Tay Công Thức và Hằng Số Lớp 1 đến 12"
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F0F9FF] dark:bg-[#0284C7]/15 border border-[#BAE6FD] dark:border-[#0284C7]/40 text-xs text-[#0369A1] dark:text-[#38BDF8] hover:border-[#0284C7] font-bold transition-all cursor-pointer"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#FED7AA] dark:border-[#F97316]/40 text-xs text-[#C2410C] dark:text-[#FB923C] hover:border-[#F97316] font-bold transition-all cursor-pointer"
                 >
                   <BookMarked className="w-3.5 h-3.5" />
                   <span className="hidden xl:inline text-[11px]">Sổ Tay 1–12</span>
@@ -1148,7 +1181,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     setSearchOpen(true);
                   }}
                   aria-label="Tìm kiếm công thức và chuyên đề"
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs text-[#57534E] dark:text-[#D4D4D8] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:border-[#0284C7] transition-all cursor-pointer"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs text-[#57534E] dark:text-[#D4D4D8] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:border-[#F97316] transition-all cursor-pointer"
                 >
                   <Search className="w-3.5 h-3.5 text-[#78716C] dark:text-[#A1A1AA]" />
                   <span className="hidden md:inline text-[11px] font-medium">Tìm công thức</span>
@@ -1172,7 +1205,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     aria-label="Mở bảng nhịp học XP và Streak"
                     className="topbar-xp-trigger cursor-pointer"
                   >
-                    <span className="w-5 h-5 rounded-[7px] bg-[#FFFFFF] dark:bg-[#18181B] border border-[#BAE6FD] dark:border-[#38BDF8]/50 text-[#0284C7] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-[7px] bg-[#FFFFFF] dark:bg-[#18181B] border border-[#FED7AA] dark:border-[#FB923C]/50 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center shrink-0">
                       <Check className="w-3 h-3 stroke-[2.5]" />
                     </span>
                     <strong className="font-mono text-xs font-extrabold tabular-nums">
@@ -1198,40 +1231,117 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* ================================================================== */}
       {/* GLOBAL FOOTER (VISIBLE ACROSS ALL SCREENS INCLUDING LANDING)       */}
       {/* ================================================================== */}
-      <footer className="border-t border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9] dark:bg-[#18181B] py-6 px-6 text-xs text-[#57534E] dark:text-[#A1A1AA] transition-colors">
-        <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 font-semibold text-[#1C1917] dark:text-[#F4F4F5]">
-            <img
-              src="/assets/aistudio/fpt-school_0b0beca2.png"
-              alt="Trường Phổ Thông FPT"
-              className="h-5 w-auto object-contain rounded px-1 py-0.5 bg-transparent dark:bg-white/95"
-            />
-            <span>@FPT School - Make by FPT Student</span>
+      <footer className="border-t border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9] dark:bg-[#18181B] pt-8 pb-6 px-4 sm:px-6 text-[#57534E] dark:text-[#A1A1AA] transition-colors">
+        <div className="max-w-[1440px] mx-auto space-y-6">
+          {/* Top Architectural Row */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-6 border-b border-[#ECE6DA] dark:border-[#27272A]">
+            {/* Brand Lockup (Single FPT Logo + Wordmark, Zero Duplicate Pill) */}
+            <div className="md:col-span-5 space-y-2.5">
+              <div className="flex items-center gap-3">
+                <FptSchoolLogo className="h-7 w-auto shrink-0" />
+                <span aria-hidden="true" className="w-px h-5 bg-[#DFD7C8] dark:bg-[#3F3F46] shrink-0" />
+                <span className="font-display font-extrabold text-[15px] tracking-tight text-[#1C1917] dark:text-[#F4F4F5] whitespace-nowrap">
+                  Deep<span className="text-[#F97316] dark:text-[#FB923C]">Learning</span>
+                </span>
+              </div>
+              <p className="text-[13px] leading-relaxed text-[#57534E] dark:text-[#A1A1AA] max-w-md">
+                Hệ sinh thái học tập, luyện đề đẳng cấu và thi đấu ELO chuẩn GDPT 2018 dành cho học sinh{' '}
+                <span className="font-semibold text-[#1C1917] dark:text-[#E4E4E7]">
+                  Trường Phổ Thông FPT (FPT Schools)
+                </span>
+                .
+              </p>
+            </div>
+
+            {/* Clean Unboxed Navigation Links */}
+            <div className="md:col-span-4 space-y-2.5">
+              <div className="text-[11px] font-semibold tracking-wide text-[#78716C] dark:text-[#A1A1AA]">
+                Hệ sinh thái
+              </div>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px]">
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('leaderboard')}
+                  className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#F97316] dark:hover:text-[#FB923C] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
+                >
+                  Bảng vàng minh bạch
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('feedback')}
+                  className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#059669] dark:hover:text-[#34D399] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
+                >
+                  Góp ý &amp; lộ trình
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('admin')}
+                  className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#B45309] dark:hover:text-[#FBBF24] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
+                >
+                  Trung tâm quản trị
+                </button>
+              </div>
+            </div>
+
+            {/* Focused Accent Support Action */}
+            <div className="md:col-span-3 md:flex md:flex-col md:items-end justify-between space-y-2.5 md:text-right">
+              <div className="space-y-1">
+                <div className="text-[11px] font-semibold tracking-wide text-[#78716C] dark:text-[#A1A1AA]">
+                  Ủng hộ dự án
+                </div>
+                <p className="text-[12.5px] text-[#57534E] dark:text-[#A1A1AA]">
+                  Phi thương mại · Học thuật thực chất
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playMechanicalClick();
+                  setDonateOpen(true);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#FED7AA] dark:border-[#F97316]/40 text-[#C2410C] dark:text-[#FDBA74] hover:bg-[#FFEDD5] dark:hover:bg-[#F97316]/25 hover:border-[#F97316] text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer"
+              >
+                <Heart className="w-3.5 h-3.5 fill-[#F97316] text-[#F97316] shrink-0" />
+                <span>Donate ủng hộ web</span>
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={() => handleNavClick('feedback')}
-              className="hover:text-[#059669] dark:hover:text-[#34D399] font-medium transition-colors cursor-pointer"
-            >
-              Góp Ý & Lộ Trình Minh Bạch
-            </button>
-            <span>·</span>
-            <button
-              type="button"
-              onClick={() => handleNavClick('leaderboard')}
-              className="hover:text-[#0284C7] dark:hover:text-[#38BDF8] font-medium transition-colors cursor-pointer"
-            >
-              Bảng Vàng Minh Bạch
-            </button>
-            <span>·</span>
-            <button
-              type="button"
-              onClick={() => handleNavClick('admin')}
-              className="hover:text-[#B45309] dark:hover:text-[#FBBF24] font-medium transition-colors cursor-pointer"
-            >
-              Trung Tâm Quản Trị
-            </button>
+
+          {/* Bottom Hairline Meta & Creator Attribution */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[12px] text-[#78716C] dark:text-[#A1A1AA]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-medium text-[#44403C] dark:text-[#D4D4D8]">
+                Trường Phổ Thông FPT (FSchool)
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>Made by FPT Student</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <a
+                href="https://kaii-dev.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-[#44403C] dark:text-[#E4E4E7] hover:text-[#F97316] dark:hover:text-[#FB923C] transition-colors whitespace-nowrap"
+              >
+                <span>Nhà phát triển web</span>
+                <span aria-hidden="true" className="text-[11px] opacity-75">
+                  ↗
+                </span>
+              </a>
+              <span aria-hidden="true" className="w-px h-3.5 bg-[#DFD7C8] dark:bg-[#3F3F46]" />
+              <a
+                href="https://bebo-dev.vercel.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-[#44403C] dark:text-[#E4E4E7] hover:text-[#F97316] dark:hover:text-[#FB923C] transition-colors whitespace-nowrap"
+              >
+                <span>Đồng sáng lập</span>
+                <span aria-hidden="true" className="text-[11px] opacity-75">
+                  ↗
+                </span>
+              </a>
+            </div>
           </div>
         </div>
       </footer>
@@ -1287,7 +1397,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   <div className="flex items-center gap-2 font-display text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5] min-w-0">
                     <KienMascot expression="wave" size={30} headOnly animate={false} />
                     <span className="whitespace-nowrap">
-                      Deep<span className="text-[#0284C7] dark:text-[#38BDF8]">Learning</span>
+                      Deep<span className="text-[#F97316] dark:text-[#FB923C]">Learning</span>
                     </span>
                     <span className="w-px h-5 bg-[#DFD7C8] dark:bg-[#3F3F46] shrink-0" />
                     <img
@@ -1313,10 +1423,28 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     setMobileMenuOpen(false);
                     setSearchOpen(true);
                   }}
-                  className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs font-semibold text-[#57534E] dark:text-[#D4D4D8] hover:border-[#0284C7] cursor-pointer"
+                  className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs font-semibold text-[#57534E] dark:text-[#D4D4D8] hover:border-[#F97316] cursor-pointer"
                 >
-                  <Search className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                  <Search className="w-4 h-4 text-[#F97316] dark:text-[#FB923C]" />
                   <span>Tìm nhanh chuyên đề & công thức...</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playMechanicalClick();
+                    setMobileMenuOpen(false);
+                    setDonateOpen(true);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#FED7AA] dark:border-[#F97316]/40 text-xs font-bold text-[#C2410C] dark:text-[#FDBA74] hover:border-[#F97316] cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Heart className="w-4 h-4 fill-[#F97316] text-[#F97316]" />
+                    <span>💝 Donate ủng hộ web</span>
+                  </span>
+                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#18181B]">
+                    QR
+                  </span>
                 </button>
 
                 {/* Mobile Grade Switcher */}
@@ -1335,7 +1463,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         }}
                         className={`py-2 rounded-lg transition-all cursor-pointer ${
                           selectedGrade === g
-                            ? 'bg-[#0284C7] text-white font-black shadow-xs'
+                            ? 'bg-[#F97316] text-white font-black shadow-xs'
                             : 'text-[#78716C] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                         }`}
                       >
@@ -1357,7 +1485,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         onClick={() => handleNavClick(item.id)}
                         className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                           isActive
-                            ? 'bg-[#0284C7] text-white shadow-sm font-bold'
+                            ? 'bg-[#F97316] text-white shadow-sm font-bold'
                             : 'text-[#57534E] dark:text-[#D4D4D8] hover:bg-[#F5F1E8] dark:hover:bg-[#27272A] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                         }`}
                       >
@@ -1374,7 +1502,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                             className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold uppercase ${
                               isActive
                                 ? 'bg-white/20 text-white'
-                                : 'bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0284C7] dark:text-[#38BDF8]'
+                                : 'bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C]'
                             }`}
                           >
                             {item.badge}
@@ -1421,7 +1549,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         }}
                         className={`py-1.5 rounded-lg flex items-center justify-center gap-1 text-[11px] transition-all cursor-pointer ${
                           themeMode === id
-                            ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#0284C7] dark:text-[#38BDF8] shadow-xs font-bold'
+                            ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#F97316] dark:text-[#FB923C] shadow-xs font-bold'
                             : 'text-[#78716C] dark:text-[#A1A1AA]'
                         }`}
                       >
@@ -1442,7 +1570,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       <span className="font-bold text-[#1C1917] dark:text-[#F4F4F5] truncate">
                         {currentUser.fullName}
                       </span>
-                      <span className="font-mono text-[#0284C7] dark:text-[#38BDF8] font-bold tabular-nums">
+                      <span className="font-mono text-[#F97316] dark:text-[#FB923C] font-bold tabular-nums">
                         {compactRoleOrElo}
                       </span>
                     </div>
@@ -1534,7 +1662,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   }}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                     paletteGradeFilter === g
-                      ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#0284C7] dark:text-[#38BDF8] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs'
+                      ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#F97316] dark:text-[#FB923C] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs'
                       : 'text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                   }`}
                 >
@@ -1559,7 +1687,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     setSearchOpen(false);
                     handleNavClick('learn');
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#0284C7] hover:bg-[#F0F9FF] dark:hover:bg-[#0284C7]/20 text-xs font-medium text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#F97316] hover:bg-[#FFF7ED] dark:hover:bg-[#F97316]/20 text-xs font-medium text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer"
                 >
                   {subj.shortName}
                 </button>
@@ -1579,10 +1707,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     setSearchOpen(false);
                     handleNavClick('learn');
                   }}
-                  className="w-full text-left p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7] transition-colors cursor-pointer"
+                  className="w-full text-left p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#F97316] transition-colors cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                    <span className="text-xs font-semibold text-[#F97316] dark:text-[#FB923C]">
                       {item.formulaTitle}
                     </span>
                     <span className="text-[10px] font-mono text-[#78716C] dark:text-[#A1A1AA]">
@@ -1613,7 +1741,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   }}
                   className="w-full text-left p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#4F46E5] transition-colors cursor-pointer"
                 >
-                  <div className="text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                  <div className="text-xs font-semibold text-[#F97316] dark:text-[#FB923C]">
                     {q.topicName}
                   </div>
                   <div className="text-xs text-[#3F3B36] dark:text-[#D4D4D8] truncate mt-0.5">
@@ -1630,6 +1758,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <UiverseFormulaSheetDrawer
         isOpen={formulaHandbookOpen}
         onClose={() => setFormulaHandbookOpen(false)}
+      />
+
+      {/* Donate QR Modal */}
+      <DonateModal
+        isOpen={donateOpen}
+        onClose={() => setDonateOpen(false)}
       />
     </div>
   );

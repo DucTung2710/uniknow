@@ -1,0 +1,57 @@
+export type HashAppRoute =
+  | 'landing'
+  | 'auth'
+  | 'dashboard'
+  | 'learn'
+  | 'exam_hub'
+  | 'exam'
+  | 'arena'
+  | 'leaderboard'
+  | 'feedback'
+  | 'teacher'
+  | 'admin';
+
+export const VALID_APP_ROUTES: readonly HashAppRoute[] = [
+  'landing',
+  'auth',
+  'dashboard',
+  'learn',
+  'exam_hub',
+  'exam',
+  'arena',
+  'leaderboard',
+  'feedback',
+  'teacher',
+  'admin',
+] as const;
+
+const VALID_ROUTE_SET = new Set<string>(VALID_APP_ROUTES);
+
+export function isProtectedRoute(route: HashAppRoute): boolean {
+  return route !== 'landing' && route !== 'auth';
+}
+
+/**
+ * Parses a URL hash (e.g. "#/dashboard", "#exam", "#/arena?pin=123456") into a valid AppRoute.
+ * Returns null if the hash is empty or unrecognized.
+ */
+export function parseRouteFromHash(rawHash: string): HashAppRoute | null {
+  if (!rawHash) return null;
+  const cleaned = rawHash
+    .replace(/^#/, '')
+    .replace(/^\/+/, '')
+    .split(/[?#]/)[0]
+    .replace(/\/+$/, '')
+    .trim()
+    .toLowerCase();
+
+  if (!cleaned) return 'landing';
+  if (VALID_ROUTE_SET.has(cleaned)) {
+    return cleaned as HashAppRoute;
+  }
+  return null;
+}
+
+export function formatRouteHash(route: HashAppRoute): string {
+  return `#/${route}`;
+}

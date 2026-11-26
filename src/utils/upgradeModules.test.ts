@@ -5,15 +5,20 @@ import {
   evaluateUnlockedBadges,
   HONOR_BADGES,
   buildIsomorphicExamPacket,
+  verifyPasswordCredential,
 } from './fairnessEngine.ts';
+import {
+  encryptVaultState,
+  verifyAndDecryptVaultState,
+} from './securityCrypto.ts';
 import {
   sanitizeDuelPin,
   isValidDuelPin,
   isRoomExpired,
   type DuelRoomData,
 } from './duelNetworkEngine.ts';
-import { buildA4ExamPrintHtml } from './examPrintEngine.ts';
-import { SEED_QUESTIONS, SEED_FLASHCARDS, SEED_SUBJECTS } from '../data/seedData.ts';
+import { buildA4ExamPrintHtml, renderRichLatexToHtml } from './examPrintEngine.ts';
+import { SEED_QUESTIONS, SEED_FLASHCARDS, SEED_SUBJECTS, SEED_USERS } from '../data/seedData.ts';
 import {
   ANT_RANKS,
   getKienRankInfo,
@@ -217,3 +222,92 @@ describe('DeepTrack Kiến Rank & Badge Mapper', () => {
     });
   });
 });
+
+describe('Module 9 Extension: KaTeX Rich Tokenizer & Demo/Vault Integrity', () => {
+  it('renders inline/display KaTeX in renderRichLatexToHtml while safely escaping HTML', () => {
+    const out = renderRichLatexToHtml('Cho $x < 5$ và $$\\frac{a}{b}$$ với y > 0 & z < 1');
+    assert.ok(out.includes('class="katex"'));
+    assert.ok(out.includes('class="katex-display"'));
+    assert.ok(out.includes('y &gt; 0 &amp; z &lt; 1'));
+    assert.ok(!out.includes('<script>'));
+  });
+
+  it('prioritizes opt.latex and st.latex in buildA4ExamPrintHtml', () => {
+    const html = buildA4ExamPrintHtml({
+      schoolName: 'THPT FPT',
+      examTitle: 'Đề Kiểm Tra KaTeX',
+      durationMinutes: 45,
+      examCode: '202',
+      questions: [
+        {
+          instanceId: 'inst_mc_katex',
+          questionId: 'q_mc_katex',
+          subjectId: 'math10',
+          chapterNumber: 1,
+          topicName: 'Hàm số',
+          questionType: 'MULTIPLE_CHOICE',
+          difficultyTier: 2,
+          estimatedSeconds: 45,
+          renderedContent: 'Tính tích phân $\\int_0^1 x^2 dx$:',
+          generatedParams: {},
+          shuffledOptions: [
+            { label: 'A', optionId: 'o1', text: '1/3', latex: '\\frac{1}{3}', isCorrect: true },
+            { label: 'B', optionId: 'o2', text: '$\\frac{1}{2}$', isCorrect: false },
+          ],
+          correctOptionLabel: 'A',
+          explanationText: 'OK',
+        },
+        {
+          instanceId: 'inst_tf_katex',
+          questionId: 'q_tf_katex',
+          subjectId: 'math10',
+          chapterNumber: 1,
+          topicName: 'Mệnh đề',
+          questionType: 'TRUE_FALSE_CLUSTER',
+          difficultyTier: 2,
+          estimatedSeconds: 60,
+          renderedContent: 'Xét tính đúng sai của $\\Delta = b^2 - 4ac$:',
+          generatedParams: {},
+          statements: [
+            { id: 'a', text: 'x^2 >= 0', latex: 'x^2 \\ge 0', isTrue: true },
+            { id: 'b', text: 'Nếu $a > 0$ thì bề lõm hướng lên', isTrue: true },
+          ],
+          explanationText: 'OK',
+        },
+      ],
+    });
+    assert.ok(html.includes('class="katex"'));
+    assert.ok(html.includes('mfrac'));
+    assert.ok(!html.includes('$\\frac{1}{2}$'));
+    assert.ok(!html.includes('$\\Delta'));
+  });
+
+  it('verifies all 3 demo seed accounts (student, teacher, admin) against PBKDF2 hashes', () => {
+    const student = SEED_USERS.find((u) => u.username === 'hocsinh_thpt');
+    const teacher = SEED_USERS.find((u) => u.username === 'thayhung_fpt');
+    const admin = SEED_USERS.find((u) => u.username === 'fpt_admin');
+    assert.ok(student && teacher && admin);
+    assert.equal(verifyPasswordCredential('Hocsinh123!', student.password), true);
+    assert.equal(verifyPasswordCredential('Giaovien123!', teacher.password), true);
+    assert.equal(verifyPasswordCredential('fptttttttttt1', admin.password), true);
+    assert.equal(verifyPasswordCredential('WrongPass', student.password), false);
+  });
+
+  it('persists customQuestions, appeals, and liveTournaments in encrypted HMAC Vault', () => {
+    const encrypted = encryptVaultState({
+      customQuestions: [{ id: 'custom_q_1', subjectId: 'math10' }],
+      appeals: [{ id: 'appeal_1', status: 'PENDING' }],
+      liveTournaments: [{ id: 'tour_1', title: 'Giải Mùa Thu' }],
+    });
+    const decrypted = verifyAndDecryptVaultState<{
+      customQuestions: { id: string }[];
+      appeals: { id: string }[];
+      liveTournaments: { id: string }[];
+    }>(encrypted);
+    assert.equal(decrypted.valid, true);
+    assert.equal(decrypted.data?.customQuestions[0].id, 'custom_q_1');
+    assert.equal(decrypted.data?.appeals[0].id, 'appeal_1');
+    assert.equal(decrypted.data?.liveTournaments[0].id, 'tour_1');
+  });
+});
+

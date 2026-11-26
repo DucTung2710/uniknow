@@ -34,7 +34,7 @@ export const UiverseEmptyState: React.FC<UiverseEmptyStateProps> = ({
       } ${className}`}
     >
       <div
-        className={`rounded-2xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] shadow-xs flex items-center justify-center text-[#0369A1] dark:text-[#38BDF8] ${
+        className={`rounded-2xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] shadow-xs flex items-center justify-center text-[#C2410C] dark:text-[#FB923C] ${
           compact ? 'w-11 h-11 text-xl' : 'w-14 h-14 text-2xl'
         }`}
         aria-hidden="true"
@@ -64,7 +64,7 @@ export const UiverseEmptyState: React.FC<UiverseEmptyStateProps> = ({
                 playMechanicalClick();
                 onAction();
               }}
-              className="px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold shadow-xs hover:shadow-sm transition-all cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#F97316] hover:bg-[#C2410C] text-white text-xs font-bold shadow-xs hover:shadow-sm transition-all cursor-pointer"
             >
               {actionLabel}
             </button>

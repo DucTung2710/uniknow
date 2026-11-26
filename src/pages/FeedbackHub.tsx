@@ -140,14 +140,14 @@ export const FeedbackHub: React.FC = () => {
   return (
     <div className="max-w-[1440px] mx-auto px-6 py-8 space-y-8">
       {/* Top Hero Banner */}
-      <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.14)">
+      <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start gap-4 max-w-3xl">
             <div className="hidden sm:block shrink-0 pt-1">
               <KienMascot expression="wave" size={76} interactive />
             </div>
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#F0F9FF] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 font-mono text-xs font-bold text-[#0369A1] dark:text-[#38BDF8]">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/40 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
                 <span>💬 TRANSPARENT COMMUNITY VOICE HUB · GDPT 2018</span>
               </div>
               <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] tracking-tight">
@@ -208,11 +208,11 @@ export const FeedbackHub: React.FC = () => {
           </div>
         </UiverseSpotlightBentoCard>
 
-        <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.14)">
+        <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
           <div className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
             3. Đề Xuất Đã Triển Khai (Implemented)
           </div>
-          <div className="font-mono text-3xl font-extrabold text-[#0284C7] dark:text-[#38BDF8] mt-2 tabular-nums">
+          <div className="font-mono text-3xl font-extrabold text-[#F97316] dark:text-[#FB923C] mt-2 tabular-nums">
             {stats.implementedCount} Đề xuất
           </div>
           <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
@@ -238,7 +238,7 @@ export const FeedbackHub: React.FC = () => {
         {/* Left 5 Columns: Detailed Feedback Submission Form */}
         <UiverseSpotlightBentoCard className="lg:col-span-5 space-y-5">
           <div className="space-y-1">
-            <span className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8] uppercase tracking-wider">
+            <span className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C] uppercase tracking-wider">
               VERIFIED STUDENT VOICE FORM
             </span>
             <h2 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -277,7 +277,7 @@ export const FeedbackHub: React.FC = () => {
                   aria-label="Chọn danh mục góp ý"
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value as FeedbackCategory)}
-                  className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#0284C7]"
+                  className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
                 >
                   <option value="CURRICULUM_CONTENT">
                     📚 Nội dung SGK & Câu hỏi Cấp THPT
@@ -305,7 +305,7 @@ export const FeedbackHub: React.FC = () => {
                   aria-label="Chọn môn học liên quan"
                   value={formSubjectId}
                   onChange={(e) => setFormSubjectId(e.target.value)}
-                  className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#0284C7]"
+                  className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
                 >
                   <option value="all">Toàn hệ thống (Tất cả 8 môn)</option>
                   {subjects.map((s) => (
@@ -333,7 +333,7 @@ export const FeedbackHub: React.FC = () => {
                 value={formContent}
                 onChange={(e) => setFormContent(e.target.value)}
                 placeholder="Mô tả rõ chương bài SGK Cấp THPT, ý tưởng nâng cấp hoặc mã đề cần kiểm tra..."
-                className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] p-3.5 text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] outline-none focus:border-[#0284C7] focus:bg-[#FFFDF9] dark:focus:bg-[#18181B] transition-colors"
+                className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] p-3.5 text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] outline-none focus:border-[#F97316] focus:bg-[#FFFDF9] dark:focus:bg-[#18181B] transition-colors"
               />
             </div>
 
@@ -529,7 +529,7 @@ export const UiverseFloatingFeedbackWidget: React.FC = () => {
             playMechanicalClick();
             setOpen(true);
           }}
-          className="group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-md border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_10px_28px_-6px_rgba(28,25,23,0.16)] dark:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.5)] hover:border-[#0284C7] dark:hover:border-[#38BDF8] hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer"
+          className="group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-md border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_10px_28px_-6px_rgba(28,25,23,0.16)] dark:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.5)] hover:border-[#F97316] dark:hover:border-[#FB923C] hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer"
         >
           <span className="text-base group-hover:scale-110 transition-transform">💬</span>
           <div className="text-left">
@@ -547,6 +547,7 @@ export const UiverseFloatingFeedbackWidget: React.FC = () => {
         isOpen={open}
         onClose={() => setOpen(false)}
         title="💬 Góp Ý Nhanh & Báo Lỗi Câu Hỏi Cấp THPT"
+        maxWidthClass="max-w-xl"
       >
         <form onSubmit={handleQuickSubmit} className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46] text-xs">
@@ -561,7 +562,7 @@ export const UiverseFloatingFeedbackWidget: React.FC = () => {
                 setOpen(false);
                 setRoute('feedback');
               }}
-              className="font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] hover:underline cursor-pointer"
+              className="font-mono font-bold text-[#F97316] dark:text-[#FB923C] hover:underline cursor-pointer"
             >
               Mở Bảng Cộng Đồng Đầy Đủ →
             </button>
@@ -576,12 +577,12 @@ export const UiverseFloatingFeedbackWidget: React.FC = () => {
             }}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <select
               aria-label="Danh mục góp ý nhanh"
               value={category}
               onChange={(e) => setCategory(e.target.value as FeedbackCategory)}
-              className="rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
+              className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
             >
               <option value="CURRICULUM_CONTENT">📚 Nội dung Câu hỏi / SGK</option>
               <option value="BUG_REPORT">🐞 Báo lỗi Công thức / Python</option>
@@ -594,7 +595,7 @@ export const UiverseFloatingFeedbackWidget: React.FC = () => {
               aria-label="Môn học góp ý nhanh"
               value={subjectId}
               onChange={(e) => setSubjectId(e.target.value)}
-              className="rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
+              className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
             >
               <option value="all">Tất cả 8 môn</option>
               {subjects.map((s) => (
@@ -616,7 +617,7 @@ export const UiverseFloatingFeedbackWidget: React.FC = () => {
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Nhập chi tiết góp ý hoặc nội dung câu hỏi cần Ban Quản Trị kiểm tra..."
-            className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] p-3 text-xs text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] outline-none focus:border-[#0284C7]"
+            className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] p-3 text-xs text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] outline-none focus:border-[#F97316]"
           />
 
           <UiverseArmorToggle

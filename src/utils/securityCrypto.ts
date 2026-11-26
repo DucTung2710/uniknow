@@ -19,11 +19,71 @@ export class SecurityViolationError extends Error {
   }
 }
 
-const SYSTEM_PEPPER = 'DL-THPT-GDPT2018-PEPPER-9F4A-FPT';
-const VAULT_ENC_SECRET = 'DL-VAULT-AES256-CTR-KEY-7E2C-2026';
-const VAULT_MAC_SECRET = 'DL-VAULT-HMAC-SHA256-KEY-4B9D-2026';
-const SESSION_JWT_SECRET = 'DL-SESSION-HS256-SIGNING-KEY-8A1F-2026';
-const EXAM_SEAL_SECRET = 'DL-ZERO-KNOWLEDGE-EXAM-SEAL-5C3E-2026';
+const warnedFallbackSecrets = new Set<string>();
+
+function resolveEnvSecret(
+  serverKey: string,
+  viteKey: string,
+  viteEnvValue: string | undefined,
+  devFallback: string
+): string {
+  if (typeof process !== 'undefined' && process.env) {
+    const serverVal = process.env[serverKey] || process.env[viteKey];
+    if (serverVal && serverVal.trim()) {
+      return serverVal.trim();
+    }
+  }
+  if (typeof viteEnvValue === 'string' && viteEnvValue.trim()) {
+    return viteEnvValue.trim();
+  }
+  if (!warnedFallbackSecrets.has(serverKey)) {
+    warnedFallbackSecrets.add(serverKey);
+    console.warn(
+      `[securityCrypto] Missing ${serverKey}/${viteKey} in environment; using development fallback. Set these values in .env before production.`
+    );
+  }
+  return devFallback;
+}
+
+const getSystemPepper = (): string =>
+  resolveEnvSecret(
+    'SYSTEM_PEPPER',
+    'VITE_SYSTEM_PEPPER',
+    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_SYSTEM_PEPPER : undefined,
+    'dev-fallback-system-pepper-change-in-env'
+  );
+
+const getVaultEncSecret = (): string =>
+  resolveEnvSecret(
+    'VAULT_ENC_SECRET',
+    'VITE_VAULT_ENC_SECRET',
+    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_VAULT_ENC_SECRET : undefined,
+    'dev-fallback-vault-enc-key-change-in-env'
+  );
+
+const getVaultMacSecret = (): string =>
+  resolveEnvSecret(
+    'VAULT_MAC_SECRET',
+    'VITE_VAULT_MAC_SECRET',
+    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_VAULT_MAC_SECRET : undefined,
+    'dev-fallback-vault-mac-key-change-in-env'
+  );
+
+const getSessionJwtSecret = (): string =>
+  resolveEnvSecret(
+    'SESSION_JWT_SECRET',
+    'VITE_SESSION_JWT_SECRET',
+    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_SESSION_JWT_SECRET : undefined,
+    'dev-fallback-session-jwt-key-change-in-env'
+  );
+
+const getExamSealSecret = (): string =>
+  resolveEnvSecret(
+    'EXAM_SEAL_SECRET',
+    'VITE_EXAM_SEAL_SECRET',
+    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_EXAM_SEAL_SECRET : undefined,
+    'dev-fallback-exam-seal-key-change-in-env'
+  );
 
 export const PBKDF2_PREFIX = '$thpt-v2$';
 export const PBKDF2_ROUNDS = 10000;
@@ -306,7 +366,7 @@ export function hashPasswordWithSalt(
 ): string {
   const saltHex = (customSaltHex || generateRandomHex(16)).toLowerCase();
   const saltBytes = hexToBytes(saltHex);
-  const pepperedInput = utf8Encoder.encode(`${SYSTEM_PEPPER}:${plainPassword}`);
+  const pepperedInput = utf8Encoder.encode(`${getSystemPepper()}:${plainPassword}`);
   const derived = pbkdf2HmacSha256Sync(pepperedInput, saltBytes, iterations, 32);
   return `${PBKDF2_PREFIX}${iterations}$${saltHex}$${bytesToHex(derived)}`;
 }
@@ -405,9 +465,9 @@ export interface VaultEnvelope {
 export function encryptVaultState(data: unknown): string {
   const iv = generateRandomHex(16);
   const plainBytes = utf8Encoder.encode(JSON.stringify(data));
-  const cipherBytes = applyKeystreamXor(plainBytes, VAULT_ENC_SECRET, iv);
+  const cipherBytes = applyKeystreamXor(plainBytes, getVaultEncSecret(), iv);
   const payload = bytesToBase64(cipherBytes);
-  const hmac = hmacSha256Hex(VAULT_MAC_SECRET, `2.0-SECURE|${iv}|${payload}`);
+  const hmac = hmacSha256Hex(getVaultMacSecret(), `2.0-SECURE|${iv}|${payload}`);
   const envelope: VaultEnvelope = {
     v: '2.0-SECURE',
     iv,
@@ -441,7 +501,7 @@ export function verifyAndDecryptVaultState<T = Record<string, unknown>>(
     }
 
     const expectedHmac = hmacSha256Hex(
-      VAULT_MAC_SECRET,
+      getVaultMacSecret(),
       `2.0-SECURE|${parsed.iv}|${parsed.payload}`
     );
     if (!constantTimeEqualHex(expectedHmac, parsed.hmac)) {
@@ -449,7 +509,7 @@ export function verifyAndDecryptVaultState<T = Record<string, unknown>>(
     }
 
     const cipherBytes = base64ToBytes(parsed.payload);
-    const plainBytes = applyKeystreamXor(cipherBytes, VAULT_ENC_SECRET, parsed.iv);
+    const plainBytes = applyKeystreamXor(cipherBytes, getVaultEncSecret(), parsed.iv);
     const jsonStr = utf8Decoder.decode(plainBytes);
     const data = JSON.parse(jsonStr) as T;
     return { valid: true, data, tampered: false };
@@ -465,7 +525,7 @@ export function verifyAndDecryptVaultState<T = Record<string, unknown>>(
 export function sealAnswerPayload(answerData: unknown, instanceId: string): string {
   const iv = generateRandomHex(12);
   const plainBytes = utf8Encoder.encode(JSON.stringify(answerData));
-  const boundSecret = `${EXAM_SEAL_SECRET}:${instanceId}`;
+  const boundSecret = `${getExamSealSecret()}:${instanceId}`;
   const cipherBytes = applyKeystreamXor(plainBytes, boundSecret, iv);
   const cipherB64 = bytesToBase64(cipherBytes);
   const mac = hmacSha256Hex(boundSecret, `zk1|${instanceId}|${iv}|${cipherB64}`);
@@ -482,7 +542,7 @@ export function unsealAnswerPayload<T = Record<string, unknown>>(
   const [, iv, cipherB64, mac] = parts;
   if (!iv || !cipherB64 || !mac) return null;
 
-  const boundSecret = `${EXAM_SEAL_SECRET}:${instanceId}`;
+  const boundSecret = `${getExamSealSecret()}:${instanceId}`;
   const expectedMac = hmacSha256Hex(boundSecret, `zk1|${instanceId}|${iv}|${cipherB64}`);
   if (!constantTimeEqualHex(expectedMac, mac)) {
     return null;
@@ -549,7 +609,7 @@ export function signSessionToken(
   };
   const headerB64 = base64UrlEncode(JSON.stringify({ alg: 'DL-HS256', typ: 'DLJWT' }));
   const payloadB64 = base64UrlEncode(JSON.stringify(fullPayload));
-  const sig = hmacSha256Hex(SESSION_JWT_SECRET, `${headerB64}.${payloadB64}`);
+  const sig = hmacSha256Hex(getSessionJwtSecret(), `${headerB64}.${payloadB64}`);
   return `${headerB64}.${payloadB64}.${sig}`;
 }
 
@@ -564,7 +624,7 @@ export function verifySessionToken(
     return { valid: false, payload: null, reason: 'MALFORMED_TOKEN' };
   }
   const [headerB64, payloadB64, sig] = parts;
-  const expectedSig = hmacSha256Hex(SESSION_JWT_SECRET, `${headerB64}.${payloadB64}`);
+  const expectedSig = hmacSha256Hex(getSessionJwtSecret(), `${headerB64}.${payloadB64}`);
   if (!constantTimeEqualHex(expectedSig, sig)) {
     return { valid: false, payload: null, reason: 'INVALID_SIGNATURE' };
   }
@@ -578,6 +638,32 @@ export function verifySessionToken(
   } catch {
     return { valid: false, payload: null, reason: 'CORRUPT_PAYLOAD' };
   }
+}
+
+let activeInMemorySessionToken: string | null = null;
+
+export function setActiveSessionToken(token: string | null): void {
+  activeInMemorySessionToken = token;
+}
+
+export function getActiveSessionToken(): string | null {
+  if (activeInMemorySessionToken) return activeInMemorySessionToken;
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw =
+      window.localStorage.getItem('dl_thpt_v2_session') ||
+      window.sessionStorage.getItem('dl_thpt_v2_session');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token?: string };
+    return typeof parsed?.token === 'string' ? parsed.token : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getClientAuthHeaders(): Record<string, string> {
+  const token = getActiveSessionToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 // ============================================================================

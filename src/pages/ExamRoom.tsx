@@ -31,9 +31,11 @@ import {
   type NoctoriumGdptGradingReport,
 } from '../utils/noctoriumBankEngine';
 import { installSourceGuard } from '../utils/sourceGuard';
+import { getClientAuthHeaders } from '../utils/securityCrypto';
 import { accumulateQuestionElapsedMs } from '../utils/uiHelpers';
 import { playWarningBuzzer } from '../utils/soundEffects';
 import { KienMascot } from '../components/mascot/KienMascot';
+import { FptBrandBadge } from '../components/branding/FptBrandMark';
 import type {
   AntiCheatTimelineEvent,
   ExamAttempt,
@@ -113,6 +115,9 @@ export const ExamRoom: React.FC = () => {
   timelineEventsRef.current = timelineEvents;
   const handleSubmitRef = useRef<(overrideTabCount?: number) => void>(() => {});
   const autoSubmittedRef = useRef(false);
+  const serverSessionIdRef = useRef<string | null>(null);
+  const [serverAuthoritativeMode, setServerAuthoritativeMode] = useState(false);
+  const [isSubmittingExam, setIsSubmittingExam] = useState(false);
 
   // Final Result & Appeal Modal State
   const [completedAttempt, setCompletedAttempt] = useState<ExamAttempt | null>(null);
@@ -131,18 +136,62 @@ export const ExamRoom: React.FC = () => {
     calibrationMatchesPlayed: 0,
   };
 
-  const startNoctoriumRequest = (req: NoctoriumExamSessionRequest) => {
-    const packet = generateNoctoriumIsomorphicPacket(
-      req,
-      questions,
-      `${actor.id}_${Date.now()}`
-    );
+  const startNoctoriumRequest = async (req: NoctoriumExamSessionRequest) => {
+    let resolvedSeed = '';
+    let resolvedQuestions: GeneratedQuestionInstance[] = [];
+    let serverSessionId: string | null = null;
+
+    try {
+      const res = await fetch('/api/exam/start-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({
+          userId: actor.id,
+          userFullName: actor.fullName,
+          userEmail: actor.email,
+          userClass: actor.className,
+          userRole: actor.role,
+          userElo: actor.eloRating,
+          userTrustScore: actor.trustScore,
+          userCalibrationMatches: actor.calibrationMatchesPlayed,
+          subjectId: selectedSubject || 'math12',
+          durationMinutes: req.durationMinutes,
+          tournamentTitle: req.title,
+          noctoriumRequest: req,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          sessionId: string;
+          seedSignature: string;
+          questions: GeneratedQuestionInstance[];
+        };
+        serverSessionId = data.sessionId;
+        resolvedSeed = data.seedSignature;
+        resolvedQuestions = data.questions;
+      }
+    } catch {
+      // Offline fallback below
+    }
+
+    if (!serverSessionId) {
+      const packet = generateNoctoriumIsomorphicPacket(
+        req,
+        questions,
+        `${actor.id}_${Date.now()}`
+      );
+      resolvedSeed = packet.seedSignature;
+      resolvedQuestions = sealExamPacketAnswers(packet.questions);
+    }
+
+    serverSessionIdRef.current = serverSessionId;
+    setServerAuthoritativeMode(Boolean(serverSessionId));
     setActiveNoctoriumReq(req);
     setActiveTournamentTitle(req.title);
     setGdptReport(null);
     setDurationMinutes(req.durationMinutes);
-    setSeedSignature(packet.seedSignature);
-    setExamQuestions(sealExamPacketAnswers(packet.questions));
+    setSeedSignature(resolvedSeed);
+    setExamQuestions(resolvedQuestions);
     setCurrentIndex(0);
     setAnswers({});
     setFlaggedIds([]);
@@ -153,6 +202,7 @@ export const ExamRoom: React.FC = () => {
     setBlurPenaltySeconds(0);
     setTimeSpentMsByQuestion({});
     autoSubmittedRef.current = false;
+    setIsSubmittingExam(false);
     examStartRef.current = Date.now();
     questionStartRef.current = Date.now();
     setTimelineEvents([
@@ -161,7 +211,9 @@ export const ExamRoom: React.FC = () => {
         secondOffset: 0,
         eventType: 'EXAM_STARTED',
         questionIndex: 1,
-        detail: `Khởi tạo đề đẳng cấu GDPT 2018 ${packet.seedSignature} (${packet.questions.length} câu)`,
+        detail: serverSessionId
+          ? `Khởi tạo phiên thi Server-Authoritative ${resolvedSeed} (${resolvedQuestions.length} câu · Zero Answer Leakage)`
+          : `Khởi tạo đề đẳng cấu GDPT 2018 ${resolvedSeed} (${resolvedQuestions.length} câu)`,
         trustPenalty: 0,
       },
     ]);
@@ -170,23 +222,67 @@ export const ExamRoom: React.FC = () => {
 
   useEffect(() => {
     if (!noctoriumExamRequest) return;
-    startNoctoriumRequest(noctoriumExamRequest);
+    void startNoctoriumRequest(noctoriumExamRequest);
     clearNoctoriumExam();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noctoriumExamRequest?.requestId]);
 
-  const handleStartExam = (customTournamentTitle?: string) => {
-    const packet = buildIsomorphicExamPacket(
-      questions,
-      selectedSubject,
-      `${actor.id}_${Date.now()}`,
-      5
-    );
+  const handleStartExam = async (customTournamentTitle?: string) => {
+    let resolvedSeed = '';
+    let resolvedQuestions: GeneratedQuestionInstance[] = [];
+    let serverSessionId: string | null = null;
+
+    try {
+      const res = await fetch('/api/exam/start-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({
+          userId: actor.id,
+          userFullName: actor.fullName,
+          userEmail: actor.email,
+          userClass: actor.className,
+          userRole: actor.role,
+          userElo: actor.eloRating,
+          userTrustScore: actor.trustScore,
+          userCalibrationMatches: actor.calibrationMatchesPlayed,
+          subjectId: selectedSubject,
+          durationMinutes,
+          questionCount: 5,
+          tournamentTitle: customTournamentTitle || null,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          sessionId: string;
+          seedSignature: string;
+          questions: GeneratedQuestionInstance[];
+        };
+        serverSessionId = data.sessionId;
+        resolvedSeed = data.seedSignature;
+        resolvedQuestions = data.questions;
+      }
+    } catch {
+      // Offline fallback below
+    }
+
+    if (!serverSessionId) {
+      const packet = buildIsomorphicExamPacket(
+        questions,
+        selectedSubject,
+        `${actor.id}_${Date.now()}`,
+        5
+      );
+      resolvedSeed = packet.seedSignature;
+      resolvedQuestions = sealExamPacketAnswers(packet.questions);
+    }
+
+    serverSessionIdRef.current = serverSessionId;
+    setServerAuthoritativeMode(Boolean(serverSessionId));
     setActiveNoctoriumReq(null);
     setGdptReport(null);
     setActiveTournamentTitle(customTournamentTitle || null);
-    setSeedSignature(packet.seedSignature);
-    setExamQuestions(sealExamPacketAnswers(packet.questions));
+    setSeedSignature(resolvedSeed);
+    setExamQuestions(resolvedQuestions);
     setCurrentIndex(0);
     setAnswers({});
     setFlaggedIds([]);
@@ -197,6 +293,7 @@ export const ExamRoom: React.FC = () => {
     setBlurPenaltySeconds(0);
     setTimeSpentMsByQuestion({});
     autoSubmittedRef.current = false;
+    setIsSubmittingExam(false);
     examStartRef.current = Date.now();
     questionStartRef.current = Date.now();
     setTimelineEvents([
@@ -205,7 +302,9 @@ export const ExamRoom: React.FC = () => {
         secondOffset: 0,
         eventType: 'EXAM_STARTED',
         questionIndex: 1,
-        detail: `Khởi tạo đề đẳng cấu ${packet.seedSignature} — Kích hoạt Hệ thống Giám sát Liêm chính Học thuật`,
+        detail: serverSessionId
+          ? `Khởi tạo phiên thi Server-Authoritative ${resolvedSeed} — Đáp án khóa tuyệt đối phía máy chủ`
+          : `Khởi tạo đề đẳng cấu ${resolvedSeed} — Kích hoạt Hệ thống Giám sát Liêm chính Học thuật`,
         trustPenalty: 0,
       },
     ]);
@@ -397,9 +496,10 @@ export const ExamRoom: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [examPhase, examQuestions, currentIndex]);
 
-  const handleSubmitExam = (overrideTabCount?: number) => {
+  const handleSubmitExam = async (overrideTabCount?: number) => {
     if (autoSubmittedRef.current) return;
     autoSubmittedRef.current = true;
+    setIsSubmittingExam(true);
 
     const latestQuestions = examQuestionsRef.current;
     const latestIndex = currentIndexRef.current;
@@ -416,6 +516,75 @@ export const ExamRoom: React.FC = () => {
 
     const finalTabSwitches = overrideTabCount ?? tabSwitchCountRef.current;
 
+    // 1. Primary path: Server-Authoritative Grading (/api/exam/grade-authoritative)
+    const activeSessionId = serverSessionIdRef.current;
+    if (activeSessionId) {
+      try {
+        const res = await fetch('/api/exam/grade-authoritative', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+          body: JSON.stringify({
+            sessionId: activeSessionId,
+            answers: latestAnswers,
+            timeSpentMsByQuestion: finalTimeSpent,
+            flaggedQuestions: latestFlagged,
+            tabSwitchCount: finalTabSwitches,
+            timelineEvents: latestTimeline,
+          }),
+        });
+
+        if (res.ok) {
+          const data = (await res.json()) as {
+            attempt: ExamAttempt;
+            gdptReport: NoctoriumGdptGradingReport;
+            gradedQuestions: GeneratedQuestionInstance[];
+            perQuestionResults: {
+              instanceId: string;
+              questionId: string;
+              isFullyCorrect: boolean;
+              correctAnswerDisplay: string;
+            }[];
+          };
+
+          const resultByInst = new Map(
+            data.perQuestionResults.map((r) => [r.instanceId, r])
+          );
+          for (const q of data.gradedQuestions) {
+            const r = resultByInst.get(q.instanceId);
+            if (r && !r.isFullyCorrect) {
+              const userAns = latestAnswers[q.instanceId];
+              recordMistakeEntry({
+                questionId: q.questionId,
+                subjectId: q.subjectId,
+                topicName: q.topicName,
+                studentWrongAnswer:
+                  userAns !== undefined && userAns !== '' ? String(userAns) : 'Bỏ trống',
+                correctAnswer: r.correctAnswerDisplay,
+              });
+            }
+          }
+
+          setExamQuestions(data.gradedQuestions);
+          setGdptReport(data.gdptReport);
+          recordExamAttempt(data.attempt);
+          setCompletedAttempt(data.attempt);
+          setViolationModal({ open: false, count: 0, message: '' });
+          setIsSubmittingExam(false);
+          serverSessionIdRef.current = null;
+          try {
+            if (document.fullscreenElement) {
+              document.exitFullscreen?.().catch(() => {});
+            }
+          } catch {}
+          setExamPhase('result');
+          return;
+        }
+      } catch {
+        // Fall through to local offline grading if server momentarily unreachable
+      }
+    }
+
+    // 2. Offline fallback path (only when server session was not active)
     let totalPoints = 0;
     const correctMap: Record<string, boolean> = {};
     const unsealedQuestions = latestQuestions.map(unsealQuestionInstanceAnswers);
@@ -512,6 +681,7 @@ export const ExamRoom: React.FC = () => {
     recordExamAttempt(attempt);
     setCompletedAttempt(attempt);
     setViolationModal({ open: false, count: 0, message: '' });
+    setIsSubmittingExam(false);
     try {
       if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
@@ -519,7 +689,9 @@ export const ExamRoom: React.FC = () => {
     } catch {}
     setExamPhase('result');
   };
-  handleSubmitRef.current = handleSubmitExam;
+  handleSubmitRef.current = (overrideTabCount?: number) => {
+    void handleSubmitExam(overrideTabCount);
+  };
 
   // ============================================================================
   // PHASE 1: EXAM SETUP LOBBY + v2.0 LIVE SYNCHRONIZED TOURNAMENTS
@@ -533,27 +705,27 @@ export const ExamRoom: React.FC = () => {
           <button
             type="button"
             onClick={() => setRoute('dashboard')}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#0284C7] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#F97316] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer"
           >
             <span>← Quay lại Bàn Học</span>
           </button>
-          <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+          <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
             CHẾ ĐỘ PHÒNG THI ĐỘC LẬP · ZERO-DISTRACTION STUDIO
           </span>
         </div>
 
         {/* v2.0 Module 4: Live Synchronized Tournament Banner */}
         {liveTour && (
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] animate-ping" />
-                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#F97316] animate-ping" />
+                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                     PHÒNG THI CHUNG TOÀN CẤP THPT ĐỒNG BỘ THỜI GIAN THỰC ({liveTour.status})
                   </span>
                 </div>
-                <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                   👥 {liveTour.registeredCount} Học sinh Cấp 3 (THPT) đang tham gia
                 </span>
               </div>
@@ -590,7 +762,7 @@ export const ExamRoom: React.FC = () => {
                         <span className="font-semibold text-[#1C1917] dark:text-[#F4F4F5]">{row.fullName}</span>
                         <div className="text-[10px] text-[#57534E] dark:text-[#A1A1AA]">Lớp {row.className}</div>
                       </div>
-                      <span className="font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] shrink-0">
+                      <span className="font-mono font-bold text-[#F97316] dark:text-[#FB923C] shrink-0">
                         {row.currentScore}đ
                       </span>
                     </div>
@@ -601,14 +773,17 @@ export const ExamRoom: React.FC = () => {
           </UiverseSpotlightBentoCard>
         )}
 
-        <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
+        <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E0D4] dark:border-[#27272A] pb-4">
-              <div>
-                <span className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
-                  ISOMORPHIC EXAM ENGINE · SERVER-AUTHORITATIVE TIMER
-                </span>
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <FptBrandBadge label="KHẢO THÍ FPT SCHOOL · FSCHOOL" compact />
+                  <span className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
+                    ISOMORPHIC EXAM ENGINE · SERVER TIMER
+                  </span>
+                </div>
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                   Phòng Thi Chuẩn Hóa & Giám Sát Chống Gian Lận
                 </h1>
               </div>
@@ -630,7 +805,7 @@ export const ExamRoom: React.FC = () => {
                     }}
                     className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                       selectedSubject === s.id
-                        ? 'border-[#0284C7] dark:border-[#38BDF8] bg-[#F0F9FF] dark:bg-[#0284C7]/15 text-[#0369A1] dark:text-[#7DD3FC] font-bold shadow-[0_2px_0_#0284C7]'
+                        ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#C2410C] dark:text-[#FDBA74] font-bold shadow-[0_2px_0_#F97316]'
                         : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                     }`}
                   >
@@ -664,7 +839,7 @@ export const ExamRoom: React.FC = () => {
                     onClick={() => setDurationMinutes(opt.mins)}
                     className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
                       durationMinutes === opt.mins
-                        ? 'border-[#0284C7] dark:border-[#38BDF8] bg-[#F0F9FF] dark:bg-[#0284C7]/15 text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_2px_0_#0284C7]'
+                        ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_2px_0_#F97316]'
                         : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA]'
                     }`}
                   >
@@ -676,8 +851,8 @@ export const ExamRoom: React.FC = () => {
             </div>
 
             {/* Academic Integrity Shield Briefing */}
-            <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#0284C7]/40 dark:border-[#38BDF8]/40 space-y-2 text-xs text-[#3F3B36] dark:text-[#D4D4D8]">
-              <div className="font-bold text-[#0284C7] dark:text-[#38BDF8]">
+            <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#F97316]/40 dark:border-[#FB923C]/40 space-y-2 text-xs text-[#3F3B36] dark:text-[#D4D4D8]">
+              <div className="font-bold text-[#F97316] dark:text-[#FB923C]">
                 🛡️ Hệ Thống Giám Sát Liêm Chính Học Thuật (Academic Integrity Shield) — Tự động kích hoạt:
               </div>
               <p>
@@ -789,9 +964,11 @@ export const ExamRoom: React.FC = () => {
           <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="px-2.5 py-1 rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/50 border border-[#059669]/40 dark:border-emerald-700/50 font-mono text-xs font-bold text-[#047857] dark:text-[#34D399]">
-                🛡️ ACADEMIC INTEGRITY SHIELD: ACTIVE
+                {serverAuthoritativeMode
+                  ? '🛡️ SERVER-AUTHORITATIVE SHIELD: ZERO-LEAK'
+                  : '🛡️ ACADEMIC INTEGRITY SHIELD: ACTIVE'}
               </span>
-              <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+              <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                 Seed {seedSignature}
               </span>
               <span className="hidden xl:inline text-xs text-[#57534E] dark:text-[#A1A1AA]">
@@ -804,7 +981,7 @@ export const ExamRoom: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setScratchpadOpen((prev) => !prev)}
-                className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] hover:border-[#0284C7] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] hover:border-[#F97316] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
               >
                 ✏️ Bảng Nháp Điện Tử
               </button>
@@ -813,7 +990,7 @@ export const ExamRoom: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setFormulaDrawerOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/50 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/60 border border-[#0284C7]/50 dark:border-sky-700/60 font-mono text-xs font-bold text-[#0369A1] dark:text-[#7DD3FC] cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/60 border border-[#F97316]/50 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FDBA74] cursor-pointer"
               >
                 📐 Sổ Tay Công Thức (Lớp 1–12)
               </button>
@@ -835,9 +1012,10 @@ export const ExamRoom: React.FC = () => {
               <UiverseMagicButton
                 variant="emerald"
                 size="sm"
-                onClick={() => handleSubmitExam()}
+                disabled={isSubmittingExam}
+                onClick={() => void handleSubmitExam()}
               >
-                ✓ Nộp Bài Sớm
+                {isSubmittingExam ? '⏳ Đang chấm Server...' : '✓ Nộp Bài Sớm'}
               </UiverseMagicButton>
             </div>
           </div>
@@ -857,7 +1035,7 @@ export const ExamRoom: React.FC = () => {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {activeQ.examSection && (
-                        <span className="px-2.5 py-0.5 rounded-md bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8] font-mono text-[11px] font-bold">
+                        <span className="px-2.5 py-0.5 rounded-md bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FB923C] font-mono text-[11px] font-bold">
                           {activeQ.examSection === 'PHAN_I'
                             ? 'PHẦN I · TRẮC NGHIỆM (0.25đ)'
                             : activeQ.examSection === 'PHAN_II'
@@ -871,7 +1049,7 @@ export const ExamRoom: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8] block">
+                    <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C] block">
                       CÂU HỎI SỐ {currentIndex + 1} / {examQuestions.length} · CHUYÊN ĐỀ:{' '}
                       {activeQ.topicName.toUpperCase()}
                     </span>
@@ -935,7 +1113,7 @@ export const ExamRoom: React.FC = () => {
 
                 {activeQ.questionType === 'TRUE_FALSE_CLUSTER' && activeQ.statements && (
                   <div className="space-y-3">
-                    <p className="text-xs text-[#0284C7] dark:text-[#38BDF8] font-mono font-bold">
+                    <p className="text-xs text-[#F97316] dark:text-[#FB923C] font-mono font-bold">
                       Thang điểm chuẩn Bộ GD&ĐT: Đúng 1 ý (0.1đ) · 2 ý (0.25đ) · 3 ý (0.5đ)
                       · 4 ý (1.0đ)
                     </p>
@@ -948,7 +1126,7 @@ export const ExamRoom: React.FC = () => {
                         >
                           <div className="text-sm text-[#1C1917] dark:text-[#F4F4F5] space-y-1">
                             <div>
-                              <strong className="font-mono text-[#0284C7] dark:text-[#38BDF8] mr-2">
+                              <strong className="font-mono text-[#F97316] dark:text-[#FB923C] mr-2">
                                 {stmt.id})
                               </strong>
                               {stmt.text}
@@ -1062,13 +1240,13 @@ export const ExamRoom: React.FC = () => {
                   <h3 className="text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                     Bản Đồ Câu Hỏi (Palette)
                   </h3>
-                  <span className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                  <span className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                     {Object.keys(answers).length}/{examQuestions.length}
                   </span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-[#EFECE4] dark:bg-[#27272A] overflow-hidden">
                   <div
-                    className="h-full bg-[#0284C7] dark:bg-[#38BDF8] transition-all duration-300"
+                    className="h-full bg-[#F97316] dark:bg-[#FB923C] transition-all duration-300"
                     style={{
                       width: `${Math.round(
                         (Object.keys(answers).length / Math.max(1, examQuestions.length)) * 100
@@ -1112,9 +1290,9 @@ export const ExamRoom: React.FC = () => {
                                 }}
                                 className={`relative h-9 rounded-xl font-mono text-xs font-bold border transition-all cursor-pointer ${
                                   isCurrent
-                                    ? 'border-[#0284C7] dark:border-[#38BDF8] bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] shadow-[0_3px_0_#0284C7]'
+                                    ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74] shadow-[0_3px_0_#F97316]'
                                     : isAnswered
-                                    ? 'border-[#0284C7] bg-[#0284C7] text-white shadow-[0_2px_0_#0369A1]'
+                                    ? 'border-[#F97316] bg-[#F97316] text-white shadow-[0_2px_0_#C2410C]'
                                     : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] shadow-[0_2px_0_#E6E0D4] dark:shadow-[0_2px_0_#09090B]'
                                 }`}
                               >
@@ -1148,9 +1326,9 @@ export const ExamRoom: React.FC = () => {
                         }}
                         className={`relative h-10 rounded-xl font-mono text-xs font-bold border transition-all cursor-pointer ${
                           isCurrent
-                            ? 'border-[#0284C7] dark:border-[#38BDF8] bg-[#E0F2FE] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#7DD3FC] shadow-[0_3px_0_#0284C7]'
+                            ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74] shadow-[0_3px_0_#F97316]'
                             : isAnswered
-                            ? 'border-[#0284C7] bg-[#0284C7] text-white shadow-[0_2px_0_#0369A1]'
+                            ? 'border-[#F97316] bg-[#F97316] text-white shadow-[0_2px_0_#C2410C]'
                             : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] shadow-[0_2px_0_#E6E0D4] dark:shadow-[0_2px_0_#09090B]'
                         }`}
                       >
@@ -1191,10 +1369,10 @@ export const ExamRoom: React.FC = () => {
             {/* v2.0 Live Tournament Ticker */}
             <UiverseSpotlightBentoCard className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                <span className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                   📡 TIẾN ĐỘ PHÒNG THI CHUNG
                 </span>
-                <span className="text-[10px] font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">LIVE SYNC</span>
+                <span className="text-[10px] font-mono font-bold text-[#F97316] dark:text-[#FB923C]">LIVE SYNC</span>
               </div>
               <div className="space-y-2 text-xs">
                 {(liveTournaments[0]?.liveLeaderboard ?? []).length > 0 ? (
@@ -1206,7 +1384,7 @@ export const ExamRoom: React.FC = () => {
                       <span className="truncate pr-2 text-[#1C1917] dark:text-[#F4F4F5] font-medium">
                         #{i + 1} {r.fullName} ({r.className})
                       </span>
-                      <span className="font-mono text-[#0284C7] dark:text-[#38BDF8] font-bold">
+                      <span className="font-mono text-[#F97316] dark:text-[#FB923C] font-bold">
                         {r.currentScore}đ
                       </span>
                     </div>
@@ -1267,7 +1445,7 @@ export const ExamRoom: React.FC = () => {
             type="button"
             onClick={() => setScratchpadOpen(true)}
             data-testid="floating-scratchpad-btn"
-            className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#FFFDF9] dark:bg-[#27272A] hover:bg-[#F0F9FF] dark:hover:bg-[#3F3F46] border-2 border-[#1C1917] dark:border-[#38BDF8]/60 shadow-[0_6px_0_0_#1C1917] dark:shadow-[0_6px_0_0_#09090B] active:translate-y-0.5 font-mono text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all"
+            className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#FFFDF9] dark:bg-[#27272A] hover:bg-[#FFF7ED] dark:hover:bg-[#3F3F46] border-2 border-[#1C1917] dark:border-[#FB923C]/60 shadow-[0_6px_0_0_#1C1917] dark:shadow-[0_6px_0_0_#09090B] active:translate-y-0.5 font-mono text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all"
           >
             <span>✏️ Mở Bảng Nháp</span>
           </button>
@@ -1323,7 +1501,7 @@ export const ExamRoom: React.FC = () => {
                     interactive
                   />
                   <div>
-                    <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                       BÁO CÁO KẾT QUẢ & TÍNH TOÀN VẸN BÀI THI (INTEGRITY REPORT)
                     </span>
                     <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
@@ -1339,7 +1517,7 @@ export const ExamRoom: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
                   <div className="text-xs text-[#57534E] dark:text-[#A1A1AA]">Điểm Chuẩn Thang 10</div>
-                  <div className="font-mono text-3xl font-extrabold text-[#0284C7] dark:text-[#38BDF8] mt-1 tabular-nums">
+                  <div className="font-mono text-3xl font-extrabold text-[#F97316] dark:text-[#FB923C] mt-1 tabular-nums">
                     {completedAttempt.scoreScale10} / 10
                   </div>
                 </div>
@@ -1416,25 +1594,25 @@ export const ExamRoom: React.FC = () => {
 
           {/* GDPT 2018 3-Part Score & AI Gap Analysis by ma_dang */}
           {gdptReport && (
-            <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
+            <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
                   <div>
-                    <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                       CHẨN ĐOÁN LỖ HỔNG KIẾN THỨC THEO MÃ DẠNG (`ma_dang`)
                     </span>
                     <h2 className="text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
                       Phân Tích 3 Phần GDPT 2018 & Lộ Trình Khắc Phục Tức Thì
                     </h2>
                   </div>
-                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                     Điểm gốc cấu trúc: {gdptReport.rawTotalPoints}/{gdptReport.rawMaxPoints}đ
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
-                    <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <div className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                       PHẦN I · TRẮC NGHIỆM 4 LỰA CHỌN
                     </div>
                     <div className="font-mono text-xl font-black text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
@@ -1442,7 +1620,7 @@ export const ExamRoom: React.FC = () => {
                     </div>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
-                    <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <div className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                       PHẦN II · ĐÚNG/SAI LŨY TIẾN
                     </div>
                     <div className="font-mono text-xl font-black text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
@@ -1450,7 +1628,7 @@ export const ExamRoom: React.FC = () => {
                     </div>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
-                    <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <div className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                       PHẦN III · TRẢ LỜI NGẮN
                     </div>
                     <div className="font-mono text-xl font-black text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
@@ -1472,7 +1650,7 @@ export const ExamRoom: React.FC = () => {
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 text-[#0369A1] dark:text-[#38BDF8]">
+                              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#FFF7ED] dark:bg-orange-950/60 border border-[#FED7AA] dark:border-orange-800 text-[#C2410C] dark:text-[#FB923C]">
                                 {diag.maDang}
                               </span>
                               <div className="font-bold text-xs text-[#1C1917] dark:text-[#F4F4F5] mt-1 truncate">
@@ -1512,7 +1690,7 @@ export const ExamRoom: React.FC = () => {
                                   part3Count: 3,
                                 })
                               }
-                              className="w-full py-1.5 px-3 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold transition-colors cursor-pointer"
+                              className="w-full py-1.5 px-3 rounded-lg bg-[#F97316] hover:bg-[#C2410C] text-white text-xs font-bold transition-colors cursor-pointer"
                             >
                               🎯 Luyện 10 Câu Khắc Phục Dạng Bài Này
                             </button>
@@ -1540,7 +1718,7 @@ export const ExamRoom: React.FC = () => {
                 <UiverseSpotlightBentoCard key={q.instanceId}>
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                      <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                         CÂU {idx + 1} · {q.topicName}
                         {q.maDang ? ` (${q.maDang})` : ''}
                       </span>
@@ -1557,7 +1735,7 @@ export const ExamRoom: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setPostExamSocraticQ(q)}
-                          className="px-2.5 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/50 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/60 border border-[#0284C7]/40 dark:border-sky-700/60 text-xs text-[#0369A1] dark:text-[#38BDF8] font-bold cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/60 border border-[#F97316]/40 dark:border-orange-700/60 text-xs text-[#C2410C] dark:text-[#FB923C] font-bold cursor-pointer"
                         >
                           🤖 Phân tích Socratic 3 Bước
                         </button>
@@ -1574,7 +1752,7 @@ export const ExamRoom: React.FC = () => {
                     <p className="text-sm font-medium text-[#1C1917] dark:text-[#F4F4F5]">{q.renderedContent}</p>
 
                     <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#3F3B36] dark:text-[#D4D4D8] space-y-2">
-                      <div className="font-bold text-[#0284C7] dark:text-[#38BDF8]">Lời giải chuẩn:</div>
+                      <div className="font-bold text-[#F97316] dark:text-[#FB923C]">Lời giải chuẩn:</div>
                       <div>{q.explanationText}</div>
                       {q.explanationLatex && (
                         <div className="pt-1">

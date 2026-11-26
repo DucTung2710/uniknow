@@ -131,7 +131,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         onClick={handleClick}
         title="Cài đặt ứng dụng Deep Learning (PWA)"
         aria-label="Cài đặt ứng dụng Deep Learning"
-        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] bg-[#F5F1E8] dark:bg-[#27272A] text-[#0284C7] dark:text-[#38BDF8] hover:bg-[#E0F2FE] dark:hover:bg-[#3F3F46] transition-colors cursor-pointer shrink-0 ${
+        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] bg-[#F5F1E8] dark:bg-[#27272A] text-[#F97316] dark:text-[#FB923C] hover:bg-[#FFEDD5] dark:hover:bg-[#3F3F46] transition-colors cursor-pointer shrink-0 ${
           compact ? 'p-1.5 w-8 h-8' : 'px-3 py-2 text-xs font-bold w-full'
         } ${className}`}
       >
@@ -144,7 +144,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <div className="w-full max-w-md rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
               <div className="flex items-center gap-2 font-display text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                <Smartphone className="w-4 h-4 text-[#0284C7]" />
+                <Smartphone className="w-4 h-4 text-[#F97316]" />
                 <span>Cài Đặt Deep Learning Về Thiết Bị</span>
               </div>
               <button
@@ -160,7 +160,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             {isIos ? (
               <ol className="space-y-2.5 text-xs text-[#3F3B36] dark:text-[#D4D4D8] list-decimal pl-5 leading-relaxed">
                 <li>
-                  Nhấn biểu tượng <Share className="inline w-3.5 h-3.5 text-[#0284C7]" />{' '}
+                  Nhấn biểu tượng <Share className="inline w-3.5 h-3.5 text-[#F97316]" />{' '}
                   <strong>Chia sẻ (Share)</strong> ở thanh công cụ Safari.
                 </li>
                 <li>
@@ -187,7 +187,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <button
                 type="button"
                 onClick={() => setShowGuideModal(false)}
-                className="px-4 py-2 rounded-xl bg-[#0284C7] text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#F97316] text-white text-xs font-bold cursor-pointer"
               >
                 Đã hiểu
               </button>

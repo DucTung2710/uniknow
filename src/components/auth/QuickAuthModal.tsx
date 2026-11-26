@@ -7,6 +7,7 @@ import {
   UiverseFloatingInput,
   UiverseSvgCheckbox,
 } from '../uiverse';
+import { QuickDemoLoginPills } from './QuickDemoLoginPills';
 
 interface QuickAuthModalProps {
   isOpen: boolean;
@@ -129,7 +130,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
               shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 15 }
             }
             transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
-            className="relative w-full max-w-md rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-2xl p-6 overflow-hidden space-y-5"
+            className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-2xl p-5 sm:p-6 space-y-5"
           >
             {/* Nút Đóng Modal */}
             <button
@@ -144,7 +145,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
             {/* Tiêu đề Modal Đăng Nhập Chuẩn */}
             <div className="space-y-1.5 pr-8">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8] bg-[#E0F2FE] dark:bg-[#0284C7]/20 px-2.5 py-0.5 rounded-full uppercase">
+                <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C] bg-[#FFEDD5] dark:bg-[#F97316]/20 px-2.5 py-0.5 rounded-full uppercase">
                   <Lock className="w-3.5 h-3.5" />
                   Cổng Đăng Nhập Bảo Mật
                 </div>
@@ -164,6 +165,16 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                 Chào mừng bạn quay trở lại! Vui lòng nhập thông tin tài khoản của bạn để tiếp tục:
               </p>
             </div>
+
+            {/* ĐĂNG NHẬP NHANH DEMO 1-CLICK */}
+            <QuickDemoLoginPills
+              compact
+              onSelectCredentials={(u, p) => {
+                setLoginId(u);
+                setPassword(p);
+                setError('');
+              }}
+            />
 
             {/* FORM ĐĂNG NHẬP CHÍNH */}
             <form onSubmit={handleQuickSubmit} className="space-y-4 pt-1">
@@ -246,7 +257,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                     onClose();
                     onOpenFullAuth('login');
                   }}
-                  className="text-[#0284C7] hover:underline font-semibold cursor-pointer"
+                  className="text-[#F97316] hover:underline font-semibold cursor-pointer"
                 >
                   Quên mật khẩu?
                 </button>
@@ -278,7 +289,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                     onClose();
                     onOpenFullAuth('register');
                   }}
-                  className="text-[#0284C7] dark:text-[#38BDF8] font-bold hover:underline cursor-pointer"
+                  className="text-[#F97316] dark:text-[#FB923C] font-bold hover:underline cursor-pointer"
                 >
                   Đăng ký Học sinh THPT
                 </button>

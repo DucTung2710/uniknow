@@ -17,11 +17,11 @@ export interface InteractiveScratchpadProps {
   onClose: () => void;
 }
 
-type PenColor = '#0284C7' | '#1C1917' | '#DC2626' | '#059669' | '#7C3AED';
+type PenColor = '#F97316' | '#1C1917' | '#DC2626' | '#059669' | '#7C3AED';
 type PaperGrid = 'GRID_CARO' | 'DOTS' | 'BLANK';
 
 const INK_OPTIONS: { color: PenColor; label: string }[] = [
-  { color: '#0284C7', label: 'Mực Xanh dương' },
+  { color: '#F97316', label: 'Mực Xanh dương' },
   { color: '#1C1917', label: 'Mực Đen than chì' },
   { color: '#DC2626', label: 'Mực Đỏ nhấn mạnh' },
   { color: '#059669', label: 'Mực Xanh lá' },
@@ -35,7 +35,7 @@ export const InteractiveScratchpad: React.FC<InteractiveScratchpadProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [tool, setTool] = useState<'PEN' | 'ERASER'>('PEN');
-  const [color, setColor] = useState<PenColor>('#0284C7');
+  const [color, setColor] = useState<PenColor>('#F97316');
   const [lineWidth, setLineWidth] = useState<number>(2.5);
   const [gridStyle, setGridStyle] = useState<PaperGrid>('GRID_CARO');
   const [history, setHistory] = useState<ImageData[]>([]);
@@ -264,7 +264,7 @@ export const InteractiveScratchpad: React.FC<InteractiveScratchpadProps> = ({
                   }}
                   className={`px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-bold transition-all cursor-pointer ${
                     tool === 'PEN'
-                      ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#0284C7] dark:text-[#38BDF8] shadow-xs'
+                      ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#F97316] dark:text-[#FB923C] shadow-xs'
                       : 'text-[#78716C] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                   }`}
                 >
@@ -303,7 +303,7 @@ export const InteractiveScratchpad: React.FC<InteractiveScratchpadProps> = ({
                       }}
                       className={`w-5 h-5 rounded-full transition-transform cursor-pointer border border-white/70 dark:border-zinc-700 ${
                         color === item.color
-                          ? 'scale-125 ring-2 ring-offset-2 ring-[#0284C7] dark:ring-offset-[#18181B]'
+                          ? 'scale-125 ring-2 ring-offset-2 ring-[#F97316] dark:ring-offset-[#18181B]'
                           : 'hover:scale-110'
                       }`}
                       style={{ backgroundColor: item.color }}

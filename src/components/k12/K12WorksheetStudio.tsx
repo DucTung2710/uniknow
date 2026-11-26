@@ -19,6 +19,7 @@ import {
   UiverseQuantumLoader,
 } from '../uiverse';
 import { MathFormula } from '../uiverse/MathFormula';
+import { getClientAuthHeaders } from '../../utils/securityCrypto';
 import {
   K12_COMPARISON_MATRIX,
   K12_TEXTBOOK_SETS,
@@ -154,7 +155,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
     try {
       const res = await fetch('/api/gemini/k12-worksheet', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
@@ -217,12 +218,12 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Studio Configuration Card (Single-Primary #0284C7 Accent) */}
-      <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.1)">
+      {/* Studio Configuration Card (Single-Primary #F97316 Accent) */}
+      <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.1)">
         <div className="space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E6E0D4] dark:border-[#27272A] pb-4">
             <div className="space-y-1">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0F9FF] dark:bg-[#0284C7]/15 border border-[#BAE6FD] dark:border-[#0284C7]/35 text-[11px] font-mono font-bold text-[#0369A1] dark:text-[#38BDF8]">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#FED7AA] dark:border-[#F97316]/35 text-[11px] font-mono font-bold text-[#C2410C] dark:text-[#FB923C]">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>ALL-IN-ONE K-12 ENGINE · TỰ NHẬN DIỆN CẤP 2 (6–9) & CẤP 3 (10–12)</span>
               </div>
@@ -237,9 +238,9 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
             <button
               type="button"
               onClick={() => setShowMatrixComparison((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#F97316] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
             >
-              <Layers className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
+              <Layers className="w-3.5 h-3.5 text-[#F97316] dark:text-[#FB923C]" />
               <span>Ma trận Cấp 2 vs Cấp 3</span>
               {showMatrixComparison ? (
                 <ChevronUp className="w-3.5 h-3.5" />
@@ -255,10 +256,10 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                 <thead className="bg-[#FAF7F2] dark:bg-[#202024] border-b border-[#E6E0D4] dark:border-[#27272A]">
                   <tr>
                     <th className="px-4 py-2.5 font-bold text-[#1C1917] dark:text-[#F4F4F5]">Tiêu chí</th>
-                    <th className="px-4 py-2.5 font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <th className="px-4 py-2.5 font-bold text-[#F97316] dark:text-[#FB923C]">
                       Cấp 2 (THCS: Lớp 6 – 9)
                     </th>
-                    <th className="px-4 py-2.5 font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <th className="px-4 py-2.5 font-bold text-[#F97316] dark:text-[#FB923C]">
                       Cấp 3 (THPT: Lớp 10 – 12)
                     </th>
                   </tr>
@@ -284,7 +285,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
               <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                 1. Chọn Khối Lớp (Hệ thống tự nhận diện Cấp học):
               </label>
-              <span className="px-2.5 py-0.5 rounded-lg bg-[#F0F9FF] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/40 font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                 Đang kích hoạt: {profile.levelLabel}
               </span>
             </div>
@@ -300,8 +301,8 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                     onClick={() => handleGradeChange(g)}
                     className={`px-3 py-2 rounded-xl border text-center transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#0284C7] border-[#0284C7] text-white shadow-xs'
-                        : 'bg-[#FAF7F2] dark:bg-[#202024] border-[#E6E0D4] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#0284C7]'
+                        ? 'bg-[#F97316] border-[#F97316] text-white shadow-xs'
+                        : 'bg-[#FAF7F2] dark:bg-[#202024] border-[#E6E0D4] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316]'
                     }`}
                   >
                     <div className="text-xs font-extrabold">Lớp {g}</div>
@@ -321,7 +322,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
           {/* Active Auto-Detect Rule Banner */}
           <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div>
-              <div className="font-mono text-[10px] font-bold text-[#0284C7] dark:text-[#38BDF8] uppercase">
+              <div className="font-mono text-[10px] font-bold text-[#F97316] dark:text-[#FB923C] uppercase">
                 Cấu trúc Khoa học / Xã hội
               </div>
               <div className="text-[#1C1917] dark:text-[#F4F4F5] font-semibold mt-0.5">
@@ -329,7 +330,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
               </div>
             </div>
             <div>
-              <div className="font-mono text-[10px] font-bold text-[#0284C7] dark:text-[#38BDF8] uppercase">
+              <div className="font-mono text-[10px] font-bold text-[#F97316] dark:text-[#FB923C] uppercase">
                 Định dạng Câu hỏi
               </div>
               <div className="text-[#1C1917] dark:text-[#F4F4F5] font-semibold mt-0.5">
@@ -337,7 +338,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
               </div>
             </div>
             <div>
-              <div className="font-mono text-[10px] font-bold text-[#0284C7] dark:text-[#38BDF8] uppercase">
+              <div className="font-mono text-[10px] font-bold text-[#F97316] dark:text-[#FB923C] uppercase">
                 Văn phong & Trọng tâm
               </div>
               <div className="text-[#1C1917] dark:text-[#F4F4F5] font-semibold mt-0.5">
@@ -361,8 +362,8 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                     onClick={() => handleSubjectChange(subj)}
                     className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#0284C7] border-[#0284C7] text-white'
-                        : 'bg-[#FAF7F2] dark:bg-[#202024] border-[#E6E0D4] dark:border-[#3F3F46] text-[#57534E] dark:text-[#D4D4D8] hover:border-[#0284C7]'
+                        ? 'bg-[#F97316] border-[#F97316] text-white'
+                        : 'bg-[#FAF7F2] dark:bg-[#202024] border-[#E6E0D4] dark:border-[#3F3F46] text-[#57534E] dark:text-[#D4D4D8] hover:border-[#F97316]'
                     }`}
                   >
                     {subj}
@@ -436,7 +437,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder="VD: Định luật bảo toàn khối lượng / Đạo hàm và ý nghĩa hình học..."
-              className="w-full px-4 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#0284C7] text-xs sm:text-sm font-medium text-[#1C1917] dark:text-[#F4F4F5] outline-none"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#F97316] text-xs sm:text-sm font-medium text-[#1C1917] dark:text-[#F4F4F5] outline-none"
             />
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-mono text-[#78716C] dark:text-[#A1A1AA]">
@@ -450,7 +451,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                     playMechanicalClick();
                     setTopic(t);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#0284C7] text-[11px] font-semibold text-[#57534E] dark:text-[#D4D4D8] cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#F97316] text-[11px] font-semibold text-[#57534E] dark:text-[#D4D4D8] cursor-pointer"
                 >
                   {t}
                 </button>
@@ -471,12 +472,12 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
             <button
               type="button"
               onClick={handleCopyPrompt}
-              className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#0284C7] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#F97316] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] inline-flex items-center gap-1.5 cursor-pointer"
             >
               {copiedPrompt ? (
                 <Check className="w-4 h-4 text-[#059669]" />
               ) : (
-                <Copy className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                <Copy className="w-4 h-4 text-[#F97316] dark:text-[#FB923C]" />
               )}
               <span>{copiedPrompt ? 'Đã chép Siêu Prompt' : 'Copy Siêu Prompt (ChatGPT/Gemini)'}</span>
             </button>
@@ -484,9 +485,9 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
             <button
               type="button"
               onClick={handleDownloadPrintableHtml}
-              className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#0284C7] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#F97316] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Printer className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+              <Printer className="w-4 h-4 text-[#F97316] dark:text-[#FB923C]" />
               <span>Tải Phiếu In A4 (.html)</span>
             </button>
           </div>
@@ -503,16 +504,16 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
       {!loading && worksheet && (
         <div className="space-y-5">
           {/* PART 1: TÓM TẮT TRỌNG TÂM KIẾN THỨC */}
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.08)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.08)">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
                 <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                  <BookOpen className="w-4 h-4 text-[#F97316] dark:text-[#FB923C]" />
                   <h3 className="font-display text-base sm:text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                     PHẦN 1: TÓM TẮT TRỌNG TÂM KIẾN THỨC & BẪY CẦN TRÁNH
                   </h3>
                 </div>
-                <span className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                <span className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                   {worksheet.profile.levelLabel} · {worksheet.input.subject}
                 </span>
               </div>
@@ -527,7 +528,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                     key={idx}
                     className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1.5"
                   >
-                    <div className="text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <div className="text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                       {f.title}
                     </div>
                     {f.latex && (
@@ -555,7 +556,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
           </UiverseSpotlightBentoCard>
 
           {/* PART 2: HỆ THỐNG CÂU HỎI 4 CẤP ĐỘ */}
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.08)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.08)">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
                 <div>
@@ -574,7 +575,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                     playMechanicalClick();
                     setShowSolutions((s) => !s);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F97316] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer transition-colors"
                 >
                   {showSolutions ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   <span>
@@ -592,7 +593,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                       className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-extrabold text-[#0284C7] dark:text-[#38BDF8]">
+                        <span className="font-mono text-xs font-extrabold text-[#F97316] dark:text-[#FB923C]">
                           CÂU {q.order} · {q.tierLabel}
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#3F3F46] font-mono text-[10px] font-bold text-[#57534E] dark:text-[#A1A1AA]">
@@ -630,8 +631,8 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                                   isCorrectOpt
                                     ? 'bg-[#ECFDF5] dark:bg-emerald-950/40 border-[#059669] text-[#047857] dark:text-[#34D399] font-bold'
                                     : selected
-                                    ? 'bg-[#F0F9FF] dark:bg-[#0284C7]/20 border-[#0284C7] text-[#0369A1] dark:text-[#38BDF8] font-bold'
-                                    : 'bg-[#FFFDF9] dark:bg-[#18181B] border-[#E6E0D4] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#0284C7]'
+                                    ? 'bg-[#FFF7ED] dark:bg-[#F97316]/20 border-[#F97316] text-[#C2410C] dark:text-[#FB923C] font-bold'
+                                    : 'bg-[#FFFDF9] dark:bg-[#18181B] border-[#E6E0D4] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316]'
                                 }`}
                               >
                                 <span className="font-mono font-extrabold shrink-0">{opt.label}.</span>
@@ -650,7 +651,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                               className="p-2.5 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#3F3F46] flex flex-wrap items-center justify-between gap-2 text-xs"
                             >
                               <div className="text-[#1C1917] dark:text-[#F4F4F5]">
-                                <strong className="font-mono text-[#0284C7] dark:text-[#38BDF8]">
+                                <strong className="font-mono text-[#F97316] dark:text-[#FB923C]">
                                   {st.key})
                                 </strong>{' '}
                                 {st.statement}
@@ -680,21 +681,21 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                               setStudentAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
                             }
                             placeholder="Nhập đáp án số hoặc phân số (VD: 5.6, 3/4)..."
-                            className="w-full px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#0284C7] text-xs font-mono font-bold text-[#1C1917] dark:text-[#F4F4F5] outline-none"
+                            className="w-full px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] focus:border-[#F97316] text-xs font-mono font-bold text-[#1C1917] dark:text-[#F4F4F5] outline-none"
                           />
                         </div>
                       )}
 
                       {showSolutions && (
-                        <div className="p-3 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#BAE6FD] dark:border-[#0284C7]/40 space-y-1.5 text-xs">
-                          <div className="font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                        <div className="p-3 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#FED7AA] dark:border-[#F97316]/40 space-y-1.5 text-xs">
+                          <div className="font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                             ✓ Đáp án chuẩn: {q.correctAnswer}
                           </div>
                           <div className="text-[#3F3B36] dark:text-[#D4D4D8] whitespace-pre-line leading-relaxed">
                             {q.stepByStepSolution}
                           </div>
                           <div className="flex items-start gap-1.5 text-[11px] font-semibold text-[#57534E] dark:text-[#A1A1AA] pt-1">
-                            <Lightbulb className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8] shrink-0 mt-0.5" />
+                            <Lightbulb className="w-3.5 h-3.5 text-[#F97316] dark:text-[#FB923C] shrink-0 mt-0.5" />
                             <span>{q.trapAndTip}</span>
                           </div>
                         </div>

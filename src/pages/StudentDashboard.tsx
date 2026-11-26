@@ -21,6 +21,7 @@ import {
   evaluateUnlockedBadges,
 } from '../utils/fairnessEngine';
 import { KienMascot, AchievementBadgeSvg } from '../components/mascot/KienMascot';
+import { FptBrandBadge } from '../components/branding/FptBrandMark';
 import { getKienRankInfo, mapHonorBadgeToDeepTrack } from '../utils/kienRanks';
 import type { MistakeEntry, GeneratedQuestionInstance } from '../types';
 
@@ -71,9 +72,9 @@ export const StudentDashboard: React.FC = () => {
   if (!currentUser) {
     return (
       <div className="max-w-3xl mx-auto px-6 py-16">
-        <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
+        <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
           <div className="text-center space-y-5 py-6">
-            <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+            <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
               KHÔNG GIAN HỌC TẬP CÁ NHÂN · DEEP LEARNING
             </span>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -156,7 +157,7 @@ export const StudentDashboard: React.FC = () => {
   return (
     <div className="max-w-[1440px] mx-auto px-6 py-8 space-y-8">
       {/* Top Student Profile DeepTrack Welcome Banner */}
-      <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
+      <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0 flex-1">
             <div className="hidden sm:flex shrink-0 p-2 rounded-2xl bg-[#FFFDF9] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
@@ -169,6 +170,7 @@ export const StudentDashboard: React.FC = () => {
 
             <div className="space-y-2 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                <FptBrandBadge label="FPT SCHOOL THPT" compact />
                 <span className={`title-user-comment ${rankInfo.cls}`}>{rankInfo.title}</span>
                 <span>·</span>
                 <span>Bộ sách {activeProfile.textbookSet}</span>
@@ -177,7 +179,7 @@ export const StudentDashboard: React.FC = () => {
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] leading-tight">
                 {activeProfile.fullName}{' '}
-                <span className="text-base font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8] whitespace-nowrap">
+                <span className="text-base font-mono font-semibold text-[#F97316] dark:text-[#FB923C] whitespace-nowrap">
                   ({activeProfile.className})
                 </span>
               </h1>
@@ -196,7 +198,7 @@ export const StudentDashboard: React.FC = () => {
                     : ''}
                 </span>
                 <span className="text-[#D5CBB8] dark:text-[#3F3F46]">·</span>
-                <span className="text-xs font-mono font-semibold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                <span className="text-xs font-mono font-semibold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                   ⚡ {activeProfile.xpPoints.toLocaleString()} XP
                 </span>
               </div>
@@ -230,15 +232,15 @@ export const StudentDashboard: React.FC = () => {
         {/* Left 8 Columns: National Exam Hub Strip + Daily Quests + Heatmap + Mistake Notebook + 8 Subjects */}
         <div className="lg:col-span-8 space-y-6">
           {/* National GDPT 2018 Math Exam & Pattern Hub Entry Card */}
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 font-mono text-[11px] font-bold text-[#0369A1] dark:text-[#38BDF8]">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#FFF7ED] dark:bg-orange-950/60 border border-[#FED7AA] dark:border-orange-800 font-mono text-[11px] font-bold text-[#C2410C] dark:text-[#FB923C]">
                     KHO ĐỀ THAM KHẢO QUỐC GIA GDPT 2018
                   </span>
                   <span className="font-mono text-[11px] font-bold text-[#57534E] dark:text-[#A1A1AA]">
-                    1.642 Đề Gốc · 33.694 Câu · 415 Dạng Bài · 30 PDF
+                    1.642 Đề Gốc · 33.694 Câu · 415 Dạng Bài
                   </span>
                 </div>
                 <h2 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -328,14 +330,14 @@ export const StudentDashboard: React.FC = () => {
                       <div className="space-y-2">
                         <div className="w-full h-1.5 rounded-full bg-[#E6E0D4] dark:bg-[#27272A] overflow-hidden">
                           <div
-                            className="h-full bg-[#0284C7] dark:bg-[#38BDF8]"
+                            className="h-full bg-[#F97316] dark:bg-[#FB923C]"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
                         <button
                           type="button"
                           onClick={() => setRoute(quest.actionRoute as AppRoute)}
-                          className="w-full py-1.5 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#F0F9FF] dark:hover:bg-[#0284C7]/15 border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#0284C7] dark:hover:border-[#38BDF8] text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8] transition-colors cursor-pointer"
+                          className="w-full py-1.5 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#FFF7ED] dark:hover:bg-[#F97316]/15 border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#F97316] dark:hover:border-[#FB923C] text-xs font-semibold text-[#F97316] dark:text-[#FB923C] transition-colors cursor-pointer"
                         >
                           Thực hiện ngay →
                         </button>
@@ -348,18 +350,18 @@ export const StudentDashboard: React.FC = () => {
           </UiverseSpotlightBentoCard>
 
           {/* v2.0 Module 3: Study Activity Heatmap */}
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.08)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.08)">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="font-mono text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="font-mono text-xs font-semibold text-[#F97316] dark:text-[#FB923C]">
                     ANALYTICS HUB v2.0 · BIỂU ĐỒ NHIỆT CHUYÊN CẦN
                   </span>
                   <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                     Mật Độ Giải Bài & Ôn Thẻ SM-2 Trong Học Kỳ (Contribution Graph)
                   </h2>
                 </div>
-                <span className="px-3 py-1 rounded-xl bg-[#F0F9FF] dark:bg-sky-950/50 border border-[#BAE6FD] dark:border-sky-800 font-mono text-xs font-bold text-[#0369A1] dark:text-[#38BDF8]">
+                <span className="px-3 py-1 rounded-xl bg-[#FFF7ED] dark:bg-orange-950/50 border border-[#FED7AA] dark:border-orange-800 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
                   Dự báo TB Học kỳ: {predictedGpa10} / 10.0
                 </span>
               </div>
@@ -397,7 +399,7 @@ export const StudentDashboard: React.FC = () => {
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                          <span className="text-[#0284C7] dark:text-[#38BDF8] font-bold">
+                          <span className="text-[#F97316] dark:text-[#FB923C] font-bold">
                             [{mst.subjectId.toUpperCase()}] {mst.topicName}
                           </span>
                           <span className="text-[#57534E] dark:text-[#A1A1AA]">· {mst.failedAt}</span>
@@ -440,7 +442,7 @@ export const StudentDashboard: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openMistakeRedoModal(mst)}
-                            className="px-3.5 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold transition-colors cursor-pointer shadow-sm"
+                            className="px-3.5 py-2 rounded-xl bg-[#F97316] hover:bg-[#C2410C] text-white text-xs font-bold transition-colors cursor-pointer shadow-sm"
                           >
                             🔄 Làm Lại Đổi Số
                           </button>
@@ -487,7 +489,7 @@ export const StudentDashboard: React.FC = () => {
                     setActiveSubjectId(subj.id);
                     setRoute('learn');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#0284C7] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-all cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#F97316] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-all cursor-pointer whitespace-nowrap"
                 >
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
@@ -564,7 +566,7 @@ export const StudentDashboard: React.FC = () => {
                             className="flex items-center justify-between text-xs text-[#3F3B36] dark:text-[#D4D4D8] bg-[#FAF7F2] dark:bg-[#202024] px-3 py-1.5 rounded-lg border border-[#E6E0D4] dark:border-[#27272A]"
                           >
                             <span className="truncate pr-2">{ch.title}</span>
-                            <span className="font-mono text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8] shrink-0">
+                            <span className="font-mono text-[11px] font-semibold text-[#F97316] dark:text-[#FB923C] shrink-0">
                               {ch.progress}%
                             </span>
                           </div>
@@ -589,7 +591,7 @@ export const StudentDashboard: React.FC = () => {
                           setActiveSubjectId(subj.id);
                           setRoute('exam');
                         }}
-                        className="flex-1 py-2 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/40 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/50 border border-[#0284C7]/40 dark:border-sky-700/60 text-xs font-semibold text-[#0369A1] dark:text-[#7DD3FC] transition-colors cursor-pointer"
+                        className="flex-1 py-2 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/40 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/50 border border-[#F97316]/40 dark:border-orange-700/60 text-xs font-semibold text-[#C2410C] dark:text-[#FDBA74] transition-colors cursor-pointer"
                       >
                         ⚡ Thi Đề Đẳng Cấu
                       </button>
@@ -622,7 +624,7 @@ export const StudentDashboard: React.FC = () => {
                 <h2 className="text-base font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                   Chẩn Đoán Lỗ Hổng Kiến Thức (AI Gap Radar)
                 </h2>
-                <span className="font-mono text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8]">GDPT 2018</span>
+                <span className="font-mono text-[11px] font-semibold text-[#F97316] dark:text-[#FB923C]">GDPT 2018</span>
               </div>
 
               <div className="space-y-2.5">
@@ -661,7 +663,7 @@ export const StudentDashboard: React.FC = () => {
                               setActiveSubjectId(gap.subjectId);
                               setRoute('learn');
                             }}
-                            className="text-[#0284C7] dark:text-[#38BDF8] font-semibold hover:underline cursor-pointer"
+                            className="text-[#F97316] dark:text-[#FB923C] font-semibold hover:underline cursor-pointer"
                           >
                             Ôn bù ngay →
                           </button>
@@ -690,7 +692,7 @@ export const StudentDashboard: React.FC = () => {
                 <h2 className="text-base font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                   Lịch Sử Biến Động Điểm Thực Lực (ELO)
                 </h2>
-                <span className="font-mono text-xs text-[#0284C7] dark:text-[#38BDF8] font-bold">
+                <span className="font-mono text-xs text-[#F97316] dark:text-[#FB923C] font-bold">
                   {activeProfile.eloRating} ELO
                 </span>
               </div>
@@ -705,7 +707,7 @@ export const StudentDashboard: React.FC = () => {
                       <div className="font-semibold text-[#1C1917] dark:text-[#F4F4F5]">{item.label}</div>
                       <div className="text-[11px] text-[#686259] dark:text-[#A1A1AA]">{item.date}</div>
                     </div>
-                    <span className="font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                    <span className="font-mono font-bold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                       {item.elo} ELO
                     </span>
                   </div>
@@ -724,7 +726,7 @@ export const StudentDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setRoute('leaderboard')}
-                  className="text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#F97316] dark:text-[#FB923C] hover:underline cursor-pointer"
                 >
                   Chi tiết →
                 </button>
@@ -744,7 +746,7 @@ export const StudentDashboard: React.FC = () => {
                       key={stu.id}
                       className={`p-2.5 rounded-xl border flex items-center justify-between text-xs ${
                         isMe
-                          ? 'bg-[#F0F9FF] dark:bg-[#0284C7]/15 border-[#0284C7] dark:border-[#38BDF8]'
+                          ? 'bg-[#FFF7ED] dark:bg-[#F97316]/15 border-[#F97316] dark:border-[#FB923C]'
                           : 'bg-[#FAF7F2] dark:bg-[#202024] border-[#E6E0D4] dark:border-[#27272A]'
                       }`}
                     >
@@ -756,7 +758,7 @@ export const StudentDashboard: React.FC = () => {
                           {stu.fullName}
                         </span>
                       </div>
-                      <span className="font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] shrink-0 tabular-nums">
+                      <span className="font-mono font-bold text-[#F97316] dark:text-[#FB923C] shrink-0 tabular-nums">
                         {stu.eloRating}
                       </span>
                     </div>
@@ -767,11 +769,11 @@ export const StudentDashboard: React.FC = () => {
           </UiverseSpotlightBentoCard>
 
           {/* Module 7: Study Streak Milestones & Honor Badges */}
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                     STREAK ENGINE &amp; HONOR BADGES
                   </span>
                   <h2 className="text-base font-bold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -801,13 +803,13 @@ export const StudentDashboard: React.FC = () => {
                         <span className="font-semibold text-[#57534E] dark:text-[#A1A1AA]">
                           Mục tiêu kế tiếp: Mốc {nextMilestone} ngày
                         </span>
-                        <span className="font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                        <span className="font-bold text-[#F97316] dark:text-[#FB923C]">
                           {activeProfile.streakDays}/{nextMilestone} ngày
                         </span>
                       </div>
                       <div className="w-full h-2 rounded-full bg-[#EFECE4] dark:bg-[#27272A] overflow-hidden">
                         <div
-                          className="h-full bg-[#0284C7] dark:bg-[#38BDF8] rounded-full transition-all duration-300"
+                          className="h-full bg-[#F97316] dark:bg-[#FB923C] rounded-full transition-all duration-300"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -876,19 +878,19 @@ export const StudentDashboard: React.FC = () => {
       {/* ============================================================================
           MY CLASSROOMS & TEACHER HOMEWORK SECTION (TWO-WAY LMS SYNC)
           ============================================================================ */}
-      <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.10)">
+      <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.10)">
         <div className="space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
-              <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+              <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                 CLASSROOM & HOMEWORK LMS SYNC · LỚP HỌC CỦA TÔI
               </span>
               <h2 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
                 Lớp Học Đang Tham Gia & Bài Tập Giáo Viên Giao
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                Nhập mã mời từ Giáo viên bộ môn (VD: <code className="font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">FPT-10A5</code> hoặc{' '}
-                <code className="font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">AMS-10A1</code>) để nhận bài
+                Nhập mã mời từ Giáo viên bộ môn (VD: <code className="font-mono font-bold text-[#F97316] dark:text-[#FB923C]">FPT-10A5</code> hoặc{' '}
+                <code className="font-mono font-bold text-[#F97316] dark:text-[#FB923C]">AMS-10A1</code>) để nhận bài
                 tập phiếu tự luận và đề kiểm tra đẳng cấu.
               </p>
             </div>
@@ -943,7 +945,7 @@ export const StudentDashboard: React.FC = () => {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <span className="font-mono text-xs font-extrabold text-[#0284C7] dark:text-[#38BDF8]">
+                    <span className="font-mono text-xs font-extrabold text-[#F97316] dark:text-[#FB923C]">
                       MÃ LỚP: {cls.inviteCode} · GV: {cls.teacherFullName}
                     </span>
                     <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -959,13 +961,13 @@ export const StudentDashboard: React.FC = () => {
 
                 <div className="space-y-2.5">
                   <div className="font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                    BÀI TẬP & ĐỀ KIỂM TRA TRONG LỚP ({cls.assignments.length} bài):
+                    BÀI TẬP & ĐỀ KIỂM TRA TRONG LỚP ({(cls.assignments || []).length} bài):
                   </div>
-                  {cls.assignments.map((asg) => {
-                    const mySub = asg.submissions.find(
+                  {(cls.assignments || []).map((asg) => {
+                    const mySub = (asg.submissions || []).find(
                       (s) =>
                         s.studentUserId === activeProfile.id ||
-                        s.studentEmail.toLowerCase() === activeProfile.email.toLowerCase()
+                        (s.studentEmail || '').toLowerCase() === (activeProfile.email || '').toLowerCase()
                     );
                     return (
                       <div
@@ -1044,13 +1046,14 @@ export const StudentDashboard: React.FC = () => {
         isOpen={!!activeHomeworkModal}
         onClose={() => setActiveHomeworkModal(null)}
         title={`📤 Nộp Bài Tập Lớp Học: ${activeHomeworkModal?.title || ''}`}
+        maxWidthClass="max-w-2xl"
       >
         {activeHomeworkModal && (
           <div className="space-y-4">
             <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">{activeHomeworkModal.description}</p>
             {activeHomeworkModal.attachmentPreview && (
               <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1">
-                <div className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                <div className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                   📄 NỘI DUNG PHIẾU BÀI TẬP GIÁO VIÊN ĐÍNH KÈM:
                 </div>
                 <pre className="text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] whitespace-pre-wrap">
@@ -1120,10 +1123,11 @@ export const StudentDashboard: React.FC = () => {
         title={`🔄 Làm Lại Câu Sai Với Bộ Số Đẳng Cấu Mới (${
           activeMistake?.redoSuccessCount ?? 0
         }/3)`}
+        maxWidthClass="max-w-2xl"
       >
         {activeMistake && redoInstance && (
           <div className="space-y-4 text-xs sm:text-sm text-[#3F3B36] dark:text-[#D4D4D8]">
-            <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] font-mono text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+            <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] font-mono text-xs font-semibold text-[#F97316] dark:text-[#FB923C]">
               Chuyên đề: {redoInstance.topicName} · Biến thể #{activeMistake.redoSuccessCount + 1}
             </div>
 

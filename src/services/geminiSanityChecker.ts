@@ -1,4 +1,5 @@
 import type { SanityCheckResult } from '../types';
+import { getClientAuthHeaders } from '../utils/securityCrypto';
 
 export type { SanityCheckResult };
 
@@ -73,6 +74,7 @@ export async function quickSanityCheckQuestionWithGemini(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...getClientAuthHeaders(),
       },
       body: JSON.stringify({
         renderedQuestionText,

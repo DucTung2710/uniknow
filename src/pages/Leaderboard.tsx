@@ -10,6 +10,7 @@ import {
 } from '../components/uiverse';
 import { calculateNormalizedClassClanStandings } from '../utils/fairnessEngine';
 import { KienMascot } from '../components/mascot/KienMascot';
+import { FptBrandBadge } from '../components/branding/FptBrandMark';
 import { getKienRankInfo } from '../utils/kienRanks';
 
 export const Leaderboard: React.FC = () => {
@@ -49,15 +50,18 @@ export const Leaderboard: React.FC = () => {
               <KienMascot expression="celebrate" size={72} interactive />
             </div>
             <div className="space-y-2">
-              <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
-                CƠ CHẾ CÔNG BẰNG SỐ 6 · TÁCH BẠCH ELO · XP · CHUẨN HÓA ĐẦU NGƯỜI
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <FptBrandBadge label="BẢNG VÀNG FPT SCHOOL · THPT" compact />
+                <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
+                  CƠ CHẾ CÔNG BẰNG SỐ 6 · TÁCH BẠCH ELO · XP
+                </span>
+              </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                 Bảng Xếp Hạng Vinh Danh Toàn Cấp 3 (THPT)
               </h1>
               <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA] max-w-3xl">
                 Tài khoản Quản trị viên hệ thống được khóa cờ{' '}
-                <code className="text-[#0284C7] dark:text-[#38BDF8] font-bold">is_ranked_eligible = false</code>{' '}
+                <code className="text-[#F97316] dark:text-[#FB923C] font-bold">is_ranked_eligible = false</code>{' '}
                 để tuyệt đối không chiếm vị trí xếp hạng của học sinh.
               </p>
             </div>
@@ -81,11 +85,11 @@ export const Leaderboard: React.FC = () => {
 
       {boardMode === 'clans' ? (
         <div className="space-y-6">
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E0D4] dark:border-[#27272A] pb-4">
                 <div>
-                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                     CÔNG THỨC CHUẨN HÓA TẬP THỂ LỚP: Avg(ELO) × Hệ số Liêm chính
                   </span>
                   <h2 className="text-xl font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
@@ -127,10 +131,10 @@ export const Leaderboard: React.FC = () => {
                           <td className="py-3.5 px-4 text-right font-mono text-[#3F3B36] dark:text-[#D4D4D8] tabular-nums">
                             {clan.memberCount} thành viên
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-extrabold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                          <td className="py-3.5 px-4 text-right font-mono font-extrabold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                             {clan.normalizedSquadElo} ELO
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                          <td className="py-3.5 px-4 text-right font-mono font-bold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                             ⚡ {clan.weeklyNormalizedXp.toLocaleString()} XP
                           </td>
                           <td className="py-3.5 px-4 text-right font-mono font-bold text-[#059669] dark:text-[#34D399] tabular-nums">
@@ -167,7 +171,7 @@ export const Leaderboard: React.FC = () => {
                   spotlightColor={
                     idx === 0
                       ? 'rgba(217, 119, 6, 0.14)'
-                      : 'rgba(2, 132, 199, 0.12)'
+                      : 'rgba(249, 115, 22, 0.12)'
                   }
                 >
                   <div className="space-y-3">
@@ -197,7 +201,7 @@ export const Leaderboard: React.FC = () => {
 
                     <div className="pt-2 border-t border-[#E6E0D4] dark:border-[#27272A] flex items-center justify-between">
                       <UiverseEloBadge elo={stu.eloRating} />
-                      <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                      <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                         ⚡ {stu.xpPoints.toLocaleString()} XP · 🔥 {stu.streakDays}d
                       </span>
                     </div>
@@ -244,10 +248,10 @@ export const Leaderboard: React.FC = () => {
                           <tr
                             key={stu.id}
                             className={`hover:bg-[#FAF7F2] dark:hover:bg-[#27272A]/50 transition-colors ${
-                              isMe ? 'bg-[#F0F9FF] dark:bg-[#0284C7]/15' : ''
+                              isMe ? 'bg-[#FFF7ED] dark:bg-[#F97316]/15' : ''
                             }`}
                           >
-                            <td className="py-3.5 px-4 font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                            <td className="py-3.5 px-4 font-mono font-bold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                               #{idx + 1}
                             </td>
                             <td className="py-3.5 px-4 font-semibold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -262,7 +266,7 @@ export const Leaderboard: React.FC = () => {
                                   );
                                 })()}
                                 {isMe && (
-                                  <span className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                                  <span className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                                     (Bạn)
                                   </span>
                                 )}
@@ -274,7 +278,7 @@ export const Leaderboard: React.FC = () => {
                             <td className="py-3.5 px-4 text-right font-mono font-bold text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
                               {stu.eloRating} ELO
                             </td>
-                            <td className="py-3.5 px-4 text-right font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                            <td className="py-3.5 px-4 text-right font-mono font-bold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                               {stu.xpPoints.toLocaleString()} XP
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono font-bold text-[#D97706] dark:text-[#FBBF24] tabular-nums">

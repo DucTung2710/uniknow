@@ -22,8 +22,10 @@ import {
   UiverseGlassModal,
 } from '../components/uiverse';
 import { KienMascot } from '../components/mascot/KienMascot';
+import { FptBrandBadge, FptSchoolLogo } from '../components/branding/FptBrandMark';
+import { QuickDemoLoginPills } from '../components/auth/QuickDemoLoginPills';
 import { parseTeacherClassTags, removeTeacherClassTag } from '../utils/uiHelpers';
-import type { TextbookSet, User } from '../types';
+import type { TextbookSet, ClientUser } from '../types';
 
 export const AuthPage: React.FC = () => {
   const {
@@ -80,7 +82,7 @@ export const AuthPage: React.FC = () => {
     return () => clearInterval(timer);
   }, [lockoutUntilMs]);
 
-  const [bannedModalUser, setBannedModalUser] = useState<User | null>(null);
+  const [bannedModalUser, setBannedModalUser] = useState<ClientUser | null>(null);
   const [appealReason, setAppealReason] = useState('');
 
   const [regStep, setRegStep] = useState<1 | 2 | 3>(1);
@@ -258,13 +260,9 @@ export const AuthPage: React.FC = () => {
         {/* LEFT COLUMN: DEEPTRACK EDITORIAL STORY PANEL */}
         <div className="lg:col-span-5 flex flex-col justify-between p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#EFF6FF] via-[#FFFDF9] to-[#FFF7ED] dark:from-[#18181B] dark:via-[#18181B] dark:to-[#1E293B] border border-[#E6E0D4] dark:border-[#27272A] shadow-[0_18px_40px_-14px_rgba(120,105,80,0.14)] space-y-6">
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <img
-                src="/assets/aistudio/fpt-school_0b0beca2.png"
-                alt="Trường Phổ Thông FPT"
-                className="h-8 w-auto object-contain rounded-lg bg-transparent dark:bg-white/95 dark:px-1.5 py-0.5"
-              />
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E0F2FE] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 text-[#0369A1] dark:text-[#38BDF8] font-mono text-[10px] font-bold uppercase">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <FptBrandBadge label="TRƯỜNG PHỔ THÔNG FPT · FSCHOOL" compact />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FFEDD5] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/40 text-[#C2410C] dark:text-[#FB923C] font-mono text-[10px] font-bold uppercase">
                 <Sparkles className="w-3 h-3" />
                 GDPT 2018
               </span>
@@ -279,10 +277,10 @@ export const AuthPage: React.FC = () => {
               <div>
                 <h1 className="font-display text-2xl sm:text-3xl font-black text-[#1C1917] dark:text-[#F4F4F5] leading-tight">
                   Cổng Truy Cập{' '}
-                  <span className="text-[#0284C7] dark:text-[#38BDF8]">Deep Learning</span>
+                  <span className="text-[#F97316] dark:text-[#FB923C]">Deep Learning</span>
                 </h1>
                 <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
-                  Học tập, luyện đề đẳng cấu và thi đấu ELO chuẩn công bằng.
+                  Hệ sinh thái FPT School — Luyện đề đẳng cấu &amp; thi đấu ELO chuẩn công bằng.
                 </p>
               </div>
             </div>
@@ -297,7 +295,7 @@ export const AuthPage: React.FC = () => {
             {/* Quick Bento Metrics Strip */}
             <div className="grid grid-cols-3 gap-2.5 pt-1">
               <div className="p-3 rounded-xl bg-[#FFFDF9]/90 dark:bg-[#27272A]/80 border border-[#E6E0D4] dark:border-[#3F3F46] text-center">
-                <div className="font-mono text-base font-black text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                <div className="font-mono text-base font-black text-[#F97316] dark:text-[#FB923C] tabular-nums">
                   1200
                 </div>
                 <div className="text-[10px] font-semibold text-[#78716C] dark:text-[#A1A1AA] mt-0.5">
@@ -313,7 +311,7 @@ export const AuthPage: React.FC = () => {
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-[#FFFDF9]/90 dark:bg-[#27272A]/80 border border-[#E6E0D4] dark:border-[#3F3F46] text-center">
-                <div className="font-mono text-base font-black text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                <div className="font-mono text-base font-black text-[#F97316] dark:text-[#FB923C] tabular-nums">
                   0₫
                 </div>
                 <div className="text-[10px] font-semibold text-[#78716C] dark:text-[#A1A1AA] mt-0.5">
@@ -324,14 +322,14 @@ export const AuthPage: React.FC = () => {
           </div>
 
           <div className="space-y-3 pt-5 border-t border-[#E6E0D4] dark:border-[#27272A]">
-            <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] uppercase tracking-wider">
+            <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C] uppercase tracking-wider">
               <ShieldCheck className="w-4 h-4" />
               <span>3 Trụ Cột Công Bằng Học Thuật</span>
             </div>
 
             <div className="space-y-2.5 text-xs text-[#57534E] dark:text-[#A1A1AA]">
               <div className="p-3 rounded-xl bg-[#FFFDF9]/90 dark:bg-[#27272A]/75 border border-[#E6E0D4] dark:border-[#3F3F46] flex items-start gap-2.5">
-                <Award className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8] shrink-0 mt-0.5" />
+                <Award className="w-4 h-4 text-[#F97316] dark:text-[#FB923C] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                     1. Khởi tạo bình đẳng tuyệt đối
@@ -343,7 +341,7 @@ export const AuthPage: React.FC = () => {
               </div>
 
               <div className="p-3 rounded-xl bg-[#FFFDF9]/90 dark:bg-[#27272A]/75 border border-[#E6E0D4] dark:border-[#3F3F46] flex items-start gap-2.5">
-                <Layers className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8] shrink-0 mt-0.5" />
+                <Layers className="w-4 h-4 text-[#F97316] dark:text-[#FB923C] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                     2. Đề thi đẳng cấu độc lập
@@ -373,6 +371,14 @@ export const AuthPage: React.FC = () => {
         {/* RIGHT COLUMN: AUTH FORM CARD */}
         <UiverseSpotlightBentoCard className="lg:col-span-7">
           <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E0D4] dark:border-[#27272A]">
+              <div className="flex items-center gap-2 min-w-0">
+                <FptSchoolLogo className="h-5 w-auto" />
+                <span className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#C2410C] dark:text-[#FDBA74] truncate">
+                  FPT School Academic ID
+                </span>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <UiverseSegmentedTabs
                 tabs={[
@@ -392,6 +398,13 @@ export const AuthPage: React.FC = () => {
 
             {mode === 'login' ? (
               <div className="space-y-5 pt-1">
+                <QuickDemoLoginPills
+                  onSelectCredentials={(u, p) => {
+                    setLoginId(u);
+                    setLoginPass(p);
+                    setLoginError('');
+                  }}
+                />
                 <form onSubmit={handleLoginSubmit} className="space-y-4">
                   <UiverseFloatingInput
                     label="Email hoặc Username"
@@ -445,7 +458,7 @@ export const AuthPage: React.FC = () => {
                             setMathAns('');
                           }}
                           aria-label="Đổi phép tính bảo mật"
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] text-[11px] font-semibold text-[#57534E] dark:text-[#D4D4D8] hover:border-[#0284C7] cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] text-[11px] font-semibold text-[#57534E] dark:text-[#D4D4D8] hover:border-[#F97316] cursor-pointer"
                         >
                           <RefreshCw className="w-3 h-3" />
                           Đổi
@@ -491,7 +504,7 @@ export const AuthPage: React.FC = () => {
                         setLoginError('');
                         setMode('register');
                       }}
-                      className="text-[#0284C7] dark:text-[#38BDF8] font-bold hover:underline cursor-pointer"
+                      className="text-[#F97316] dark:text-[#FB923C] font-bold hover:underline cursor-pointer"
                     >
                       Đăng ký Học sinh THPT
                     </button>
@@ -591,7 +604,7 @@ export const AuthPage: React.FC = () => {
                         {parseTeacherClassTags(tClassesInput).map((cls) => (
                           <span
                             key={cls}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#E0F2FE] dark:bg-[#0284C7]/20 border border-[#BAE6FD] dark:border-[#0284C7]/40 font-mono text-[11px] font-bold text-[#0369A1] dark:text-[#38BDF8]"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FFEDD5] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/40 font-mono text-[11px] font-bold text-[#C2410C] dark:text-[#FB923C]"
                           >
                             <span>{cls}</span>
                             <button
@@ -620,7 +633,7 @@ export const AuthPage: React.FC = () => {
                       aria-label="Chọn môn giảng dạy chính"
                       value={tPrimarySubject}
                       onChange={(e) => setTPrimarySubject(e.target.value)}
-                      className="w-full h-[50px] rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] focus:border-[#0284C7] outline-none"
+                      className="w-full h-[50px] rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] focus:border-[#F97316] outline-none"
                     >
                       {subjects.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -664,7 +677,7 @@ export const AuthPage: React.FC = () => {
                       key={s.step}
                       className={`p-2.5 rounded-xl border text-center text-xs font-semibold flex items-center justify-center gap-1.5 ${
                         regStep === s.step
-                          ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8]'
+                          ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FB923C]'
                           : regStep > s.step
                           ? 'border-[#059669]/50 bg-[#ECFDF5] dark:bg-[#059669]/20 text-[#047857] dark:text-[#34D399]'
                           : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A]/70 text-[#686259] dark:text-[#A1A1AA]'
@@ -760,7 +773,7 @@ export const AuthPage: React.FC = () => {
                             onClick={() => setTextbookSet(b.id as TextbookSet)}
                             className={`p-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                               textbookSet === b.id
-                                ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8]'
+                                ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FB923C]'
                                 : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A] text-[#57534E] dark:text-[#A1A1AA]'
                             }`}
                           >
@@ -787,7 +800,7 @@ export const AuthPage: React.FC = () => {
                               onClick={() => toggleElectiveSubject(subj.id, subj.isMandatory)}
                               className={`p-2.5 rounded-xl border text-left text-xs transition-all cursor-pointer ${
                                 active
-                                  ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0284C7]/20 text-[#0369A1] dark:text-[#38BDF8]'
+                                  ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FB923C]'
                                   : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A] text-[#686259] dark:text-[#A1A1AA]'
                               }`}
                             >
@@ -818,8 +831,8 @@ export const AuthPage: React.FC = () => {
 
                 {regStep === 3 && (
                   <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#0284C7]/40 space-y-2.5 text-xs text-[#3F3B36] dark:text-[#D4D4D8] leading-relaxed">
-                      <div className="font-bold text-sm text-[#0284C7] dark:text-[#38BDF8]">
+                    <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#F97316]/40 space-y-2.5 text-xs text-[#3F3B36] dark:text-[#D4D4D8] leading-relaxed">
+                      <div className="font-bold text-sm text-[#F97316] dark:text-[#FB923C]">
                         📜 Bản Cam Kết Danh Dự &amp; Liêm Chính Học Thuật (Academic Integrity Pledge)
                       </div>
                       <p>

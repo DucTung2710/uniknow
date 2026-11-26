@@ -14,6 +14,7 @@ import {
   UiverseEmptyState,
 } from '../components/uiverse';
 import { MathFormula } from '../components/uiverse/MathFormula';
+import { FptBrandBadge } from '../components/branding/FptBrandMark';
 import {
   generateFourExamPackets,
   generateAlgorithmicIsomorphicQuestion,
@@ -311,9 +312,9 @@ export const TeacherPortal: React.FC = () => {
   if (!currentUser) {
     return (
       <div className="max-w-3xl mx-auto px-6 py-16">
-        <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.14)">
+        <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
           <div className="text-center space-y-5 py-6">
-            <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+            <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
               CỔNG GIÁO VIÊN & QUẢN LÝ LỚP HỌC (TEACHER LMS)
             </span>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -475,8 +476,9 @@ export const TeacherPortal: React.FC = () => {
       {/* Top Educator Header */}
       <UiverseSpotlightBentoCard spotlightColor="rgba(5, 150, 105, 0.14)">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-extrabold text-[#059669] dark:text-[#34D399]">
+              <FptBrandBadge label="FPT SCHOOL TEACHER LMS" compact />
               <span>👩‍🏫 TEACHER LMS CLASSROOM & HOMEWORK SUITE</span>
               <span>·</span>
               <span>Giáo viên: {currentUser.fullName}</span>
@@ -495,7 +497,7 @@ export const TeacherPortal: React.FC = () => {
               aria-label="Chọn lớp học đang phụ trách"
               value={activeClassroom?.id || ''}
               onChange={(e) => setSelectedClassId(e.target.value)}
-              className="rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border-2 border-[#0284C7] dark:border-[#38BDF8] px-3.5 py-2 text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] outline-none"
+              className="rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border-2 border-[#F97316] dark:border-[#FB923C] px-3.5 py-2 text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] outline-none"
             >
               {myClassrooms.map((cls) => (
                 <option key={cls.id} value={cls.id}>
@@ -590,13 +592,13 @@ export const TeacherPortal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveTab('gradebook')}
-                    className="text-left p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#0284C7] dark:hover:border-[#38BDF8] transition-all cursor-pointer group"
+                    className="text-left p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#F97316] dark:hover:border-[#FB923C] transition-all cursor-pointer group"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                      <span className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                         CHỜ CHẤM RUBRIC
                       </span>
-                      <span className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA] group-hover:text-[#0284C7] dark:group-hover:text-[#38BDF8]">
+                      <span className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA] group-hover:text-[#F97316] dark:group-hover:text-[#FB923C]">
                         Mở sổ chấm →
                       </span>
                     </div>
@@ -676,13 +678,13 @@ export const TeacherPortal: React.FC = () => {
                   key={cls.id}
                   className={`p-5 rounded-2xl border transition-all space-y-3 ${
                     isSelected
-                      ? 'bg-[#FFFDF9] dark:bg-[#18181B] border-2 border-[#0284C7] dark:border-[#38BDF8] shadow-md'
+                      ? 'bg-[#FFFDF9] dark:bg-[#18181B] border-2 border-[#F97316] dark:border-[#FB923C] shadow-md'
                       : 'bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <span className="font-mono text-xs font-extrabold text-[#0284C7] dark:text-[#38BDF8]">
+                      <span className="font-mono text-xs font-extrabold text-[#F97316] dark:text-[#FB923C]">
                         MÃ LỚP: {cls.inviteCode} · BỘ SÁCH: {cls.textbookSet}
                       </span>
                       <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -741,8 +743,8 @@ export const TeacherPortal: React.FC = () => {
                 value={newSchoolName}
                 onChange={(e) => setNewSchoolName(e.target.value)}
               />
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="min-w-0">
                   <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1">
                     Bộ Sách Giáo Khoa
                   </label>
@@ -750,14 +752,14 @@ export const TeacherPortal: React.FC = () => {
                     aria-label="Chọn bộ sách giáo khoa cho lớp mới"
                     value={newTextbook}
                     onChange={(e) => setNewTextbook(e.target.value as TextbookSet)}
-                    className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
+                    className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
                   >
                     <option value="KNTT">Kết nối tri thức (KNTT)</option>
                     <option value="CTST">Chân trời sáng tạo (CTST)</option>
                     <option value="CD">Cánh diều (CD)</option>
                   </select>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1">
                     Môn Học Trọng Tâm
                   </label>
@@ -765,7 +767,7 @@ export const TeacherPortal: React.FC = () => {
                     aria-label="Chọn môn học trọng tâm cho lớp mới"
                     value={newPrimarySubject}
                     onChange={(e) => setNewPrimarySubject(e.target.value)}
-                    className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
+                    className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
                   >
                     {subjects.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -815,7 +817,7 @@ export const TeacherPortal: React.FC = () => {
                     onClick={() => setRosterFilter(f)}
                     className={`px-3 py-1.5 rounded-xl font-mono text-xs font-bold border cursor-pointer ${
                       rosterFilter === f
-                        ? 'bg-[#0284C7] text-white border-[#0284C7]'
+                        ? 'bg-[#F97316] text-white border-[#F97316]'
                         : 'bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] border-[#D8D0C5] dark:border-[#3F3F46]'
                     }`}
                   >
@@ -912,7 +914,7 @@ export const TeacherPortal: React.FC = () => {
                       <span className="font-display text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                         {st.fullName}
                       </span>
-                      <span className="font-mono text-xs text-[#0284C7] dark:text-[#38BDF8] font-bold">
+                      <span className="font-mono text-xs text-[#F97316] dark:text-[#FB923C] font-bold">
                         ({st.email})
                       </span>
                       <span className="px-2.5 py-0.5 rounded-md bg-[#F3EFE6] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#3F3B36] dark:text-[#D4D4D8]">
@@ -924,7 +926,7 @@ export const TeacherPortal: React.FC = () => {
                             ? 'bg-[#ECFDF5] dark:bg-emerald-950/50 text-[#047857] dark:text-[#34D399]'
                             : st.rosterStatus === 'AT_RISK'
                             ? 'bg-[#FFF1F2] dark:bg-rose-950/50 text-[#BE123C] dark:text-[#FB7185]'
-                            : 'bg-[#F0F9FF] dark:bg-sky-950/50 text-[#0369A1] dark:text-[#38BDF8]'
+                            : 'bg-[#FFF7ED] dark:bg-orange-950/50 text-[#C2410C] dark:text-[#FB923C]'
                         }`}
                       >
                         {st.rosterStatus}
@@ -1062,11 +1064,11 @@ export const TeacherPortal: React.FC = () => {
           </div>
 
           {/* MODULE 6 & MODULE 8: PHÒNG THÍ NGHIỆM ĐỀ TOÁN & TRÌNH XUẤT 4 MÃ ĐỀ TỨC THÌ (0MS) */}
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.14)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                     PHÒNG THÍ NGHIỆM ĐỀ TOÁN THUẦN THUẬT TOÁN (0MS NO-AI ENGINE)
                   </span>
                   <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -1095,7 +1097,7 @@ export const TeacherPortal: React.FC = () => {
                     type="button"
                     onClick={handleTeacherSanityCheck}
                     disabled={sanityBusy}
-                    className="px-3 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] hover:bg-[#F0F9FF] dark:hover:bg-sky-950/50 border border-[#0284C7]/40 dark:border-sky-700/60 font-mono text-xs font-bold text-[#0369A1] dark:text-[#38BDF8] cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-3 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 border border-[#F97316]/40 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C] cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {sanityBusy ? '⏳ Đang soi...' : '🔍 Soi Nhanh Bằng Gemini'}
                   </button>
@@ -1113,7 +1115,7 @@ export const TeacherPortal: React.FC = () => {
                           onClick={() => setLabSeedSlider(sNum)}
                           className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold cursor-pointer ${
                             labSeedSlider === sNum
-                              ? 'bg-[#0284C7] text-white'
+                              ? 'bg-[#F97316] text-white'
                               : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#3F3B36] dark:text-[#D4D4D8] border border-[#D8D0C5] dark:border-[#3F3F46]'
                           }`}
                         >
@@ -1130,9 +1132,9 @@ export const TeacherPortal: React.FC = () => {
                         max={50}
                         value={labSeedSlider}
                         onChange={(e) => setLabSeedSlider(Number(e.target.value))}
-                        className="w-full accent-[#0284C7] cursor-pointer"
+                        className="w-full accent-[#F97316] cursor-pointer"
                       />
-                      <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8] whitespace-nowrap">
+                      <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C] whitespace-nowrap">
                         Seed #{labSeedSlider}
                       </span>
                     </div>
@@ -1206,7 +1208,7 @@ export const TeacherPortal: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleOpenA4Preview(activePacketCode)}
-                        className="px-3 py-1 rounded-lg bg-[#E0F2FE] dark:bg-sky-950/60 hover:bg-[#BAE6FD] dark:hover:bg-sky-900/60 text-[#0369A1] dark:text-[#38BDF8] border border-[#0284C7]/40 dark:border-sky-700/60 font-mono text-xs font-extrabold cursor-pointer"
+                        className="px-3 py-1 rounded-lg bg-[#FFEDD5] dark:bg-orange-950/60 hover:bg-[#FED7AA] dark:hover:bg-orange-900/60 text-[#C2410C] dark:text-[#FB923C] border border-[#F97316]/40 dark:border-orange-700/60 font-mono text-xs font-extrabold cursor-pointer"
                       >
                         👁️ Xem Bản In A4
                       </button>
@@ -1226,7 +1228,7 @@ export const TeacherPortal: React.FC = () => {
                         key={inst.instanceId}
                         className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1.5 text-xs"
                       >
-                        <div className="flex items-center justify-between font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                        <div className="flex items-center justify-between font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                           <span>
                             Câu {qIdx + 1} (Mã {activePacketCode}) · {inst.topicName}
                           </span>
@@ -1261,7 +1263,7 @@ export const TeacherPortal: React.FC = () => {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold">
-                      <span className="px-2.5 py-0.5 rounded bg-[#E0F2FE] dark:bg-sky-950/60 text-[#0369A1] dark:text-[#38BDF8]">
+                      <span className="px-2.5 py-0.5 rounded bg-[#FFEDD5] dark:bg-orange-950/60 text-[#C2410C] dark:text-[#FB923C]">
                         {asg.deliveryMode}
                       </span>
                       <span className="text-[#059669] dark:text-[#34D399]">
@@ -1292,7 +1294,7 @@ export const TeacherPortal: React.FC = () => {
                 {/* Attachments & Rubric Preview */}
                 {asg.attachments.length > 0 && (
                   <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-2">
-                    <div className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <div className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                       📎 TỆP PHIẾU BÀI TẬP ĐÍNH KÈM ({asg.attachments.length} tệp):
                     </div>
                     {asg.attachments.map((att) => (
@@ -1344,7 +1346,7 @@ export const TeacherPortal: React.FC = () => {
             <UiverseSpotlightBentoCard key={asg.id} className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                     BÀI TẬP: {asg.deliveryMode} · HẠN NỘP: {asg.dueDate}
                   </span>
                   <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -1373,7 +1375,7 @@ export const TeacherPortal: React.FC = () => {
                             <span className="font-display text-sm font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                               {sub.studentFullName} ({sub.studentEmail})
                             </span>
-                            <span className="px-2 py-0.5 rounded bg-[#E0F2FE] dark:bg-sky-950/60 text-[#0369A1] dark:text-[#38BDF8] font-mono text-[11px] font-bold">
+                            <span className="px-2 py-0.5 rounded bg-[#FFEDD5] dark:bg-orange-950/60 text-[#C2410C] dark:text-[#FB923C] font-mono text-[11px] font-bold">
                               Mã đề: {sub.seedSignatureUsed}
                             </span>
                             <span
@@ -1425,7 +1427,7 @@ export const TeacherPortal: React.FC = () => {
 
                       {sub.writtenWorkLatexOrText && (
                         <div className="p-3 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] space-y-1">
-                          <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                          <div className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                             BÀI LÀM TỰ LUẬN CỦA HỌC SINH:
                           </div>
                           <pre className="text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] whitespace-pre-wrap">
@@ -1510,7 +1512,7 @@ export const TeacherPortal: React.FC = () => {
                       {st.fullName}
                     </td>
                     <td className="py-3 px-3 text-[#57534E] dark:text-[#A1A1AA]">{st.groupTeamName}</td>
-                    <td className="py-3 px-3 font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <td className="py-3 px-3 font-bold text-[#F97316] dark:text-[#FB923C]">
                       {st.assignmentsSubmitted}/{st.assignmentsTotal} bài
                     </td>
                     <td className="py-3 px-3 font-extrabold text-[#059669] dark:text-[#34D399]">
@@ -1537,32 +1539,33 @@ export const TeacherPortal: React.FC = () => {
         isOpen={createAsgModalOpen}
         onClose={() => setCreateAsgModalOpen(false)}
         title="📤 Upload Bài Tập & Tạo Đề Kiểm Tra Đẳng Cấu Cho Lớp"
+        maxWidthClass="max-w-2xl"
       >
-        <form onSubmit={handlePublishAssignment} className="space-y-4">
+        <form onSubmit={handlePublishAssignment} className="space-y-4 min-w-0">
           <UiverseSegmentedTabs
             tabs={[
               { id: 'questions', label: '1. Câu Hỏi Đẳng Cấu' },
-              { id: 'upload', label: '2. Upload File Đề & Rubric' },
-              { id: 'settings', label: '3. Giám Sát Liêm Chính & Hạn Nộp' },
+              { id: 'upload', label: '2. File Đề & Rubric' },
+              { id: 'settings', label: '3. Giám Sát & Hạn Nộp' },
             ]}
             activeId={asgBuilderTab}
             onChange={(id) => setAsgBuilderTab(id as any)}
           />
 
           <UiverseFloatingInput
-            label="Tiêu đề Bài tập / Đề kiểm tra..."
+            label="Tiêu đề Bài tập / Đề kiểm tra"
             value={asgTitle}
             onChange={(e) => setAsgTitle(e.target.value)}
           />
 
           {asgBuilderTab === 'questions' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-3 min-w-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <select
                   aria-label="Chọn môn học cho bài tập"
                   value={asgSubjectId}
                   onChange={(e) => setAsgSubjectId(e.target.value)}
-                  className="rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]"
+                  className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]"
                 >
                   {subjects.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -1574,7 +1577,7 @@ export const TeacherPortal: React.FC = () => {
                   aria-label="Chọn chế độ giao bài"
                   value={asgMode}
                   onChange={(e) => setAsgMode(e.target.value as AssignmentDeliveryMode)}
-                  className="rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]"
+                  className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]"
                 >
                   <option value="ISOMORPHIC_AUTO_EXAM">
                     🎲 Đề Đẳng Cấu Tự Chấm 100%
@@ -1589,7 +1592,7 @@ export const TeacherPortal: React.FC = () => {
               </div>
 
               <div className="max-h-40 overflow-y-auto space-y-1.5 p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
-                <div className="text-[11px] font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                <div className="text-[11px] font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                   TÍCH CHỌN CÂU HỎI TỪ NGÂN HÀNG ĐỀ CẤP THPT ({selectedQuestionIds.length}{' '}
                   câu đã chọn):
                 </div>
@@ -1610,9 +1613,9 @@ export const TeacherPortal: React.FC = () => {
                               : [...prev, q.id]
                           )
                         }
-                        className="mt-0.5 accent-[#0284C7]"
+                        className="mt-0.5 shrink-0 accent-[#F97316]"
                       />
-                      <span>
+                      <span className="min-w-0 break-words leading-snug">
                         <strong>[{q.subjectId.toUpperCase()}]</strong> {q.topicName} —{' '}
                         {q.contentTemplate.slice(0, 75)}...
                       </span>
@@ -1622,26 +1625,34 @@ export const TeacherPortal: React.FC = () => {
               </div>
 
               {/* Quick Inline Question Add */}
-              <div className="p-3 rounded-xl bg-[#F0F9FF] dark:bg-sky-950/40 border border-[#BAE6FD] dark:border-sky-700/50 space-y-2">
-                <div className="text-[11px] font-mono font-bold text-[#0369A1] dark:text-[#38BDF8]">
+              <div className="p-3 rounded-xl bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-700/50 space-y-2.5 min-w-0">
+                <label
+                  htmlFor="quick-question-prompt"
+                  className="block text-[11px] font-mono font-bold text-[#C2410C] dark:text-[#FB923C] leading-snug"
+                >
                   ➕ SOẠN NHANH CÂU HỎI MỚI CÓ BIẾN SỐ ĐỘNG {'{{a}}, {{b}}'}:
-                </div>
-                <UiverseFloatingInput
-                  label="Nội dung câu hỏi mới (VD: Cho hàm số y = {{a}}x + {{b}}...)"
+                </label>
+                <textarea
+                  id="quick-question-prompt"
+                  rows={2}
                   value={quickQPrompt}
                   onChange={(e) => setQuickQPrompt(e.target.value)}
+                  placeholder="Nhập nội dung câu hỏi mới (VD: Cho hàm số y = {{a}}x + {{b}}...)"
+                  className="w-full min-w-0 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] outline-none focus:border-[#F97316] resize-y"
                 />
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
                   <input
                     type="text"
+                    aria-label="Công thức LaTeX câu hỏi nhanh"
                     value={quickQLatex}
                     onChange={(e) => setQuickQLatex(e.target.value)}
-                    placeholder="Công thức LaTeX..."
-                    className="flex-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-1.5 text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5]"
+                    placeholder="Công thức LaTeX (VD: a^2 = b^2 + c^2 - 2bc\cos A)"
+                    className="w-full min-w-0 sm:flex-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
                   />
                   <UiverseNeoBrutalButton
                     accent="cyan"
                     size="sm"
+                    className="w-full sm:w-auto shrink-0"
                     onClick={() => {
                       if (!quickQPrompt.trim()) return;
                       adminCreateQuestion({
@@ -1673,17 +1684,17 @@ export const TeacherPortal: React.FC = () => {
           )}
 
           {asgBuilderTab === 'upload' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#0284C7] dark:hover:border-[#38BDF8] text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer">
-                  <span>📎 Chọn File Đề Bài (PDF / Ảnh / .py / LaTeX)</span>
+            <div className="space-y-3 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <label className="inline-flex items-center gap-2 max-w-full px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#F97316] dark:hover:border-[#FB923C] text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer">
+                  <span className="break-words leading-snug">📎 Chọn File Đề Bài (PDF / Ảnh / .py / LaTeX)</span>
                   <input
                     type="file"
                     onChange={handleAttachmentFileSelect}
                     className="hidden"
                   />
                 </label>
-                <span className="font-mono text-xs text-[#059669] dark:text-[#34D399] font-bold">
+                <span className="font-mono text-xs text-[#059669] dark:text-[#34D399] font-bold shrink-0 whitespace-nowrap">
                   Đã đính kèm: {uploadedFiles.length} tệp
                 </span>
               </div>
@@ -1695,28 +1706,29 @@ export const TeacherPortal: React.FC = () => {
                 {rubricList.map((r) => (
                   <div
                     key={r.id}
-                    className="flex items-center justify-between p-2 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#1C1917] dark:text-[#F4F4F5]"
+                    className="flex items-start sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#1C1917] dark:text-[#F4F4F5]"
                   >
-                    <span>{r.criterionTitle}</span>
-                    <span className="font-mono font-bold text-[#B45309] dark:text-[#FBBF24]">
+                    <span className="min-w-0 flex-1 break-words leading-snug">{r.criterionTitle}</span>
+                    <span className="font-mono font-bold text-[#B45309] dark:text-[#FBBF24] shrink-0 whitespace-nowrap">
                       {r.maxPoints} điểm
                     </span>
                   </div>
                 ))}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
                   <input
                     type="text"
                     value={newRubricTitle}
                     onChange={(e) => setNewRubricTitle(e.target.value)}
                     placeholder="Tên tiêu chí Rubric mới..."
-                    className="flex-1 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-1.5 text-xs text-[#1C1917] dark:text-[#F4F4F5]"
+                    className="min-w-0 flex-1 basis-40 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
                   />
                   <input
                     type="number"
+                    aria-label="Điểm tối đa của tiêu chí Rubric"
                     step="0.5"
                     value={newRubricMax}
                     onChange={(e) => setNewRubricMax(Number(e.target.value))}
-                    className="w-20 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-2 py-1.5 text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5]"
+                    className="w-20 shrink-0 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-2 text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
                   />
                   <button
                     type="button"
@@ -1732,7 +1744,7 @@ export const TeacherPortal: React.FC = () => {
                       ]);
                       setNewRubricTitle('');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#0284C7] text-white text-xs font-bold cursor-pointer"
+                    className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold cursor-pointer transition-colors"
                   >
                     + Thêm
                   </button>
@@ -1742,8 +1754,8 @@ export const TeacherPortal: React.FC = () => {
           )}
 
           {asgBuilderTab === 'settings' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-3 min-w-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <UiverseFloatingInput
                   label="Thời gian làm bài (Phút)"
                   type="number"
@@ -1769,9 +1781,9 @@ export const TeacherPortal: React.FC = () => {
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E6E0D4] dark:border-[#27272A]">
-            <UiverseMagicButton type="submit" variant="emerald">
-              🚀 Phát Hành Bài Tập Cho {formatClassroomLabel(activeClassroom?.className)}
+          <div className="flex justify-end gap-2 pt-3 border-t border-[#E6E0D4] dark:border-[#27272A]">
+            <UiverseMagicButton type="submit" variant="emerald" className="w-full sm:w-auto">
+              🚀 Phát Hành Bài Tập ({formatClassroomLabel(activeClassroom?.className)})
             </UiverseMagicButton>
           </div>
         </form>
@@ -1784,13 +1796,14 @@ export const TeacherPortal: React.FC = () => {
         isOpen={!!gradingContext}
         onClose={() => setGradingContext(null)}
         title="✍️ Chấm Bài Theo Thang Điểm Rubric & Viết Lời Phê KaTeX"
+        maxWidthClass="max-w-2xl"
       >
         {gradingContext && (
           <div className="space-y-4">
             <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex flex-wrap items-center justify-between gap-2 text-xs text-[#1C1917] dark:text-[#F4F4F5]">
               <span>
                 Học sinh: <strong>{gradingContext.submission.studentFullName}</strong> ·
-                Mã đề: <code className="font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">{gradingContext.submission.seedSignatureUsed}</code>
+                Mã đề: <code className="font-mono font-bold text-[#F97316] dark:text-[#FB923C]">{gradingContext.submission.seedSignatureUsed}</code>
               </span>
               <span className="font-mono font-extrabold text-[#059669] dark:text-[#34D399] text-base">
                 Tổng điểm Rubric: {totalRubricCalculatedScore} / 10
@@ -1799,7 +1812,7 @@ export const TeacherPortal: React.FC = () => {
 
             {gradingContext.submission.writtenWorkLatexOrText && (
               <div className="p-3.5 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] space-y-1.5">
-                <div className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                <div className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                   BÀI GIẢI TỰ LUẬN HỌC SINH ĐÃ NỘP:
                 </div>
                 <pre className="text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] whitespace-pre-wrap">
@@ -1822,7 +1835,7 @@ export const TeacherPortal: React.FC = () => {
                   >
                     <div className="flex justify-between text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                       <span>{rc.criterionTitle}</span>
-                      <span className="font-mono text-[#0284C7] dark:text-[#38BDF8]">
+                      <span className="font-mono text-[#F97316] dark:text-[#FB923C]">
                         {val} / {rc.maxPoints} điểm
                       </span>
                     </div>
@@ -1838,7 +1851,7 @@ export const TeacherPortal: React.FC = () => {
                           [rc.id]: Number(e.target.value),
                         }))
                       }
-                      className="w-full accent-[#0284C7] cursor-pointer"
+                      className="w-full accent-[#F97316] cursor-pointer"
                     />
                   </div>
                 );
@@ -1858,12 +1871,12 @@ export const TeacherPortal: React.FC = () => {
                 value={graderComment}
                 onChange={(e) => setGraderComment(e.target.value)}
                 placeholder="Nhập nhận xét chi tiết và gợi ý sửa bài cho học sinh..."
-                className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed text-[#1C1917] dark:text-[#F4F4F5] focus:border-[#0284C7] dark:focus:border-[#38BDF8] outline-none resize-y"
+                className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed text-[#1C1917] dark:text-[#F4F4F5] focus:border-[#F97316] dark:focus:border-[#FB923C] outline-none resize-y"
               />
             </div>
 
             <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1 text-[#1C1917] dark:text-[#F4F4F5]">
-              <div className="text-[11px] font-mono text-[#0284C7] dark:text-[#38BDF8] font-bold">
+              <div className="text-[11px] font-mono text-[#F97316] dark:text-[#FB923C] font-bold">
                 MINH HỌA CÔNG THỨC CHUẨN ĐÍNH KÈM TRONG LỜI PHÊ:
               </div>
               <MathFormula latex="I\left(-\frac{b}{2a}; -\frac{\Delta}{4a}\right)" />
@@ -1917,6 +1930,7 @@ export const TeacherPortal: React.FC = () => {
         isOpen={!!printPreviewHtml}
         onClose={() => setPrintPreviewHtml(null)}
         title={`🖨️ Xem Trước Bản In Đề Thi Chuẩn A4 Bộ GD&ĐT — Mã Đề ${printPreviewCode}`}
+        maxWidthClass="max-w-4xl"
       >
         {printPreviewHtml && (
           <div className="space-y-4">
@@ -1933,7 +1947,7 @@ export const TeacherPortal: React.FC = () => {
                       checked
                     );
                   }}
-                  className="accent-[#0284C7]"
+                  className="accent-[#F97316]"
                 />
                 <span>Kèm Bảng Đáp Án Chấm Nhanh Ở Cuối Đề</span>
               </label>
@@ -1946,7 +1960,7 @@ export const TeacherPortal: React.FC = () => {
                     onClick={() => handleOpenA4Preview(code, includePrintAnswerKey)}
                     className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold cursor-pointer ${
                       printPreviewCode === code
-                        ? 'bg-[#0284C7] text-white'
+                        ? 'bg-[#F97316] text-white'
                         : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#A1A1AA] border border-[#D8D0C5] dark:border-[#3F3F46]'
                     }`}
                   >

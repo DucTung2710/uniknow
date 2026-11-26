@@ -1,3 +1,5 @@
+import { getClientAuthHeaders } from '../utils/securityCrypto';
+
 export interface SocraticPromptPayload {
   questionContent: string;
   subjectName: string;
@@ -14,7 +16,7 @@ export async function askGeminiSocraticMentor(payload: SocraticPromptPayload): P
     if (typeof fetch !== 'undefined') {
       const response = await fetch('/api/gemini/socratic', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
         body: JSON.stringify(payload),
       });
       if (response.ok) {

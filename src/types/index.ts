@@ -51,6 +51,8 @@ export interface User {
   joinedClassroomCodes?: string[];
 }
 
+export type ClientUser = Omit<User, 'password'>;
+
 export interface Subject {
   id: string;
   baseCode?: 'math' | 'phys' | 'chem' | 'bio' | 'cs' | 'lit' | 'eng' | 'hist';

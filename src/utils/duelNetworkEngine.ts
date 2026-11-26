@@ -1,4 +1,7 @@
-// Module 6: Arena 1v1 Client Network Sync Engine (BroadcastChannel + localStorage storage events)
+// Module 6: Arena 1v1 Cross-Device Real-Time Network Sync Engine
+// Supports WebSocket (/ws/duel) + 800ms REST Polling Fallback + local BroadcastChannel mirror
+
+import { getClientAuthHeaders } from './securityCrypto';
 
 export interface DuelRoomData {
   pin: string;
@@ -19,11 +22,18 @@ export interface DuelRoomData {
   status: 'WAITING' | 'READY' | 'PLAYING' | 'FINISHED';
   createdAt: number;
   updatedAt: number;
+  /** Authoritative server timestamp (ms) when match started */
+  startedAt?: number;
+  /** Authoritative match clock duration in seconds */
+  matchDurationSeconds?: number;
+  /** Monotonic state version from server */
+  version?: number;
 }
 
 const CHANNEL_NAME = 'g10_duel_rooms_channel';
 const ROOM_STORAGE_PREFIX = 'g10_room_';
 const ROOM_TTL_MS = 1000 * 60 * 60; // 1 hour
+const REST_POLL_INTERVAL_MS = 800;
 
 export function sanitizeDuelPin(rawPin: string): string {
   return rawPin.replace(/\D/g, '').slice(0, 6);
@@ -42,6 +52,11 @@ export class DuelNetworkEngine {
   private currentPin: string | null = null;
   private onRoomUpdateCallback: ((room: DuelRoomData) => void) | null = null;
   private storageHandler: ((e: StorageEvent) => void) | null = null;
+  private ws: WebSocket | null = null;
+  private wsConnected: boolean = false;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastDeliveredKey: string = '';
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -49,7 +64,7 @@ export class DuelNetworkEngine {
         this.channel = new BroadcastChannel(CHANNEL_NAME);
         this.channel.onmessage = (event: MessageEvent<DuelRoomData>) => {
           if (event.data && event.data.pin === this.currentPin) {
-            this.onRoomUpdateCallback?.(event.data);
+            this.deliverRoomUpdate(event.data);
           }
         };
       }
@@ -59,7 +74,7 @@ export class DuelNetworkEngine {
         if (e.key === `${ROOM_STORAGE_PREFIX}${this.currentPin}` && e.newValue) {
           try {
             const parsed = JSON.parse(e.newValue) as DuelRoomData;
-            this.onRoomUpdateCallback?.(parsed);
+            this.deliverRoomUpdate(parsed);
           } catch {
             // Ignore malformed JSON from foreign scripts
           }
@@ -67,6 +82,14 @@ export class DuelNetworkEngine {
       };
       window.addEventListener('storage', this.storageHandler);
     }
+  }
+
+  private deliverRoomUpdate(room: DuelRoomData): void {
+    const key = `${room.pin}:${room.version ?? 0}:${room.updatedAt}:${room.status}:${room.hostScore}:${room.guestScore}:${room.hostLockedRound}:${room.guestLockedRound}:${room.guestUserId || ''}`;
+    if (key === this.lastDeliveredKey) return;
+    this.lastDeliveredKey = key;
+    this.saveRoom(room);
+    this.onRoomUpdateCallback?.(room);
   }
 
   public generatePin(): string {
@@ -105,6 +128,160 @@ export class DuelNetworkEngine {
     }
   }
 
+  /**
+   * Cross-device Server-Authoritative Room Creation (with local fallback if server offline)
+   */
+  public async createRoomAsync(payload: {
+    hostUserId: string;
+    hostName: string;
+    hostElo?: number;
+    subjectId: string;
+  }): Promise<DuelRoomData> {
+    try {
+      const res = await fetch('/api/duel/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { success?: boolean; room?: DuelRoomData };
+        if (data.success && data.room) {
+          this.currentPin = data.room.pin;
+          this.saveRoom(data.room);
+          this.broadcast(data.room);
+          return data.room;
+        }
+      }
+    } catch {
+      // Fall back to local room if network unavailable
+    }
+    return this.createRoom(payload);
+  }
+
+  /**
+   * Cross-device Server-Authoritative Room Join by 6-digit PIN
+   */
+  public async joinRoomAsync(
+    pin: string,
+    guestUserId: string,
+    guestName: string,
+    guestElo: number = 1200
+  ): Promise<{ success: boolean; room?: DuelRoomData; error?: string }> {
+    const clean = sanitizeDuelPin(pin);
+    if (!isValidDuelPin(clean)) {
+      return { success: false, error: 'Mã PIN phải gồm đúng 6 chữ số.' };
+    }
+
+    try {
+      const res = await fetch(`/api/duel/rooms/${clean}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({ guestUserId, guestName, guestElo }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        room?: DuelRoomData;
+        error?: string;
+      };
+      if (res.ok && data.success && data.room) {
+        this.currentPin = clean;
+        this.saveRoom(data.room);
+        this.broadcast(data.room);
+        return { success: true, room: data.room };
+      }
+      if (data.error) {
+        // Also try local same-browser room as graceful fallback if server didn't have it
+        const localFallback = this.joinRoom(clean, guestUserId, guestName, guestElo);
+        if (localFallback.success) return localFallback;
+        return { success: false, error: data.error };
+      }
+    } catch {
+      // Offline fallback
+    }
+    return this.joinRoom(clean, guestUserId, guestName, guestElo);
+  }
+
+  public async startMatchAsync(pin: string): Promise<DuelRoomData | null> {
+    const clean = sanitizeDuelPin(pin);
+    try {
+      const res = await fetch(`/api/duel/rooms/${clean}/start`, {
+        method: 'POST',
+        headers: { ...getClientAuthHeaders() },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { success?: boolean; room?: DuelRoomData };
+        if (data.success && data.room) {
+          this.saveRoom(data.room);
+          this.broadcast(data.room);
+          return data.room;
+        }
+      }
+    } catch {
+      // Fallback
+    }
+    return this.startMatch(clean);
+  }
+
+  public async updatePlayerProgressAsync(
+    pin: string,
+    role: 'HOST' | 'GUEST',
+    payload: {
+      score: number;
+      questionIndex: number;
+      lockedRound: number;
+      finished?: boolean;
+    }
+  ): Promise<DuelRoomData | null> {
+    const clean = sanitizeDuelPin(pin);
+    // Push via active WebSocket immediately for lowest latency
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      try {
+        this.ws.send(
+          JSON.stringify({
+            type: 'progress',
+            pin: clean,
+            role,
+            ...payload,
+          })
+        );
+      } catch {
+        // REST call below guarantees persistence
+      }
+    }
+
+    try {
+      const res = await fetch(`/api/duel/rooms/${clean}/progress`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({ role, ...payload }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { success?: boolean; room?: DuelRoomData };
+        if (data.success && data.room) {
+          this.saveRoom(data.room);
+          this.broadcast(data.room);
+          return data.room;
+        }
+      }
+    } catch {
+      // Fallback
+    }
+    return this.updatePlayerProgress(clean, role, payload);
+  }
+
+  public async removeRoomAsync(pin: string): Promise<void> {
+    const clean = sanitizeDuelPin(pin);
+    try {
+      await fetch(`/api/duel/rooms/${clean}`, {
+        method: 'DELETE',
+        headers: { ...getClientAuthHeaders() },
+      });
+    } catch {
+      // Ignore network errors on cleanup
+    }
+    this.removeRoom(clean);
+  }
+
   public createRoom(payload: {
     hostUserId: string;
     hostName: string;
@@ -136,6 +313,8 @@ export class DuelNetworkEngine {
       status: 'WAITING',
       createdAt: now,
       updatedAt: now,
+      matchDurationSeconds: 180,
+      version: 1,
     };
 
     this.saveRoom(room);
@@ -165,7 +344,7 @@ export class DuelNetworkEngine {
     if (room.hostUserId === guestUserId) {
       return {
         success: false,
-        error: 'Bạn đang là Chủ phòng này. Hãy mở tab hoặc tài khoản khác để thách đấu!',
+        error: 'Bạn đang là Chủ phòng này. Hãy mở tab hoặc thiết bị khác để thách đấu!',
       };
     }
 
@@ -183,6 +362,7 @@ export class DuelNetworkEngine {
       guestElo,
       status: 'READY',
       updatedAt: Date.now(),
+      version: (room.version ?? 1) + 1,
     };
 
     this.currentPin = clean;
@@ -194,10 +374,14 @@ export class DuelNetworkEngine {
   public startMatch(pin: string): DuelRoomData | null {
     const room = this.getRoom(pin);
     if (!room) return null;
+    const now = Date.now();
     const updated: DuelRoomData = {
       ...room,
       status: 'PLAYING',
-      updatedAt: Date.now(),
+      startedAt: room.startedAt ?? now,
+      matchDurationSeconds: room.matchDurationSeconds ?? 180,
+      updatedAt: now,
+      version: (room.version ?? 1) + 1,
     };
     this.saveRoom(updated);
     this.broadcast(updated);
@@ -227,6 +411,7 @@ export class DuelNetworkEngine {
       guestLockedRound: role === 'GUEST' ? payload.lockedRound : room.guestLockedRound,
       status: payload.finished ? 'FINISHED' : room.status,
       updatedAt: Date.now(),
+      version: (room.version ?? 1) + 1,
     };
 
     this.saveRoom(updated);
@@ -234,14 +419,126 @@ export class DuelNetworkEngine {
     return updated;
   }
 
+  private openWebSocket(pin: string): void {
+    if (typeof window === 'undefined' || typeof window.WebSocket === 'undefined') return;
+    this.closeWebSocket();
+
+    try {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${proto}//${window.location.host}/ws/duel?pin=${encodeURIComponent(pin)}`;
+      const sock = new WebSocket(wsUrl);
+      this.ws = sock;
+
+      sock.onopen = () => {
+        this.wsConnected = true;
+        try {
+          sock.send(JSON.stringify({ type: 'subscribe', pin }));
+        } catch {
+          // Ignore send failure on closing socket
+        }
+      };
+
+      sock.onmessage = (event) => {
+        try {
+          const parsed = JSON.parse(String(event.data)) as {
+            type?: string;
+            room?: DuelRoomData;
+          };
+          if (parsed.type === 'room_update' && parsed.room && parsed.room.pin === this.currentPin) {
+            this.deliverRoomUpdate(parsed.room);
+          }
+        } catch {
+          // Ignore malformed WS message
+        }
+      };
+
+      sock.onclose = () => {
+        this.wsConnected = false;
+        if (this.currentPin === pin) {
+          this.reconnectTimer = setTimeout(() => {
+            if (this.currentPin === pin) {
+              this.openWebSocket(pin);
+            }
+          }, 2500);
+        }
+      };
+
+      sock.onerror = () => {
+        this.wsConnected = false;
+      };
+    } catch {
+      this.wsConnected = false;
+    }
+  }
+
+  private closeWebSocket(): void {
+    this.wsConnected = false;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.ws) {
+      try {
+        this.ws.onclose = null;
+        this.ws.close();
+      } catch {
+        // Ignore
+      }
+      this.ws = null;
+    }
+  }
+
+  private startRestPolling(pin: string): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+    if (typeof window === 'undefined') return;
+
+    const pollOnce = async () => {
+      if (this.currentPin !== pin) return;
+      try {
+        const res = await fetch(`/api/duel/rooms/${pin}`, {
+          headers: { ...getClientAuthHeaders() },
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { success?: boolean; room?: DuelRoomData };
+          if (data.success && data.room) {
+            this.deliverRoomUpdate(data.room);
+          }
+        }
+      } catch {
+        // Ignore transient network poll errors
+      }
+    };
+
+    // Initial sync immediately, then 800ms fallback polling whenever WS is not open
+    void pollOnce();
+    this.pollTimer = setInterval(() => {
+      if (!this.wsConnected) {
+        void pollOnce();
+      }
+    }, REST_POLL_INTERVAL_MS);
+  }
+
   public subscribe(pin: string, callback: (room: DuelRoomData) => void): void {
-    this.currentPin = sanitizeDuelPin(pin);
+    const clean = sanitizeDuelPin(pin);
+    this.currentPin = clean;
     this.onRoomUpdateCallback = callback;
+    this.lastDeliveredKey = '';
+    this.openWebSocket(clean);
+    this.startRestPolling(clean);
   }
 
   public unsubscribe(): void {
     this.currentPin = null;
     this.onRoomUpdateCallback = null;
+    this.lastDeliveredKey = '';
+    this.closeWebSocket();
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
   }
 
   public removeRoom(pin: string): void {

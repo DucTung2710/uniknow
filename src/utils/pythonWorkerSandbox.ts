@@ -1,5 +1,10 @@
 import { transpilePythonFunctionToJs } from './fairnessEngine';
 import { sanitizeCodeAndFormulaFirewall } from './securityCrypto';
+import {
+  PYTHON_BUILTIN_NAMES,
+  PYTHON_WORKER_BUILTINS_SOURCE,
+  createPythonBuiltinsMap,
+} from './pythonRuntimeHelpers';
 
 export interface ExecutionResult {
   success: boolean;
@@ -7,19 +12,211 @@ export interface ExecutionResult {
   error?: string;
   executionMs: number;
   isTimeout?: boolean;
+  runtimeEngine?: 'PYODIDE_WASM' | 'ISOLATED_WORKER_JS' | 'NODE_VM';
+}
+
+export interface WorkerExecutionOptions {
+  /** When true in browser, tries real CPython 3.12 via Pyodide WebAssembly Worker first with instant fallback */
+  preferPyodide?: boolean;
+}
+
+const PYODIDE_INDEX_URL = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/';
+
+let cachedPyodideWorker: Worker | null = null;
+let cachedPyodideWorkerUrl: string | null = null;
+
+function createPyodideWorker(): Worker {
+  const workerSource = `
+    let pyodideReadyPromise = null;
+
+    async function ensurePyodide() {
+      if (!pyodideReadyPromise) {
+        importScripts('${PYODIDE_INDEX_URL}pyodide.js');
+        pyodideReadyPromise = loadPyodide({ indexURL: '${PYODIDE_INDEX_URL}' });
+      }
+      return pyodideReadyPromise;
+    }
+
+    self.onmessage = async function(e) {
+      const { id, code, fnName, argsJson } = e.data;
+      try {
+        const pyodide = await ensurePyodide();
+        pyodide.globals.set('__user_code', code);
+        pyodide.globals.set('__fn_name', fnName);
+        pyodide.globals.set('__args_json', argsJson);
+        const resultStr = await pyodide.runPythonAsync(\`
+import json
+__ns = {}
+exec(__user_code, __ns)
+__fn = __ns[__fn_name]
+__args = json.loads('[' + __args_json + ']')
+__res = __fn(*__args)
+if isinstance(__res, bool):
+    __out = 'True' if __res else 'False'
+elif isinstance(__res, list):
+    __out = json.dumps(__res)
+else:
+    __out = str(__res)
+__out
+\`);
+        self.postMessage({ id, success: true, output: String(resultStr) });
+      } catch (err) {
+        self.postMessage({ id, success: false, error: err && err.message ? err.message : String(err) });
+      }
+    };
+  `;
+  const blob = new Blob([workerSource], { type: 'application/javascript' });
+  cachedPyodideWorkerUrl = URL.createObjectURL(blob);
+  return new Worker(cachedPyodideWorkerUrl);
+}
+
+function resetPyodideWorker(): void {
+  if (cachedPyodideWorker) {
+    cachedPyodideWorker.terminate();
+    cachedPyodideWorker = null;
+  }
+  if (cachedPyodideWorkerUrl) {
+    URL.revokeObjectURL(cachedPyodideWorkerUrl);
+    cachedPyodideWorkerUrl = null;
+  }
+}
+
+/**
+ * Executes authentic CPython 3.12 code inside a dedicated Pyodide WebAssembly Worker.
+ * Automatically terminates on timeout to guarantee zero UI freeze.
+ */
+export function executeCodeInPyodideWorker(
+  codeSnippet: string,
+  fnName: string,
+  argsJson: string,
+  timeoutMs: number = 6000
+): Promise<ExecutionResult> {
+  return new Promise((resolve) => {
+    const startMs = performance.now();
+    try {
+      sanitizeCodeAndFormulaFirewall(codeSnippet);
+    } catch (err: unknown) {
+      resolve({
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+        executionMs: Math.max(1, Math.round(performance.now() - startMs)),
+        runtimeEngine: 'PYODIDE_WASM',
+      });
+      return;
+    }
+
+    const canRunBrowserWorker =
+      typeof window !== 'undefined' &&
+      typeof window.Worker !== 'undefined' &&
+      typeof URL !== 'undefined' &&
+      typeof URL.createObjectURL === 'function';
+
+    if (!canRunBrowserWorker) {
+      resolve({
+        success: false,
+        error: 'Pyodide WebAssembly Worker requires a browser Web Worker environment.',
+        executionMs: Math.max(1, Math.round(performance.now() - startMs)),
+        runtimeEngine: 'PYODIDE_WASM',
+      });
+      return;
+    }
+
+    try {
+      if (!cachedPyodideWorker) {
+        cachedPyodideWorker = createPyodideWorker();
+      }
+      const worker = cachedPyodideWorker;
+      const reqId = `py_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        resetPyodideWorker();
+        resolve({
+          success: false,
+          error: `TimeLimitExceeded: Pyodide CPython thực thi vượt quá ${timeoutMs}ms.`,
+          executionMs: timeoutMs,
+          isTimeout: true,
+          runtimeEngine: 'PYODIDE_WASM',
+        });
+      }, timeoutMs);
+
+      const handleMsg = (event: MessageEvent) => {
+        if (event.data?.id !== reqId || settled) return;
+        settled = true;
+        clearTimeout(timer);
+        worker.removeEventListener('message', handleMsg);
+        worker.removeEventListener('error', handleErr);
+        const elapsed = Math.max(1, Math.round(performance.now() - startMs));
+        if (event.data.success) {
+          resolve({
+            success: true,
+            output: event.data.output,
+            executionMs: elapsed,
+            runtimeEngine: 'PYODIDE_WASM',
+          });
+        } else {
+          resolve({
+            success: false,
+            error: event.data.error || 'PyodideRuntimeError',
+            executionMs: elapsed,
+            runtimeEngine: 'PYODIDE_WASM',
+          });
+        }
+      };
+
+      const handleErr = (err: ErrorEvent) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resetPyodideWorker();
+        resolve({
+          success: false,
+          error: err.message || 'PyodideWorkerLoadError',
+          executionMs: Math.max(1, Math.round(performance.now() - startMs)),
+          runtimeEngine: 'PYODIDE_WASM',
+        });
+      };
+
+      worker.addEventListener('message', handleMsg);
+      worker.addEventListener('error', handleErr);
+      worker.postMessage({ id: reqId, code: codeSnippet, fnName, argsJson });
+    } catch (err: unknown) {
+      resetPyodideWorker();
+      resolve({
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+        executionMs: Math.max(1, Math.round(performance.now() - startMs)),
+        runtimeEngine: 'PYODIDE_WASM',
+      });
+    }
+  });
 }
 
 /**
  * Executes a Python 3 function (or transpiled JS function) inside an isolated
- * Web Worker Sandbox (in browser) or VM Timeout Context (in Node test environment)
- * with a strict 2000ms execution timeout to prevent infinite-loop tab freezes and DOM/Storage XSS.
+ * Web Worker Sandbox (in browser, with optional Pyodide WebAssembly CPython 3.12 mode)
+ * or VM Timeout Context (in Node test environment) with full Python 10 built-ins
+ * (`range`, `pow`, `round`, `sorted`, `reversed`, `str`, `int`, `float`, `bool`,
+ * `list`, `all`, `any`, `chr`, `ord`, `sum`, `len`, `max`, `min`, `abs`, `bin`)
+ * and strict execution timeout enforcement.
  */
-export function executeCodeInWorker(
+export async function executeCodeInWorker(
   codeSnippet: string,
   fnName: string,
   argsJson: string,
-  timeoutMs: number = 2000
+  timeoutMs: number = 2000,
+  options?: WorkerExecutionOptions
 ): Promise<ExecutionResult> {
+  if (options?.preferPyodide && typeof window !== 'undefined' && typeof window.Worker !== 'undefined') {
+    const pyResult = await executeCodeInPyodideWorker(codeSnippet, fnName, argsJson, Math.max(timeoutMs, 4000));
+    if (pyResult.success || pyResult.isTimeout) {
+      return pyResult;
+    }
+    // If Pyodide CDN is unreachable/offline, gracefully fall back to local isolated Worker sandbox
+  }
+
   return new Promise((resolve) => {
     const startMs = performance.now();
 
@@ -37,7 +234,6 @@ export function executeCodeInWorker(
     let transpiledCode = codeSnippet;
     let paramNames: string[] = [];
 
-    // If the input is Python source code starting with `def `, transpile it first
     if (codeSnippet.trim().startsWith('def ') || codeSnippet.includes(`def ${fnName}`)) {
       try {
         const transpiled = transpilePythonFunctionToJs(codeSnippet, fnName);
@@ -61,25 +257,25 @@ export function executeCodeInWorker(
       typeof URL.createObjectURL === 'function';
 
     if (isBrowserWorkerAvailable) {
+      const builtinArgNamesJson = JSON.stringify(Array.from(PYTHON_BUILTIN_NAMES));
+      const builtinValuesList = PYTHON_BUILTIN_NAMES.join(', ');
+
       const workerCode = `
         self.onmessage = function(e) {
           const { code, paramNames, argsJson } = e.data;
           try {
-            const sum = (arr) => Array.isArray(arr) ? arr.reduce((a, b) => a + b, 0) : 0;
-            const len = (x) => (x && typeof x.length === 'number') ? x.length : 0;
-            const max = (...a) => Array.isArray(a[0]) ? Math.max(...a[0]) : Math.max(...a);
-            const min = (...a) => Array.isArray(a[0]) ? Math.min(...a[0]) : Math.min(...a);
-            const abs = Math.abs;
-            const bin = (n) => '0b' + (n >>> 0).toString(2);
+            ${PYTHON_WORKER_BUILTINS_SOURCE}
             const parsedArgs = JSON.parse('[' + argsJson + ']');
+            const builtinNames = ${builtinArgNamesJson};
+            const builtinValues = [${builtinValuesList}];
 
             let res;
             if (Array.isArray(paramNames) && paramNames.length > 0) {
-              const fn = new Function('sum', 'len', 'max', 'min', 'abs', 'bin', ...paramNames, code);
-              res = fn(sum, len, max, min, abs, bin, ...parsedArgs);
+              const fn = new Function(...builtinNames, ...paramNames, code);
+              res = fn(...builtinValues, ...parsedArgs);
             } else {
-              const fn = new Function('sum', 'len', 'max', 'min', 'abs', 'bin', code);
-              const maybeFn = fn(sum, len, max, min, abs, bin);
+              const fn = new Function(...builtinNames, code);
+              const maybeFn = fn(...builtinValues);
               res = typeof maybeFn === 'function' ? maybeFn(...parsedArgs) : maybeFn;
             }
             self.postMessage({ success: true, result: res });
@@ -108,6 +304,7 @@ export function executeCodeInWorker(
           error: `TimeLimitExceeded: Mã thực thi vượt quá thời gian tối đa cho phép (${timeoutMs}ms). Vui lòng kiểm tra lại vòng lặp vô hạn!`,
           executionMs: timeoutMs,
           isTimeout: true,
+          runtimeEngine: 'ISOLATED_WORKER_JS',
         });
       }, timeoutMs);
 
@@ -119,9 +316,19 @@ export function executeCodeInWorker(
           if (typeof out === 'boolean') out = out ? 'True' : 'False';
           else if (Array.isArray(out)) out = JSON.stringify(out).replace(/,/g, ', ');
           else out = String(out);
-          resolve({ success: true, output: out, executionMs: elapsed });
+          resolve({
+            success: true,
+            output: out,
+            executionMs: elapsed,
+            runtimeEngine: 'ISOLATED_WORKER_JS',
+          });
         } else {
-          resolve({ success: false, error: event.data.error, executionMs: elapsed });
+          resolve({
+            success: false,
+            error: event.data.error,
+            executionMs: elapsed,
+            runtimeEngine: 'ISOLATED_WORKER_JS',
+          });
         }
       };
 
@@ -131,6 +338,7 @@ export function executeCodeInWorker(
           success: false,
           error: err.message || 'WorkerRuntimeError',
           executionMs: Math.max(1, Math.round(performance.now() - startMs)),
+          runtimeEngine: 'ISOLATED_WORKER_JS',
         });
       };
 
@@ -143,18 +351,14 @@ export function executeCodeInWorker(
       return;
     }
 
-    // Node.js environment fallback using `node:vm` with strict timeout enforcement
+    // Node.js environment fallback using `node:vm` with full Python 10 built-ins & strict timeout
     import('node:vm')
       .then((vm) => {
         try {
           const parsedArgs = JSON.parse(`[${argsJson}]`);
+          const builtins = createPythonBuiltinsMap();
           const sandbox = {
-            sum: (arr: number[]) => (Array.isArray(arr) ? arr.reduce((a, b) => a + b, 0) : 0),
-            len: (x: unknown[] | string) => (x && typeof x.length === 'number' ? x.length : 0),
-            max: (...a: any[]) => (Array.isArray(a[0]) ? Math.max(...a[0]) : Math.max(...a)),
-            min: (...a: any[]) => (Array.isArray(a[0]) ? Math.min(...a[0]) : Math.min(...a)),
-            abs: Math.abs,
-            bin: (n: number) => '0b' + (n >>> 0).toString(2),
+            ...builtins,
             parsedArgs,
             result: undefined as unknown,
           };
@@ -169,8 +373,7 @@ export function executeCodeInWorker(
           const rawOut = vm.runInContext(scriptSource, context, {
             timeout: timeoutMs,
           });
-          const value =
-            typeof rawOut === 'function' ? rawOut(...parsedArgs) : rawOut;
+          const value = typeof rawOut === 'function' ? rawOut(...parsedArgs) : rawOut;
           const elapsed = Math.max(1, Math.round(performance.now() - startMs));
           let outStr: string;
           if (typeof value === 'boolean') outStr = value ? 'True' : 'False';
@@ -181,6 +384,7 @@ export function executeCodeInWorker(
             success: true,
             output: outStr,
             executionMs: elapsed,
+            runtimeEngine: 'NODE_VM',
           });
         } catch (err: unknown) {
           const elapsed = Math.max(1, Math.round(performance.now() - startMs));
@@ -196,6 +400,7 @@ export function executeCodeInWorker(
               : msg,
             executionMs: isTimeout ? timeoutMs : elapsed,
             isTimeout,
+            runtimeEngine: 'NODE_VM',
           });
         }
       })
@@ -204,6 +409,7 @@ export function executeCodeInWorker(
           success: false,
           error: err instanceof Error ? err.message : String(err),
           executionMs: Math.max(1, Math.round(performance.now() - startMs)),
+          runtimeEngine: 'NODE_VM',
         });
       });
   });

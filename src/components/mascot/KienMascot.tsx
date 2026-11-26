@@ -722,7 +722,7 @@ export const KienMascot: React.FC<KienMascotProps> = ({
           )}
           {pose.accent === 'drop' && pose.accentAmount > 0.05 && (
             <g transform={headTransform} opacity={pose.accentAmount}>
-              <path d="M214 58C218 64 220 67 220 70A6 6 0 0 1 208 70C208 67 210 64 214 58Z" fill="#7DD3FC" stroke={INK} strokeWidth={2.5} />
+              <path d="M214 58C218 64 220 67 220 70A6 6 0 0 1 208 70C208 67 210 64 214 58Z" fill="#FDBA74" stroke={INK} strokeWidth={2.5} />
             </g>
           )}
           {pose.accent === 'zzz' && pose.accentAmount > 0.05 && (

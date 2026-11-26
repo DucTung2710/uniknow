@@ -363,7 +363,7 @@ export const AdminPortal: React.FC = () => {
               <div className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
                 2. Phiên Thi Đã Ghi Nhận (Trực tiếp & Lưu trữ)
               </div>
-              <div className="font-mono text-3xl font-extrabold text-[#0284C7] dark:text-[#38BDF8] mt-2 tabular-nums">
+              <div className="font-mono text-3xl font-extrabold text-[#F97316] dark:text-[#FB923C] mt-2 tabular-nums">
                 {examAttempts.length} Phiên thi
               </div>
               <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
@@ -462,11 +462,11 @@ export const AdminPortal: React.FC = () => {
           </UiverseSpotlightBentoCard>
 
           {/* Trung Tâm An Ninh Mạng & Mã Hóa Dữ Liệu */}
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.12)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                     CRYPTOGRAPHIC VAULT · AST FIREWALL · ZERO-KNOWLEDGE EXAM
                   </span>
                   <h2 className="text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
@@ -484,7 +484,7 @@ export const AdminPortal: React.FC = () => {
                     className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                       strictSourceProtection
                         ? 'bg-[#FFF1F2] dark:bg-[#E11D48]/15 border-[#E11D48] text-[#BE123C] dark:text-[#FDA4AF]'
-                        : 'bg-[#FAF7F2] dark:bg-[#27272A] border-[#D8D0C5] dark:border-[#3F3F46] text-[#57534E] dark:text-[#D4D4D8] hover:border-[#0284C7]'
+                        : 'bg-[#FAF7F2] dark:bg-[#27272A] border-[#D8D0C5] dark:border-[#3F3F46] text-[#57534E] dark:text-[#D4D4D8] hover:border-[#F97316]'
                     }`}
                   >
                     {strictSourceProtection
@@ -514,12 +514,12 @@ export const AdminPortal: React.FC = () => {
                     Zero-Plaintext Passwords
                   </div>
                   <div className="font-mono text-[10px] text-[#57534E] dark:text-[#A1A1AA] truncate">
-                    Hash: {currentUser.password.slice(0, 28)}...
+                    Hash: [Redacted · Stripped from ClientUser]
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1">
-                  <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <div className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                     2. AES-CTR + HMAC VAULT
                   </div>
                   <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -642,11 +642,11 @@ export const AdminPortal: React.FC = () => {
                     key={bar.range}
                     className="flex flex-col items-center gap-1.5 h-full justify-end"
                   >
-                    <span className="font-mono text-[10px] font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+                    <span className="font-mono text-[10px] font-bold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                       {bar.pct}%
                     </span>
                     <div
-                      className="w-full rounded-t-lg bg-gradient-to-t from-[#4F46E5] to-[#0284C7]"
+                      className="w-full rounded-t-lg bg-gradient-to-t from-[#4F46E5] to-[#F97316]"
                       style={{ height: `${bar.pct}%` }}
                     />
                     <span className="font-mono text-[10px] text-[#57534E] dark:text-[#A1A1AA]">
@@ -668,7 +668,7 @@ export const AdminPortal: React.FC = () => {
               <div className="space-y-3 text-xs">
                 {[
                   { tier: 'Mức 1: Nhận biết (Tier 1)', pct: 30, col: 'bg-[#059669]' },
-                  { tier: 'Mức 2: Thông hiểu (Tier 2)', pct: 30, col: 'bg-[#0284C7]' },
+                  { tier: 'Mức 2: Thông hiểu (Tier 2)', pct: 30, col: 'bg-[#F97316]' },
                   { tier: 'Mức 3: Vận dụng (Tier 3)', pct: 25, col: 'bg-[#4F46E5]' },
                   { tier: 'Mức 4: Vận dụng cao (Tier 4)', pct: 15, col: 'bg-[#D97706]' },
                 ].map((m) => (
@@ -699,13 +699,13 @@ export const AdminPortal: React.FC = () => {
               Trình Tạo Câu Hỏi Đẳng Cấu Mới (Live KaTeX Preview)
             </h2>
             <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-              Hỗ trợ khai báo biến động <code className="text-[#0284C7] dark:text-[#38BDF8] font-bold">{'{{a}}, {{b}}'}</code>{' '}
+              Hỗ trợ khai báo biến động <code className="text-[#F97316] dark:text-[#FB923C] font-bold">{'{{a}}, {{b}}'}</code>{' '}
               Hệ thống khảo thí đồng cấu triệt tiêu hành vi sao chép kết quả thông qua tham số hóa cá nhân:
             </p>
 
             <form onSubmit={handleCreateQuestionSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="min-w-0">
                   <label className="text-[11px] font-semibold text-[#57534E] dark:text-[#A1A1AA] block mb-1">
                     Môn học Cấp 3 (THPT)
                   </label>
@@ -713,7 +713,7 @@ export const AdminPortal: React.FC = () => {
                     aria-label="Chọn môn học cho câu hỏi mới"
                     value={newSubjectId}
                     onChange={(e) => setNewSubjectId(e.target.value)}
-                    className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs text-[#1C1917] dark:text-[#F4F4F5] font-medium outline-none"
+                    className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs text-[#1C1917] dark:text-[#F4F4F5] font-medium outline-none"
                   >
                     {subjects.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -723,7 +723,7 @@ export const AdminPortal: React.FC = () => {
                   </select>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="text-[11px] font-semibold text-[#57534E] dark:text-[#A1A1AA] block mb-1">
                     Mức độ khó (Tier 1-4)
                   </label>
@@ -731,7 +731,7 @@ export const AdminPortal: React.FC = () => {
                     aria-label="Chọn mức độ khó"
                     value={newTier}
                     onChange={(e) => setNewTier(Number(e.target.value) as any)}
-                    className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs text-[#1C1917] dark:text-[#F4F4F5] font-medium outline-none"
+                    className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs text-[#1C1917] dark:text-[#F4F4F5] font-medium outline-none"
                   >
                     <option value={1}>Tier 1 — Nhận biết</option>
                     <option value={2}>Tier 2 — Thông hiểu</option>
@@ -760,8 +760,8 @@ export const AdminPortal: React.FC = () => {
               />
 
               {/* Live KaTeX Preview Box */}
-              <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#0284C7]/40 dark:border-sky-700/50 space-y-1.5 text-[#1C1917] dark:text-[#F4F4F5]">
-                <div className="text-[11px] font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+              <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#F97316]/40 dark:border-orange-700/50 space-y-1.5 text-[#1C1917] dark:text-[#F4F4F5]">
+                <div className="text-[11px] font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                   XEM TRƯỚC CÔNG THỨC KATEX TRỰC TIẾP:
                 </div>
                 <div className="py-1 overflow-x-auto">
@@ -840,7 +840,7 @@ export const AdminPortal: React.FC = () => {
                     className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-2.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold">
-                      <span className="text-[#0284C7] dark:text-[#38BDF8]">
+                      <span className="text-[#F97316] dark:text-[#FB923C]">
                         [{q.subjectId.toUpperCase()}] {q.topicName}
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
@@ -852,7 +852,7 @@ export const AdminPortal: React.FC = () => {
                           type="button"
                           onClick={() => handleRunSanityCheck(q)}
                           disabled={sanityLoadingId === q.id}
-                          className="px-2.5 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#F0F9FF] dark:hover:bg-sky-950/50 border border-[#0284C7]/40 dark:border-sky-700/60 text-[11px] font-mono font-bold text-[#0369A1] dark:text-[#38BDF8] cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 border border-[#F97316]/40 dark:border-orange-700/60 text-[11px] font-mono font-bold text-[#C2410C] dark:text-[#FB923C] cursor-pointer transition-colors"
                         >
                           {sanityLoadingId === q.id
                             ? '⏳ Đang soi...'
@@ -948,7 +948,7 @@ export const AdminPortal: React.FC = () => {
                       </div>
                       <div className="text-xs text-[#3F3B36] dark:text-[#D4D4D8] mt-0.5">
                         {att.examTitle} · Mã đề {att.seedSignature} · Điểm tạm tính:{' '}
-                        <strong className="text-[#0284C7] dark:text-[#38BDF8]">{att.scoreScale10}/10</strong>
+                        <strong className="text-[#F97316] dark:text-[#FB923C]">{att.scoreScale10}/10</strong>
                       </div>
                     </div>
 
@@ -968,7 +968,7 @@ export const AdminPortal: React.FC = () => {
 
                   {/* Second-by-Second Timeline */}
                   <div className="p-3.5 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] space-y-2">
-                    <div className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <div className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                       TIMELINE GIÁM SÁT TỪNG GIÂY CỦA PHIÊN THI:
                     </div>
                     {att.timelineEvents.map((ev, idx) => (
@@ -1164,7 +1164,7 @@ export const AdminPortal: React.FC = () => {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5]">{u.fullName}</span>
-                      <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">({u.email})</span>
+                      <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">({u.email})</span>
                       <span className="font-mono text-xs font-bold text-[#D97706] dark:text-[#FBBF24]">[{u.role}]</span>
                       {u.isBanned && (
                         <span className="font-mono text-xs text-[#E11D48] dark:text-[#FB7185] font-bold">
@@ -1202,7 +1202,7 @@ export const AdminPortal: React.FC = () => {
                           onClick={() =>
                             adminUpdateUserTrustOrBan(u.id, { eloDelta: 25 })
                           }
-                          className="px-3 py-1.5 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/50 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/50 border border-[#0284C7]/40 dark:border-sky-700/50 text-xs font-mono font-bold text-[#0369A1] dark:text-[#38BDF8] cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/50 border border-[#F97316]/40 dark:border-orange-700/50 text-xs font-mono font-bold text-[#C2410C] dark:text-[#FB923C] cursor-pointer"
                         >
                           +25 ELO Bù sự cố
                         </button>
@@ -1277,7 +1277,7 @@ export const AdminPortal: React.FC = () => {
                       <td className="py-3 px-3 text-[#B45309] dark:text-[#FBBF24] font-bold">
                         {log.actorEmail}
                       </td>
-                      <td className="py-3 px-3 text-[#0284C7] dark:text-[#38BDF8] font-bold">{log.actionType}</td>
+                      <td className="py-3 px-3 text-[#F97316] dark:text-[#FB923C] font-bold">{log.actionType}</td>
                       <td className="py-3 px-3 text-[#1C1917] dark:text-[#F4F4F5] font-semibold">{log.targetId}</td>
                       <td className="py-3 px-3 text-[#57534E] dark:text-[#A1A1AA]">{log.beforeValue}</td>
                       <td className="py-3 px-3 text-[#059669] dark:text-[#34D399] font-bold">{log.afterValue}</td>
@@ -1386,7 +1386,7 @@ export const AdminPortal: React.FC = () => {
                             t.status === 'LIVE' ? 'COMPLETED' : 'LIVE'
                           )
                         }
-                        className="px-3 py-1.5 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#F3EFE6] dark:hover:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8] cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#F3EFE6] dark:hover:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C] cursor-pointer"
                       >
                         {t.status === 'LIVE'
                           ? '❄️ Đóng Băng & Kết Thúc Kỳ Thi'
@@ -1400,11 +1400,11 @@ export const AdminPortal: React.FC = () => {
           </UiverseSpotlightBentoCard>
 
           {/* 2. Interactive Seed Tester Bar & 5-Variant Simulator */}
-          <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.14)">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                     PURE ALGORITHMIC ISOMORPHIC LAB · 0MS REAL-TIME SEED SLIDER
                   </span>
                   <h2 className="text-xl font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
@@ -1440,7 +1440,7 @@ export const AdminPortal: React.FC = () => {
                         )
                       }
                       disabled={sanityLoadingId === activeSimQuestion.id}
-                      className="px-3 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] hover:bg-[#F0F9FF] dark:hover:bg-sky-950/50 border border-[#0284C7]/40 dark:border-sky-700/60 font-mono text-xs font-bold text-[#0369A1] dark:text-[#38BDF8] cursor-pointer shadow-sm"
+                      className="px-3 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 border border-[#F97316]/40 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C] cursor-pointer shadow-sm"
                     >
                       {sanityLoadingId === activeSimQuestion.id
                         ? '⏳ Đang soi...'
@@ -1460,10 +1460,10 @@ export const AdminPortal: React.FC = () => {
 
               {/* INTERACTIVE SEED TESTER BAR (SLIDER #1 -> #50 + QUICK BUTTONS #1..#5) */}
               {liveSliderInstance && activeSimQuestion && (
-                <div className="p-5 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border-2 border-[#0284C7]/35 dark:border-sky-700/50 space-y-4 shadow-sm">
+                <div className="p-5 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border-2 border-[#F97316]/35 dark:border-orange-700/50 space-y-4 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#E6E0D4] dark:border-[#27272A]">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-extrabold text-[#0284C7] dark:text-[#38BDF8]">
+                      <span className="font-mono text-xs font-extrabold text-[#F97316] dark:text-[#FB923C]">
                         🎚️ INTERACTIVE SEED TESTER BAR:
                       </span>
                       {[1, 2, 3, 4, 5].map((preset) => (
@@ -1473,7 +1473,7 @@ export const AdminPortal: React.FC = () => {
                           onClick={() => setSeedSliderValue(preset)}
                           className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold cursor-pointer transition-all ${
                             seedSliderValue === preset
-                              ? 'bg-[#0284C7] text-white shadow-sm'
+                              ? 'bg-[#F97316] text-white shadow-sm'
                               : 'bg-[#FAF7F2] dark:bg-[#202024] text-[#3F3B36] dark:text-[#D4D4D8] border border-[#D8D0C5] dark:border-[#3F3F46] hover:bg-[#F3EFE6] dark:hover:bg-[#27272A]'
                           }`}
                         >
@@ -1490,9 +1490,9 @@ export const AdminPortal: React.FC = () => {
                         max={50}
                         value={seedSliderValue}
                         onChange={(e) => setSeedSliderValue(Number(e.target.value))}
-                        className="w-full accent-[#0284C7] cursor-pointer"
+                        className="w-full accent-[#F97316] cursor-pointer"
                       />
-                      <span className="px-2.5 py-1 rounded-lg bg-[#E0F2FE] dark:bg-sky-950/60 text-[#0369A1] dark:text-[#38BDF8] font-mono text-xs font-extrabold whitespace-nowrap">
+                      <span className="px-2.5 py-1 rounded-lg bg-[#FFEDD5] dark:bg-orange-950/60 text-[#C2410C] dark:text-[#FB923C] font-mono text-xs font-extrabold whitespace-nowrap">
                         Seed #{seedSliderValue} / 50
                       </span>
                     </div>
@@ -1510,7 +1510,7 @@ export const AdminPortal: React.FC = () => {
                         </span>
                         {liveSliderInstance.generatedSigns &&
                           Object.keys(liveSliderInstance.generatedSigns).length > 0 && (
-                            <span className="px-2 py-0.5 rounded bg-[#E0F2FE] dark:bg-sky-950/50 text-[#0369A1] dark:text-[#38BDF8]">
+                            <span className="px-2 py-0.5 rounded bg-[#FFEDD5] dark:bg-orange-950/50 text-[#C2410C] dark:text-[#FB923C]">
                               Đảo dấu/Chiều:{' '}
                               {Object.entries(liveSliderInstance.generatedSigns)
                                 .map(([k, val]) => `${k}: "${val}"`)
@@ -1537,7 +1537,7 @@ export const AdminPortal: React.FC = () => {
                     <div className="lg:col-span-5 space-y-2">
                       {liveSliderInstance.shuffledOptions && (
                         <div className="space-y-2">
-                          <div className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                          <div className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                             4 PHƯƠNG ÁN TRẮC NGHIỆM & BẪY SỐ HỌC:
                           </div>
                           {liveSliderInstance.shuffledOptions.map((opt) => (
@@ -1564,7 +1564,7 @@ export const AdminPortal: React.FC = () => {
 
                       {liveSliderInstance.statements && (
                         <div className="space-y-2">
-                          <div className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                          <div className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                             4 MỆNH ĐỀ ĐÚNG/SAI TỰ ĐÁNH GIÁ THEO BIẾN SỐ:
                           </div>
                           {liveSliderInstance.statements.map((st) => (
@@ -1628,7 +1628,7 @@ export const AdminPortal: React.FC = () => {
                     className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex flex-col justify-between space-y-3"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between text-[11px] font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                      <div className="flex items-center justify-between text-[11px] font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                         <span>HỌC SINH #{idx + 1}</span>
                         <span>Tier {v.difficultyTier}</span>
                       </div>
@@ -1696,7 +1696,7 @@ export const AdminPortal: React.FC = () => {
                 value={jsonInputText}
                 onChange={(e) => setJsonInputText(e.target.value)}
                 placeholder='Dán mảng JSON câu hỏi vào đây hoặc nhấn "Xuất JSON Ngân Hàng Đề" để xem cấu trúc mẫu...'
-                className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] p-3.5 font-mono text-xs text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#0284C7]"
+                className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] p-3.5 font-mono text-xs text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
               />
 
               <div className="flex justify-end">
@@ -1778,7 +1778,7 @@ export const AdminPortal: React.FC = () => {
                       <span className="text-sm font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                         {fb.authorName} (Lớp {fb.authorClass} · {fb.authorSchool})
                       </span>
-                      <span className="font-mono text-xs text-[#0284C7] dark:text-[#38BDF8] font-bold">
+                      <span className="font-mono text-xs text-[#F97316] dark:text-[#FB923C] font-bold">
                         [{fb.category}]
                       </span>
                       <span className="font-mono text-xs text-[#B45309] dark:text-[#FBBF24] font-bold">
@@ -1903,7 +1903,7 @@ export const AdminPortal: React.FC = () => {
           <UiverseSpotlightBentoCard className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                   TEACHER & CLASSROOM LMS OVERSIGHT
                 </span>
                 <h2 className="text-xl font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
@@ -1937,7 +1937,7 @@ export const AdminPortal: React.FC = () => {
                     key={cls.id}
                     className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-2"
                   >
-                    <div className="flex items-center justify-between text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <div className="flex items-center justify-between text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                       <span>MÃ MỜI: {cls.inviteCode}</span>
                       <span>Sĩ số: {cls.students.length} HS</span>
                     </div>

@@ -32,6 +32,7 @@ import {
 import { playMechanicalClick, playSuccessChime, playWarningBuzzer } from '../utils/soundEffects';
 import type { GeneratedQuestionInstance, NoctoriumGradeCode } from '../types';
 import { KienMascot } from '../components/mascot/KienMascot';
+import { FptBrandBadge } from '../components/branding/FptBrandMark';
 
 const NOCTORIUM_ARENA_POOLS: {
   id: string;
@@ -218,6 +219,14 @@ export const Arena1v1: React.FC = () => {
             : updatedRoom.hostLockedRound;
         setOpponentLocked(oppLockedRound >= qIndexRef.current);
 
+        // Synchronize match clock with authoritative server start time
+        if (updatedRoom.startedAt) {
+          const durationSec = updatedRoom.matchDurationSeconds ?? 180;
+          const elapsedSec = Math.max(0, Math.floor((Date.now() - updatedRoom.startedAt) / 1000));
+          const syncedRemaining = Math.max(0, durationSec - elapsedSec);
+          setDuelSecondsLeft(syncedRemaining);
+        }
+
         if (phaseRef.current === 'room_waiting') {
           launchDuelWithSeed(updatedRoom.subjectId, updatedRoom.questionSeed);
         }
@@ -277,11 +286,11 @@ export const Arena1v1: React.FC = () => {
     }, 900);
   };
 
-  const handleCreatePrivateRoom = () => {
+  const handleCreatePrivateRoom = async () => {
     playMechanicalClick();
     hasRecordedRef.current = false;
     setSavedMatchSummary(null);
-    const created = duelNetwork.createRoom({
+    const created = await duelNetwork.createRoomAsync({
       hostUserId: actorId,
       hostName: player.fullName,
       hostElo: player.eloRating,
@@ -293,12 +302,12 @@ export const Arena1v1: React.FC = () => {
     setPhase('room_waiting');
     addToast(
       'success',
-      `🔑 Đã tạo phòng PIN ${created.pin}`,
-      'Gửi mã PIN 6 số cho bạn bè (hoặc mở tab trình duyệt thứ 2 để tham gia).'
+      `🔑 Đã tạo phòng đấu liên thiết bị PIN ${created.pin}`,
+      'Gửi mã PIN 6 số cho bạn bè ở bất kỳ thiết bị nào để cùng vào phòng thời gian thực.'
     );
   };
 
-  const handleJoinPrivateRoom = (e: React.FormEvent) => {
+  const handleJoinPrivateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     playMechanicalClick();
     setPinError('');
@@ -308,7 +317,7 @@ export const Arena1v1: React.FC = () => {
       return;
     }
 
-    const res = duelNetwork.joinRoom(
+    const res = await duelNetwork.joinRoomAsync(
       clean,
       `${actorId}_guest`,
       currentUser?.fullName ? `${currentUser.fullName} (Khách)` : 'Đối Thủ Thách Đấu',
@@ -331,14 +340,14 @@ export const Arena1v1: React.FC = () => {
     addToast(
       'success',
       `✓ Đã vào phòng PIN ${res.room.pin}!`,
-      `Đang chờ chủ phòng ${res.room.hostName} bấm Bắt đầu...`
+      `Đang đồng bộ trực tuyến với chủ phòng ${res.room.hostName}...`
     );
   };
 
-  const handleStartPinRoomMatch = () => {
+  const handleStartPinRoomMatch = async () => {
     if (!activeRoom) return;
     playMechanicalClick();
-    const started = duelNetwork.startMatch(activeRoom.pin);
+    const started = await duelNetwork.startMatchAsync(activeRoom.pin);
     if (started) {
       setActiveRoom(started);
       launchDuelWithSeed(started.subjectId, started.questionSeed);
@@ -408,15 +417,18 @@ export const Arena1v1: React.FC = () => {
 
     if (isPinRoomDuel && activeRoom) {
       const isLast = qIndex >= duelQuestions.length - 1;
-      const synced = duelNetwork.updatePlayerProgress(activeRoom.pin, roomRole, {
-        score: nextScore,
-        questionIndex: isLast ? qIndex : qIndex + 1,
-        lockedRound: qIndex,
-        finished: isLast,
-      });
-      if (synced) {
-        setActiveRoom(synced);
-      }
+      void duelNetwork
+        .updatePlayerProgressAsync(activeRoom.pin, roomRole, {
+          score: nextScore,
+          questionIndex: isLast ? qIndex : qIndex + 1,
+          lockedRound: qIndex,
+          finished: isLast,
+        })
+        .then((synced) => {
+          if (synced) {
+            setActiveRoom(synced);
+          }
+        });
     } else {
       const oppCorrect = Math.random() > 0.35;
       if (oppCorrect) {
@@ -457,18 +469,21 @@ export const Arena1v1: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto px-6 py-10 space-y-8">
       {phase === 'lobby' && (
-        <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.14)">
+        <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E0D4] dark:border-[#27272A] pb-4">
               <div className="flex items-center gap-4">
                 <div className="hidden sm:block shrink-0">
                   <KienMascot expression="guide" size={70} interactive />
                 </div>
-                <div>
-                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
-                    SKILL-BASED ELO MATCHMAKING (±100 ELO) · PRIVATE PIN 6 SỐ
-                  </span>
-                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FptBrandBadge label="ĐẤU TRƯỜNG FPT SCHOOL" compact />
+                    <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
+                      SKILL-BASED ELO MATCHMAKING (±100 ELO)
+                    </span>
+                  </div>
+                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                     Đấu Trí Học Thuật Đối Kháng 1-1 Thời Gian Thực
                   </h1>
                 </div>
@@ -481,9 +496,9 @@ export const Arena1v1: React.FC = () => {
 
             <div className="space-y-3">
               {activeTargetMaDang && (
-                <div className="p-3.5 rounded-2xl bg-[#F0F9FF] dark:bg-sky-950/50 border border-[#BAE6FD] dark:border-sky-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="p-3.5 rounded-2xl bg-[#FFF7ED] dark:bg-orange-950/50 border border-[#FED7AA] dark:border-orange-800 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
-                    <div className="font-mono text-[11px] font-extrabold text-[#0369A1] dark:text-[#38BDF8]">
+                    <div className="font-mono text-[11px] font-extrabold text-[#C2410C] dark:text-[#FB923C]">
                       🎯 CHẾ ĐỘ ĐẤU CHUYÊN ĐỀ TỪ KHO 415 DẠNG · MÃ {activeTargetMaDang}
                     </div>
                     <div className="text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -518,7 +533,7 @@ export const Arena1v1: React.FC = () => {
                   }}
                   className={`p-3 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
                     selectedSubject === 'all'
-                      ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0C4A6E]/40 text-[#0369A1] dark:text-[#38BDF8] shadow-[0_2px_0_#0284C7]'
+                      ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#0C4A6E]/40 text-[#C2410C] dark:text-[#FB923C] shadow-[0_2px_0_#F97316]'
                       : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                   }`}
                 >
@@ -536,7 +551,7 @@ export const Arena1v1: React.FC = () => {
                     }}
                     className={`p-3 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
                       selectedSubject === s.id
-                        ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0C4A6E]/40 text-[#0369A1] dark:text-[#38BDF8] shadow-[0_2px_0_#0284C7]'
+                        ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#0C4A6E]/40 text-[#C2410C] dark:text-[#FB923C] shadow-[0_2px_0_#F97316]'
                         : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                     }`}
                   >
@@ -558,7 +573,7 @@ export const Arena1v1: React.FC = () => {
                     }}
                     className={`p-2.5 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
                       selectedSubject === pool.id
-                        ? 'border-[#0284C7] bg-[#F0F9FF] dark:bg-[#0C4A6E]/40 text-[#0369A1] dark:text-[#38BDF8] shadow-[0_2px_0_#0284C7]'
+                        ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#0C4A6E]/40 text-[#C2410C] dark:text-[#FB923C] shadow-[0_2px_0_#F97316]'
                         : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                     }`}
                   >
@@ -572,7 +587,7 @@ export const Arena1v1: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
               <div className="p-5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex flex-col justify-between space-y-4">
                 <div className="space-y-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#E0F2FE] dark:bg-sky-950/70 text-[#0284C7] dark:text-[#38BDF8] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#FFEDD5] dark:bg-orange-950/70 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center">
                     <Radio className="w-5 h-5" />
                   </div>
                   <div className="font-display font-bold text-base text-[#1C1917] dark:text-[#F4F4F5]">
@@ -590,7 +605,7 @@ export const Arena1v1: React.FC = () => {
 
               <div className="p-5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex flex-col justify-between space-y-4">
                 <div className="space-y-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#F0F9FF] dark:bg-sky-950/70 text-[#0284C7] dark:text-[#38BDF8] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#FFF7ED] dark:bg-orange-950/70 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center">
                     <KeyRound className="w-5 h-5" />
                   </div>
                   <div className="font-display font-bold text-base text-[#1C1917] dark:text-[#F4F4F5]">
@@ -629,7 +644,7 @@ export const Arena1v1: React.FC = () => {
               </div>
               <p>
                 • Công thức điểm tốc độ:{' '}
-                <code className="text-[#0284C7] dark:text-[#38BDF8] font-bold">
+                <code className="text-[#F97316] dark:text-[#FB923C] font-bold">
                   Score = BasePoint * (1 + 0.5 * (T_max - T_used) / T_max)
                 </code>
               </p>
@@ -643,21 +658,24 @@ export const Arena1v1: React.FC = () => {
 
       {/* Room Waiting Lobby (6-Digit PIN Sync) */}
       {phase === 'room_waiting' && activeRoom && (
-        <UiverseSpotlightBentoCard spotlightColor="rgba(2, 132, 199, 0.14)">
+        <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
           <div className="space-y-6 text-center py-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 font-mono text-xs font-bold text-[#0369A1] dark:text-[#38BDF8]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/60 border border-[#FED7AA] dark:border-orange-800 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
               <Users className="w-4 h-4" />
               <span>PHÒNG ĐẤU RIÊNG THỜI GIAN THỰC · PIN 6 SỐ</span>
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                Chia sẻ mã PIN dưới đây cho bạn bè (hoặc mở tab trình duyệt thứ 2 → Nhập Mã PIN):
+              <div className="p-3 rounded-xl bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800 text-xs text-[#9A3412] dark:text-orange-200 max-w-xl mx-auto text-left leading-relaxed">
+                <strong>🌐 Đấu trường 1v1 Liên Thiết Bị (WebSocket Realtime + Polling 800ms):</strong> Phòng PIN 6 số được đồng bộ trực tiếp qua máy chủ. Hai học sinh trên 2 máy tính hoặc điện thoại khác nhau chỉ cần nhập cùng mã PIN bên dưới để đồng bộ điểm số, thứ tự câu hỏi và đồng hồ hiệp đấu tức thì.
               </div>
-              <div className="inline-flex items-center gap-3 px-6 py-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border-2 border-[#0284C7]">
+              <div className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                Chia sẻ mã PIN 6 số dưới đây cho đối thủ trên thiết bị khác (→ Nhập Mã PIN):
+              </div>
+              <div className="inline-flex items-center gap-3 px-6 py-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border-2 border-[#F97316]">
                 <span
                   data-testid="arena-room-pin"
-                  className="font-mono text-4xl font-black tracking-[0.25em] text-[#0284C7] dark:text-[#38BDF8] tabular-nums"
+                  className="font-mono text-4xl font-black tracking-[0.25em] text-[#F97316] dark:text-[#FB923C] tabular-nums"
                 >
                   {activeRoom.pin}
                 </span>
@@ -669,7 +687,7 @@ export const Arena1v1: React.FC = () => {
                     setPinCopied(true);
                     setTimeout(() => setPinCopied(false), 1800);
                   }}
-                  className="p-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#0284C7] cursor-pointer flex items-center gap-1"
+                  className="p-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer flex items-center gap-1"
                 >
                   {pinCopied ? <Check className="w-4 h-4 text-[#059669]" /> : <Copy className="w-4 h-4" />}
                   <span>{pinCopied ? 'Đã chép' : 'Copy'}</span>
@@ -679,8 +697,8 @@ export const Arena1v1: React.FC = () => {
 
             {/* 2-Player Matchup Slots */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto text-left">
-              <div className="p-4 rounded-2xl bg-[#F0F9FF] dark:bg-sky-950/40 border border-[#BAE6FD] dark:border-sky-800 space-y-1">
-                <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+              <div className="p-4 rounded-2xl bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-800 space-y-1">
+                <div className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                   CHỦ PHÒNG (HOST)
                 </div>
                 <div className="font-bold text-base text-[#1C1917] dark:text-[#F4F4F5]">
@@ -702,12 +720,12 @@ export const Arena1v1: React.FC = () => {
                   ĐỐI THỦ (GUEST)
                 </div>
                 <div className="font-bold text-base text-[#1C1917] dark:text-[#F4F4F5]">
-                  {activeRoom.guestName || 'Đang chờ bạn bè nhập PIN...'}
+                  {activeRoom.guestName || 'Đang chờ đối thủ nhập PIN...'}
                 </div>
                 <div className="font-mono text-xs text-[#57534E] dark:text-[#A1A1AA]">
                   {activeRoom.guestUserId
                     ? `${activeRoom.guestElo ?? 1200} ELO · Đã kết nối ✓`
-                    : 'Đồng bộ BroadcastChannel đang mở'}
+                    : 'WebSocket Realtime & REST 800ms đang mở'}
                 </div>
               </div>
             </div>
@@ -753,7 +771,7 @@ export const Arena1v1: React.FC = () => {
             <div className="space-y-4">
               <div className="flex items-center justify-between text-xs sm:text-sm">
                 <div>
-                  <div className="font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <div className="font-bold text-[#F97316] dark:text-[#FB923C]">
                     {player.fullName} (Bạn)
                   </div>
                   <div className="font-mono text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
@@ -778,7 +796,7 @@ export const Arena1v1: React.FC = () => {
 
               <div className="w-full h-3 rounded-full bg-[#EFECE4] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] overflow-hidden flex">
                 <div
-                  className="h-full bg-[#0284C7] dark:bg-[#38BDF8] transition-all duration-300"
+                  className="h-full bg-[#F97316] dark:bg-[#FB923C] transition-all duration-300"
                   style={{ width: `${playerRatio}%` }}
                 />
               </div>
@@ -810,13 +828,13 @@ export const Arena1v1: React.FC = () => {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
               <span>
                 CÂU {qIndex + 1} · {duelQuestions[qIndex].topicName} · TIER{' '}
                 {duelQuestions[qIndex].difficultyTier}
               </span>
               {duelQuestions[qIndex].maDang && (
-                <span className="px-2 py-0.5 rounded bg-[#F0F9FF] dark:bg-sky-950/60 border border-[#BAE6FD] dark:border-sky-800 text-[#0369A1] dark:text-[#38BDF8]">
+                <span className="px-2 py-0.5 rounded bg-[#FFF7ED] dark:bg-orange-950/60 border border-[#FED7AA] dark:border-orange-800 text-[#C2410C] dark:text-[#FB923C]">
                   {duelQuestions[qIndex].maDang}
                 </span>
               )}
@@ -863,7 +881,7 @@ export const Arena1v1: React.FC = () => {
               interactive
             />
           </div>
-          <div className="text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+          <div className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
             KẾT QUẢ ĐẤU TRÍ HỌC THUẬT ĐỐI KHÁNG 1-1
           </div>
           <h2 className="font-display text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -872,7 +890,7 @@ export const Arena1v1: React.FC = () => {
               : '⚔️ Trận Đấu Kết Thúc — Cố Gắng Ở Hiệp Sau!'}
           </h2>
           <div className="flex items-center justify-center gap-8 font-mono text-xl">
-            <div className="text-[#0284C7] dark:text-[#38BDF8] font-bold">
+            <div className="text-[#F97316] dark:text-[#FB923C] font-bold">
               Bạn: {playerScore} pts
             </div>
             <div className="text-[#78716C] dark:text-[#A1A1AA]">VS</div>

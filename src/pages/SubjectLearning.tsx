@@ -123,7 +123,7 @@ export const SubjectLearning: React.FC = () => {
       {/* Cấp 3 - THPT Switcher Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-xs">
         <div className="space-y-0.5">
-          <div className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+          <div className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
             CHƯƠNG TRÌNH CẤP 3 — CẤP THPT (GDPT 2018 & TỐT NGHIỆP THPT)
           </div>
           <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
@@ -178,7 +178,7 @@ export const SubjectLearning: React.FC = () => {
                 }}
                 className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   isSelected
-                    ? 'bg-[#0284C7] text-white border-[#0284C7] shadow-sm'
+                    ? 'bg-[#F97316] text-white border-[#F97316] shadow-sm'
                     : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#D4D4D8] border-[#E6E0D4] dark:border-[#27272A] shadow-2xs hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#FAF7F2] dark:hover:bg-[#27272A]'
                 }`}
               >
@@ -252,7 +252,7 @@ export const SubjectLearning: React.FC = () => {
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
                   <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">{ch.title}</h2>
-                  <span className="font-mono text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
                     Tiến độ {ch.progress}%
                   </span>
                 </div>
@@ -277,13 +277,13 @@ export const SubjectLearning: React.FC = () => {
                               `Đã lưu "${f.title}" vào bộ nhớ tạm.`
                             );
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#F3EFE6] dark:hover:bg-[#3F3F46] border border-[#E6E0D4] dark:border-[#3F3F46] text-[11px] font-mono font-bold text-[#0284C7] dark:text-[#38BDF8] cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#F3EFE6] dark:hover:bg-[#3F3F46] border border-[#E6E0D4] dark:border-[#3F3F46] text-[11px] font-mono font-bold text-[#F97316] dark:text-[#FB923C] cursor-pointer"
                         >
                           📋 Copy LaTeX
                         </button>
                       </div>
 
-                      <div className="p-3 rounded-lg bg-[#FFFDF9] dark:bg-[#1E1E22] border border-[#0284C7]/35 overflow-x-auto text-center text-[#1C1917] dark:text-[#F4F4F5]">
+                      <div className="p-3 rounded-lg bg-[#FFFDF9] dark:bg-[#1E1E22] border border-[#F97316]/35 overflow-x-auto text-center text-[#1C1917] dark:text-[#F4F4F5]">
                         <MathFormula latex={f.latex} block />
                       </div>
 
@@ -313,7 +313,7 @@ export const SubjectLearning: React.FC = () => {
               </p>
             </div>
             <div className="px-3 py-1.5 rounded-xl bg-[#FAF7F2] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] text-[11px] font-mono text-[#57534E] dark:text-[#A1A1AA]">
-              ⌨️ Phím tắt: <strong className="text-[#0284C7] dark:text-[#38BDF8]">[Space]</strong> Lật thẻ ·{' '}
+              ⌨️ Phím tắt: <strong className="text-[#F97316] dark:text-[#FB923C]">[Space]</strong> Lật thẻ ·{' '}
               <strong className="text-[#E11D48] dark:text-[#FB7185]">[1]</strong> Quên ·{' '}
               <strong className="text-[#D97706] dark:text-[#FBBF24]">[2]</strong> Mơ hồ ·{' '}
               <strong className="text-[#059669] dark:text-[#34D399]">[3]</strong> Thuộc ·{' '}
@@ -350,7 +350,7 @@ export const SubjectLearning: React.FC = () => {
                       key={fc.id}
                       onClick={() => setSelectedCardId(fc.id)}
                       className={`space-y-3 p-2.5 rounded-2xl transition-all ${
-                        isFocused ? 'ring-2 ring-[#0284C7] bg-[#FFFDF9]/70 dark:bg-[#18181B]/70' : ''
+                        isFocused ? 'ring-2 ring-[#F97316] bg-[#FFFDF9]/70 dark:bg-[#18181B]/70' : ''
                       }`}
                     >
                       <UiverseFlipFlashcard
@@ -372,7 +372,7 @@ export const SubjectLearning: React.FC = () => {
                           EF: <strong className="text-[#1C1917] dark:text-[#F4F4F5]">{meta?.easinessFactor?.toFixed(2) ?? '2.50'}</strong>
                         </span>
                         <span>
-                          Chu kỳ: <strong className="text-[#0284C7] dark:text-[#38BDF8]">+{meta?.intervalDays ?? 1} ngày</strong>
+                          Chu kỳ: <strong className="text-[#F97316] dark:text-[#FB923C]">+{meta?.intervalDays ?? 1} ngày</strong>
                         </span>
                         <span>
                           Ôn tiếp: <strong className="text-[#059669] dark:text-[#34D399]">{(meta?.nextReviewDate ?? '2026-11-12').slice(0, 10)}</strong>
@@ -383,7 +383,7 @@ export const SubjectLearning: React.FC = () => {
                         {[
                           { q: 1 as const, label: 'Quên (<10p)', col: 'border-[#E11D48]/50 text-[#BE123C] dark:text-[#FB7185] bg-[#FFF1F2] dark:bg-[#E11D48]/15' },
                           { q: 3 as const, label: 'Khó (+2d)', col: 'border-[#D97706]/50 text-[#B45309] dark:text-[#FBBF24] bg-[#FFFBEB] dark:bg-[#D97706]/15' },
-                          { q: 4 as const, label: 'Tốt (+5d)', col: 'border-[#0284C7]/50 text-[#0369A1] dark:text-[#38BDF8] bg-[#F0F9FF] dark:bg-[#0284C7]/15' },
+                          { q: 4 as const, label: 'Tốt (+5d)', col: 'border-[#F97316]/50 text-[#C2410C] dark:text-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15' },
                           { q: 5 as const, label: 'Thuộc (+15XP)', col: 'border-[#059669]/60 text-[#047857] dark:text-[#34D399] bg-[#ECFDF5] dark:bg-[#059669]/15' },
                         ].map((btn) => (
                           <button
@@ -446,7 +446,7 @@ export const SubjectLearning: React.FC = () => {
               return (
                 <UiverseSpotlightBentoCard key={inst.instanceId}>
                   <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
                       <span>
                         CÂU {idx + 1} · {inst.topicName} · MỨC ĐỘ TIER {inst.difficultyTier}
                       </span>
@@ -455,7 +455,7 @@ export const SubjectLearning: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setSocraticTarget(inst)}
-                          className="px-3 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/50 hover:bg-[#E0F2FE] dark:hover:bg-sky-900/60 border border-[#0284C7]/40 text-[#0369A1] dark:text-[#38BDF8] font-bold cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/60 border border-[#F97316]/40 text-[#C2410C] dark:text-[#FB923C] font-bold cursor-pointer"
                         >
                           🤖 Hỏi Gia Sư Socratic (3 Bước)
                         </button>
@@ -514,7 +514,7 @@ export const SubjectLearning: React.FC = () => {
                             >
                               <div className="space-y-1 text-sm text-[#1C1917] dark:text-[#F4F4F5]">
                                 <div>
-                                  <strong className="font-mono text-[#0284C7] dark:text-[#38BDF8] mr-2">
+                                  <strong className="font-mono text-[#F97316] dark:text-[#FB923C] mr-2">
                                     {stmt.id})
                                   </strong>
                                   {stmt.text}
@@ -621,8 +621,8 @@ export const SubjectLearning: React.FC = () => {
                     </div>
 
                     {isChecked && (
-                      <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#1E1E22] border border-[#0284C7]/40 text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] space-y-2">
-                        <div className="font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                      <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#1E1E22] border border-[#F97316]/40 text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] space-y-2">
+                        <div className="font-bold text-[#F97316] dark:text-[#FB923C]">
                           📘 Lời giải chi tiết:
                         </div>
                         <p>{inst.explanationText}</p>

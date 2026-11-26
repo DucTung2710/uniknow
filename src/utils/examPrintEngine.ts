@@ -67,6 +67,43 @@ function collectKatexPrintCss(): string {
   }
 }
 
+export function renderRichLatexToHtml(text: string): string {
+  if (!text) return '';
+  const regex = /(\$\$[\s\S]+?\$\$|\$(?:\\.|[^$\n])+?\$)/g;
+  let result = '';
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      result += escapeHtml(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    try {
+      if (token.startsWith('$$') && token.endsWith('$$')) {
+        result += katex.renderToString(token.slice(2, -2).trim(), {
+          throwOnError: false,
+          displayMode: true,
+        });
+      } else {
+        result += katex.renderToString(token.slice(1, -1).trim(), {
+          throwOnError: false,
+          displayMode: false,
+        });
+      }
+    } catch {
+      result += escapeHtml(token);
+    }
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    result += escapeHtml(text.slice(lastIndex));
+  }
+
+  return result;
+}
+
 export function buildA4ExamPrintHtml(params: ExamPrintParams): string {
   const katexPrintCss = collectKatexPrintCss();
   const department = escapeHtml(params.departmentName || 'SỞ GIÁO DỤC VÀ ĐÀO TẠO');
@@ -84,10 +121,12 @@ export function buildA4ExamPrintHtml(params: ExamPrintParams): string {
         bodyBlock = `
           <div class="options-grid">
             ${q.shuffledOptions
-              .map(
-                (opt) =>
-                  `<div class="option-item"><strong>${escapeHtml(opt.label)}.</strong> ${escapeHtml(opt.text)}</div>`
-              )
+              .map((opt) => {
+                const optHtml = opt.latex
+                  ? katex.renderToString(opt.latex, { throwOnError: false })
+                  : renderRichLatexToHtml(opt.text);
+                return `<div class="option-item"><strong>${escapeHtml(opt.label)}.</strong> ${optHtml}</div>`;
+              })
               .join('')}
           </div>
         `;
@@ -95,10 +134,12 @@ export function buildA4ExamPrintHtml(params: ExamPrintParams): string {
         bodyBlock = `
           <div class="statements-list">
             ${q.statements
-              .map(
-                (st) =>
-                  `<div class="statement-item"><strong>${escapeHtml(st.id)})</strong> ${escapeHtml(st.text)} <span class="tf-box">[ Đ ] [ S ]</span></div>`
-              )
+              .map((st) => {
+                const stHtml = st.latex
+                  ? katex.renderToString(st.latex, { throwOnError: false })
+                  : renderRichLatexToHtml(st.text);
+                return `<div class="statement-item"><strong>${escapeHtml(st.id)})</strong> ${stHtml} <span class="tf-box">[ Đ ] [ S ]</span></div>`;
+              })
               .join('')}
           </div>
         `;
@@ -113,7 +154,7 @@ export function buildA4ExamPrintHtml(params: ExamPrintParams): string {
       return `
         <div class="question-block">
           <div class="question-title">
-            <strong>Câu ${idx + 1}:</strong> ${escapeHtml(q.renderedContent)}
+            <strong>Câu ${idx + 1}:</strong> ${renderRichLatexToHtml(q.renderedContent)}
           </div>
           ${
             q.formulaLatex

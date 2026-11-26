@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import type {
   User,
+  ClientUser,
   Subject,
   Question,
   FlashcardItem,
@@ -73,6 +74,8 @@ import {
   signSessionToken,
   verifySessionToken,
   sanitizeCodeAndFormulaFirewall,
+  setActiveSessionToken,
+  getClientAuthHeaders,
 } from '../utils/securityCrypto';
 import { installSourceGuard, removeSourceGuard } from '../utils/sourceGuard';
 import { runSystemSelfDiagnosticsAndAutoFix } from '../utils/selfDiagnosticEngine';
@@ -82,6 +85,11 @@ import {
   soundManager,
   setSoundEnabled,
 } from '../utils/soundEffects';
+import {
+  parseRouteFromHash,
+  formatRouteHash,
+  isProtectedRoute,
+} from '../utils/hashRouter';
 
 export type AppRoute =
   | 'landing'
@@ -125,8 +133,8 @@ interface AppContextValue {
   clearArenaPreset: () => void;
   formulaHandbookOpen: boolean;
   setFormulaHandbookOpen: (open: boolean) => void;
-  currentUser: User | null;
-  users: User[];
+  currentUser: ClientUser | null;
+  users: ClientUser[];
   subjects: Subject[];
   questions: Question[];
   flashcards: FlashcardItem[];
@@ -164,8 +172,8 @@ interface AppContextValue {
     success: boolean;
     error?: string;
     isBanned?: boolean;
-    bannedUser?: User;
-    user?: User;
+    bannedUser?: ClientUser;
+    user?: ClientUser;
     requiresMathChallenge?: boolean;
     lockedSecondsRemaining?: number;
   };
@@ -178,7 +186,7 @@ interface AppContextValue {
     className: string;
     textbookSet: TextbookSet;
     selectedSubjects: string[];
-  }) => { success: boolean; error?: string; user?: User };
+  }) => { success: boolean; error?: string; user?: ClientUser };
   logout: () => void;
   // Learning, Exam & Arena 1v1 Actions
   updateFlashcardStatus: (id: string, status: 'FORGOT' | 'VAGUE' | 'MASTERED') => void;
@@ -272,7 +280,7 @@ interface AppContextValue {
     proofDocType: TeacherProofDocumentType;
     proofImageDataUrl: string;
     portfolioOrNote: string;
-  }) => { success: boolean; error?: string; user?: User };
+  }) => { success: boolean; error?: string; user?: ClientUser };
   resubmitTeacherProofImage: (
     applicationId: string,
     newProofDocType: TeacherProofDocumentType,
@@ -412,7 +420,14 @@ function readEncryptedMasterVault(): {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [initialVault] = useState(() => readEncryptedMasterVault());
-  const [route, setRouteState] = useState<AppRoute>('landing');
+  const pendingHashRouteRef = React.useRef<AppRoute | null>(null);
+  const [route, setRouteState] = useState<AppRoute>(() => {
+    if (typeof window !== 'undefined') {
+      const parsed = parseRouteFromHash(window.location.hash);
+      if (parsed) return parsed;
+    }
+    return 'landing';
+  });
   const [selectedGrade, setSelectedGradeState] = useState<GradeLevel | 'ALL'>('ALL');
   const [activeSubjectId, setActiveSubjectId] = useState<string>('math10');
   const [noctoriumExamRequest, setNoctoriumExamRequest] =
@@ -517,11 +532,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return SEED_USERS;
   });
 
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+  const toClientUser = useCallback((rawUser: User): ClientUser => {
+    const { password: _, ...clientUser } = rawUser;
+    return clientUser;
+  }, []);
+
+  const [currentUser, setCurrentUser] = useState<ClientUser | null>(() => {
     try {
       if (initialVault.tampered) {
         localStorage.removeItem(SESSION_KEY);
         sessionStorage.removeItem(SESSION_KEY);
+        setActiveSessionToken(null);
         return null;
       }
       const sessionRaw =
@@ -529,17 +550,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!sessionRaw) return null;
       const masterRaw =
         localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-      return recoverSessionUserFromStoragePayload(sessionRaw, masterRaw, SEED_USERS);
+      const recovered = recoverSessionUserFromStoragePayload(sessionRaw, masterRaw, SEED_USERS);
+      if (!recovered) return null;
+      try {
+        const parsedSession = JSON.parse(sessionRaw) as { token?: string };
+        if (parsedSession.token) setActiveSessionToken(parsedSession.token);
+      } catch {}
+      const { password: _, ...clientUser } = recovered;
+      return clientUser;
     } catch {
       return null;
     }
   });
 
   const [subjects] = useState<Subject[]>(SEED_SUBJECTS);
-  const [questions, setQuestions] = useState<Question[]>(() => [
-    ...SEED_QUESTIONS,
-    ...NOCTORIUM_MATH_QUESTIONS,
-  ]);
+  const [questions, setQuestions] = useState<Question[]>(() => {
+    const baseQuestions = [...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS];
+    const parsed = initialVault.parsed;
+    if (parsed && Array.isArray(parsed.customQuestions) && parsed.customQuestions.length > 0) {
+      const baseIds = new Set(baseQuestions.map((q) => q.id));
+      const extra = (parsed.customQuestions as Question[]).filter((q) => !baseIds.has(q.id));
+      return [...extra, ...baseQuestions];
+    }
+    return baseQuestions;
+  });
   const [flashcards, setFlashcards] = useState<FlashcardItem[]>(SEED_FLASHCARDS);
 
   const [examAttempts, setExamAttempts] = useState<ExamAttempt[]>(() => {
@@ -550,7 +584,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return SEED_EXAM_ATTEMPTS;
   });
 
-  const [appeals, setAppeals] = useState<FairnessAppeal[]>(SEED_APPEALS);
+  const [appeals, setAppeals] = useState<FairnessAppeal[]>(() => {
+    const parsed = initialVault.parsed;
+    if (parsed && Array.isArray(parsed.appeals)) {
+      return parsed.appeals as FairnessAppeal[];
+    }
+    return SEED_APPEALS;
+  });
 
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() => {
     const baseLogs =
@@ -598,8 +638,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [knowledgeGaps] = useState<KnowledgeGapItem[]>(SEED_KNOWLEDGE_GAPS);
-  const [liveTournaments, setLiveTournaments] =
-    useState<LiveTournament[]>(SEED_LIVE_TOURNAMENTS);
+  const [liveTournaments, setLiveTournaments] = useState<LiveTournament[]>(() => {
+    const parsed = initialVault.parsed;
+    if (parsed && Array.isArray(parsed.liveTournaments) && parsed.liveTournaments.length > 0) {
+      return parsed.liveTournaments as LiveTournament[];
+    }
+    return SEED_LIVE_TOURNAMENTS;
+  });
 
   const [mistakeNotebook, setMistakeNotebook] = useState<MistakeEntry[]>(() => {
     const parsed = initialVault.parsed;
@@ -651,26 +696,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Save all 10 persistent state slices inside encrypted & HMAC-signed Vault
+  const customQuestions = useMemo(() => {
+    const baseIds = new Set([...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS].map((q) => q.id));
+    return questions.filter((q) => !baseIds.has(q.id));
+  }, [questions]);
+
+  // Save all persistent state slices inside encrypted & HMAC-signed Vault
   useEffect(() => {
+    const payload = {
+      users,
+      feedbackItems,
+      teacherApplications,
+      classrooms,
+      examAttempts,
+      mistakeNotebook,
+      srsMetadata,
+      studyHeatmap,
+      dailyQuests,
+      auditLogs,
+      customQuestions,
+      appeals,
+      liveTournaments,
+    };
     try {
-      const encrypted = encryptVaultState({
-        users,
-        feedbackItems,
-        teacherApplications,
-        classrooms,
-        examAttempts,
-        mistakeNotebook,
-        srsMetadata,
-        studyHeatmap,
-        dailyQuests,
-        auditLogs,
-      });
+      const encrypted = encryptVaultState(payload);
       localStorage.setItem(STORAGE_KEY, encrypted);
       if (localStorage.getItem(LEGACY_STORAGE_KEY)) {
         localStorage.removeItem(LEGACY_STORAGE_KEY);
       }
-    } catch {}
+    } catch (err) {
+      const isQuotaErr =
+        err instanceof DOMException &&
+        (err.name === 'QuotaExceededError' ||
+          err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+          err.code === 22 ||
+          err.code === 1014);
+      if (isQuotaErr) {
+        try {
+          const trimmedEncrypted = encryptVaultState({
+            ...payload,
+            examAttempts: examAttempts.slice(0, 20),
+            auditLogs: auditLogs.slice(0, 30),
+          });
+          localStorage.setItem(STORAGE_KEY, trimmedEncrypted);
+        } catch {
+          // Ignore if storage quota remains full after pruning
+        }
+      }
+    }
   }, [
     users,
     feedbackItems,
@@ -682,6 +755,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     studyHeatmap,
     dailyQuests,
     auditLogs,
+    customQuestions,
+    appeals,
+    liveTournaments,
   ]);
 
   const removeToast = useCallback((id: string) => {
@@ -734,28 +810,168 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [strictSourceProtection, addToast]);
 
-  // Enforce Auth Gate on protected routes
+  // ============================================================================
+  // SERVER-SIDE DATABASE VAULT HYDRATION (Cross-Device Sync)
+  // ============================================================================
+  const syncUsersToServer = useCallback((userList: User[]) => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+    const authHeaders = getClientAuthHeaders();
+    if (!authHeaders.Authorization) return;
+    void fetch('/api/db/users/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ users: userList }),
+    }).catch(() => {});
+  }, []);
+
+  const syncClassroomsToServer = useCallback((classroomList: ClassroomGrade10[]) => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+    const authHeaders = getClientAuthHeaders();
+    if (!authHeaders.Authorization) return;
+    void fetch('/api/db/classrooms/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ classrooms: classroomList }),
+    }).catch(() => {});
+  }, []);
+
+  const currentUserAuthId = currentUser?.id ?? null;
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+    const authHeaders = getClientAuthHeaders();
+    if (!authHeaders.Authorization) return;
+    let cancelled = false;
+    fetch('/api/db/bootstrap', { headers: authHeaders })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          snapshot: {
+            users?: User[];
+            classrooms?: ClassroomGrade10[];
+            customQuestions?: Question[];
+            examAttempts?: ExamAttempt[];
+          } | null
+        ) => {
+          if (cancelled || !snapshot) return;
+          if (Array.isArray(snapshot.users) && snapshot.users.length > 0) {
+            setUsers((prev) => {
+              const map = new Map<string, User>();
+              for (const u of prev) map.set(u.id, u);
+              for (const u of snapshot.users!) map.set(u.id, u);
+              return Array.from(map.values());
+            });
+          }
+          if (Array.isArray(snapshot.classrooms) && snapshot.classrooms.length > 0) {
+            setClassrooms((prev) => {
+              const map = new Map<string, ClassroomGrade10>();
+              for (const c of prev) map.set(c.id, c);
+              for (const c of snapshot.classrooms!) map.set(c.id, c);
+              return Array.from(map.values());
+            });
+          }
+          if (Array.isArray(snapshot.customQuestions) && snapshot.customQuestions.length > 0) {
+            setQuestions((prev) => {
+              const existingIds = new Set(prev.map((q) => q.id));
+              const incoming = snapshot.customQuestions!.filter((q) => !existingIds.has(q.id));
+              return incoming.length > 0 ? [...incoming, ...prev] : prev;
+            });
+          }
+          if (Array.isArray(snapshot.examAttempts) && snapshot.examAttempts.length > 0) {
+            setExamAttempts((prev) => {
+              const map = new Map<string, ExamAttempt>();
+              for (const a of prev) map.set(a.id, a);
+              for (const a of snapshot.examAttempts!) map.set(a.id, a);
+              return Array.from(map.values()).sort(
+                (a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime()
+              );
+            });
+          }
+        }
+      )
+      .catch(() => {
+        // Offline / local mode continues smoothly
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserAuthId]);
+
+  // ============================================================================
+  // URL HASH ROUTING SYNC (#/dashboard, #/exam, #/arena, #/leaderboard)
+  // ============================================================================
+  const navigateRoute = useCallback((nextRoute: AppRoute, pushHistory: boolean = true) => {
+    setRouteState(nextRoute);
+    if (typeof window !== 'undefined') {
+      const targetHash = formatRouteHash(nextRoute);
+      if (window.location.hash !== targetHash) {
+        try {
+          if (pushHistory) {
+            window.history.pushState({ route: nextRoute }, '', targetHash);
+          } else {
+            window.history.replaceState({ route: nextRoute }, '', targetHash);
+          }
+        } catch {
+          window.location.hash = targetHash;
+        }
+      }
+    }
+  }, []);
+
+  // Enforce Auth Gate on protected routes & sync URL hash
   const setRoute = useCallback(
     (nextRoute: AppRoute) => {
-      if (!currentUser && nextRoute !== 'landing' && nextRoute !== 'auth') {
+      if (!currentUser && isProtectedRoute(nextRoute)) {
+        pendingHashRouteRef.current = nextRoute;
         addToast(
           'warning',
           'Yêu cầu đăng nhập',
           'Vui lòng đăng nhập tài khoản để mở khóa không gian học tập và thi đấu Deep Learning.'
         );
+        navigateRoute('auth');
+        return;
+      }
+      navigateRoute(nextRoute);
+    },
+    [currentUser, addToast, navigateRoute]
+  );
+
+  // Listen to browser Back/Forward (popstate) and manual hash edits (hashchange)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromWindowHash = () => {
+      const parsed = parseRouteFromHash(window.location.hash);
+      if (!parsed) return;
+      if (!currentUser && isProtectedRoute(parsed)) {
+        pendingHashRouteRef.current = parsed;
         setRouteState('auth');
         return;
       }
-      setRouteState(nextRoute);
-    },
-    [currentUser, addToast]
-  );
+      setRouteState(parsed);
+    };
+
+    window.addEventListener('hashchange', syncFromWindowHash);
+    window.addEventListener('popstate', syncFromWindowHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromWindowHash);
+      window.removeEventListener('popstate', syncFromWindowHash);
+    };
+  }, [currentUser]);
 
   useEffect(() => {
-    if (!currentUser && route !== 'landing' && route !== 'auth') {
-      setRouteState('auth');
+    if (!currentUser && isProtectedRoute(route)) {
+      pendingHashRouteRef.current = route;
+      navigateRoute('auth', false);
+    } else if (typeof window !== 'undefined') {
+      const expectedHash = formatRouteHash(route);
+      if (window.location.hash !== expectedHash) {
+        try {
+          window.history.replaceState({ route }, '', expectedHash);
+        } catch {
+          // Ignore restricted history API contexts
+        }
+      }
     }
-  }, [currentUser, route]);
+  }, [currentUser, route, navigateRoute]);
 
   const launchNoctoriumExam = useCallback(
     (req: NoctoriumExamSessionRequest) => {
@@ -781,13 +997,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setArenaPreset(null);
   }, []);
 
-  // Sync currentUser whenever users list updates
+  // Sync currentUser whenever users list updates (stripped to ClientUser without password)
+  const activeCurrentUserId = currentUser?.id ?? null;
   useEffect(() => {
-    if (currentUser) {
-      const updated = users.find((u) => u.id === currentUser.id);
-      if (updated) setCurrentUser(updated);
+    if (activeCurrentUserId) {
+      const updated = users.find((u) => u.id === activeCurrentUserId);
+      if (updated) setCurrentUser(toClientUser(updated));
     }
-  }, [users, currentUser]);
+  }, [users, activeCurrentUserId, toClientUser]);
 
   const verifyActiveAdminSession = useCallback((): boolean => {
     if (!currentUser || currentUser.role !== 'SUPER_ADMIN') return false;
@@ -810,13 +1027,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [currentUser]);
 
   const activateUserSession = (found: User, rememberDevice: boolean = true) => {
-    setCurrentUser(found);
+    const clientFound = toClientUser(found);
     try {
       const token = signSessionToken({
         sub: found.id,
         email: found.email,
         role: found.role,
       });
+      setActiveSessionToken(token);
       const payload = JSON.stringify({
         userId: found.id,
         token,
@@ -830,6 +1048,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.removeItem(SESSION_KEY);
       }
     } catch {}
+    setCurrentUser(clientFound);
+
+    const pendingTarget = pendingHashRouteRef.current;
+    pendingHashRouteRef.current = null;
 
     if (found.role === 'SUPER_ADMIN') {
       addToast(
@@ -837,21 +1059,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'Chào mừng Quản trị viên Hệ thống THPT!',
         'Đang chuyển hướng tới Trung tâm Điều hành Deep Learning...'
       );
-      setRouteState('admin');
+      navigateRoute(pendingTarget || 'admin');
     } else if (found.role === 'TEACHER') {
       addToast(
         'success',
         `Chào mừng ${found.fullName}!`,
         'Đã mở khóa Cổng Quản lý Lớp học & Giao đề Đẳng cấu (LMS).'
       );
-      setRouteState('teacher');
+      navigateRoute(pendingTarget && pendingTarget !== 'admin' ? pendingTarget : 'teacher');
     } else {
       addToast(
         'success',
         `Xin chào ${found.fullName}!`,
         `Đã đồng bộ hồ sơ Lớp ${found.className} · ELO ${found.eloRating}`
       );
-      setRouteState('dashboard');
+      navigateRoute(
+        pendingTarget && pendingTarget !== 'admin' && pendingTarget !== 'teacher'
+          ? pendingTarget
+          : 'dashboard'
+      );
     }
   };
 
@@ -943,7 +1169,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return {
         success: false,
         isBanned: true,
-        bannedUser: found,
+        bannedUser: toClientUser(found),
         error: found.banReason || 'Tài khoản đã bị khóa do vi phạm Quy tắc Công bằng.',
       };
     }
@@ -951,7 +1177,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setFailedLoginCount(0);
     setLockoutUntilMs(0);
     activateUserSession(found, rememberDevice);
-    return { success: true, user: found };
+    return { success: true, user: toClientUser(found) };
   };
 
   const registerStudent = (payload: {
@@ -1014,36 +1240,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       eloHistory: [{ date: 'Khởi tạo', elo: 1200, label: 'Calibration 0/5' }],
     };
 
-    setUsers((prev) => [...prev, newUser]);
-    setCurrentUser(newUser);
+    const clientNewUser = toClientUser(newUser);
     try {
       const token = signSessionToken({
         sub: newUser.id,
         email: newUser.email,
         role: newUser.role,
       });
+      setActiveSessionToken(token);
       localStorage.setItem(
         SESSION_KEY,
         JSON.stringify({ userId: newUser.id, token, loggedAt: new Date().toISOString() })
       );
       sessionStorage.removeItem(SESSION_KEY);
     } catch {}
+    setUsers((prev) => {
+      const next = [...prev, newUser];
+      syncUsersToServer([newUser]);
+      return next;
+    });
+    setCurrentUser(clientNewUser);
     addToast(
       'success',
       'Khởi tạo Hồ sơ Cấp 3 (THPT) thành công!',
       'Tặng +100 XP khởi đầu · ELO 1200 · Trust Score 100%'
     );
-    setRouteState('dashboard');
-    return { success: true, user: newUser };
+    navigateRoute('dashboard');
+    return { success: true, user: clientNewUser };
   };
 
   const logout = () => {
+    setActiveSessionToken(null);
     setCurrentUser(null);
+    pendingHashRouteRef.current = null;
     try {
       localStorage.removeItem(SESSION_KEY);
       sessionStorage.removeItem(SESSION_KEY);
     } catch {}
-    setRouteState('landing');
+    navigateRoute('landing');
     addToast('warning', 'Đã đăng xuất', 'Hẹn gặp lại bạn trong phiên học tiếp theo.');
   };
 
@@ -1254,9 +1488,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const recordArenaMatchResult: AppContextValue['recordArenaMatchResult'] = (payload) => {
     if (!currentUser) return null;
+    const fullCurrentUser = users.find((u) => u.id === currentUser.id);
+    if (!fullCurrentUser) return null;
 
     const { updatedUser: afterEloUser, eloDelta, xpEarned } = applyArenaMatchResultToUser(
-      currentUser,
+      fullCurrentUser,
       {
         playerScore: payload.myScore,
         opponentScore: payload.oppScore,
@@ -1276,7 +1512,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUsers((prev) =>
       prev.map((u) => (u.id === currentUser.id ? finalUser : u))
     );
-    setCurrentUser(finalUser);
+    setCurrentUser(toClientUser(finalUser));
 
     if (isWin) {
       setDailyQuests((prev) =>
@@ -2114,16 +2350,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: nowUtc.slice(0, 10),
     };
 
-    setUsers((prev) => [...prev, newTeacherUser]);
-    setTeacherApplications((prev) => [newApp, ...prev]);
-    setClassrooms((prev) => [initialCls, ...prev]);
-    setCurrentUser(newTeacherUser);
+    const clientTeacherUser = toClientUser(newTeacherUser);
     try {
       const token = signSessionToken({
         sub: newTeacherUser.id,
         email: newTeacherUser.email,
         role: newTeacherUser.role,
       });
+      setActiveSessionToken(token);
       localStorage.setItem(
         SESSION_KEY,
         JSON.stringify({
@@ -2134,7 +2368,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       sessionStorage.removeItem(SESSION_KEY);
     } catch {}
-    setRouteState('teacher');
+    setUsers((prev) => {
+      syncUsersToServer([newTeacherUser]);
+      return [...prev, newTeacherUser];
+    });
+    setTeacherApplications((prev) => [newApp, ...prev]);
+    setClassrooms((prev) => {
+      syncClassroomsToServer([initialCls]);
+      return [initialCls, ...prev];
+    });
+    setCurrentUser(clientTeacherUser);
+    navigateRoute('teacher');
 
     setAuditLogs((prev) => [
       {
@@ -2155,7 +2399,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       `Đã kích hoạt Cổng Quản lý Lớp học (LMS) và khởi tạo lớp ${firstClass} (Mã mời: ${inviteCode}).`
     );
 
-    return { success: true, user: newTeacherUser };
+    return { success: true, user: clientTeacherUser };
   };
 
   const resubmitTeacherProofImage: AppContextValue['resubmitTeacherProofImage'] = (
@@ -2332,7 +2576,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString().slice(0, 10),
     };
 
-    setClassrooms((prev) => [newClass, ...prev]);
+    setClassrooms((prev) => {
+      syncClassroomsToServer([newClass]);
+      return [newClass, ...prev];
+    });
     addToast(
       'success',
       `Đã khởi tạo Lớp học ${cleanClass}!`,
@@ -2514,8 +2761,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: nowUtc,
     };
 
-    setClassrooms((prev) =>
-      prev.map((cls) => {
+    setClassrooms((prev) => {
+      const next = prev.map((cls) => {
         if (cls.id !== classroomId) return cls;
         return {
           ...cls,
@@ -2525,8 +2772,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             assignmentsTotal: s.assignmentsTotal + 1,
           })),
         };
-      })
-    );
+      });
+      const updatedCls = next.find((c) => c.id === classroomId);
+      if (updatedCls) syncClassroomsToServer([updatedCls]);
+      return next;
+    });
 
     addToast(
       'success',
@@ -2574,6 +2824,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       })
     );
+
+    // Persist teacher grading to server vault for cross-device student visibility
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      void fetch(`/api/db/submissions/${encodeURIComponent(submissionId)}/grade`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({
+          classroomId,
+          assignmentId,
+          finalScoreScale10: payload.finalScoreScale10,
+          rubricScores: payload.rubricScores,
+          teacherFeedbackComment: payload.teacherFeedbackComment.trim(),
+          xpBonusAwarded: payload.xpBonusAwarded,
+        }),
+      }).catch(() => {});
+    }
 
     addToast(
       'success',
@@ -2671,6 +2937,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .slice(-4)
       .toUpperCase()}`;
 
+    const targetCls = classrooms.find((c) => c.id === classroomId);
+    const targetAsg = targetCls?.assignments.find((a) => a.id === assignmentId);
+    const isHybrid =
+      targetAsg?.deliveryMode === 'HYBRID_WORKSHEET_UPLOAD' ||
+      Boolean(payload.writtenWorkLatexOrText?.trim());
+    const score10 = payload.autoGradedScore10 ?? 9.0;
+
+    const newSub: StudentHomeworkSubmission = {
+      id: `sub_${Date.now()}`,
+      assignmentId,
+      classroomId,
+      studentUserId: currentUser.id,
+      studentFullName: currentUser.fullName,
+      studentEmail: currentUser.email,
+      submittedAt: nowUtc,
+      isLate: false,
+      seedSignatureUsed: seedSig,
+      autoGradedScore10: score10,
+      writtenWorkLatexOrText: payload.writtenWorkLatexOrText,
+      pythonCodeSubmitted: payload.pythonCodeSubmitted,
+      tabSwitchCount: payload.tabSwitchCount ?? 0,
+      timeSpentSeconds: payload.timeSpentSeconds ?? 420,
+      integrityStatus: (payload.tabSwitchCount ?? 0) >= 3 ? 'FLAGGED' : 'CLEAN',
+      gradingStatus: isHybrid ? 'PENDING_TEACHER_REVIEW' : 'AUTO_GRADED',
+      finalScoreScale10: score10,
+      xpBonusAwarded: isHybrid ? 0 : 40,
+    };
+
     setClassrooms((prev) =>
       prev.map((cls) => {
         if (cls.id !== classroomId) return cls;
@@ -2678,37 +2972,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...cls,
           assignments: cls.assignments.map((asg) => {
             if (asg.id !== assignmentId) return asg;
-            const isHybrid =
-              asg.deliveryMode === 'HYBRID_WORKSHEET_UPLOAD' ||
-              Boolean(payload.writtenWorkLatexOrText?.trim());
-            const score10 = payload.autoGradedScore10 ?? 9.0;
-
-            const newSub: StudentHomeworkSubmission = {
-              id: `sub_${Date.now()}`,
-              assignmentId,
-              classroomId,
-              studentUserId: currentUser.id,
-              studentFullName: currentUser.fullName,
-              studentEmail: currentUser.email,
-              submittedAt: nowUtc,
-              isLate: false,
-              seedSignatureUsed: seedSig,
-              autoGradedScore10: score10,
-              writtenWorkLatexOrText: payload.writtenWorkLatexOrText,
-              pythonCodeSubmitted: payload.pythonCodeSubmitted,
-              tabSwitchCount: payload.tabSwitchCount ?? 0,
-              timeSpentSeconds: payload.timeSpentSeconds ?? 420,
-              integrityStatus:
-                (payload.tabSwitchCount ?? 0) >= 3 ? 'FLAGGED' : 'CLEAN',
-              gradingStatus: isHybrid ? 'PENDING_TEACHER_REVIEW' : 'AUTO_GRADED',
-              finalScoreScale10: score10,
-              xpBonusAwarded: isHybrid ? 0 : 40,
-            };
-
             const otherSubs = asg.submissions.filter(
               (s) => s.studentUserId !== currentUser.id
             );
-
             return {
               ...asg,
               submissions: [newSub, ...otherSubs],
@@ -2722,6 +2988,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       })
     );
+
+    // Sync student homework submission to server vault so Teacher on Device A can view & grade it
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      void fetch('/api/db/submissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({
+          classroomId,
+          assignmentId,
+          submission: newSub,
+        }),
+      }).catch(() => {});
+    }
 
     addToast(
       'success',
@@ -2906,6 +3185,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { passed: allPassed, timestamp: nowUtc, checks };
   }, [users, questions, currentUser, addToast]);
 
+  const clientUsers = useMemo<ClientUser[]>(
+    () => users.map(toClientUser),
+    [users, toClientUser]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -2922,7 +3206,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         launchNoctoriumArena,
         clearArenaPreset,
         currentUser,
-        users,
+        users: clientUsers,
         subjects,
         questions,
         flashcards,

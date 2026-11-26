@@ -8,6 +8,7 @@ import type {
   PythonDiagnosticItem,
   SocraticMessage,
   User,
+  ClientUser,
   ClassSquad,
   DistractorMathRule,
 } from '../types';
@@ -20,6 +21,11 @@ import {
   sealAnswerPayload,
   unsealAnswerPayload,
 } from './securityCrypto';
+import {
+  PYTHON_BUILTIN_NAMES,
+  createPythonBuiltinsMap,
+  transformPythonExpressionToJs,
+} from './pythonRuntimeHelpers';
 
 /**
  * Deterministic string hash (FNV-1a 32-bit) for isomorphic exam seeding
@@ -1171,21 +1177,13 @@ export function transpilePythonFunctionToJs(
     };
   }
 
-  let jsBody = bodyText
-    .replace(/\bTrue\b/g, 'true')
-    .replace(/\bFalse\b/g, 'false')
-    .replace(/\bNone\b/g, 'null')
-    .replace(/\band\b/g, '&&')
-    .replace(/\bor\b/g, '||')
-    .replace(/\bnot\s+/g, '!')
-    .replace(/\.append\s*\(/g, '.push(')
-    .replace(/(\w+|\([^)]+\))\s*\/\/\s*(\w+|\([^)]+\))/g, 'Math.floor($1 / $2)');
-
+  const jsBody = transformPythonExpressionToJs(bodyText);
   return { paramNames, jsBody };
 }
 
 /**
- * Transpiles basic THPT Python function syntax to JS for deterministic test case verification
+ * Transpiles THPT Python 10 function syntax to JS for deterministic test case verification
+ * with full Python 10 built-ins (range, pow, round, sorted, reversed, str, int, float, bool, list, all, any, chr, ord, etc.)
  */
 function simulatePythonFunctionExecution(
   pythonCode: string,
@@ -1198,26 +1196,14 @@ function simulatePythonFunctionExecution(
   // Parse input JSON array of arguments
   const parsedArgs = JSON.parse(`[${rawArgsInput}]`);
 
-  // Built-in Python helpers exposed to transpiled snippet
-  const sum = (arr: number[]) => arr.reduce((a, b) => a + b, 0);
-  const len = (x: any[] | string) => x.length;
-  const max = (...args: any[]) => (Array.isArray(args[0]) ? Math.max(...args[0]) : Math.max(...args));
-  const min = (...args: any[]) => (Array.isArray(args[0]) ? Math.min(...args[0]) : Math.min(...args));
-  const abs = (x: number) => Math.abs(x);
-  const bin = (n: number) => '0b' + (n >>> 0).toString(2);
+  // Built-in Python 10 helpers exposed to transpiled snippet
+  const builtinsMap = createPythonBuiltinsMap();
+  const builtinNames = Array.from(PYTHON_BUILTIN_NAMES);
+  const builtinValues = builtinNames.map((name) => builtinsMap[name]);
 
-  const fn = new Function(
-    'sum',
-    'len',
-    'max',
-    'min',
-    'abs',
-    'bin',
-    ...paramNames,
-    jsBody
-  );
+  const fn = new Function(...builtinNames, ...paramNames, jsBody);
 
-  const result = fn(sum, len, max, min, abs, bin, ...parsedArgs);
+  const result = fn(...builtinValues, ...parsedArgs);
   if (typeof result === 'number' && !Number.isFinite(result)) {
     throw new Error('ZeroDivisionError: Phép chia cho 0 trong quá trình thực thi');
   }
@@ -1244,16 +1230,7 @@ function transpilePythonBlocksToJs(bodyLines: string[]): string {
       jsLines.push('}');
     }
 
-    let line = rawLine
-      .trim()
-      .replace(/\bTrue\b/g, 'true')
-      .replace(/\bFalse\b/g, 'false')
-      .replace(/\bNone\b/g, 'null')
-      .replace(/\band\b/g, '&&')
-      .replace(/\bor\b/g, '||')
-      .replace(/\bnot\s+/g, '!')
-      .replace(/\.append\s*\(/g, '.push(')
-      .replace(/(\w+|\([^)]+\))\s*\/\/\s*(\w+|\([^)]+\))/g, 'Math.floor($1 / $2)');
+    const line = transformPythonExpressionToJs(rawLine.trim());
 
     if (line === 'pass') {
       jsLines.push('/* pass */');
@@ -1261,16 +1238,12 @@ function transpilePythonBlocksToJs(bodyLines: string[]): string {
     }
 
     if (line.startsWith('for ') && line.endsWith(':')) {
-      const mRange = line.match(/^for\s+(\w+)\s+in\s+range\(([^)]+)\):$/);
+      const mRange = line.match(/^for\s+(\w+)\s+in\s+range\((.+)\):$/);
       const mList = line.match(/^for\s+(\w+)\s+in\s+(.+):$/);
       if (mRange) {
         const v = mRange[1];
-        const rangeArgs = mRange[2].split(',').map((s) => s.trim());
-        if (rangeArgs.length === 1) {
-          jsLines.push(`for (let ${v} = 0; ${v} < ${rangeArgs[0]}; ${v}++) {`);
-        } else {
-          jsLines.push(`for (let ${v} = ${rangeArgs[0]}; ${v} < ${rangeArgs[1]}; ${v}++) {`);
-        }
+        const argsExpr = mRange[2].trim();
+        jsLines.push(`for (const ${v} of range(${argsExpr})) {`);
       } else if (mList) {
         jsLines.push(`for (const ${mList[1]} of ${mList[2]}) {`);
       }
@@ -1749,9 +1722,9 @@ export function generateSocraticTutorResponse(params: {
  * Prevents large classes from beating small classes by sheer headcount.
  * ClassScore = (Sum(ELO_i) / N) * FairPlayMultiplier
  */
-export function calculateNormalizedClassClanStandings(users: User[]): ClassSquad[] {
+export function calculateNormalizedClassClanStandings(users: ClientUser[]): ClassSquad[] {
   const eligible = users.filter((u) => u.isRankedEligible && !u.isImmutableRoot && u.role === 'STUDENT');
-  const grouped: Record<string, User[]> = {};
+  const grouped: Record<string, ClientUser[]> = {};
 
   for (const u of eligible) {
     const key = `${u.className}__${u.schoolName}`;
