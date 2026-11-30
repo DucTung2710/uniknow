@@ -42,7 +42,7 @@ export const QuickDemoLoginPills: React.FC<QuickDemoLoginPillsProps> = ({
   return (
     <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-2">
       <div className="text-[11px] font-mono font-bold text-[#78716C] dark:text-[#A1A1AA] uppercase tracking-wider">
-        ⚡ Điền nhanh tài khoản Demo (1-Click)
+        ⚡ Chọn tài khoản Demo để điền nhanh
       </div>
       <div className="flex flex-wrap gap-2">
         {DEMO_ACCOUNTS.map((acc) => (

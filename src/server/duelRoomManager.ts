@@ -47,6 +47,14 @@ export class DuelRoomManager {
     return structuredClone(room);
   }
 
+  public upsertExternalRoom(room: ServerDuelRoom): void {
+    if (!room?.pin) return;
+    const existing = this.rooms.get(room.pin);
+    if (!existing || room.version >= existing.version) {
+      this.rooms.set(room.pin, structuredClone(room));
+    }
+  }
+
   public createRoom(payload: {
     hostUserId: string;
     hostName: string;
@@ -116,7 +124,7 @@ export class DuelRoomManager {
     if (room.hostUserId === payload.guestUserId) {
       return {
         success: false,
-        error: 'Bạn đang là Chủ phòng này. Hãy dùng thiết bị hoặc tài khoản khác để thách đấu!',
+        error: 'Bạn đang là chủ phòng này. Người chơi còn lại cần dùng tài khoản khác để vào phòng.',
       };
     }
 
@@ -193,5 +201,12 @@ export class DuelRoomManager {
 
   public removeRoom(pin: string): boolean {
     return this.rooms.delete(sanitizeDuelPin(pin));
+  }
+
+  public listRooms(nowMs: number = Date.now()): ServerDuelRoom[] {
+    this.pruneExpired(nowMs);
+    return Array.from(this.rooms.values())
+      .map((room) => structuredClone(room))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
   }
 }

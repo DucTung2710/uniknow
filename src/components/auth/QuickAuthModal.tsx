@@ -61,7 +61,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
     return () => window.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
 
-  const handleQuickSubmit = (e: React.FormEvent) => {
+  const handleQuickSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -81,7 +81,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
     }
 
     setLoading(true);
-    const res = login(loginId, password, remember, mathAns);
+    const res = await login(loginId, password, remember, mathAns);
     setLoading(false);
 
     if (res.success) {
@@ -99,7 +99,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
       );
     } else {
       setMathAns('');
-      setError(res.error || 'Thông tin tài khoản hoặc mật khẩu không chính xác.');
+      setError(res.error || 'Kiểm tra lại tài khoản, mật khẩu rồi đăng nhập lại.');
     }
   };
 
@@ -152,7 +152,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                 <img
                   src="/assets/aistudio/fpt-school_0b0beca2.png"
                   alt="Trường Phổ Thông FPT"
-                  className="h-6 w-auto object-contain rounded-md px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-1.5"
+                  className="h-6 w-auto object-contain rounded-md px-1 bg-transparent dark:bg-[#F5F1E8]/95 dark:border dark:border-[#3F3F46] dark:px-1.5"
                 />
               </div>
               <h2
@@ -201,7 +201,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                     type="button"
                     onClick={() => setShowPass((p) => !p)}
                     aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="p-1.5 text-[#78716C] hover:text-[#1C1917] cursor-pointer"
+                    className="p-1.5 text-[#78716C] hover:text-[#1C1917] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5] cursor-pointer"
                   >
                     {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -257,9 +257,9 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                     onClose();
                     onOpenFullAuth('login');
                   }}
-                  className="text-[#F97316] hover:underline font-semibold cursor-pointer"
+                  className="text-[#EA580C] dark:text-[#FB923C] hover:underline font-semibold cursor-pointer"
                 >
-                  Quên mật khẩu?
+                  Cổng đầy đủ →
                 </button>
               </div>
 
@@ -274,7 +274,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                     ? `🔒 Đang khóa (${lockSecsLeft}s)`
                     : loading
                     ? 'Đang xác thực...'
-                    : 'Đăng Nhập Ngay'}
+                    : 'Đăng nhập ngay'}
                 </UiverseMagicButton>
               </div>
             </form>

@@ -1,7 +1,16 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import type {
   User,
   ClientUser,
+  UserRole,
   Subject,
   Question,
   FlashcardItem,
@@ -34,8 +43,11 @@ import type {
   ThemeMode,
   NoctoriumExamSessionRequest,
   NoctoriumGradeCode,
+  SystemSettings,
 } from '../types';
+import { DEFAULT_SYSTEM_SETTINGS } from '../types';
 import { NOCTORIUM_MATH_QUESTIONS } from '../data/noctoriumMathQuestions';
+import { MATH_CORE_PDF_QUESTIONS } from '../data/mathCoreQuestions';
 import {
   SEED_USERS,
   SEED_SUBJECTS,
@@ -67,6 +79,13 @@ import {
   generateIsomorphicQuestion,
 } from '../utils/fairnessEngine';
 import {
+  ensureParameterRulesForQuestion,
+  mergeHydratedUsers,
+  mergeQuestionBank,
+  normalizeHydratedUser,
+  userMatchesIdentifier,
+} from '../utils/adminHelpers';
+import {
   hashPasswordWithSalt,
   isPbkdf2PasswordHash,
   encryptVaultState,
@@ -77,14 +96,37 @@ import {
   setActiveSessionToken,
   getClientAuthHeaders,
 } from '../utils/securityCrypto';
+
+export interface AdminDuelRoomSummary {
+  pin: string;
+  hostUserId: string;
+  hostName: string;
+  hostElo: number;
+  guestUserId: string | null;
+  guestName: string | null;
+  subjectId: string;
+  status: 'WAITING' | 'PLAYING' | 'FINISHED';
+  createdAt: number;
+  updatedAt: number;
+  hostScore: number;
+  guestScore: number;
+}
 import { installSourceGuard, removeSourceGuard } from '../utils/sourceGuard';
 import { runSystemSelfDiagnosticsAndAutoFix } from '../utils/selfDiagnosticEngine';
+import { soundManager, setSoundEnabled } from '../utils/soundEffects';
 import {
-  playSuccessChime,
-  playWarningBuzzer,
-  soundManager,
-  setSoundEnabled,
-} from '../utils/soundEffects';
+  ToastProvider,
+  useToast,
+  useToastActions,
+  type ToastMessage,
+} from './ToastContext';
+import { AuthProvider, useAuth, type AuthContextValue } from './AuthContext';
+import { ExamProvider, useExam, type ExamContextValue } from './ExamContext';
+import {
+  ClassroomProvider,
+  useClassroom,
+  type ClassroomContextValue,
+} from './ClassroomContext';
 import {
   parseRouteFromHash,
   formatRouteHash,
@@ -99,6 +141,7 @@ export type AppRoute =
   | 'exam_hub'
   | 'exam'
   | 'arena'
+  | 'chat'
   | 'leaderboard'
   | 'feedback'
   | 'teacher'
@@ -111,12 +154,8 @@ export interface ArenaPresetRequest {
   title?: string;
 }
 
-export interface ToastMessage {
-  id: string;
-  type: 'success' | 'warning' | 'error' | 'anti-cheat-alert';
-  title: string;
-  message: string;
-}
+export type { ToastMessage };
+export { useToast, useAuth, useExam, useClassroom };
 
 interface AppContextValue {
   route: AppRoute;
@@ -168,7 +207,7 @@ interface AppContextValue {
     password: string,
     rememberDevice?: boolean,
     mathChallengeAnswer?: string
-  ) => {
+  ) => Promise<{
     success: boolean;
     error?: string;
     isBanned?: boolean;
@@ -176,7 +215,7 @@ interface AppContextValue {
     user?: ClientUser;
     requiresMathChallenge?: boolean;
     lockedSecondsRemaining?: number;
-  };
+  }>;
   registerStudent: (payload: {
     fullName: string;
     username: string;
@@ -186,7 +225,7 @@ interface AppContextValue {
     className: string;
     textbookSet: TextbookSet;
     selectedSubjects: string[];
-  }) => { success: boolean; error?: string; user?: ClientUser };
+  }) => Promise<{ success: boolean; error?: string; user?: ClientUser }>;
   logout: () => void;
   // Learning, Exam & Arena 1v1 Actions
   updateFlashcardStatus: (id: string, status: 'FORGOT' | 'VAGUE' | 'MASTERED') => void;
@@ -213,36 +252,125 @@ interface AppContextValue {
     appealType: FairnessAppeal['appealType'];
     studentReason: string;
   }) => void;
-  // Admin Portal Actions (exclusively for quantri.deeplearning@thpt-fpt.edu.vn)
-  adminCreateQuestion: (newQ: Omit<Question, 'id' | 'isVerified'>) => void;
+  // Admin Portal Actions (exclusively for SUPER_ADMIN)
+  systemSettings: SystemSettings;
+  adminDuelRooms: AdminDuelRoomSummary[];
+  adminCreateQuestion: (
+    newQ: Omit<Question, 'id' | 'isVerified'> & { isVerified?: boolean }
+  ) => Promise<Question | null>;
+  adminUpdateQuestion: (
+    questionId: string,
+    updates: Partial<Omit<Question, 'id'>>
+  ) => Promise<boolean>;
+  adminDeleteQuestion: (questionId: string) => Promise<boolean>;
+  adminCloneQuestion: (questionId: string) => Promise<Question | null>;
+  adminToggleVerifyQuestion: (questionId: string, isVerified: boolean) => Promise<boolean>;
+  adminUpsertSubject: (payload: Partial<Subject> & { name: string }) => Promise<Subject | null>;
+  adminDeleteSubject: (subjectId: string) => Promise<boolean>;
+  adminUpsertFlashcard: (
+    payload: Partial<FlashcardItem> & {
+      subjectId: string;
+      frontTitle: string;
+      backExplanation: string;
+    }
+  ) => Promise<FlashcardItem | null>;
+  adminDeleteFlashcard: (flashcardId: string) => Promise<boolean>;
+  adminCreateUser: (payload: {
+    fullName: string;
+    username: string;
+    email: string;
+    password: string;
+    role: UserRole;
+    grade?: GradeLevel;
+    className?: string;
+    schoolName?: string;
+    textbookSet?: TextbookSet;
+    eloRating?: number;
+    xpPoints?: number;
+    trustScore?: number;
+  }) => Promise<{ success: boolean; error?: string; user?: ClientUser }>;
+  adminUpdateUser: (
+    userId: string,
+    updates: Partial<
+      Pick<
+        User,
+        | 'fullName'
+        | 'username'
+        | 'email'
+        | 'role'
+        | 'grade'
+        | 'className'
+        | 'schoolName'
+        | 'textbookSet'
+        | 'eloRating'
+        | 'xpPoints'
+        | 'trustScore'
+        | 'isBanned'
+        | 'banReason'
+        | 'isActive'
+        | 'isRankedEligible'
+        | 'teacherStatus'
+      >
+    > & { eloDelta?: number }
+  ) => Promise<{ success: boolean; error?: string }>;
+  adminDeleteUser: (userId: string) => Promise<{ success: boolean; error?: string }>;
+  adminResetUserPassword: (
+    userId: string,
+    newPassword: string
+  ) => Promise<{ success: boolean; error?: string }>;
   adminResolveAttemptFlag: (
     attemptId: string,
-    decision: 'CONFIRM_CHEAT' | 'CLEAR_FLAG' | 'BAN_USER'
-  ) => void;
+    decision: 'CONFIRM_CHEAT' | 'CLEAR_FLAG' | 'BAN_USER',
+    options?: { eloDelta?: number; trustDelta?: number }
+  ) => Promise<void>;
+  adminDeleteAttempt: (attemptId: string) => Promise<boolean>;
   adminResolveAppeal: (
     appealId: string,
     status: 'APPROVED' | 'REJECTED',
-    adminResponse: string
-  ) => void;
+    adminResponse: string,
+    options?: { eloDelta?: number; trustDelta?: number }
+  ) => Promise<void>;
   adminUpdateUserTrustOrBan: (
     userId: string,
     updates: { trustScore?: number; isBanned?: boolean; banReason?: string; eloDelta?: number }
-  ) => void;
+  ) => Promise<void>;
   adminCreateTournament: (payload: {
     title: string;
     subjectId: string;
     durationMinutes: number;
     questionCount: number;
-  }) => void;
+    status?: 'UPCOMING' | 'LIVE' | 'COMPLETED';
+    matrixConfig?: LiveTournament['matrixConfig'];
+    scheduledStartAt?: string;
+    scheduledEndAt?: string;
+  }) => Promise<LiveTournament | null>;
+  adminUpdateTournament: (
+    tournamentId: string,
+    updates: Partial<Omit<LiveTournament, 'id'>>
+  ) => Promise<boolean>;
   adminToggleTournamentStatus: (
     tournamentId: string,
     status: 'UPCOMING' | 'LIVE' | 'COMPLETED'
-  ) => void;
-  adminImportQuestionsJson: (jsonStr: string) => {
+  ) => Promise<void>;
+  adminDeleteTournament: (tournamentId: string) => Promise<boolean>;
+  adminKickTournamentParticipant: (
+    tournamentId: string,
+    participantUserId: string
+  ) => Promise<boolean>;
+  adminRefreshDuelRooms: () => Promise<AdminDuelRoomSummary[]>;
+  adminCloseDuelRoom: (pin: string) => Promise<boolean>;
+  adminImportQuestionsJson: (jsonStr: string) => Promise<{
     success: boolean;
     count: number;
     error?: string;
-  };
+  }>;
+  adminUpdateSystemSettings: (
+    updates: Partial<SystemSettings>
+  ) => Promise<{ success: boolean; error?: string; settings?: SystemSettings }>;
+  adminExportSystemBackup: () => Promise<Record<string, unknown> | null>;
+  adminRestoreSystemBackup: (
+    backupInput: unknown
+  ) => Promise<{ success: boolean; error?: string }>;
   // Feedback & Community Voice Hub State & Actions
   feedbackItems: FeedbackItem[];
   submitFeedback: (payload: {
@@ -262,7 +390,8 @@ interface AppContextValue {
       isPinned?: boolean;
       replyText?: string;
     }
-  ) => void;
+  ) => Promise<void>;
+  adminDeleteFeedback: (feedbackId: string) => Promise<boolean>;
   // Canva-Style Teacher Verification & LMS Classroom State & Actions
   teacherApplications: CanvaTeacherApplication[];
   classrooms: ClassroomGrade10[];
@@ -280,13 +409,13 @@ interface AppContextValue {
     proofDocType: TeacherProofDocumentType;
     proofImageDataUrl: string;
     portfolioOrNote: string;
-  }) => { success: boolean; error?: string; user?: ClientUser };
+  }) => Promise<{ success: boolean; error?: string; user?: ClientUser }>;
   resubmitTeacherProofImage: (
     applicationId: string,
     newProofDocType: TeacherProofDocumentType,
     newProofImageDataUrl: string,
     note?: string
-  ) => void;
+  ) => Promise<void>;
   adminReviewTeacherApplication: (
     applicationId: string,
     decision: 'VERIFIED_EDUCATOR' | 'NEEDS_MORE_INFO' | 'REJECTED',
@@ -296,7 +425,41 @@ interface AppContextValue {
       schoolNameMatched: boolean;
       activeAcademicYearVerified: boolean;
     }
-  ) => void;
+  ) => Promise<void>;
+  adminCreateClassroom: (payload: {
+    className: string;
+    schoolName?: string;
+    grade?: GradeLevel;
+    textbookSet?: TextbookSet;
+    primarySubjectId?: string;
+    teacherId?: string;
+    announcementBanner?: string;
+  }) => Promise<ClassroomGrade10 | null>;
+  adminUpdateClassroom: (
+    classroomId: string,
+    updates: Partial<
+      Pick<
+        ClassroomGrade10,
+        | 'className'
+        | 'schoolName'
+        | 'grade'
+        | 'textbookSet'
+        | 'primarySubjectId'
+        | 'teacherId'
+        | 'teacherFullName'
+        | 'teacherEmail'
+        | 'announcementBanner'
+        | 'autoApproveJoinRequests'
+      >
+    >
+  ) => Promise<boolean>;
+  adminDeleteClassroom: (classroomId: string) => Promise<boolean>;
+  adminUpdateAssignment: (
+    classroomId: string,
+    assignmentId: string,
+    updates: Partial<Pick<ClassroomAssignment, 'title' | 'isPublished' | 'dueDate' | 'durationMinutes'>>
+  ) => Promise<boolean>;
+  adminDeleteAssignment: (classroomId: string, assignmentId: string) => Promise<boolean>;
   teacherCreateClassroom: (payload: {
     className: string;
     schoolName: string;
@@ -304,6 +467,19 @@ interface AppContextValue {
     primarySubjectId: string;
     announcementBanner: string;
   }) => ClassroomGrade10 | null;
+  teacherUpdateClassroom: (
+    classroomId: string,
+    updates: {
+      className?: string;
+      schoolName?: string;
+      textbookSet?: TextbookSet;
+      primarySubjectId?: string;
+      announcementBanner?: string;
+      autoApproveJoinRequests?: boolean;
+      regenerateInviteCode?: boolean;
+    }
+  ) => void;
+  teacherDeleteClassroom: (classroomId: string) => void;
   teacherAddStudentToClass: (
     classroomId: string,
     studentPayload: {
@@ -311,6 +487,12 @@ interface AppContextValue {
       email: string;
       groupTeamName: string;
     }
+  ) => void;
+  teacherRemoveStudentFromClass: (classroomId: string, studentUserId: string) => void;
+  teacherResolveJoinRequest: (
+    classroomId: string,
+    studentUserId: string,
+    decision: 'APPROVE' | 'REJECT'
   ) => void;
   teacherUpdateStudentRoster: (
     classroomId: string,
@@ -340,6 +522,34 @@ interface AppContextValue {
       rubricCriteria: GradingRubricCriterion[];
     }
   ) => void;
+  teacherUpdateAssignment: (
+    classroomId: string,
+    assignmentId: string,
+    updates: Partial<
+      Pick<
+        ClassroomAssignment,
+        | 'title'
+        | 'description'
+        | 'subjectId'
+        | 'chapterNumber'
+        | 'deliveryMode'
+        | 'durationMinutes'
+        | 'dueDate'
+        | 'strictAntiCheat'
+        | 'allowFormulaSheet'
+        | 'questionIds'
+        | 'attachments'
+        | 'rubricCriteria'
+        | 'isPublished'
+      >
+    >
+  ) => void;
+  teacherDuplicateAssignment: (classroomId: string, assignmentId: string) => void;
+  teacherSendAssignmentReminder: (classroomId: string, assignmentId: string) => void;
+  teacherDeleteAssignment: (classroomId: string, assignmentId: string) => void;
+  teacherCreateQuestion: (newQ: Omit<Question, 'id' | 'isVerified'>) => Question | null;
+  teacherUpdateQuestion: (questionId: string, updates: Partial<Omit<Question, 'id'>>) => void;
+  teacherDeleteQuestion: (questionId: string) => void;
   teacherGradeSubmission: (
     classroomId: string,
     assignmentId: string,
@@ -349,6 +559,8 @@ interface AppContextValue {
       rubricScores?: Record<string, number>;
       teacherFeedbackComment: string;
       xpBonusAwarded: number;
+      gradingStatus?: StudentHomeworkSubmission['gradingStatus'];
+      integrityStatus?: StudentHomeworkSubmission['integrityStatus'];
     }
   ) => void;
   studentJoinClassroom: (inviteCode: string) => {
@@ -386,6 +598,22 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+const BASE_QUESTION_BANK: Question[] = [
+  ...SEED_QUESTIONS,
+  ...NOCTORIUM_MATH_QUESTIONS,
+  ...MATH_CORE_PDF_QUESTIONS,
+];
+
+const EMPTY_TOASTS: ToastMessage[] = [];
+
+function useStableAction<Args extends unknown[], R>(
+  fn: (...args: Args) => R
+): (...args: Args) => R {
+  const fnRef = useRef(fn);
+  fnRef.current = fn;
+  return useCallback((...args: Args) => fnRef.current(...args), []);
+}
+
 const STORAGE_KEY = 'g10_universe_master_state_v2';
 const LEGACY_STORAGE_KEY = 'deep_learning_prod_v1';
 const SESSION_KEY = 'g10_universe_active_session';
@@ -418,7 +646,8 @@ function readEncryptedMasterVault(): {
   }
 }
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { addToast, removeToast } = useToastActions();
   const [initialVault] = useState(() => readEncryptedMasterVault());
   const pendingHashRouteRef = React.useRef<AppRoute | null>(null);
   const [route, setRouteState] = useState<AppRoute>(() => {
@@ -506,18 +735,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [users, setUsers] = useState<User[]>(() => {
     const parsed = initialVault.parsed;
     if (parsed && Array.isArray(parsed.users) && parsed.users.length > 0) {
-      const rootSeed = SEED_USERS.find((u) => u.email.toLowerCase() === 'quantri.deeplearning@thpt-fpt.edu.vn');
-      const hasAdmin = (parsed.users as User[]).some(
-        (u) => u.email.toLowerCase() === 'quantri.deeplearning@thpt-fpt.edu.vn'
+      const seedById = new Map(SEED_USERS.map((u) => [u.id, u]));
+      const rootEmail = 'quantri.deeplearning@thpt-fpt.edu.vn';
+      const rootSeed = SEED_USERS.find((u) => userMatchesIdentifier(u, rootEmail));
+      const hydrated = (parsed.users as unknown[])
+        .map((raw) => {
+          const rawId =
+            raw && typeof raw === 'object' && typeof (raw as { id?: unknown }).id === 'string'
+              ? (raw as { id: string }).id.trim()
+              : '';
+          return normalizeHydratedUser(raw, seedById.get(rawId));
+        })
+        .filter((u): u is User => Boolean(u));
+
+      const hasAdmin = hydrated.some(
+        (u) => userMatchesIdentifier(u, rootEmail) || (rootSeed ? u.id === rootSeed.id : false)
       );
       if (hasAdmin) {
-        return (parsed.users as User[]).map((u) => {
-          const normalizedPwd = isPbkdf2PasswordHash(u.password)
-            ? u.password
-            : hashPasswordWithSalt(u.password || 'DeepLearning2026!');
-          if (u.email.toLowerCase() === 'quantri.deeplearning@thpt-fpt.edu.vn' && rootSeed) {
+        return hydrated.map((u) => {
+          const normalizedPwd = u.password
+            ? isPbkdf2PasswordHash(u.password)
+              ? u.password
+              : hashPasswordWithSalt(u.password)
+            : '';
+          if ((userMatchesIdentifier(u, rootEmail) || (rootSeed && u.id === rootSeed.id)) && rootSeed) {
             return {
               ...u,
+              email: u.email || rootSeed.email,
+              username: u.username || rootSeed.username,
               password: rootSeed.password,
               role: 'SUPER_ADMIN',
               isImmutableRoot: true,
@@ -548,33 +793,79 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const sessionRaw =
         localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
       if (!sessionRaw) return null;
+      try {
+        const parsedSession = JSON.parse(sessionRaw) as { token?: string };
+        if (parsedSession?.token) setActiveSessionToken(parsedSession.token);
+      } catch {}
       const masterRaw =
         localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
       const recovered = recoverSessionUserFromStoragePayload(sessionRaw, masterRaw, SEED_USERS);
       if (!recovered) return null;
-      try {
-        const parsedSession = JSON.parse(sessionRaw) as { token?: string };
-        if (parsedSession.token) setActiveSessionToken(parsedSession.token);
-      } catch {}
-      const { password: _, ...clientUser } = recovered;
+      const safeRecovered = normalizeHydratedUser(
+        recovered,
+        SEED_USERS.find((u) => u.id === recovered.id)
+      );
+      if (!safeRecovered) return null;
+      const { password: _, ...clientUser } = safeRecovered;
       return clientUser;
     } catch {
       return null;
     }
   });
 
-  const [subjects] = useState<Subject[]>(SEED_SUBJECTS);
-  const [questions, setQuestions] = useState<Question[]>(() => {
-    const baseQuestions = [...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS];
+  const [subjects, setSubjects] = useState<Subject[]>(() => {
     const parsed = initialVault.parsed;
-    if (parsed && Array.isArray(parsed.customQuestions) && parsed.customQuestions.length > 0) {
-      const baseIds = new Set(baseQuestions.map((q) => q.id));
-      const extra = (parsed.customQuestions as Question[]).filter((q) => !baseIds.has(q.id));
-      return [...extra, ...baseQuestions];
+    if (parsed && Array.isArray(parsed.subjects) && parsed.subjects.length > 0) {
+      return parsed.subjects as Subject[];
     }
-    return baseQuestions;
+    return SEED_SUBJECTS;
   });
-  const [flashcards, setFlashcards] = useState<FlashcardItem[]>(SEED_FLASHCARDS);
+  const [deletedQuestionIds, setDeletedQuestionIds] = useState<string[]>(() => {
+    const parsed = initialVault.parsed;
+    if (parsed && Array.isArray(parsed.deletedQuestionIds)) {
+      return parsed.deletedQuestionIds as string[];
+    }
+    return [];
+  });
+  const [questions, setQuestions] = useState<Question[]>(() => {
+    const baseQuestions = BASE_QUESTION_BANK;
+    const parsed = initialVault.parsed;
+    const deleted =
+      parsed && Array.isArray(parsed.deletedQuestionIds)
+        ? (parsed.deletedQuestionIds as string[])
+        : [];
+    const custom =
+      parsed && Array.isArray(parsed.customQuestions)
+        ? (parsed.customQuestions as Question[])
+        : [];
+    return mergeQuestionBank(baseQuestions, custom, deleted);
+  });
+  const [flashcards, setFlashcards] = useState<FlashcardItem[]>(() => {
+    const parsed = initialVault.parsed;
+    if (parsed && Array.isArray(parsed.flashcards)) {
+      return parsed.flashcards as FlashcardItem[];
+    }
+    return SEED_FLASHCARDS;
+  });
+  const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => {
+    const parsed = initialVault.parsed;
+    if (parsed && parsed.systemSettings && typeof parsed.systemSettings === 'object') {
+      return {
+        ...DEFAULT_SYSTEM_SETTINGS,
+        ...(parsed.systemSettings as Partial<SystemSettings>),
+        matrixConfig: {
+          ...DEFAULT_SYSTEM_SETTINGS.matrixConfig,
+          ...((parsed.systemSettings as Partial<SystemSettings>).matrixConfig || {}),
+        },
+        tabSwitchConfig: {
+          ...DEFAULT_SYSTEM_SETTINGS.tabSwitchConfig,
+          ...((parsed.systemSettings as Partial<SystemSettings>).tabSwitchConfig || {}),
+        },
+      };
+    }
+    return DEFAULT_SYSTEM_SETTINGS;
+  });
+  const [adminDuelRooms, setAdminDuelRooms] = useState<AdminDuelRoomSummary[]>([]);
 
   const [examAttempts, setExamAttempts] = useState<ExamAttempt[]>(() => {
     const parsed = initialVault.parsed;
@@ -694,17 +985,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }).results
   );
 
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
-
   const customQuestions = useMemo(() => {
-    const baseIds = new Set([...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS].map((q) => q.id));
-    return questions.filter((q) => !baseIds.has(q.id));
+    const baseMap = new Map(
+      BASE_QUESTION_BANK.map((q) => [q.id, JSON.stringify(q)])
+    );
+    return questions.filter((q) => {
+      const baseJson = baseMap.get(q.id);
+      return !baseJson || JSON.stringify(q) !== baseJson;
+    });
   }, [questions]);
 
   // Save all persistent state slices inside encrypted & HMAC-signed Vault
   useEffect(() => {
     const payload = {
       users,
+      subjects,
+      flashcards,
+      deletedQuestionIds,
+      systemSettings,
       feedbackItems,
       teacherApplications,
       classrooms,
@@ -746,6 +1044,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [
     users,
+    subjects,
+    flashcards,
+    deletedQuestionIds,
+    systemSettings,
     feedbackItems,
     teacherApplications,
     classrooms,
@@ -760,30 +1062,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     liveTournaments,
   ]);
 
-  const removeToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const addToast = useCallback(
-    (type: ToastMessage['type'], title: string, message: string) => {
-      const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, type, title, message }]);
-      if (type === 'success') playSuccessChime();
-      if (type === 'anti-cheat-alert' || type === 'error') playWarningBuzzer();
-      setTimeout(() => {
-        removeToast(id);
-      }, 4500);
-    },
-    [removeToast]
-  );
-
   // Notify user immediately if Vault HMAC signature verification rejected forged localStorage
   useEffect(() => {
     if (initialVault.tampered) {
       addToast(
         'anti-cheat-alert',
         'Cảnh báo Bảo mật: Phát hiện chỉnh sửa dữ liệu Vault!',
-        'Dữ liệu localStorage không khớp chữ ký HMAC-SHA256 và đã được khôi phục an toàn.'
+        'Không thể xác minh dữ liệu đã lưu trên trình duyệt. Đã tải dữ liệu mặc định.'
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -835,66 +1120,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }).catch(() => {});
   }, []);
 
-  const currentUserAuthId = currentUser?.id ?? null;
-  useEffect(() => {
+  const syncQuestionsToServer = useCallback((questionList: Question[]) => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
     const authHeaders = getClientAuthHeaders();
     if (!authHeaders.Authorization) return;
+    void fetch('/api/db/questions/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({ questions: questionList }),
+    }).catch(() => {});
+  }, []);
+
+  const currentUserAuthId = currentUser?.id ?? null;
+
+  // Hydrate public system settings (maintenanceMode, matrixConfig, tabSwitchConfig) even before login
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
     let cancelled = false;
-    fetch('/api/db/bootstrap', { headers: authHeaders })
+    fetch('/api/system/status')
       .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          snapshot: {
-            users?: User[];
-            classrooms?: ClassroomGrade10[];
-            customQuestions?: Question[];
-            examAttempts?: ExamAttempt[];
-          } | null
-        ) => {
-          if (cancelled || !snapshot) return;
-          if (Array.isArray(snapshot.users) && snapshot.users.length > 0) {
-            setUsers((prev) => {
-              const map = new Map<string, User>();
-              for (const u of prev) map.set(u.id, u);
-              for (const u of snapshot.users!) map.set(u.id, u);
-              return Array.from(map.values());
-            });
-          }
-          if (Array.isArray(snapshot.classrooms) && snapshot.classrooms.length > 0) {
-            setClassrooms((prev) => {
-              const map = new Map<string, ClassroomGrade10>();
-              for (const c of prev) map.set(c.id, c);
-              for (const c of snapshot.classrooms!) map.set(c.id, c);
-              return Array.from(map.values());
-            });
-          }
-          if (Array.isArray(snapshot.customQuestions) && snapshot.customQuestions.length > 0) {
-            setQuestions((prev) => {
-              const existingIds = new Set(prev.map((q) => q.id));
-              const incoming = snapshot.customQuestions!.filter((q) => !existingIds.has(q.id));
-              return incoming.length > 0 ? [...incoming, ...prev] : prev;
-            });
-          }
-          if (Array.isArray(snapshot.examAttempts) && snapshot.examAttempts.length > 0) {
-            setExamAttempts((prev) => {
-              const map = new Map<string, ExamAttempt>();
-              for (const a of prev) map.set(a.id, a);
-              for (const a of snapshot.examAttempts!) map.set(a.id, a);
-              return Array.from(map.values()).sort(
-                (a, b) => new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime()
-              );
-            });
-          }
+      .then((data: ({ settings?: Partial<SystemSettings> } & Partial<SystemSettings>) | null) => {
+        if (cancelled || !data) return;
+        const incoming = data.settings ?? data;
+        if (
+          typeof incoming.maintenanceMode === 'boolean' ||
+          typeof incoming.maintenanceMessage === 'string'
+        ) {
+          setSystemSettings((prev) => ({
+            ...prev,
+            ...incoming,
+            maintenanceMode:
+              typeof incoming.maintenanceMode === 'boolean'
+                ? incoming.maintenanceMode
+                : prev.maintenanceMode,
+            maintenanceMessage:
+              typeof incoming.maintenanceMessage === 'string'
+                ? incoming.maintenanceMessage
+                : prev.maintenanceMessage,
+          }));
         }
-      )
-      .catch(() => {
-        // Offline / local mode continues smoothly
-      });
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [currentUserAuthId]);
+  }, []);
 
   // ============================================================================
   // URL HASH ROUTING SYNC (#/dashboard, #/exam, #/arena, #/leaderboard)
@@ -916,6 +1186,147 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+    const authHeaders = getClientAuthHeaders();
+    if (!authHeaders.Authorization) return;
+    let cancelled = false;
+
+    const clearStaleSession = () => {
+      setActiveSessionToken(null);
+      try {
+        localStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem('dl_thpt_v2_session');
+        sessionStorage.removeItem('dl_thpt_v2_session');
+      } catch {
+        // ignore storage quota errors
+      }
+    };
+
+    const hydrateAuthenticatedSession = async () => {
+      if (!currentUserAuthId) {
+        try {
+          const meRes = await fetch('/api/auth/me', { headers: authHeaders });
+          if (meRes.status === 401) {
+            clearStaleSession();
+            return;
+          }
+          if (!meRes.ok) return;
+          const data = (await meRes.json()) as { user?: User } | null;
+          if (cancelled || !data?.user) return;
+          const hydratedClientUser = toClientUser(data.user);
+          setCurrentUser(hydratedClientUser);
+          setUsers((prev) => mergeHydratedUsers(prev, [data.user!]));
+          if (pendingHashRouteRef.current) {
+            const pendingTarget = pendingHashRouteRef.current;
+            pendingHashRouteRef.current = null;
+            const isAllowedTarget =
+              (pendingTarget !== 'admin' && pendingTarget !== 'teacher') ||
+              (pendingTarget === 'admin' && hydratedClientUser.role === 'SUPER_ADMIN') ||
+              (pendingTarget === 'teacher' &&
+                (hydratedClientUser.role === 'TEACHER' ||
+                  hydratedClientUser.role === 'SUPER_ADMIN'));
+            const fallbackRoute: AppRoute =
+              hydratedClientUser.role === 'SUPER_ADMIN'
+                ? 'admin'
+                : hydratedClientUser.role === 'TEACHER'
+                ? 'teacher'
+                : 'dashboard';
+            navigateRoute(isAllowedTarget ? pendingTarget : fallbackRoute, false);
+          }
+        } catch {
+          return;
+        }
+      }
+
+      fetch('/api/db/bootstrap', { headers: authHeaders })
+        .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          snapshot: {
+            users?: User[];
+            classrooms?: ClassroomGrade10[];
+            customQuestions?: Question[];
+            deletedQuestionIds?: string[];
+            subjects?: Subject[];
+            flashcards?: FlashcardItem[];
+            examAttempts?: ExamAttempt[];
+            appeals?: FairnessAppeal[];
+            auditLogs?: AuditLogEntry[];
+            liveTournaments?: LiveTournament[];
+            feedbackItems?: FeedbackItem[];
+            teacherApplications?: CanvaTeacherApplication[];
+            systemSettings?: SystemSettings;
+          } | null
+        ) => {
+          if (cancelled || !snapshot) return;
+          if (Array.isArray(snapshot.users) && snapshot.users.length > 0) {
+            setUsers((prev) => mergeHydratedUsers(prev, snapshot.users!));
+          }
+          if (Array.isArray(snapshot.subjects) && snapshot.subjects.length > 0) {
+            setSubjects(snapshot.subjects);
+          }
+          if (Array.isArray(snapshot.flashcards)) {
+            setFlashcards(snapshot.flashcards);
+          }
+          if (Array.isArray(snapshot.deletedQuestionIds)) {
+            setDeletedQuestionIds(snapshot.deletedQuestionIds);
+          }
+          if (Array.isArray(snapshot.customQuestions) || Array.isArray(snapshot.deletedQuestionIds)) {
+            const baseQs = BASE_QUESTION_BANK;
+            const deletedIds = Array.isArray(snapshot.deletedQuestionIds)
+              ? snapshot.deletedQuestionIds
+              : deletedQuestionIds;
+            setQuestions((prev) => {
+              const customList = Array.isArray(snapshot.customQuestions)
+                ? snapshot.customQuestions
+                : [];
+              const merged = mergeQuestionBank(
+                prev.length > 0 ? prev : baseQs,
+                customList,
+                deletedIds
+              );
+              return merged;
+            });
+          }
+          if (Array.isArray(snapshot.classrooms)) {
+            setClassrooms(snapshot.classrooms);
+          }
+          if (Array.isArray(snapshot.examAttempts)) {
+            setExamAttempts(snapshot.examAttempts);
+          }
+          if (Array.isArray(snapshot.appeals)) {
+            setAppeals(snapshot.appeals);
+          }
+          if (Array.isArray(snapshot.auditLogs)) {
+            setAuditLogs(snapshot.auditLogs);
+          }
+          if (Array.isArray(snapshot.liveTournaments)) {
+            setLiveTournaments(snapshot.liveTournaments);
+          }
+          if (Array.isArray(snapshot.feedbackItems)) {
+            setFeedbackItems(snapshot.feedbackItems);
+          }
+          if (Array.isArray(snapshot.teacherApplications)) {
+            setTeacherApplications(snapshot.teacherApplications);
+          }
+          if (snapshot.systemSettings) {
+            setSystemSettings(snapshot.systemSettings);
+          }
+        }
+      )
+        .catch(() => {
+          // Offline / local mode continues smoothly
+        });
+    };
+
+    void hydrateAuthenticatedSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserAuthId, toClientUser, navigateRoute]);
 
   // Enforce Auth Gate on protected routes & sync URL hash
   const setRoute = useCallback(
@@ -1014,6 +1425,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (sessionRaw) {
         const parsed = JSON.parse(sessionRaw) as { token?: string };
         if (parsed.token) {
+          // Server-issued opaque tokens are validated authoritatively on /api/admin/* endpoints.
+          if (parsed.token.startsWith('dl_srv_')) return true;
           const check = verifySessionToken(parsed.token);
           if (!check.valid || check.payload?.role !== 'SUPER_ADMIN') {
             return false;
@@ -1026,17 +1439,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   }, [currentUser]);
 
-  const activateUserSession = (found: User, rememberDevice: boolean = true) => {
-    const clientFound = toClientUser(found);
+  const persistSessionToStorage = (
+    userObj: ClientUser,
+    token: string,
+    rememberDevice: boolean = true
+  ) => {
     try {
-      const token = signSessionToken({
-        sub: found.id,
-        email: found.email,
-        role: found.role,
-      });
       setActiveSessionToken(token);
       const payload = JSON.stringify({
-        userId: found.id,
+        userId: userObj.id,
         token,
         loggedAt: new Date().toISOString(),
       });
@@ -1048,30 +1459,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         localStorage.removeItem(SESSION_KEY);
       }
     } catch {}
-    setCurrentUser(clientFound);
+    setCurrentUser(userObj);
+  };
 
+  const routeAfterAuth = (role: UserRole, fullName: string, className: string, eloRating: number) => {
     const pendingTarget = pendingHashRouteRef.current;
     pendingHashRouteRef.current = null;
 
-    if (found.role === 'SUPER_ADMIN') {
+    if (role === 'SUPER_ADMIN') {
       addToast(
         'success',
         'Chào mừng Quản trị viên Hệ thống THPT!',
         'Đang chuyển hướng tới Trung tâm Điều hành Deep Learning...'
       );
       navigateRoute(pendingTarget || 'admin');
-    } else if (found.role === 'TEACHER') {
+    } else if (role === 'TEACHER') {
       addToast(
         'success',
-        `Chào mừng ${found.fullName}!`,
-        'Đã mở khóa Cổng Quản lý Lớp học & Giao đề Đẳng cấu (LMS).'
+        `Chào mừng ${fullName}!`,
+        'Đã kết nối Cổng Giáo viên & Kiểm định Hồ sơ (LMS).'
       );
       navigateRoute(pendingTarget && pendingTarget !== 'admin' ? pendingTarget : 'teacher');
     } else {
       addToast(
         'success',
-        `Xin chào ${found.fullName}!`,
-        `Đã đồng bộ hồ sơ Lớp ${found.className} · ELO ${found.eloRating}`
+        `Xin chào ${fullName}!`,
+        `Đã đồng bộ hồ sơ Lớp ${className} · ELO ${eloRating}`
       );
       navigateRoute(
         pendingTarget && pendingTarget !== 'admin' && pendingTarget !== 'teacher'
@@ -1081,7 +1494,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const login = (
+  const activateUserSession = (found: User, rememberDevice: boolean = true) => {
+    const clientFound = toClientUser(found);
+    let token = '';
+    try {
+      token = signSessionToken({
+        sub: found.id,
+        email: found.email,
+        role: found.role,
+      });
+    } catch {}
+    persistSessionToStorage(clientFound, token, rememberDevice);
+    routeAfterAuth(found.role, found.fullName, found.className, found.eloRating);
+  };
+
+  const recordFailedLoginAttempt = (actorIdentifier: string) => {
+    const nextFails = failedLoginCount + 1;
+    setFailedLoginCount(nextFails);
+    refreshMathChallenge();
+
+    if (nextFails >= 5) {
+      setLockoutUntilMs(Date.now() + 30_000);
+      setAuditLogs((prev) => [
+        {
+          id: `aud_bf_${Date.now()}`,
+          actorEmail: actorIdentifier || 'UNKNOWN_ACTOR',
+          actionType: 'BRUTE_FORCE_BLOCKED',
+          targetId: 'AUTH_LOGIN_GATE',
+          beforeValue: `failedAttempts=${nextFails - 1}`,
+          afterValue: 'LOCKOUT_30S_TRIGGERED',
+          timestamp: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      addToast(
+        'anti-cheat-alert',
+        'Chặn Brute-Force (Tạm khóa 30s)!',
+        'Phát hiện đăng nhập sai quá 5 lần liên tiếp. Nhật ký an ninh đã được ghi nhận.'
+      );
+      return {
+        success: false as const,
+        requiresMathChallenge: true,
+        lockedSecondsRemaining: 30,
+        error: 'Phát hiện đăng nhập sai quá 5 lần! Tài khoản tạm khóa 30 giây để bảo vệ.',
+      };
+    }
+
+    return {
+      success: false as const,
+      requiresMathChallenge: nextFails >= 3,
+      error:
+        nextFails >= 3
+          ? `Thông tin đăng nhập chưa đúng (${nextFails}/5). Vui lòng giải thử thách Toán học để tiếp tục.`
+          : 'Thông tin Email/Username hoặc Mật khẩu không chính xác.',
+    };
+  };
+
+  const login: AppContextValue['login'] = async (
     identifier: string,
     password: string,
     rememberDevice: boolean = true,
@@ -1116,53 +1585,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const cleanId = identifier.trim().toLowerCase();
+
+    // Try authoritative server authentication first
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier, password }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          error?: string;
+          isBanned?: boolean;
+          bannedUser?: ClientUser;
+          user?: User;
+          token?: string;
+        } | null;
+
+        if (data) {
+          if (res.ok && data.success && data.user && data.token) {
+            setFailedLoginCount(0);
+            setLockoutUntilMs(0);
+            const serverUser: User = {
+              ...data.user,
+              password: hashPasswordWithSalt('server-verified'),
+            };
+            setUsers((prev) => {
+              const exists = prev.some((u) => u.id === serverUser.id);
+              return exists
+                ? prev.map((u) => (u.id === serverUser.id ? { ...u, ...serverUser, password: u.password } : u))
+                : [...prev, serverUser];
+            });
+            const clientUser = toClientUser(serverUser);
+            persistSessionToStorage(clientUser, data.token, rememberDevice);
+            routeAfterAuth(clientUser.role, clientUser.fullName, clientUser.className, clientUser.eloRating);
+            return { success: true, user: clientUser };
+          }
+          if (res.status === 403 && data.isBanned) {
+            return {
+              success: false,
+              isBanned: true,
+              bannedUser: data.bannedUser,
+              error: data.error || 'Tài khoản đã bị khóa do vi phạm Quy tắc Công bằng.',
+            };
+          }
+          if (res.status === 401 || res.status === 400) {
+            return recordFailedLoginAttempt(cleanId);
+          }
+        }
+      } catch {
+        // Offline / unit-test fallback below
+      }
+    }
+
     const resolvedId =
       cleanId === 'fptcute@gmail.com' ? 'quantri.deeplearning@thpt-fpt.edu.vn' : cleanId;
-    const found = users.find(
-      (u) =>
-        u.email.toLowerCase() === resolvedId || u.username.toLowerCase() === resolvedId
-    );
+    const found = users.find((u) => userMatchesIdentifier(u, resolvedId));
 
     if (!found || !verifyPasswordCredential(password, found.password)) {
-      const nextFails = failedLoginCount + 1;
-      setFailedLoginCount(nextFails);
-      refreshMathChallenge();
-
-      if (nextFails >= 5) {
-        setLockoutUntilMs(Date.now() + 30_000);
-        setAuditLogs((prev) => [
-          {
-            id: `aud_bf_${Date.now()}`,
-            actorEmail: cleanId || 'UNKNOWN_ACTOR',
-            actionType: 'BRUTE_FORCE_BLOCKED',
-            targetId: 'AUTH_LOGIN_GATE',
-            beforeValue: `failedAttempts=${nextFails - 1}`,
-            afterValue: 'LOCKOUT_30S_TRIGGERED',
-            timestamp: new Date().toISOString(),
-          },
-          ...prev,
-        ]);
-        addToast(
-          'anti-cheat-alert',
-          'Chặn Brute-Force (Tạm khóa 30s)!',
-          'Phát hiện đăng nhập sai quá 5 lần liên tiếp. Nhật ký an ninh đã được ghi nhận.'
-        );
-        return {
-          success: false,
-          requiresMathChallenge: true,
-          lockedSecondsRemaining: 30,
-          error: 'Phát hiện đăng nhập sai quá 5 lần! Tài khoản tạm khóa 30 giây để bảo vệ.',
-        };
-      }
-
-      return {
-        success: false,
-        requiresMathChallenge: nextFails >= 3,
-        error:
-          nextFails >= 3
-            ? `Thông tin đăng nhập chưa đúng (${nextFails}/5). Vui lòng giải thử thách Toán học để tiếp tục.`
-            : 'Thông tin Email/Username hoặc Mật khẩu không chính xác.',
-      };
+      return recordFailedLoginAttempt(cleanId);
     }
 
     if (found.isBanned) {
@@ -1180,26 +1662,129 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, user: toClientUser(found) };
   };
 
-  const registerStudent = (payload: {
-    fullName: string;
-    username: string;
-    email: string;
-    password: string;
-    schoolName: string;
-    className: string;
-    textbookSet: TextbookSet;
-    selectedSubjects: string[];
-  }) => {
+  // Complete Google OAuth 2.0 callback handoff (#google_code=... or #google_error=...)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+    const rawHash = window.location.hash || '';
+    if (!rawHash.includes('google_code=') && !rawHash.includes('google_error=')) return;
+
+    const params = new URLSearchParams(rawHash.replace(/^#/, ''));
+    const googleCode = params.get('google_code');
+    const googleError = params.get('google_error');
+
+    try {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch {}
+
+    if (googleError) {
+      addToast('error', 'Đăng nhập Google không thành công', googleError);
+      return;
+    }
+
+    if (!googleCode) return;
+
+    let cancelled = false;
+    fetch('/api/auth/google/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: googleCode }),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          error?: string;
+          user?: User;
+          token?: string;
+          isNewUser?: boolean;
+        } | null;
+        if (cancelled) return;
+        if (!res.ok || !data?.success || !data.user || !data.token) {
+          addToast(
+            'error',
+            'Xác thực Google thất bại',
+            data?.error || 'Phiên đăng nhập Google đã hết hạn, vui lòng thử lại.'
+          );
+          return;
+        }
+        const serverUser: User = {
+          ...data.user,
+          password: hashPasswordWithSalt('server-verified'),
+        };
+        setUsers((prev) => {
+          const exists = prev.some((u) => u.id === serverUser.id);
+          return exists
+            ? prev.map((u) => (u.id === serverUser.id ? { ...u, ...serverUser, password: u.password } : u))
+            : [...prev, serverUser];
+        });
+        const clientUser = toClientUser(serverUser);
+        persistSessionToStorage(clientUser, data.token, true);
+        setFailedLoginCount(0);
+        setLockoutUntilMs(0);
+        routeAfterAuth(clientUser.role, clientUser.fullName, clientUser.className, clientUser.eloRating);
+        if (data.isNewUser) {
+          addToast(
+            'success',
+            'Tạo tài khoản Google thành công!',
+            `Chào mừng ${clientUser.fullName} gia nhập UniKnow THPT.`
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          addToast('error', 'Lỗi kết nối', 'Không thể hoàn tất đăng nhập bằng Google.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const registerStudent: AppContextValue['registerStudent'] = async (payload) => {
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          error?: string;
+          user?: User;
+          token?: string;
+        } | null;
+        if (data) {
+          if (!res.ok) {
+            return { success: false, error: data.error || 'Không thể đăng ký tài khoản.' };
+          }
+          if (data.success && data.user && data.token) {
+            const storedUser: User = {
+              ...data.user,
+              password: hashPasswordWithSalt('server-verified'),
+            };
+            const clientNew = toClientUser(storedUser);
+            setUsers((prev) => [...prev.filter((u) => u.id !== storedUser.id), storedUser]);
+            persistSessionToStorage(clientNew, data.token, true);
+            addToast(
+              'success',
+              'Khởi tạo Hồ sơ Cấp 3 (THPT) thành công!',
+              'Tặng +100 XP khởi đầu · ELO 1200 · Trust Score 100%'
+            );
+            navigateRoute('dashboard');
+            return { success: true, user: clientNew };
+          }
+        }
+      } catch {
+        // Offline fallback below
+      }
+    }
+
     const emailClean = payload.email.trim().toLowerCase();
     const userClean = payload.username.trim().toLowerCase();
 
-    if (
-      users.some(
-        (u) =>
-          u.email.toLowerCase() === emailClean ||
-          u.username.toLowerCase() === userClean
-      )
-    ) {
+    if (users.some((u) => userMatchesIdentifier(u, emailClean, userClean))) {
       return {
         success: false,
         error: 'Email hoặc Username đã tồn tại trong hệ thống.',
@@ -1241,25 +1826,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     const clientNewUser = toClientUser(newUser);
+    let token = '';
     try {
-      const token = signSessionToken({
+      token = signSessionToken({
         sub: newUser.id,
         email: newUser.email,
         role: newUser.role,
       });
-      setActiveSessionToken(token);
-      localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify({ userId: newUser.id, token, loggedAt: new Date().toISOString() })
-      );
-      sessionStorage.removeItem(SESSION_KEY);
     } catch {}
-    setUsers((prev) => {
-      const next = [...prev, newUser];
-      syncUsersToServer([newUser]);
-      return next;
-    });
-    setCurrentUser(clientNewUser);
+    persistSessionToStorage(clientNewUser, token, true);
+    setUsers((prev) => [...prev, newUser]);
     addToast(
       'success',
       'Khởi tạo Hồ sơ Cấp 3 (THPT) thành công!',
@@ -1276,6 +1852,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       localStorage.removeItem(SESSION_KEY);
       sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem('dl_thpt_v2_session');
+      sessionStorage.removeItem('dl_thpt_v2_session');
     } catch {}
     navigateRoute('landing');
     addToast('warning', 'Đã đăng xuất', 'Hẹn gặp lại bạn trong phiên học tiếp theo.');
@@ -1657,57 +2235,580 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setAppeals((prev) => [newAppeal, ...prev]);
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      const authHeaders = getClientAuthHeaders();
+      if (authHeaders.Authorization) {
+        void fetch('/api/db/appeals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ appeal: newAppeal }),
+        }).catch(() => {});
+      }
+    }
     addToast(
       'success',
       'Đã gửi Khiếu nại Công bằng',
-      'Yêu cầu đã được chuyển tới hàng đợi kiểm duyệt của Super Admin quantri.deeplearning@thpt-fpt.edu.vn.'
+      'Yêu cầu đã được chuyển tới hàng đợi kiểm duyệt của Super Admin.'
     );
   };
 
-  const adminCreateQuestion = (newQ: Omit<Question, 'id' | 'isVerified'>) => {
+  const adminApiRequest = async <T,>(
+    url: string,
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    body?: unknown
+  ): Promise<
+    | { ok: true; data: T }
+    | { ok: false; offline: false; status: number; error: string }
+    | { ok: false; offline: true; error: string }
+  > => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+      return { ok: false, offline: true, error: 'Offline environment' };
+    }
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: {
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...getClientAuthHeaders(),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      const json = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+      if (!res.ok) {
+        return {
+          ok: false,
+          offline: false,
+          status: res.status,
+          error: json?.error || `Lỗi máy chủ (${res.status})`,
+        };
+      }
+      return { ok: true, data: (json || {}) as T };
+    } catch {
+      return { ok: false, offline: true, error: 'Không kết nối được máy chủ API' };
+    }
+  };
+
+  const appendServerAudit = (entry?: AuditLogEntry) => {
+    if (!entry) return;
+    setAuditLogs((prev) => [entry, ...prev.filter((a) => a.id !== entry.id)]);
+  };
+
+  const mergeReturnedUser = (userObj?: User) => {
+    if (!userObj) return;
+    setUsers((prev) => mergeHydratedUsers(prev, [userObj], hashPasswordWithSalt('server-verified')));
+  };
+
+  const adminCreateQuestion: AppContextValue['adminCreateQuestion'] = async (newQ) => {
     if (!verifyActiveAdminSession()) {
       addToast('error', 'Từ chối quyền Admin', 'Phiên Super Admin không hợp lệ.');
-      return;
+      return null;
     }
-    const created: Question = {
+    const normalizedRules = newQ.isParameterized
+      ? ensureParameterRulesForQuestion(newQ.parameterRules, [
+          newQ.contentTemplate,
+          newQ.formulaLatex,
+          newQ.answerFormula,
+          newQ.explanationText,
+        ])
+      : newQ.parameterRules;
+
+    const payload: Question = {
       ...newQ,
+      parameterRules: normalizedRules,
       id: `q_custom_${Date.now()}`,
-      isVerified: true,
+      isVerified: newQ.isVerified ?? true,
     };
-    setQuestions((prev) => [created, ...prev]);
-    setAuditLogs((prev) => [
-      {
-        id: `aud_${Date.now()}`,
-        actorEmail: currentUser?.email || 'fptcute@gmail.com',
-        actionType: 'CREATE_ISOMORPHIC_QUESTION',
-        targetId: created.id,
-        beforeValue: 'NONE',
-        afterValue: `${created.subjectId} · Tier ${created.difficultyTier} · ${created.topicName}`,
-        timestamp: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+
+    const apiRes = await adminApiRequest<{ item: Question; auditLog?: AuditLogEntry }>(
+      '/api/admin/questions',
+      'POST',
+      payload
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể tạo câu hỏi', apiRes.error);
+      return null;
+    }
+
+    const created = apiRes.ok ? apiRes.data.item : payload;
+    setDeletedQuestionIds((prev) => prev.filter((id) => id !== created.id));
+    setQuestions((prev) => [created, ...prev.filter((q) => q.id !== created.id)]);
+    if (apiRes.ok) {
+      appendServerAudit(apiRes.data.auditLog);
+    } else {
+      setAuditLogs((prev) => [
+        {
+          id: `aud_${Date.now()}`,
+          actorEmail: currentUser?.email || 'fptcute@gmail.com',
+          actionType: 'ADMIN_CREATE_QUESTION',
+          targetId: created.id,
+          beforeValue: 'NONE',
+          afterValue: `${created.subjectId} · ${created.questionType} · ${created.topicName}`,
+          timestamp: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    }
     addToast(
       'success',
       'Đã thêm câu hỏi chuẩn hóa mới!',
-      `Câu hỏi "${created.topicName}" đã sẵn sàng sinh đề đẳng cấu.`
+      `Câu hỏi "${created.topicName}" đã được lưu đồng bộ.`
     );
+    return created;
   };
 
-  const adminResolveAttemptFlag = (
-    attemptId: string,
-    decision: 'CONFIRM_CHEAT' | 'CLEAR_FLAG' | 'BAN_USER'
+  const adminUpdateQuestion: AppContextValue['adminUpdateQuestion'] = async (questionId, updates) => {
+    if (!verifyActiveAdminSession()) return false;
+    const existing = questions.find((q) => q.id === questionId);
+    if (!existing) return false;
+
+    const merged: Question = { ...existing, ...updates, id: existing.id };
+    if (merged.isParameterized) {
+      merged.parameterRules = ensureParameterRulesForQuestion(merged.parameterRules, [
+        merged.contentTemplate,
+        merged.formulaLatex,
+        merged.answerFormula,
+        merged.explanationText,
+      ]);
+    }
+
+    const apiRes = await adminApiRequest<{ item: Question; auditLog?: AuditLogEntry }>(
+      `/api/admin/questions/${encodeURIComponent(questionId)}`,
+      'PATCH',
+      merged
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể cập nhật câu hỏi', apiRes.error);
+      return false;
+    }
+    const updated = apiRes.ok ? apiRes.data.item : merged;
+    setQuestions((prev) => prev.map((q) => (q.id === questionId ? updated : q)));
+    if (apiRes.ok) {
+      appendServerAudit(apiRes.data.auditLog);
+    } else {
+      appendServerAudit({
+        id: `aud_q_upd_${Date.now()}`,
+        actorEmail: currentUser?.email || 'admin',
+        actionType: 'ADMIN_UPDATE_QUESTION',
+        targetId: questionId,
+        beforeValue: `type=${existing.questionType}`,
+        afterValue: `verified=${updated.isVerified}, type=${updated.questionType}`,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    addToast('success', 'Đã cập nhật câu hỏi', updated.topicName);
+    return true;
+  };
+
+  const adminDeleteQuestion: AppContextValue['adminDeleteQuestion'] = async (questionId) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ deletedId: string; auditLog?: AuditLogEntry }>(
+      `/api/admin/questions/${encodeURIComponent(questionId)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xóa câu hỏi', apiRes.error);
+      return false;
+    }
+    setDeletedQuestionIds((prev) => (prev.includes(questionId) ? prev : [...prev, questionId]));
+    setQuestions((prev) => prev.filter((q) => q.id !== questionId));
+    if (apiRes.ok) {
+      appendServerAudit(apiRes.data.auditLog);
+    } else {
+      appendServerAudit({
+        id: `aud_q_del_${Date.now()}`,
+        actorEmail: currentUser?.email || 'admin',
+        actionType: 'ADMIN_DELETE_QUESTION',
+        targetId: questionId,
+        beforeValue: 'ACTIVE',
+        afterValue: 'DELETED',
+        timestamp: new Date().toISOString(),
+      });
+    }
+    addToast('warning', 'Đã xóa câu hỏi khỏi ngân hàng đề', questionId);
+    return true;
+  };
+
+  const adminCloneQuestion: AppContextValue['adminCloneQuestion'] = async (questionId) => {
+    const source = questions.find((q) => q.id === questionId);
+    if (!source) return null;
+    const { id: _id, ...rest } = source;
+    return adminCreateQuestion({
+      ...rest,
+      topicName: `${source.topicName} (Bản sao)`,
+      isVerified: source.isVerified,
+    });
+  };
+
+  const adminToggleVerifyQuestion: AppContextValue['adminToggleVerifyQuestion'] = async (
+    questionId,
+    isVerified
+  ) => {
+    return adminUpdateQuestion(questionId, { isVerified });
+  };
+
+  const adminUpsertSubject: AppContextValue['adminUpsertSubject'] = async (payload) => {
+    if (!verifyActiveAdminSession()) return null;
+    const isEdit = Boolean(payload.id && subjects.some((s) => s.id === payload.id));
+    const apiRes = await adminApiRequest<{ item: Subject }>(
+      isEdit ? `/api/admin/subjects/${encodeURIComponent(payload.id!)}` : '/api/admin/subjects',
+      isEdit ? 'PATCH' : 'POST',
+      payload
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Lỗi lưu môn học', apiRes.error);
+      return null;
+    }
+    const item: Subject = apiRes.ok
+      ? apiRes.data.item
+      : {
+          id: payload.id || `sub_${Date.now()}`,
+          baseCode: payload.baseCode || 'math',
+          grade: payload.grade || 10,
+          name: payload.name.trim(),
+          shortName: payload.shortName?.trim() || payload.name.trim().slice(0, 12),
+          accentColor: payload.accentColor || '#2563EB',
+          iconName: payload.iconName || 'BookOpen',
+          isMandatory: Boolean(payload.isMandatory),
+          isGraduationExamSubject: Boolean(payload.isGraduationExamSubject),
+          description: payload.description || '',
+          chapters: payload.chapters || [],
+        };
+    setSubjects((prev) =>
+      prev.some((s) => s.id === item.id)
+        ? prev.map((s) => (s.id === item.id ? item : s))
+        : [...prev, item]
+    );
+    addToast('success', isEdit ? 'Đã cập nhật môn học' : 'Đã tạo môn học mới', item.name);
+    return item;
+  };
+
+  const adminDeleteSubject: AppContextValue['adminDeleteSubject'] = async (subjectId) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ deletedId: string }>(
+      `/api/admin/subjects/${encodeURIComponent(subjectId)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xóa môn học', apiRes.error);
+      return false;
+    }
+    setSubjects((prev) => prev.filter((s) => s.id !== subjectId));
+    addToast('warning', 'Đã xóa môn học', subjectId);
+    return true;
+  };
+
+  const adminUpsertFlashcard: AppContextValue['adminUpsertFlashcard'] = async (payload) => {
+    if (!verifyActiveAdminSession()) return null;
+    const isEdit = Boolean(payload.id && flashcards.some((f) => f.id === payload.id));
+    const apiRes = await adminApiRequest<{ item: FlashcardItem }>(
+      isEdit ? `/api/admin/flashcards/${encodeURIComponent(payload.id!)}` : '/api/admin/flashcards',
+      isEdit ? 'PATCH' : 'POST',
+      payload
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Lỗi lưu Flashcard', apiRes.error);
+      return null;
+    }
+    const item: FlashcardItem = apiRes.ok
+      ? apiRes.data.item
+      : {
+          id: payload.id || `fc_${Date.now()}`,
+          subjectId: payload.subjectId,
+          grade: payload.grade || 10,
+          chapterNumber: payload.chapterNumber || 1,
+          frontTitle: payload.frontTitle,
+          frontPrompt: payload.frontPrompt || payload.frontTitle,
+          frontLatex: payload.frontLatex,
+          backTitle: payload.backTitle || 'Kiến thức trọng tâm',
+          backExplanation: payload.backExplanation,
+          backLatex: payload.backLatex,
+          status: payload.status || 'FORGOT',
+        };
+    setFlashcards((prev) =>
+      prev.some((f) => f.id === item.id)
+        ? prev.map((f) => (f.id === item.id ? item : f))
+        : [item, ...prev]
+    );
+    addToast('success', isEdit ? 'Đã cập nhật Flashcard' : 'Đã tạo Flashcard mới', item.frontTitle);
+    return item;
+  };
+
+  const adminDeleteFlashcard: AppContextValue['adminDeleteFlashcard'] = async (flashcardId) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ deletedId: string }>(
+      `/api/admin/flashcards/${encodeURIComponent(flashcardId)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xóa Flashcard', apiRes.error);
+      return false;
+    }
+    setFlashcards((prev) => prev.filter((f) => f.id !== flashcardId));
+    addToast('warning', 'Đã xóa Flashcard', flashcardId);
+    return true;
+  };
+
+  const adminCreateUser: AppContextValue['adminCreateUser'] = async (payload) => {
+    if (!verifyActiveAdminSession()) {
+      return { success: false, error: 'Phiên Super Admin không hợp lệ.' };
+    }
+    const apiRes = await adminApiRequest<{ item: User; auditLog?: AuditLogEntry }>(
+      '/api/admin/users',
+      'POST',
+      payload
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể tạo người dùng', apiRes.error);
+      return { success: false, error: apiRes.error };
+    }
+
+    if (apiRes.ok) {
+      mergeReturnedUser(apiRes.data.item);
+      appendServerAudit(apiRes.data.auditLog);
+      addToast('success', 'Đã tạo tài khoản mới', `${apiRes.data.item.fullName} (${apiRes.data.item.role})`);
+      return { success: true, user: toClientUser(apiRes.data.item) };
+    }
+
+    const emailClean = payload.email.trim().toLowerCase();
+    const unameClean = payload.username.trim().toLowerCase();
+    if (users.some((u) => userMatchesIdentifier(u, emailClean, unameClean))) {
+      return { success: false, error: 'Email hoặc Username đã tồn tại.' };
+    }
+    const created: User = {
+      id: `usr_${Date.now()}`,
+      email: payload.email.trim(),
+      username: payload.username.trim(),
+      fullName: payload.fullName.trim(),
+      password: hashPasswordWithSalt(payload.password),
+      role: payload.role,
+      grade: payload.grade || 10,
+      schoolName: payload.schoolName?.trim() || 'THPT FPT',
+      className: payload.className?.trim() || (payload.role === 'STUDENT' ? '10A1' : 'GV-THPT'),
+      textbookSet: payload.textbookSet || 'KNTT',
+      selectedSubjects: ['math10', 'phys10', 'chem10', 'eng10'],
+      eloRating: payload.eloRating ?? 1200,
+      xpPoints: payload.xpPoints ?? 100,
+      streakDays: 0,
+      trustScore: payload.trustScore ?? 100,
+      calibrationMatchesPlayed: 0,
+      isRankedEligible: payload.role === 'STUDENT',
+      isActive: true,
+      isImmutableRoot: false,
+      teacherStatus: payload.role === 'TEACHER' ? 'VERIFIED_EDUCATOR' : undefined,
+      createdAt: new Date().toISOString(),
+      subjectMastery: { math10: 75 },
+      eloHistory: [{ date: 'Khởi tạo', elo: payload.eloRating ?? 1200, label: 'Admin tạo' }],
+    };
+    setUsers((prev) => [...prev, created]);
+    appendServerAudit({
+      id: `aud_u_create_${Date.now()}`,
+      actorEmail: currentUser?.email || 'admin',
+      actionType: 'ADMIN_CREATE_USER',
+      targetId: created.email,
+      beforeValue: 'NONE',
+      afterValue: `role=${created.role}, class=${created.className}`,
+      timestamp: new Date().toISOString(),
+    });
+    addToast('success', 'Đã tạo tài khoản mới', `${created.fullName} (${created.role})`);
+    return { success: true, user: toClientUser(created) };
+  };
+
+  const adminUpdateUser: AppContextValue['adminUpdateUser'] = async (userId, updates) => {
+    if (!verifyActiveAdminSession()) {
+      return { success: false, error: 'Phiên Super Admin không hợp lệ.' };
+    }
+    const targetUser = users.find((u) => u.id === userId);
+    if (!targetUser) return { success: false, error: 'Không tìm thấy người dùng.' };
+    if (targetUser.isImmutableRoot) {
+      addToast('error', 'Từ chối chỉnh sửa', 'Không thể thay đổi tài khoản Root tối cao.');
+      return { success: false, error: 'Không thể chỉnh sửa tài khoản Root bất khả xâm phạm.' };
+    }
+
+    const apiRes = await adminApiRequest<{ item: User; auditLog?: AuditLogEntry }>(
+      `/api/admin/users/${encodeURIComponent(userId)}`,
+      'PATCH',
+      updates
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể cập nhật người dùng', apiRes.error);
+      return { success: false, error: apiRes.error };
+    }
+
+    if (apiRes.ok) {
+      mergeReturnedUser(apiRes.data.item);
+      appendServerAudit(apiRes.data.auditLog);
+      addToast('success', 'Đã cập nhật hồ sơ người dùng', apiRes.data.item.fullName);
+      return { success: true };
+    }
+
+    const nextRole = updates.role ?? targetUser.role;
+    setUsers((prev) =>
+      prev.map((u) => {
+        if (u.id !== userId) return u;
+        const nextElo =
+          updates.eloRating !== undefined
+            ? Math.max(800, Number(updates.eloRating))
+            : updates.eloDelta !== undefined
+            ? Math.max(800, u.eloRating + Number(updates.eloDelta))
+            : u.eloRating;
+        return {
+          ...u,
+          ...updates,
+          role: nextRole,
+          isRankedEligible:
+            updates.isRankedEligible !== undefined
+              ? updates.isRankedEligible
+              : updates.role !== undefined
+              ? nextRole === 'STUDENT'
+              : u.isRankedEligible,
+          eloRating: nextElo,
+          trustScore:
+            updates.trustScore !== undefined
+              ? Math.max(0, Math.min(100, Number(updates.trustScore)))
+              : u.trustScore,
+          xpPoints:
+            updates.xpPoints !== undefined ? Math.max(0, Number(updates.xpPoints)) : u.xpPoints,
+        };
+      })
+    );
+    appendServerAudit({
+      id: `aud_u_upd_${Date.now()}`,
+      actorEmail: currentUser?.email || 'admin',
+      actionType: 'ADMIN_USER_ADJUSTMENT',
+      targetId: targetUser.email,
+      beforeValue: `Role=${targetUser.role}, Trust=${targetUser.trustScore}%, ELO=${targetUser.eloRating}`,
+      afterValue: JSON.stringify(updates),
+      timestamp: new Date().toISOString(),
+    });
+    addToast('success', 'Đã cập nhật hồ sơ người dùng', `Đã lưu thay đổi cho ${targetUser.fullName}.`);
+    return { success: true };
+  };
+
+  const adminDeleteUser: AppContextValue['adminDeleteUser'] = async (userId) => {
+    if (!verifyActiveAdminSession()) {
+      return { success: false, error: 'Phiên Super Admin không hợp lệ.' };
+    }
+    const targetUser = users.find((u) => u.id === userId);
+    if (!targetUser) return { success: false, error: 'Không tìm thấy người dùng.' };
+    if (targetUser.id === currentUser?.id) {
+      addToast('error', 'Từ chối xóa', 'Không thể tự xóa tài khoản đang đăng nhập.');
+      return { success: false, error: 'Không thể tự xóa tài khoản đang đăng nhập.' };
+    }
+    if (targetUser.isImmutableRoot) {
+      addToast('error', 'Từ chối xóa', 'Không thể xóa tài khoản Root tối cao.');
+      return { success: false, error: 'Không thể xóa tài khoản Root bất khả xâm phạm.' };
+    }
+
+    const apiRes = await adminApiRequest<{ deletedId: string; auditLog?: AuditLogEntry }>(
+      `/api/admin/users/${encodeURIComponent(userId)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xóa người dùng', apiRes.error);
+      return { success: false, error: apiRes.error };
+    }
+    setUsers((prev) => prev.filter((u) => u.id !== userId));
+    if (apiRes.ok) {
+      appendServerAudit(apiRes.data.auditLog);
+    } else {
+      appendServerAudit({
+        id: `aud_u_del_${Date.now()}`,
+        actorEmail: currentUser?.email || 'admin',
+        actionType: 'ADMIN_DELETE_USER',
+        targetId: targetUser.email,
+        beforeValue: `role=${targetUser.role}`,
+        afterValue: 'DELETED',
+        timestamp: new Date().toISOString(),
+      });
+    }
+    addToast('warning', 'Đã xóa tài khoản', targetUser.email);
+    return { success: true };
+  };
+
+  const adminResetUserPassword: AppContextValue['adminResetUserPassword'] = async (
+    userId,
+    newPassword
+  ) => {
+    if (!verifyActiveAdminSession()) {
+      return { success: false, error: 'Phiên Super Admin không hợp lệ.' };
+    }
+    if (newPassword.length < 8) {
+      return { success: false, error: 'Mật khẩu mới cần tối thiểu 8 ký tự.' };
+    }
+    const targetUser = users.find((u) => u.id === userId);
+    if (!targetUser || targetUser.isImmutableRoot) {
+      return { success: false, error: 'Không thể đặt lại mật khẩu tài khoản này.' };
+    }
+    const apiRes = await adminApiRequest<{ item: User; auditLog?: AuditLogEntry }>(
+      `/api/admin/users/${encodeURIComponent(userId)}/reset-password`,
+      'POST',
+      { password: newPassword }
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Lỗi đặt lại mật khẩu', apiRes.error);
+      return { success: false, error: apiRes.error };
+    }
+    if (!apiRes.ok) {
+      const hashed = hashPasswordWithSalt(newPassword);
+      setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, password: hashed } : u)));
+      appendServerAudit({
+        id: `aud_u_pwd_${Date.now()}`,
+        actorEmail: currentUser?.email || 'admin',
+        actionType: 'ADMIN_RESET_PASSWORD',
+        targetId: targetUser.email,
+        beforeValue: 'HASHED_CREDENTIAL',
+        afterValue: 'PASSWORD_RESET_BY_ADMIN',
+        timestamp: new Date().toISOString(),
+      });
+    } else {
+      appendServerAudit(apiRes.data.auditLog);
+    }
+    addToast('success', 'Đã đặt lại mật khẩu mới', targetUser.email);
+    return { success: true };
+  };
+
+  const adminResolveAttemptFlag: AppContextValue['adminResolveAttemptFlag'] = async (
+    attemptId,
+    decision,
+    options
   ) => {
     if (!verifyActiveAdminSession()) return;
     const targetAttempt = examAttempts.find((a) => a.id === attemptId);
     if (!targetAttempt) return;
 
+    const apiRes = await adminApiRequest<{
+      item: ExamAttempt;
+      user?: User;
+      auditLog?: AuditLogEntry;
+    }>(`/api/admin/attempts/${encodeURIComponent(attemptId)}`, 'PATCH', {
+      decision,
+      eloDelta: options?.eloDelta,
+      trustDelta: options?.trustDelta,
+    });
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xử lý phiên thi', apiRes.error);
+      return;
+    }
+
+    if (apiRes.ok) {
+      setExamAttempts((prev) =>
+        prev.map((a) => (a.id === attemptId ? apiRes.data.item : a))
+      );
+      if (apiRes.data.user) mergeReturnedUser(apiRes.data.user);
+      appendServerAudit(apiRes.data.auditLog);
+      addToast('success', 'Đã xử lý phiên thi', `${decision} — ${targetAttempt.userFullName}`);
+      return;
+    }
+
+    const customElo = options?.eloDelta;
+    const customTrust = options?.trustDelta;
+
     if (decision === 'CLEAR_FLAG') {
+      const eloChange = customElo ?? 18;
+      const trustChange = customTrust ?? 15;
       setExamAttempts((prev) =>
         prev.map((a) =>
-          a.id === attemptId
-            ? { ...a, integrityStatus: 'CLEAN', eloDelta: 18 }
-            : a
+          a.id === attemptId ? { ...a, integrityStatus: 'CLEAN', eloDelta: eloChange } : a
         )
       );
       setUsers((prev) =>
@@ -1715,8 +2816,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           u.id === targetAttempt.userId
             ? {
                 ...u,
-                trustScore: Math.min(100, u.trustScore + 15),
-                eloRating: u.eloRating + 18,
+                trustScore: Math.min(100, Math.max(0, u.trustScore + trustChange)),
+                eloRating: Math.max(800, u.eloRating + eloChange),
               }
             : u
         )
@@ -1724,13 +2825,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addToast(
         'success',
         'Đã xóa cờ & Khôi phục công bằng!',
-        `Hoàn trả +18 ELO và khôi phục Trust Score cho ${targetAttempt.userFullName}.`
+        `Điều chỉnh ${eloChange >= 0 ? `+${eloChange}` : eloChange} ELO cho ${targetAttempt.userFullName}.`
       );
     } else if (decision === 'CONFIRM_CHEAT') {
+      const eloChange = customElo !== undefined ? -Math.abs(customElo) : -30;
+      const trustChange = customTrust !== undefined ? -Math.abs(customTrust) : -20;
       setExamAttempts((prev) =>
         prev.map((a) =>
           a.id === attemptId
-            ? { ...a, integrityStatus: 'INVALIDATED', scoreScale10: 0, eloDelta: -30 }
+            ? { ...a, integrityStatus: 'INVALIDATED', scoreScale10: 0, eloDelta: eloChange }
             : a
         )
       );
@@ -1739,8 +2842,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           u.id === targetAttempt.userId
             ? {
                 ...u,
-                trustScore: Math.max(0, u.trustScore - 20),
-                eloRating: Math.max(800, u.eloRating - 30),
+                trustScore: Math.max(0, Math.min(100, u.trustScore + trustChange)),
+                eloRating: Math.max(800, u.eloRating + eloChange),
               }
             : u
         )
@@ -1748,13 +2851,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addToast(
         'warning',
         'Đã xác nhận vi phạm quy chế thi',
-        `Hủy kết quả bài thi và trừ 30 ELO đối với ${targetAttempt.userFullName}.`
+        `Hủy bài thi và điều chỉnh ${eloChange} ELO đối với ${targetAttempt.userFullName}.`
       );
     } else if (decision === 'BAN_USER') {
       setExamAttempts((prev) =>
-        prev.map((a) =>
-          a.id === attemptId ? { ...a, integrityStatus: 'INVALIDATED' } : a
-        )
+        prev.map((a) => (a.id === attemptId ? { ...a, integrityStatus: 'INVALIDATED' } : a))
       );
       setUsers((prev) =>
         prev.map((u) =>
@@ -1775,28 +2876,76 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
     }
 
-    setAuditLogs((prev) => [
-      {
-        id: `aud_${Date.now()}`,
-        actorEmail: currentUser?.email || 'fptcute@gmail.com',
-        actionType: `PROCTOR_${decision}`,
-        targetId: attemptId,
-        beforeValue: `status=${targetAttempt.integrityStatus}`,
-        afterValue: `decision=${decision} for ${targetAttempt.userEmail}`,
-        timestamp: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+    appendServerAudit({
+      id: `aud_${Date.now()}`,
+      actorEmail: currentUser?.email || 'fptcute@gmail.com',
+      actionType: `PROCTOR_${decision}`,
+      targetId: attemptId,
+      beforeValue: `status=${targetAttempt.integrityStatus}`,
+      afterValue: `decision=${decision} for ${targetAttempt.userEmail}`,
+      timestamp: new Date().toISOString(),
+    });
   };
 
-  const adminResolveAppeal = (
-    appealId: string,
-    status: 'APPROVED' | 'REJECTED',
-    adminResponse: string
+  const adminDeleteAttempt: AppContextValue['adminDeleteAttempt'] = async (attemptId) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ deletedId: string }>(
+      `/api/admin/attempts/${encodeURIComponent(attemptId)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xóa phiên thi', apiRes.error);
+      return false;
+    }
+    setExamAttempts((prev) => prev.filter((a) => a.id !== attemptId));
+    appendServerAudit({
+      id: `aud_att_del_${Date.now()}`,
+      actorEmail: currentUser?.email || 'admin',
+      actionType: 'ADMIN_DELETE_ATTEMPT',
+      targetId: attemptId,
+      beforeValue: 'RECORDED',
+      afterValue: 'DELETED',
+      timestamp: new Date().toISOString(),
+    });
+    addToast('warning', 'Đã xóa phiên thi khỏi danh sách', attemptId);
+    return true;
+  };
+
+  const adminResolveAppeal: AppContextValue['adminResolveAppeal'] = async (
+    appealId,
+    status,
+    adminResponse,
+    options
   ) => {
     if (!verifyActiveAdminSession()) return;
     const target = appeals.find((a) => a.id === appealId);
     if (!target) return;
+
+    const apiRes = await adminApiRequest<{
+      item: FairnessAppeal;
+      user?: User;
+      auditLog?: AuditLogEntry;
+    }>(`/api/admin/appeals/${encodeURIComponent(appealId)}`, 'PATCH', {
+      status,
+      adminResponse,
+      eloDelta: options?.eloDelta,
+      trustDelta: options?.trustDelta,
+    });
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xử lý kháng cáo', apiRes.error);
+      return;
+    }
+
+    if (apiRes.ok) {
+      setAppeals((prev) => prev.map((a) => (a.id === appealId ? apiRes.data.item : a)));
+      if (apiRes.data.user) mergeReturnedUser(apiRes.data.user);
+      appendServerAudit(apiRes.data.auditLog);
+      addToast('success', `Đã xử lý kháng cáo (${status})`, target.userFullName);
+      return;
+    }
+
+    const eloRestore = status === 'APPROVED' ? options?.eloDelta ?? 15 : 0;
+    const trustRestore = status === 'APPROVED' ? options?.trustDelta ?? 10 : 0;
 
     setAppeals((prev) =>
       prev.map((a) =>
@@ -1806,7 +2955,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               status,
               adminResponse,
               resolvedBy: currentUser?.email || 'fptcute@gmail.com',
-              eloRestored: status === 'APPROVED' ? 15 : 0,
+              eloRestored: eloRestore,
             }
           : a
       )
@@ -1818,8 +2967,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           u.id === target.userId
             ? {
                 ...u,
-                eloRating: u.eloRating + 15,
-                trustScore: Math.min(100, u.trustScore + 10),
+                eloRating: Math.max(800, u.eloRating + eloRestore),
+                trustScore: Math.min(100, Math.max(0, u.trustScore + trustRestore)),
                 isBanned: false,
               }
             : u
@@ -1827,147 +2976,192 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       addToast(
         'success',
-        'Retroactive Fair Recalculation hoàn tất!',
-        `Đã chấm lại công bằng và hoàn trả +15 ELO cho ${target.userFullName}.`
+        'Đã cập nhật hồ sơ sau khi duyệt kháng cáo!',
+        `Đã duyệt kháng cáo và hoàn trả ${eloRestore >= 0 ? `+${eloRestore}` : eloRestore} ELO cho ${target.userFullName}.`
       );
     } else {
       addToast('warning', 'Đã từ chối kháng cáo', `Kháng cáo #${appealId} đã đóng.`);
     }
 
-    setAuditLogs((prev) => [
-      {
-        id: `aud_${Date.now()}`,
-        actorEmail: currentUser?.email || 'fptcute@gmail.com',
-        actionType: `APPEAL_${status}`,
-        targetId: appealId,
-        beforeValue: 'PENDING',
-        afterValue: `${status}: ${adminResponse}`,
-        timestamp: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+    appendServerAudit({
+      id: `aud_${Date.now()}`,
+      actorEmail: currentUser?.email || 'fptcute@gmail.com',
+      actionType: `APPEAL_${status}`,
+      targetId: appealId,
+      beforeValue: 'PENDING',
+      afterValue: `${status}: ${adminResponse}`,
+      timestamp: new Date().toISOString(),
+    });
   };
 
-  const adminUpdateUserTrustOrBan = (
-    userId: string,
-    updates: { trustScore?: number; isBanned?: boolean; banReason?: string; eloDelta?: number }
+  const adminUpdateUserTrustOrBan: AppContextValue['adminUpdateUserTrustOrBan'] = async (
+    userId,
+    updates
   ) => {
-    if (!verifyActiveAdminSession()) return;
-    const targetUser = users.find((u) => u.id === userId);
-    if (!targetUser || targetUser.isImmutableRoot) return;
-
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.id !== userId) return u;
-        return {
-          ...u,
-          trustScore:
-            updates.trustScore !== undefined ? updates.trustScore : u.trustScore,
-          isBanned:
-            updates.isBanned !== undefined ? updates.isBanned : u.isBanned,
-          banReason:
-            updates.banReason !== undefined ? updates.banReason : u.banReason,
-          eloRating:
-            updates.eloDelta !== undefined
-              ? Math.max(800, u.eloRating + updates.eloDelta)
-              : u.eloRating,
-        };
-      })
-    );
-
-    setAuditLogs((prev) => [
-      {
-        id: `aud_${Date.now()}`,
-        actorEmail: currentUser?.email || 'fptcute@gmail.com',
-        actionType: 'ADMIN_USER_ADJUSTMENT',
-        targetId: targetUser.email,
-        beforeValue: `Trust=${targetUser.trustScore}%, ELO=${targetUser.eloRating}, Banned=${!!targetUser.isBanned}`,
-        afterValue: JSON.stringify(updates),
-        timestamp: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
-
-    addToast(
-      'success',
-      'Đã cập nhật hồ sơ người dùng',
-      `Đã lưu thay đổi cho tài khoản ${targetUser.fullName}.`
-    );
+    await adminUpdateUser(userId, updates);
   };
 
-  const adminCreateTournament = (payload: {
-    title: string;
-    subjectId: string;
-    durationMinutes: number;
-    questionCount: number;
-  }) => {
-    if (!verifyActiveAdminSession()) return;
-    const created: LiveTournament = {
-      id: `tour_${Date.now()}`,
-      title: payload.title,
-      subjectId: payload.subjectId,
-      scheduledStartAt: '2026-11-12 20:00 UTC',
-      scheduledEndAt: '2026-11-12 21:30 UTC',
-      durationMinutes: payload.durationMinutes,
-      status: 'LIVE',
-      registeredCount: 120,
-      questionCount: payload.questionCount,
-      matrixConfig: {
-        tier1Percent: 25,
-        tier2Percent: 35,
-        tier3Percent: 25,
-        tier4Percent: 15,
-      },
-      liveLeaderboard: [],
-    };
+  const adminCreateTournament: AppContextValue['adminCreateTournament'] = async (payload) => {
+    if (!verifyActiveAdminSession()) return null;
+    const apiRes = await adminApiRequest<{ item: LiveTournament }>(
+      '/api/admin/tournaments',
+      'POST',
+      payload
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể tạo kỳ thi', apiRes.error);
+      return null;
+    }
+
+    const created: LiveTournament = apiRes.ok
+      ? apiRes.data.item
+      : {
+          id: `tour_${Date.now()}`,
+          title: payload.title,
+          subjectId: payload.subjectId,
+          scheduledStartAt:
+            payload.scheduledStartAt || new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+          scheduledEndAt:
+            payload.scheduledEndAt ||
+            new Date(Date.now() + 90 * 60 * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+          durationMinutes: payload.durationMinutes,
+          status: payload.status || 'LIVE',
+          registeredCount: 0,
+          questionCount: payload.questionCount,
+          matrixConfig: payload.matrixConfig || systemSettings.matrixConfig,
+          liveLeaderboard: [],
+        };
     setLiveTournaments((prev) => [created, ...prev]);
-    setAuditLogs((prev) => [
-      {
+    if (!apiRes.ok) {
+      appendServerAudit({
         id: `aud_${Date.now()}`,
         actorEmail: currentUser?.email || 'fptcute@gmail.com',
         actionType: 'BROADCAST_LIVE_TOURNAMENT',
         targetId: created.id,
         beforeValue: 'NONE',
-        afterValue: `${created.title} (${created.durationMinutes}m · LIVE)`,
+        afterValue: `${created.title} (${created.durationMinutes}m · ${created.status})`,
         timestamp: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+      });
+    }
     addToast(
       'success',
       'Đã phát sóng Kỳ thi Chung Toàn Khối!',
-      `Kỳ thi "${created.title}" đã mở ở trạng thái LIVE.`
+      `Kỳ thi "${created.title}" đang ở trạng thái ${created.status}.`
     );
+    return created;
   };
 
-  const adminToggleTournamentStatus = (
-    tournamentId: string,
-    status: 'UPCOMING' | 'LIVE' | 'COMPLETED'
+  const adminUpdateTournament: AppContextValue['adminUpdateTournament'] = async (
+    tournamentId,
+    updates
   ) => {
-    if (!verifyActiveAdminSession()) return;
-    setLiveTournaments((prev) =>
-      prev.map((t) => (t.id === tournamentId ? { ...t, status } : t))
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ item: LiveTournament; auditLog?: AuditLogEntry }>(
+      `/api/admin/tournaments/${encodeURIComponent(tournamentId)}`,
+      'PATCH',
+      updates
     );
-    setAuditLogs((prev) => [
-      {
-        id: `aud_${Date.now()}`,
-        actorEmail: currentUser?.email || 'fptcute@gmail.com',
-        actionType: 'UPDATE_TOURNAMENT_STATUS',
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể cập nhật kỳ thi', apiRes.error);
+      return false;
+    }
+    if (apiRes.ok) {
+      setLiveTournaments((prev) =>
+        prev.map((t) => (t.id === tournamentId ? apiRes.data.item : t))
+      );
+      appendServerAudit(apiRes.data.auditLog);
+    } else {
+      setLiveTournaments((prev) =>
+        prev.map((t) => (t.id === tournamentId ? { ...t, ...updates } : t))
+      );
+      appendServerAudit({
+        id: `aud_t_upd_${Date.now()}`,
+        actorEmail: currentUser?.email || 'admin',
+        actionType: 'ADMIN_UPDATE_TOURNAMENT',
         targetId: tournamentId,
-        beforeValue: 'LIVE/UPCOMING',
-        afterValue: `status=${status}`,
+        beforeValue: 'TOURNAMENT',
+        afterValue: JSON.stringify(updates),
         timestamp: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
-    addToast(
-      'success',
-      'Đã cập nhật trạng thái Kỳ thi Toàn khối',
-      `Trạng thái mới: ${status}`
-    );
+      });
+    }
+    addToast('success', 'Đã cập nhật kỳ thi', tournamentId);
+    return true;
   };
 
-  const adminImportQuestionsJson = (jsonStr: string) => {
+  const adminToggleTournamentStatus: AppContextValue['adminToggleTournamentStatus'] = async (
+    tournamentId,
+    status
+  ) => {
+    await adminUpdateTournament(tournamentId, { status });
+  };
+
+  const adminDeleteTournament: AppContextValue['adminDeleteTournament'] = async (tournamentId) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ deletedId: string }>(
+      `/api/admin/tournaments/${encodeURIComponent(tournamentId)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xóa kỳ thi', apiRes.error);
+      return false;
+    }
+    setLiveTournaments((prev) => prev.filter((t) => t.id !== tournamentId));
+    appendServerAudit({
+      id: `aud_t_del_${Date.now()}`,
+      actorEmail: currentUser?.email || 'admin',
+      actionType: 'ADMIN_DELETE_TOURNAMENT',
+      targetId: tournamentId,
+      beforeValue: 'TOURNAMENT',
+      afterValue: 'DELETED',
+      timestamp: new Date().toISOString(),
+    });
+    addToast('warning', 'Đã xóa kỳ thi toàn khối', tournamentId);
+    return true;
+  };
+
+  const adminKickTournamentParticipant: AppContextValue['adminKickTournamentParticipant'] = async (
+    tournamentId,
+    participantUserId
+  ) => {
+    const target = liveTournaments.find((t) => t.id === tournamentId);
+    if (!target) return false;
+    const nextLeaderboard = target.liveLeaderboard.filter((p) => p.userId !== participantUserId);
+    const nextCount = Math.max(0, nextLeaderboard.length);
+    return adminUpdateTournament(tournamentId, {
+      liveLeaderboard: nextLeaderboard,
+      registeredCount: nextCount,
+    });
+  };
+
+  const adminRefreshDuelRooms: AppContextValue['adminRefreshDuelRooms'] = async () => {
+    if (!verifyActiveAdminSession()) return [];
+    const apiRes = await adminApiRequest<{ items: AdminDuelRoomSummary[] }>(
+      '/api/admin/duel-rooms',
+      'GET'
+    );
+    if (apiRes.ok && Array.isArray(apiRes.data.items)) {
+      setAdminDuelRooms(apiRes.data.items);
+      return apiRes.data.items;
+    }
+    return adminDuelRooms;
+  };
+
+  const adminCloseDuelRoom: AppContextValue['adminCloseDuelRoom'] = async (pin) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ removed: boolean }>(
+      `/api/admin/duel-rooms/${encodeURIComponent(pin)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể đóng phòng 1v1', apiRes.error);
+      return false;
+    }
+    setAdminDuelRooms((prev) => prev.filter((r) => r.pin !== pin));
+    addToast('warning', `Đã đóng phòng đấu PIN #${pin}`, 'Phòng đã bị giải phóng khỏi máy chủ.');
+    return true;
+  };
+
+  const adminImportQuestionsJson: AppContextValue['adminImportQuestionsJson'] = async (jsonStr) => {
     if (!verifyActiveAdminSession()) {
       return { success: false, count: 0, error: 'Phiên Super Admin không hợp lệ.' };
     }
@@ -1998,31 +3192,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
 
+      const apiRes = await adminApiRequest<{
+        count: number;
+        items: Question[];
+        auditLog?: AuditLogEntry;
+      }>('/api/admin/questions/import', 'POST', { questions: validQuestions });
+      if (!apiRes.ok && !apiRes.offline) {
+        return { success: false, count: 0, error: apiRes.error };
+      }
+
+      const imported = apiRes.ok ? apiRes.data.items : validQuestions;
+      const importedIds = new Set(imported.map((q) => q.id));
+      setDeletedQuestionIds((prev) => prev.filter((id) => !importedIds.has(id)));
       setQuestions((prev) => {
-        const existingIds = new Set(prev.map((q) => q.id));
-        const newOnes = validQuestions.filter((q) => !existingIds.has(q.id));
-        return [...newOnes, ...prev];
+        const filteredPrev = prev.filter((q) => !importedIds.has(q.id));
+        return [...imported, ...filteredPrev];
       });
 
-      setAuditLogs((prev) => [
-        {
+      if (apiRes.ok) {
+        appendServerAudit(apiRes.data.auditLog);
+      } else {
+        appendServerAudit({
           id: `aud_${Date.now()}`,
           actorEmail: currentUser?.email || 'fptcute@gmail.com',
           actionType: 'IMPORT_QUESTION_BANK_JSON',
-          targetId: `batch_${validQuestions.length}_items`,
+          targetId: `batch_${imported.length}_items`,
           beforeValue: `${questions.length} questions`,
-          afterValue: `Imported ${validQuestions.length} verified questions`,
+          afterValue: `Imported ${imported.length} verified questions`,
           timestamp: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
+        });
+      }
 
       addToast(
         'success',
-        `Đã nạp thành công ${validQuestions.length} câu hỏi!`,
-        'Ngân hàng câu hỏi đẳng cấu đã được cập nhật và ghi nhận vào Nhật ký Kiểm toán.'
+        `Đã nạp thành công ${imported.length} câu hỏi!`,
+        'Ngân hàng câu hỏi đã đồng bộ và ghi Nhật ký Kiểm toán.'
       );
-      return { success: true, count: validQuestions.length };
+      return { success: true, count: imported.length };
     } catch {
       return {
         success: false,
@@ -2030,6 +3236,162 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         error: 'Cú pháp JSON không hợp lệ. Vui lòng kiểm tra lại định dạng.',
       };
     }
+  };
+
+  const adminUpdateSystemSettings: AppContextValue['adminUpdateSystemSettings'] = async (
+    updates
+  ) => {
+    if (!verifyActiveAdminSession()) {
+      return { success: false, error: 'Phiên Super Admin không hợp lệ.' };
+    }
+    const apiRes = await adminApiRequest<{ settings: SystemSettings; auditLog?: AuditLogEntry }>(
+      '/api/admin/settings',
+      'PATCH',
+      updates
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Cấu hình không hợp lệ', apiRes.error);
+      return { success: false, error: apiRes.error };
+    }
+    const nextSettings: SystemSettings = apiRes.ok
+      ? apiRes.data.settings
+      : {
+          ...systemSettings,
+          ...updates,
+          matrixConfig: {
+            ...systemSettings.matrixConfig,
+            ...(updates.matrixConfig || {}),
+          },
+          tabSwitchConfig: {
+            ...systemSettings.tabSwitchConfig,
+            ...(updates.tabSwitchConfig || {}),
+          },
+          updatedAt: new Date().toISOString(),
+        };
+    setSystemSettings(nextSettings);
+    if (apiRes.ok) {
+      appendServerAudit(apiRes.data.auditLog);
+    } else {
+      appendServerAudit({
+        id: `aud_cfg_${Date.now()}`,
+        actorEmail: currentUser?.email || 'admin',
+        actionType: 'ADMIN_UPDATE_SYSTEM_SETTINGS',
+        targetId: 'SYSTEM_SETTINGS',
+        beforeValue: `maintenance=${systemSettings.maintenanceMode}`,
+        afterValue: `maintenance=${nextSettings.maintenanceMode}`,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    addToast('success', 'Đã lưu Cấu hình Hệ thống', 'Thông số ma trận & phòng thi đã có hiệu lực.');
+    return { success: true, settings: nextSettings };
+  };
+
+  const adminExportSystemBackup: AppContextValue['adminExportSystemBackup'] = async () => {
+    if (!verifyActiveAdminSession()) return null;
+    const apiRes = await adminApiRequest<Record<string, unknown>>('/api/admin/backup', 'GET');
+    if (apiRes.ok) {
+      return apiRes.data;
+    }
+    return {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      users: clientUsers,
+      subjects,
+      flashcards,
+      customQuestions,
+      deletedQuestionIds,
+      classrooms,
+      examAttempts,
+      appeals,
+      auditLogs,
+      liveTournaments,
+      feedbackItems,
+      teacherApplications,
+      systemSettings,
+    };
+  };
+
+  const adminRestoreSystemBackup: AppContextValue['adminRestoreSystemBackup'] = async (
+    backupInput
+  ) => {
+    if (!verifyActiveAdminSession()) {
+      return { success: false, error: 'Phiên Super Admin không hợp lệ.' };
+    }
+    let parsedObj = backupInput;
+    if (typeof backupInput === 'string') {
+      try {
+        parsedObj = JSON.parse(backupInput);
+      } catch {
+        return { success: false, error: 'Tệp JSON sao lưu không đúng cú pháp.' };
+      }
+    }
+    if (!parsedObj || typeof parsedObj !== 'object') {
+      return { success: false, error: 'Payload sao lưu không hợp lệ.' };
+    }
+
+    const apiRes = await adminApiRequest<{
+      success: boolean;
+      snapshot: {
+        users?: User[];
+        classrooms?: ClassroomGrade10[];
+        customQuestions?: Question[];
+        deletedQuestionIds?: string[];
+        subjects?: Subject[];
+        flashcards?: FlashcardItem[];
+        examAttempts?: ExamAttempt[];
+        appeals?: FairnessAppeal[];
+        auditLogs?: AuditLogEntry[];
+        liveTournaments?: LiveTournament[];
+        feedbackItems?: FeedbackItem[];
+        teacherApplications?: CanvaTeacherApplication[];
+        systemSettings?: SystemSettings;
+      };
+    }>('/api/admin/backup', 'POST', { backup: parsedObj });
+
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Khôi phục thất bại', apiRes.error);
+      return { success: false, error: apiRes.error };
+    }
+
+    if (apiRes.ok && apiRes.data.snapshot) {
+      const snap = apiRes.data.snapshot;
+      if (Array.isArray(snap.users)) {
+        setUsers(mergeHydratedUsers([], snap.users, hashPasswordWithSalt('server-verified')));
+      }
+      if (Array.isArray(snap.subjects)) setSubjects(snap.subjects);
+      if (Array.isArray(snap.flashcards)) setFlashcards(snap.flashcards);
+      if (Array.isArray(snap.deletedQuestionIds)) setDeletedQuestionIds(snap.deletedQuestionIds);
+      const baseQs = BASE_QUESTION_BANK;
+      setQuestions(mergeQuestionBank(baseQs, snap.customQuestions || [], snap.deletedQuestionIds || []));
+      if (Array.isArray(snap.classrooms)) setClassrooms(snap.classrooms);
+      if (Array.isArray(snap.examAttempts)) setExamAttempts(snap.examAttempts);
+      if (Array.isArray(snap.appeals)) setAppeals(snap.appeals);
+      if (Array.isArray(snap.auditLogs)) setAuditLogs(snap.auditLogs);
+      if (Array.isArray(snap.liveTournaments)) setLiveTournaments(snap.liveTournaments);
+      if (Array.isArray(snap.feedbackItems)) setFeedbackItems(snap.feedbackItems);
+      if (Array.isArray(snap.teacherApplications)) setTeacherApplications(snap.teacherApplications);
+      if (snap.systemSettings) setSystemSettings(snap.systemSettings);
+      addToast('success', 'Đã khôi phục toàn bộ dữ liệu hệ thống!', 'Tài khoản Root được giữ nguyên an toàn.');
+      return { success: true };
+    }
+
+    const raw = parsedObj as Record<string, unknown>;
+    if (Array.isArray(raw.subjects)) setSubjects(raw.subjects as Subject[]);
+    if (Array.isArray(raw.flashcards)) setFlashcards(raw.flashcards as FlashcardItem[]);
+    const delIds = Array.isArray(raw.deletedQuestionIds) ? (raw.deletedQuestionIds as string[]) : [];
+    setDeletedQuestionIds(delIds);
+    if (Array.isArray(raw.customQuestions)) {
+      setQuestions(mergeQuestionBank(BASE_QUESTION_BANK, raw.customQuestions as Question[], delIds));
+    }
+    if (Array.isArray(raw.classrooms)) setClassrooms(raw.classrooms as ClassroomGrade10[]);
+    if (Array.isArray(raw.examAttempts)) setExamAttempts(raw.examAttempts as ExamAttempt[]);
+    if (Array.isArray(raw.appeals)) setAppeals(raw.appeals as FairnessAppeal[]);
+    if (Array.isArray(raw.liveTournaments)) setLiveTournaments(raw.liveTournaments as LiveTournament[]);
+    if (Array.isArray(raw.feedbackItems)) setFeedbackItems(raw.feedbackItems as FeedbackItem[]);
+    if (Array.isArray(raw.teacherApplications)) setTeacherApplications(raw.teacherApplications as CanvaTeacherApplication[]);
+    if (raw.systemSettings) setSystemSettings(raw.systemSettings as SystemSettings);
+    addToast('success', 'Đã khôi phục bản sao lưu cục bộ!', 'Các phân vùng dữ liệu đã được cập nhật.');
+    return { success: true };
   };
 
   // ============================================================================
@@ -2114,6 +3476,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setFeedbackItems((prev) => [newItem, ...prev]);
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      const authHeaders = getClientAuthHeaders();
+      if (authHeaders.Authorization) {
+        void fetch('/api/db/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ item: newItem }),
+        }).catch(() => {});
+      }
+    }
     addToast(
       'success',
       'Đã gửi góp ý lên Bảng Tiếng Nói Cộng Đồng!',
@@ -2138,16 +3510,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       })
     );
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      const authHeaders = getClientAuthHeaders();
+      if (authHeaders.Authorization) {
+        void fetch(`/api/db/feedback/${encodeURIComponent(feedbackId)}/upvote`, {
+          method: 'POST',
+          headers: authHeaders,
+        }).catch(() => {});
+      }
+    }
   };
 
-  const adminManageFeedback: AppContextValue['adminManageFeedback'] = (
+  const adminManageFeedback: AppContextValue['adminManageFeedback'] = async (
     feedbackId,
     updates
   ) => {
     if (!verifyActiveAdminSession() || !currentUser) return;
-
     const target = feedbackItems.find((f) => f.id === feedbackId);
     if (!target) return;
+
+    const apiRes = await adminApiRequest<{
+      item: FeedbackItem;
+      user?: User;
+      auditLog?: AuditLogEntry;
+    }>(`/api/admin/feedback/${encodeURIComponent(feedbackId)}`, 'PATCH', updates);
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể cập nhật góp ý', apiRes.error);
+      return;
+    }
+
+    if (apiRes.ok) {
+      setFeedbackItems((prev) =>
+        prev.map((item) => (item.id === feedbackId ? apiRes.data.item : item))
+      );
+      if (apiRes.data.user) mergeReturnedUser(apiRes.data.user);
+      appendServerAudit(apiRes.data.auditLog);
+      addToast('success', 'Đã cập nhật Góp ý Cộng đồng', `#${feedbackId}`);
+      return;
+    }
 
     const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
     const nextStatus = updates.status ?? target.status;
@@ -2156,14 +3556,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (isTransitioningToImplemented) {
       setUsers((prevUsers) =>
-        prevUsers.map((u) => {
-          if (u.id !== target.authorId) return u;
-          return {
-            ...u,
-            xpPoints: u.xpPoints + 50,
-            trustScore: Math.min(100, u.trustScore + 2),
-          };
-        })
+        prevUsers.map((u) =>
+          u.id === target.authorId
+            ? {
+                ...u,
+                xpPoints: u.xpPoints + 50,
+                trustScore: Math.min(100, u.trustScore + 2),
+              }
+            : u
+        )
       );
     }
 
@@ -2200,7 +3601,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       })
     );
 
-    const logEntry: AuditLogEntry = {
+    appendServerAudit({
       id: `audit_fb_${Date.now()}`,
       timestamp: nowUtc,
       actorEmail: currentUser.email,
@@ -2210,8 +3611,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       afterValue: `status=${nextStatus}, pinned=${Boolean(
         updates.isPinned ?? target.isPinned
       )}${isTransitioningToImplemented ? ' (+50 XP & +2% Trust cho tác giả)' : ''}`,
-    };
-    setAuditLogs((prev) => [logEntry, ...prev]);
+    });
 
     addToast(
       'success',
@@ -2222,29 +3622,92 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const adminDeleteFeedback: AppContextValue['adminDeleteFeedback'] = async (feedbackId) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ deletedId: string }>(
+      `/api/admin/feedback/${encodeURIComponent(feedbackId)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xóa góp ý', apiRes.error);
+      return false;
+    }
+    setFeedbackItems((prev) => prev.filter((f) => f.id !== feedbackId));
+    appendServerAudit({
+      id: `aud_fb_del_${Date.now()}`,
+      actorEmail: currentUser?.email || 'admin',
+      actionType: 'ADMIN_DELETE_FEEDBACK',
+      targetId: feedbackId,
+      beforeValue: 'FEEDBACK',
+      afterValue: 'DELETED',
+      timestamp: new Date().toISOString(),
+    });
+    addToast('warning', 'Đã xóa góp ý vi phạm/spam', feedbackId);
+    return true;
+  };
+
   // ============================================================================
   // CANVA-STYLE TEACHER VERIFICATION & FULL LMS CLASSROOM ACTIONS
   // ============================================================================
-  const registerTeacherCanvaFlow: AppContextValue['registerTeacherCanvaFlow'] = (
+  const registerTeacherCanvaFlow: AppContextValue['registerTeacherCanvaFlow'] = async (
     payload
   ) => {
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      try {
+        const res = await fetch('/api/auth/register-teacher', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          error?: string;
+          user?: User;
+          token?: string;
+          application?: CanvaTeacherApplication;
+        } | null;
+
+        if (data) {
+          if (!res.ok) {
+            return { success: false, error: data.error || 'Không thể đăng ký hồ sơ Giáo viên.' };
+          }
+          if (data.success && data.user && data.token && data.application) {
+            const storedTeacher: User = {
+              ...data.user,
+              password: hashPasswordWithSalt('server-verified'),
+            };
+            const clientTeacher = toClientUser(storedTeacher);
+            setUsers((prev) => [...prev.filter((u) => u.id !== storedTeacher.id), storedTeacher]);
+            setTeacherApplications((prev) => [
+              data.application!,
+              ...prev.filter((a) => a.id !== data.application!.id),
+            ]);
+            persistSessionToStorage(clientTeacher, data.token, true);
+            navigateRoute('teacher');
+            addToast(
+              'success',
+              'Đã tiếp nhận Hồ sơ Giáo viên (PENDING_REVIEW)',
+              'Hồ sơ của thầy/cô đã gửi tới Admin phê duyệt trước khi mở khóa tính năng LMS.'
+            );
+            return { success: true, user: clientTeacher };
+          }
+        }
+      } catch {
+        // Offline fallback below
+      }
+    }
+
     const cleanEmail = payload.email.trim().toLowerCase();
     const cleanUsername = payload.username.trim().toLowerCase();
 
-    if (cleanEmail === 'fptcute@gmail.com') {
+    if (cleanEmail === 'fptcute@gmail.com' || cleanEmail === 'quantri.deeplearning@thpt-fpt.edu.vn') {
       return {
         success: false,
         error: 'Email này thuộc quyền sở hữu của Super Admin tối cao.',
       };
     }
 
-    if (
-      users.some(
-        (u) =>
-          u.email.toLowerCase() === cleanEmail ||
-          u.username.toLowerCase() === cleanUsername
-      )
-    ) {
+    if (users.some((u) => userMatchesIdentifier(u, cleanEmail, cleanUsername))) {
       return {
         success: false,
         error: 'Email hoặc Username này đã được đăng ký trên hệ thống.',
@@ -2276,22 +3739,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       streakDays: 1,
       trustScore: 100,
       calibrationMatchesPlayed: 0,
-      isRankedEligible: false, // Giáo viên tách biệt khỏi BXH Học sinh
+      isRankedEligible: false,
       isActive: true,
       isImmutableRoot: false,
       createdAt: new Date().toISOString(),
       subjectMastery: {
         math10: 90,
-        phys10: 90,
-        chem10: 85,
-        bio10: 85,
-        cs10: 90,
-        lit10: 85,
-        eng10: 88,
-        hist10: 85,
       },
       eloHistory: [{ date: 'Hôm nay', elo: 1750, label: 'Đăng ký Giáo viên' }],
-      teacherStatus: 'VERIFIED_EDUCATOR',
+      teacherStatus: 'PENDING_REVIEW',
       teacherApplicationId: newAppId,
       joinedClassroomCodes: [],
     };
@@ -2315,123 +3771,97 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       proofImageDataUrl: payload.proofImageDataUrl,
       portfolioOrNote: payload.portfolioOrNote.trim(),
       canvaThreePointCheck: {
-        fullNameMatched: true,
-        schoolNameMatched: true,
-        activeAcademicYearVerified: true,
+        fullNameMatched: false,
+        schoolNameMatched: false,
+        activeAcademicYearVerified: false,
       },
-      status: 'VERIFIED_EDUCATOR',
+      status: 'PENDING_REVIEW',
       submittedAt: nowUtc,
     };
 
-    const firstClass = payload.assignedClassNames[0] || '10A1';
-    const codePrefix = payload.schoolName
-      .trim()
-      .split(/\s+/)
-      .map((w) => w[0]?.toUpperCase() || 'T')
-      .join('')
-      .slice(0, 3);
-    const inviteCode = `${codePrefix}-${firstClass.toUpperCase().replace(/\s+/g, '')}`;
-    const initialCls: ClassroomGrade10 = {
-      id: `cls_auto_${Date.now()}`,
-      inviteCode,
-      className: `${firstClass} — ${payload.schoolName.trim()}`,
-      schoolName: payload.schoolName.trim(),
-      academicYear: '2026 - 2027',
-      textbookSet: 'KNTT',
-      primarySubjectId: payload.primarySubjectId,
-      teacherId: newUserId,
-      teacherFullName: payload.fullName.trim(),
-      teacherEmail: payload.email.trim(),
-      announcementBanner: `Chào mừng các em học sinh Lớp ${firstClass} đến với không gian luyện đề Đẳng cấu công bằng!`,
-      autoApproveJoinRequests: true,
-      pendingJoinStudentIds: [],
-      students: [],
-      assignments: [],
-      createdAt: nowUtc.slice(0, 10),
-    };
-
     const clientTeacherUser = toClientUser(newTeacherUser);
+    let token = '';
     try {
-      const token = signSessionToken({
+      token = signSessionToken({
         sub: newTeacherUser.id,
         email: newTeacherUser.email,
         role: newTeacherUser.role,
       });
-      setActiveSessionToken(token);
-      localStorage.setItem(
-        SESSION_KEY,
-        JSON.stringify({
-          userId: newTeacherUser.id,
-          token,
-          loggedAt: new Date().toISOString(),
-        })
-      );
-      sessionStorage.removeItem(SESSION_KEY);
     } catch {}
-    setUsers((prev) => {
-      syncUsersToServer([newTeacherUser]);
-      return [...prev, newTeacherUser];
-    });
+    persistSessionToStorage(clientTeacherUser, token, true);
+    setUsers((prev) => [...prev, newTeacherUser]);
     setTeacherApplications((prev) => [newApp, ...prev]);
-    setClassrooms((prev) => {
-      syncClassroomsToServer([initialCls]);
-      return [initialCls, ...prev];
-    });
-    setCurrentUser(clientTeacherUser);
     navigateRoute('teacher');
 
-    setAuditLogs((prev) => [
-      {
-        id: `aud_t_reg_${Date.now()}`,
-        actorEmail: newTeacherUser.email,
-        actionType: 'REGISTER_TEACHER_LMS',
-        targetId: newAppId,
-        beforeValue: 'NONE',
-        afterValue: `VERIFIED_EDUCATOR (${newTeacherUser.schoolName} · Lớp ${firstClass})`,
-        timestamp: nowUtc,
-      },
-      ...prev,
-    ]);
+    appendServerAudit({
+      id: `aud_t_reg_${Date.now()}`,
+      actorEmail: newTeacherUser.email,
+      actionType: 'REGISTER_TEACHER_PENDING_REVIEW',
+      targetId: newAppId,
+      beforeValue: 'NONE',
+      afterValue: `PENDING_REVIEW (${newTeacherUser.schoolName})`,
+      timestamp: nowUtc,
+    });
 
     addToast(
       'success',
-      'Đăng ký Tài khoản Giáo viên thành công!',
-      `Đã kích hoạt Cổng Quản lý Lớp học (LMS) và khởi tạo lớp ${firstClass} (Mã mời: ${inviteCode}).`
+      'Đã tiếp nhận Hồ sơ Giáo viên (PENDING_REVIEW)',
+      'Hồ sơ của thầy/cô đã gửi tới Admin phê duyệt trước khi kích hoạt Lớp học.'
     );
 
     return { success: true, user: clientTeacherUser };
   };
 
-  const resubmitTeacherProofImage: AppContextValue['resubmitTeacherProofImage'] = (
+  const resubmitTeacherProofImage: AppContextValue['resubmitTeacherProofImage'] = async (
     applicationId,
     newProofDocType,
     newProofImageDataUrl,
     note
   ) => {
-    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-    let targetTeacherUserId = '';
-
-    setTeacherApplications((prev) =>
-      prev.map((app) => {
-        if (app.id !== applicationId) return app;
-        targetTeacherUserId = app.teacherUserId;
-        return {
-          ...app,
-          proofDocType: newProofDocType,
-          proofImageDataUrl: newProofImageDataUrl,
-          portfolioOrNote: note !== undefined ? note : app.portfolioOrNote,
-          status: 'PENDING_REVIEW',
-          submittedAt: nowUtc,
-        };
-      })
+    const apiRes = await adminApiRequest<{ application: CanvaTeacherApplication }>(
+      '/api/auth/teacher-resubmit',
+      'POST',
+      {
+        applicationId,
+        proofDocType: newProofDocType,
+        proofImageDataUrl: newProofImageDataUrl,
+        portfolioOrNote: note,
+      }
     );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể gửi lại minh chứng', apiRes.error);
+      return;
+    }
+
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    let targetTeacherUserId = currentUser?.id || '';
+
+    if (apiRes.ok && apiRes.data.application) {
+      targetTeacherUserId = apiRes.data.application.teacherUserId;
+      setTeacherApplications((prev) =>
+        prev.map((app) => (app.id === applicationId ? apiRes.data.application : app))
+      );
+    } else {
+      setTeacherApplications((prev) =>
+        prev.map((app) => {
+          if (app.id !== applicationId) return app;
+          targetTeacherUserId = app.teacherUserId;
+          return {
+            ...app,
+            proofDocType: newProofDocType,
+            proofImageDataUrl: newProofImageDataUrl,
+            portfolioOrNote: note !== undefined ? note : app.portfolioOrNote,
+            status: 'PENDING_REVIEW',
+            submittedAt: nowUtc,
+          };
+        })
+      );
+    }
 
     if (targetTeacherUserId) {
       setUsers((prev) =>
         prev.map((u) =>
-          u.id === targetTeacherUserId
-            ? { ...u, teacherStatus: 'PENDING_REVIEW' }
-            : u
+          u.id === targetTeacherUserId ? { ...u, teacherStatus: 'PENDING_REVIEW' } : u
         )
       );
     }
@@ -2439,92 +3869,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast(
       'success',
       'Đã cập nhật ảnh minh chứng mới!',
-      'Hồ sơ đã chuyển lại trạng thái PENDING_REVIEW chờ Super Admin fptcute@gmail.com duyệt.'
+      'Hồ sơ đã chuyển lại trạng thái PENDING_REVIEW chờ Super Admin duyệt.'
     );
   };
 
-  const adminReviewTeacherApplication: AppContextValue['adminReviewTeacherApplication'] =
-    (applicationId, decision, feedbackMessage, threePointCheck) => {
-      if (!verifyActiveAdminSession() || !currentUser) return;
+  const adminReviewTeacherApplication: AppContextValue['adminReviewTeacherApplication'] = async (
+    applicationId,
+    decision,
+    feedbackMessage,
+    threePointCheck
+  ) => {
+    if (!verifyActiveAdminSession() || !currentUser) return;
+    const targetApp = teacherApplications.find((a) => a.id === applicationId);
+    if (!targetApp) return;
 
-      const targetApp = teacherApplications.find((a) => a.id === applicationId);
-      if (!targetApp) return;
+    const apiRes = await adminApiRequest<{
+      item: CanvaTeacherApplication;
+      user?: User;
+      createdClassroom?: ClassroomGrade10 | null;
+      auditLog?: AuditLogEntry;
+    }>(`/api/admin/teacher-applications/${encodeURIComponent(applicationId)}`, 'PATCH', {
+      status: decision,
+      adminReviewFeedback: feedbackMessage.trim(),
+      canvaThreePointCheck: threePointCheck,
+    });
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể duyệt hồ sơ giáo viên', apiRes.error);
+      return;
+    }
 
-      const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-
+    if (apiRes.ok) {
       setTeacherApplications((prev) =>
-        prev.map((app) => {
-          if (app.id !== applicationId) return app;
-          return {
-            ...app,
-            status: decision,
-            canvaThreePointCheck: threePointCheck,
-            reviewedByAdminEmail: currentUser.email,
-            reviewedAt: nowUtc,
-            adminReviewFeedback: feedbackMessage.trim(),
-          };
-        })
+        prev.map((app) => (app.id === applicationId ? apiRes.data.item : app))
       );
-
-      setUsers((prev) =>
-        prev.map((u) => {
-          if (u.id !== targetApp.teacherUserId) return u;
-          return {
-            ...u,
-            teacherStatus: decision,
-            xpPoints: decision === 'VERIFIED_EDUCATOR' ? u.xpPoints + 200 : u.xpPoints,
-          };
-        })
-      );
-
-      // If approved and teacher has no classrooms yet, auto-create their first Grade 10 classroom
-      if (decision === 'VERIFIED_EDUCATOR') {
-        const hasClass = classrooms.some(
-          (c) => c.teacherId === targetApp.teacherUserId
-        );
-        if (!hasClass) {
-          const firstClass = targetApp.assignedClassNames[0] || '10A1';
-          const codePrefix = targetApp.schoolName
-            .split(/\s+/)
-            .map((w) => w[0]?.toUpperCase() || 'T')
-            .join('')
-            .slice(0, 3);
-          const inviteCode = `${codePrefix}-${firstClass.toUpperCase().replace(/\s+/g, '')}`;
-          const newCls: ClassroomGrade10 = {
-            id: `cls_auto_${Date.now()}`,
-            inviteCode,
-            className: `${firstClass} — ${targetApp.schoolName}`,
-            schoolName: targetApp.schoolName,
-            academicYear: '2026 - 2027',
-            textbookSet: 'KNTT',
-            primarySubjectId: targetApp.primarySubjectId,
-            teacherId: targetApp.teacherUserId,
-            teacherFullName: targetApp.fullName,
-            teacherEmail: targetApp.email,
-            announcementBanner: `Chào mừng các em học sinh Lớp ${firstClass} đến với không gian luyện đề Đẳng cấu công bằng!`,
-            autoApproveJoinRequests: true,
-            pendingJoinStudentIds: [],
-            students: [],
-            assignments: [],
-            createdAt: nowUtc.slice(0, 10),
-          };
-          setClassrooms((prev) => [newCls, ...prev]);
-        }
+      if (apiRes.data.user) mergeReturnedUser(apiRes.data.user);
+      if (apiRes.data.createdClassroom) {
+        setClassrooms((prev) => [
+          apiRes.data.createdClassroom!,
+          ...prev.filter((c) => c.id !== apiRes.data.createdClassroom!.id),
+        ]);
       }
-
-      setAuditLogs((prev) => [
-        {
-          id: `aud_kyb_${Date.now()}`,
-          actorEmail: currentUser.email,
-          actionType: `CANVA_TEACHER_KYB_${decision}`,
-          targetId: `${targetApp.fullName} (${targetApp.email})`,
-          beforeValue: targetApp.status,
-          afterValue: `${decision} — ${feedbackMessage.trim()}`,
-          timestamp: nowUtc,
-        },
-        ...prev,
-      ]);
-
+      appendServerAudit(apiRes.data.auditLog);
       addToast(
         decision === 'VERIFIED_EDUCATOR' ? 'success' : 'warning',
         decision === 'VERIFIED_EDUCATOR'
@@ -2532,16 +3917,286 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : `Đã cập nhật trạng thái hồ sơ: ${decision}`,
         feedbackMessage
       );
-    };
+      return;
+    }
+
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    setTeacherApplications((prev) =>
+      prev.map((app) =>
+        app.id === applicationId
+          ? {
+              ...app,
+              status: decision,
+              canvaThreePointCheck: threePointCheck,
+              reviewedByAdminEmail: currentUser.email,
+              reviewedAt: nowUtc,
+              adminReviewFeedback: feedbackMessage.trim(),
+            }
+          : app
+      )
+    );
+
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === targetApp.teacherUserId
+          ? {
+              ...u,
+              teacherStatus: decision,
+              xpPoints: decision === 'VERIFIED_EDUCATOR' ? u.xpPoints + 200 : u.xpPoints,
+            }
+          : u
+      )
+    );
+
+    if (decision === 'VERIFIED_EDUCATOR') {
+      const hasClass = classrooms.some((c) => c.teacherId === targetApp.teacherUserId);
+      if (!hasClass) {
+        const firstClass = targetApp.assignedClassNames[0] || '10A1';
+        const codePrefix = targetApp.schoolName
+          .split(/\s+/)
+          .map((w) => w[0]?.toUpperCase() || 'T')
+          .join('')
+          .slice(0, 3);
+        const inviteCode = `${codePrefix}-${firstClass.toUpperCase().replace(/\s+/g, '')}`;
+        const newCls: ClassroomGrade10 = {
+          id: `cls_auto_${Date.now()}`,
+          inviteCode,
+          className: `${firstClass} — ${targetApp.schoolName}`,
+          schoolName: targetApp.schoolName,
+          academicYear: '2026 - 2027',
+          textbookSet: 'KNTT',
+          primarySubjectId: targetApp.primarySubjectId,
+          teacherId: targetApp.teacherUserId,
+          teacherFullName: targetApp.fullName,
+          teacherEmail: targetApp.email,
+          announcementBanner: `Chào mừng các em học sinh Lớp ${firstClass} đến với không gian luyện đề Đẳng cấu công bằng!`,
+          autoApproveJoinRequests: true,
+          pendingJoinStudentIds: [],
+          students: [],
+          assignments: [],
+          createdAt: nowUtc.slice(0, 10),
+        };
+        setClassrooms((prev) => [newCls, ...prev]);
+      }
+    }
+
+    appendServerAudit({
+      id: `aud_kyb_${Date.now()}`,
+      actorEmail: currentUser.email,
+      actionType: `CANVA_TEACHER_KYB_${decision}`,
+      targetId: `${targetApp.fullName} (${targetApp.email})`,
+      beforeValue: targetApp.status,
+      afterValue: `${decision} — ${feedbackMessage.trim()}`,
+      timestamp: nowUtc,
+    });
+
+    addToast(
+      decision === 'VERIFIED_EDUCATOR' ? 'success' : 'warning',
+      decision === 'VERIFIED_EDUCATOR'
+        ? `Đã phê duyệt Giáo viên ${targetApp.fullName}!`
+        : `Đã cập nhật trạng thái hồ sơ: ${decision}`,
+      feedbackMessage
+    );
+  };
+
+  const adminCreateClassroom: AppContextValue['adminCreateClassroom'] = async (payload) => {
+    if (!verifyActiveAdminSession()) return null;
+    const assignedTeacher =
+      users.find((u) => u.id === payload.teacherId) ||
+      users.find((u) => u.id === currentUser?.id);
+    const apiRes = await adminApiRequest<{ item: ClassroomGrade10; auditLog?: AuditLogEntry }>(
+      '/api/admin/classrooms',
+      'POST',
+      payload
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể tạo lớp học', apiRes.error);
+      return null;
+    }
+    const created: ClassroomGrade10 = apiRes.ok
+      ? apiRes.data.item
+      : {
+          id: `cls_${Date.now()}`,
+          inviteCode: `DL-THPT-${Math.floor(100 + Math.random() * 899)}`,
+          grade: payload.grade || 10,
+          className: payload.className.trim(),
+          schoolName: payload.schoolName?.trim() || assignedTeacher?.schoolName || 'THPT FPT',
+          academicYear: '2026 - 2027',
+          textbookSet: payload.textbookSet || 'KNTT',
+          primarySubjectId: payload.primarySubjectId || 'math10',
+          teacherId: assignedTeacher?.id || currentUser?.id || 'u_admin_root',
+          teacherFullName: assignedTeacher?.fullName || currentUser?.fullName || 'Super Admin',
+          teacherEmail: assignedTeacher?.email || currentUser?.email || 'admin',
+          announcementBanner:
+            payload.announcementBanner || 'Lớp học khởi tạo từ Trung tâm Quản trị.',
+          autoApproveJoinRequests: true,
+          pendingJoinStudentIds: [],
+          students: [],
+          assignments: [],
+          createdAt: new Date().toISOString().slice(0, 10),
+        };
+    setClassrooms((prev) => [created, ...prev]);
+    if (apiRes.ok) appendServerAudit(apiRes.data.auditLog);
+    addToast('success', 'Đã tạo lớp học mới', created.className);
+    return created;
+  };
+
+  const adminUpdateClassroom: AppContextValue['adminUpdateClassroom'] = async (
+    classroomId,
+    updates
+  ) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ item: ClassroomGrade10; auditLog?: AuditLogEntry }>(
+      `/api/admin/classrooms/${encodeURIComponent(classroomId)}`,
+      'PATCH',
+      updates
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể cập nhật lớp học', apiRes.error);
+      return false;
+    }
+    if (apiRes.ok) {
+      setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? apiRes.data.item : c)));
+      appendServerAudit(apiRes.data.auditLog);
+    } else {
+      const nextTeacher = updates.teacherId
+        ? users.find((u) => u.id === updates.teacherId)
+        : undefined;
+      setClassrooms((prev) =>
+        prev.map((c) =>
+          c.id === classroomId
+            ? {
+                ...c,
+                ...updates,
+                ...(nextTeacher
+                  ? {
+                      teacherId: nextTeacher.id,
+                      teacherFullName: nextTeacher.fullName,
+                      teacherEmail: nextTeacher.email,
+                    }
+                  : {}),
+              }
+            : c
+        )
+      );
+    }
+    addToast('success', 'Đã cập nhật thông tin lớp học', classroomId);
+    return true;
+  };
+
+  const adminDeleteClassroom: AppContextValue['adminDeleteClassroom'] = async (classroomId) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ deletedId: string; auditLog?: AuditLogEntry }>(
+      `/api/admin/classrooms/${encodeURIComponent(classroomId)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xóa lớp học', apiRes.error);
+      return false;
+    }
+    setClassrooms((prev) => prev.filter((c) => c.id !== classroomId));
+    if (apiRes.ok) appendServerAudit(apiRes.data.auditLog);
+    addToast('warning', 'Đã xóa lớp học', classroomId);
+    return true;
+  };
+
+  const adminUpdateAssignment: AppContextValue['adminUpdateAssignment'] = async (
+    classroomId,
+    assignmentId,
+    updates
+  ) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ item: ClassroomGrade10; auditLog?: AuditLogEntry }>(
+      `/api/admin/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}`,
+      'PATCH',
+      updates
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể cập nhật bài tập', apiRes.error);
+      return false;
+    }
+    if (apiRes.ok) {
+      setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? apiRes.data.item : c)));
+      appendServerAudit(apiRes.data.auditLog);
+    } else {
+      setClassrooms((prev) =>
+        prev.map((c) =>
+          c.id === classroomId
+            ? {
+                ...c,
+                assignments: c.assignments.map((a) =>
+                  a.id === assignmentId ? { ...a, ...updates } : a
+                ),
+              }
+            : c
+        )
+      );
+    }
+    addToast('success', 'Đã cập nhật bài tập LMS', assignmentId);
+    return true;
+  };
+
+  const adminDeleteAssignment: AppContextValue['adminDeleteAssignment'] = async (
+    classroomId,
+    assignmentId
+  ) => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ item: ClassroomGrade10; auditLog?: AuditLogEntry }>(
+      `/api/admin/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}`,
+      'DELETE'
+    );
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể xóa bài tập', apiRes.error);
+      return false;
+    }
+    if (apiRes.ok) {
+      setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? apiRes.data.item : c)));
+      appendServerAudit(apiRes.data.auditLog);
+    } else {
+      setClassrooms((prev) =>
+        prev.map((c) =>
+          c.id === classroomId
+            ? { ...c, assignments: c.assignments.filter((a) => a.id !== assignmentId) }
+            : c
+        )
+      );
+    }
+    addToast('warning', 'Đã xóa bài tập khỏi lớp', assignmentId);
+    return true;
+  };
+
+  const getOwnedClassroomOrWarn = (classroomId: string): ClassroomGrade10 | null => {
+    const guard = canExecuteTeacherLmsAction(currentUser);
+    if (!guard.allowed) {
+      addToast(
+        'error',
+        'Từ chối truy cập (RBAC Guard)',
+        guard.reason || 'Tài khoản chưa đủ quyền Giáo viên LMS.'
+      );
+      return null;
+    }
+    const cls = classrooms.find((c) => c.id === classroomId);
+    if (!cls) return null;
+    if (currentUser?.role !== 'SUPER_ADMIN' && cls.teacherId !== currentUser?.id) {
+      addToast(
+        'error',
+        'Không có quyền sở hữu lớp',
+        'Giáo viên chỉ được thao tác trên lớp học do mình trực tiếp phụ trách.'
+      );
+      return null;
+    }
+    return cls;
+  };
 
   const teacherCreateClassroom: AppContextValue['teacherCreateClassroom'] = (
     payload
   ) => {
-    if (!currentUser || !canExecuteTeacherLmsAction(currentUser).allowed) {
+    const guard = canExecuteTeacherLmsAction(currentUser);
+    if (!currentUser || !guard.allowed) {
       addToast(
         'error',
         'Từ chối truy cập (RBAC Guard)',
-        'Chỉ tài khoản Giáo viên hoặc Super Admin mới có quyền khởi tạo lớp học.'
+        guard.reason || 'Chỉ tài khoản Giáo viên đã duyệt mới có quyền khởi tạo lớp học.'
       );
       return null;
     }
@@ -2588,56 +4243,100 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newClass;
   };
 
+  const teacherUpdateClassroom: AppContextValue['teacherUpdateClassroom'] = (
+    classroomId,
+    updates
+  ) => {
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    const nextCode = updates.regenerateInviteCode
+      ? `DL-${(updates.className || owned.className)
+          .split(/\s+/)[0]
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '') || 'THPT'}-${Math.floor(100 + Math.random() * 899)}`
+      : owned.inviteCode;
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      className: updates.className !== undefined ? updates.className.trim() || owned.className : owned.className,
+      schoolName: updates.schoolName !== undefined ? updates.schoolName.trim() || owned.schoolName : owned.schoolName,
+      textbookSet: updates.textbookSet ?? owned.textbookSet,
+      primarySubjectId: updates.primarySubjectId ?? owned.primarySubjectId,
+      announcementBanner:
+        updates.announcementBanner !== undefined
+          ? updates.announcementBanner.trim()
+          : owned.announcementBanner,
+      autoApproveJoinRequests:
+        updates.autoApproveJoinRequests !== undefined
+          ? updates.autoApproveJoinRequests
+          : owned.autoApproveJoinRequests,
+      inviteCode: nextCode,
+    };
+    setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
+    syncClassroomsToServer([updatedCls]);
+    addToast(
+      'success',
+      updates.regenerateInviteCode ? `Đã cấp mã mời mới: ${nextCode}` : 'Đã cập nhật thông tin lớp học',
+      updatedCls.className
+    );
+  };
+
+  const teacherDeleteClassroom: AppContextValue['teacherDeleteClassroom'] = (classroomId) => {
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    setClassrooms((prev) => prev.filter((c) => c.id !== classroomId));
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      const authHeaders = getClientAuthHeaders();
+      if (authHeaders.Authorization) {
+        void fetch(`/api/db/classrooms/${encodeURIComponent(classroomId)}`, {
+          method: 'DELETE',
+          headers: authHeaders,
+        }).catch(() => {});
+      }
+    }
+    addToast('success', `Đã xóa lớp học ${owned.className}`, 'Lớp học đã được gỡ khỏi danh sách quản lý.');
+  };
+
   const teacherAddStudentToClass: AppContextValue['teacherAddStudentToClass'] = (
     classroomId,
     studentPayload
   ) => {
-    if (!currentUser || !canExecuteTeacherLmsAction(currentUser).allowed) {
-      addToast(
-        'error',
-        'Từ chối truy cập (RBAC Guard)',
-        'Tài khoản Học sinh không có quyền thêm thành viên vào lớp học.'
-      );
-      return;
-    }
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
     const cleanEmail = studentPayload.email.trim().toLowerCase();
     const cleanName = studentPayload.fullName.trim();
     if (!cleanEmail || !cleanName) return;
+    if (owned.students.some((s) => s.email.toLowerCase() === cleanEmail)) {
+      addToast('warning', 'Học sinh đã có trong lớp', cleanEmail);
+      return;
+    }
 
-    const matchedUser = users.find((u) => u.email.toLowerCase() === cleanEmail);
-
-    setClassrooms((prev) =>
-      prev.map((cls) => {
-        if (cls.id !== classroomId) return cls;
-        if (cls.students.some((s) => s.email.toLowerCase() === cleanEmail)) {
-          return cls;
-        }
-        const newMember: ClassroomStudentMember = {
-          userId: matchedUser?.id || `stu_${Date.now()}`,
-          username:
-            matchedUser?.username ||
-            cleanEmail.split('@')[0].replace(/[^a-z0-9_]/g, '_'),
-          fullName: matchedUser?.fullName || cleanName,
-          email: studentPayload.email.trim(),
-          groupTeamName: studentPayload.groupTeamName || 'Tổ 1',
-          eloRating: matchedUser?.eloRating ?? 1200,
-          xpPoints: matchedUser?.xpPoints ?? 100,
-          streakDays: matchedUser?.streakDays ?? 1,
-          trustScore: matchedUser?.trustScore ?? 100,
-          rosterStatus: 'ACTIVE',
-          assignmentsSubmitted: 0,
-          assignmentsTotal: cls.assignments.length,
-          averageClassScore10: 0,
-          teacherPrivateNote: 'Mới tham gia lớp học.',
-          retakeTokensGranted: 0,
-          joinedAt: new Date().toISOString().slice(0, 10),
-        };
-        return {
-          ...cls,
-          students: [...cls.students, newMember],
-        };
-      })
-    );
+    const matchedUser = users.find((u) => userMatchesIdentifier(u, cleanEmail, ''));
+    const newMember: ClassroomStudentMember = {
+      userId: matchedUser?.id || `stu_${Date.now()}`,
+      username:
+        matchedUser?.username ||
+        cleanEmail.split('@')[0].replace(/[^a-z0-9_]/g, '_'),
+      fullName: matchedUser?.fullName || cleanName,
+      email: studentPayload.email.trim(),
+      groupTeamName: studentPayload.groupTeamName || 'Tổ 1',
+      eloRating: matchedUser?.eloRating ?? 1200,
+      xpPoints: matchedUser?.xpPoints ?? 100,
+      streakDays: matchedUser?.streakDays ?? 1,
+      trustScore: matchedUser?.trustScore ?? 100,
+      rosterStatus: 'ACTIVE',
+      assignmentsSubmitted: 0,
+      assignmentsTotal: owned.assignments.length,
+      averageClassScore10: 0,
+      teacherPrivateNote: 'Mới tham gia lớp học.',
+      retakeTokensGranted: 0,
+      joinedAt: new Date().toISOString().slice(0, 10),
+    };
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      students: [...owned.students, newMember],
+    };
+    setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
+    syncClassroomsToServer([updatedCls]);
 
     addToast(
       'success',
@@ -2646,43 +4345,113 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
+  const teacherRemoveStudentFromClass: AppContextValue['teacherRemoveStudentFromClass'] = (
+    classroomId,
+    studentUserId
+  ) => {
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    const targetStu = owned.students.find((s) => s.userId === studentUserId);
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      students: owned.students.filter((s) => s.userId !== studentUserId),
+      pendingJoinStudentIds: owned.pendingJoinStudentIds.filter((id) => id !== studentUserId),
+    };
+    setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
+    syncClassroomsToServer([updatedCls]);
+    addToast('success', 'Đã xóa học sinh khỏi lớp', targetStu?.fullName || studentUserId);
+  };
+
+  const teacherResolveJoinRequest: AppContextValue['teacherResolveJoinRequest'] = (
+    classroomId,
+    studentUserId,
+    decision
+  ) => {
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    const nextPending = owned.pendingJoinStudentIds.filter((id) => id !== studentUserId);
+    const matchedUser = users.find((u) => u.id === studentUserId);
+    const nextStudents =
+      decision === 'APPROVE' && !owned.students.some((s) => s.userId === studentUserId)
+        ? [
+            ...owned.students,
+            {
+              userId: studentUserId,
+              username: matchedUser?.username || studentUserId,
+              fullName: matchedUser?.fullName || `Học sinh (${studentUserId.slice(-4)})`,
+              email: matchedUser?.email || `${studentUserId}@thpt.edu.vn`,
+              groupTeamName: 'Tổ 1',
+              eloRating: matchedUser?.eloRating ?? 1200,
+              xpPoints: matchedUser?.xpPoints ?? 100,
+              streakDays: matchedUser?.streakDays ?? 1,
+              trustScore: matchedUser?.trustScore ?? 100,
+              rosterStatus: 'ACTIVE' as const,
+              assignmentsSubmitted: 0,
+              assignmentsTotal: owned.assignments.length,
+              averageClassScore10: 0,
+              teacherPrivateNote: 'Đã duyệt yêu cầu vào lớp.',
+              retakeTokensGranted: 0,
+              joinedAt: new Date().toISOString().slice(0, 10),
+            },
+          ]
+        : owned.students;
+
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      pendingJoinStudentIds: nextPending,
+      students: nextStudents,
+    };
+    setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
+    syncClassroomsToServer([updatedCls]);
+    if (decision === 'APPROVE') {
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === studentUserId
+            ? {
+                ...u,
+                joinedClassroomCodes: Array.from(
+                  new Set([...(u.joinedClassroomCodes || []), owned.inviteCode])
+                ),
+              }
+            : u
+        )
+      );
+    }
+    addToast(
+      decision === 'APPROVE' ? 'success' : 'warning',
+      decision === 'APPROVE' ? 'Đã duyệt học sinh vào lớp' : 'Đã từ chối yêu cầu vào lớp',
+      matchedUser?.fullName || studentUserId
+    );
+  };
+
   const teacherUpdateStudentRoster: AppContextValue['teacherUpdateStudentRoster'] = (
     classroomId,
     studentUserId,
     updates
   ) => {
-    if (!currentUser || !canExecuteTeacherLmsAction(currentUser).allowed) {
-      addToast(
-        'error',
-        'Từ chối truy cập (RBAC Guard)',
-        'Tài khoản Học sinh không có quyền chỉnh sửa sổ điểm hoặc cộng XP lớp học.'
-      );
-      return;
-    }
-    setClassrooms((prev) =>
-      prev.map((cls) => {
-        if (cls.id !== classroomId) return cls;
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      students: owned.students.map((st) => {
+        if (st.userId !== studentUserId) return st;
         return {
-          ...cls,
-          students: cls.students.map((st) => {
-            if (st.userId !== studentUserId) return st;
-            return {
-              ...st,
-              groupTeamName: updates.groupTeamName ?? st.groupTeamName,
-              rosterStatus: updates.rosterStatus ?? st.rosterStatus,
-              teacherPrivateNote:
-                updates.teacherPrivateNote !== undefined
-                  ? updates.teacherPrivateNote
-                  : st.teacherPrivateNote,
-              xpPoints: st.xpPoints + (updates.xpBonusDelta ?? 0),
-              retakeTokensGranted: updates.grantRetakeToken
-                ? st.retakeTokensGranted + 1
-                : st.retakeTokensGranted,
-            };
-          }),
+          ...st,
+          groupTeamName: updates.groupTeamName ?? st.groupTeamName,
+          rosterStatus: updates.rosterStatus ?? st.rosterStatus,
+          teacherPrivateNote:
+            updates.teacherPrivateNote !== undefined
+              ? updates.teacherPrivateNote
+              : st.teacherPrivateNote,
+          xpPoints: st.xpPoints + (updates.xpBonusDelta ?? 0),
+          retakeTokensGranted: updates.grantRetakeToken
+            ? st.retakeTokensGranted + 1
+            : st.retakeTokensGranted,
         };
-      })
-    );
+      }),
+    };
+    setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
+    syncClassroomsToServer([updatedCls]);
 
     if (updates.xpBonusDelta && updates.xpBonusDelta > 0) {
       setUsers((prev) =>
@@ -2706,8 +4475,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       addToast(
         'success',
-        'Đã lưu hồ sơ Sư phạm học sinh!',
-        'Thông tin nhóm và ghi chú riêng đã được cập nhật.'
+        'Đã lưu cập nhật học sinh!',
+        'Nhóm, trạng thái và ghi chú sư phạm đã được đồng bộ.'
       );
     }
   };
@@ -2716,18 +4485,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     classroomId,
     payload
   ) => {
-    if (!currentUser || !canExecuteTeacherLmsAction(currentUser).allowed) {
-      addToast(
-        'error',
-        'Từ chối truy cập (RBAC Guard)',
-        'Tài khoản Học sinh không có quyền giao bài tập lớp học.'
-      );
+    const targetClass = getOwnedClassroomOrWarn(classroomId);
+    if (!targetClass) return;
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const duplicateRecent = targetClass.assignments.some(
+      (a) =>
+        a.title === payload.title.trim() &&
+        a.questionIds.join(',') === payload.questionIds.join(',') &&
+        a.createdAt === nowUtc
+    );
+    if (duplicateRecent) {
       return;
     }
-    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const generateCode = () =>
+      `KT-${Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('')}`;
+    const generatedExamCode = generateCode();
     const newAsg: ClassroomAssignment = {
-      id: `asg_${Date.now()}`,
+      id: `asg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       classroomId,
+      examCode: generatedExamCode,
       title: payload.title.trim(),
       description: payload.description.trim(),
       subjectId: payload.subjectId,
@@ -2746,43 +4523,245 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       questionIds: payload.questionIds,
       attachments: payload.attachments,
-      rubricCriteria:
-        payload.rubricCriteria.length > 0
-          ? payload.rubricCriteria
-          : [
-              {
-                id: `rub_default_${Date.now()}`,
-                criterionTitle: 'Hoàn thành chính xác yêu cầu bài tập Cấp 3 (THPT)',
-                maxPoints: 10,
-              },
-            ],
+      rubricCriteria: payload.rubricCriteria,
       submissions: [],
       isPublished: true,
       createdAt: nowUtc,
     };
 
-    setClassrooms((prev) => {
-      const next = prev.map((cls) => {
-        if (cls.id !== classroomId) return cls;
-        return {
-          ...cls,
-          assignments: [newAsg, ...cls.assignments],
-          students: cls.students.map((s) => ({
-            ...s,
-            assignmentsTotal: s.assignmentsTotal + 1,
-          })),
-        };
-      });
-      const updatedCls = next.find((c) => c.id === classroomId);
-      if (updatedCls) syncClassroomsToServer([updatedCls]);
-      return next;
-    });
+    const updatedCls: ClassroomGrade10 = {
+      ...targetClass,
+      assignments: [newAsg, ...targetClass.assignments],
+      students: targetClass.students.map((s) => ({
+        ...s,
+        assignmentsTotal: s.assignmentsTotal + 1,
+      })),
+    };
+    setClassrooms((prev) => prev.map((cls) => (cls.id === classroomId ? updatedCls : cls)));
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      const authHeaders = getClientAuthHeaders();
+      if (authHeaders.Authorization) {
+        void fetch(`/api/db/classrooms/${encodeURIComponent(classroomId)}/assignments`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ assignment: newAsg }),
+        })
+          .then((res) => {
+            if (!res.ok) {
+              syncClassroomsToServer([updatedCls]);
+            }
+          })
+          .catch(() => {
+            syncClassroomsToServer([updatedCls]);
+          });
+      }
+    }
 
     addToast(
       'success',
       'Đã phát hành Bài tập / Đề kiểm tra mới!',
-      `Bài tập "${newAsg.title}" đã sẵn sàng cho toàn bộ học sinh trong lớp.`
+      `Bài tập "${newAsg.title}" (Mã vào thi: ${generatedExamCode}) đã sẵn sàng cho toàn bộ học sinh.`
     );
+  };
+
+  const teacherUpdateAssignment: AppContextValue['teacherUpdateAssignment'] = (
+    classroomId,
+    assignmentId,
+    updates
+  ) => {
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    const existingAsg = owned.assignments.find((asg) => asg.id === assignmentId);
+    const normalizedUpdates = {
+      ...updates,
+      ...(updates.title !== undefined
+        ? { title: updates.title.trim() || existingAsg?.title || updates.title }
+        : {}),
+      ...(updates.description !== undefined
+        ? { description: updates.description.trim() }
+        : {}),
+    };
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      assignments: owned.assignments.map((asg) =>
+        asg.id === assignmentId
+          ? {
+              ...asg,
+              ...normalizedUpdates,
+            }
+          : asg
+      ),
+    };
+    setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      const authHeaders = getClientAuthHeaders();
+      if (authHeaders.Authorization) {
+        void fetch(
+          `/api/db/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
+            body: JSON.stringify({ updates: normalizedUpdates }),
+          }
+        )
+          .then((res) => {
+            if (!res.ok) {
+              syncClassroomsToServer([updatedCls]);
+            }
+          })
+          .catch(() => {
+            syncClassroomsToServer([updatedCls]);
+          });
+      }
+    }
+    addToast('success', 'Đã cập nhật bài tập', normalizedUpdates.title || 'Thay đổi bài tập đã được lưu.');
+  };
+
+  const teacherDuplicateAssignment: AppContextValue['teacherDuplicateAssignment'] = (
+    classroomId,
+    assignmentId
+  ) => {
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    const src = owned.assignments.find((a) => a.id === assignmentId);
+    if (!src) return;
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const dupCode = `KT-${Array.from({ length: 4 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('')}`;
+    const cloned: ClassroomAssignment = {
+      ...src,
+      id: `asg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      examCode: dupCode,
+      title: `${src.title} (Bản sao)`,
+      submissions: [],
+      isPublished: true,
+      createdAt: nowUtc,
+    };
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      assignments: [cloned, ...owned.assignments],
+      students: owned.students.map((s) => ({
+        ...s,
+        assignmentsTotal: s.assignmentsTotal + 1,
+      })),
+    };
+    setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
+    syncClassroomsToServer([updatedCls]);
+    addToast('success', 'Đã nhân bản bài tập', cloned.title);
+  };
+
+  const teacherSendAssignmentReminder: AppContextValue['teacherSendAssignmentReminder'] = (
+    classroomId,
+    assignmentId
+  ) => {
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    const targetAsg = owned.assignments.find((a) => a.id === assignmentId);
+    if (!targetAsg) return;
+    const submittedIds = new Set(targetAsg.submissions.map((s) => s.studentUserId));
+    const pendingStudents = owned.students.filter((st) => !submittedIds.has(st.userId));
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      announcementBanner: `🔔 Nhắc hạn nộp "${targetAsg.title}" (Hạn: ${targetAsg.dueDate}) — còn ${pendingStudents.length} học sinh chưa nộp.`,
+      assignments: owned.assignments.map((a) =>
+        a.id === assignmentId ? { ...a, lastReminderSentAt: nowUtc } : a
+      ),
+    };
+    setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
+    syncClassroomsToServer([updatedCls]);
+    addToast(
+      'success',
+      `Đã gửi nhắc hạn tới ${pendingStudents.length} học sinh chưa nộp`,
+      `Thông báo bài "${targetAsg.title}" đã cập nhật trên bảng tin lớp.`
+    );
+  };
+
+  const teacherDeleteAssignment: AppContextValue['teacherDeleteAssignment'] = (
+    classroomId,
+    assignmentId
+  ) => {
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      assignments: owned.assignments.filter((a) => a.id !== assignmentId),
+    };
+    setClassrooms((prev) => prev.map((cls) => (cls.id === classroomId ? updatedCls : cls)));
+    syncClassroomsToServer([updatedCls]);
+    addToast('success', 'Đã xóa bài tập', 'Bài tập đã được gỡ khỏi danh sách lớp.');
+  };
+
+  const teacherCreateQuestion: AppContextValue['teacherCreateQuestion'] = (newQ) => {
+    const guard = canExecuteTeacherLmsAction(currentUser);
+    if (!currentUser || !guard.allowed) {
+      addToast('error', 'Từ chối truy cập (RBAC Guard)', guard.reason || 'Chỉ giáo viên đã duyệt mới được tạo câu hỏi.');
+      return null;
+    }
+    const created: Question = {
+      ...newQ,
+      id: `q_teacher_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      isVerified: true,
+      createdByTeacherId: currentUser.id,
+      isSystemLocked: false,
+    };
+    setQuestions((prev) => [created, ...prev]);
+    syncQuestionsToServer([created]);
+    addToast('success', 'Đã thêm câu hỏi vào bài tập', created.topicName);
+    return created;
+  };
+
+  const teacherUpdateQuestion: AppContextValue['teacherUpdateQuestion'] = (questionId, updates) => {
+    const guard = canExecuteTeacherLmsAction(currentUser);
+    if (!currentUser || !guard.allowed) {
+      addToast('error', 'Từ chối truy cập (RBAC Guard)', guard.reason || 'Chỉ giáo viên đã duyệt mới được sửa câu hỏi.');
+      return;
+    }
+    const existing = questions.find((q) => q.id === questionId);
+    if (!existing) return;
+    if (
+      currentUser.role !== 'SUPER_ADMIN' &&
+      (existing.isSystemLocked || existing.createdByTeacherId !== currentUser.id)
+    ) {
+      addToast(
+        'error',
+        'Câu hỏi hệ thống chỉ đọc',
+        'Giáo viên chỉ được sửa câu hỏi do chính mình tạo. Hãy nhân bản nếu muốn chỉnh sửa.'
+      );
+      return;
+    }
+    const updatedQuestion: Question = { ...existing, ...updates };
+    setQuestions((prev) => prev.map((q) => (q.id === questionId ? updatedQuestion : q)));
+    syncQuestionsToServer([updatedQuestion]);
+    addToast('success', 'Đã cập nhật câu hỏi', 'Nội dung và đáp án mới đã được lưu.');
+  };
+
+  const teacherDeleteQuestion: AppContextValue['teacherDeleteQuestion'] = (questionId) => {
+    const guard = canExecuteTeacherLmsAction(currentUser);
+    if (!currentUser || !guard.allowed) {
+      addToast('error', 'Từ chối truy cập (RBAC Guard)', guard.reason || 'Không đủ quyền xóa câu hỏi.');
+      return;
+    }
+    const existing = questions.find((q) => q.id === questionId);
+    if (!existing) return;
+    if (
+      currentUser.role !== 'SUPER_ADMIN' &&
+      (existing.isSystemLocked || existing.createdByTeacherId !== currentUser.id)
+    ) {
+      addToast('error', 'Không thể xóa câu hỏi chung', 'Chỉ xóa được câu hỏi do chính giáo viên tạo.');
+      return;
+    }
+    setQuestions((prev) => prev.filter((q) => q.id !== questionId));
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      const authHeaders = getClientAuthHeaders();
+      if (authHeaders.Authorization) {
+        void fetch(`/api/db/questions/${encodeURIComponent(questionId)}`, {
+          method: 'DELETE',
+          headers: authHeaders,
+        }).catch(() => {});
+      }
+    }
+    addToast('success', 'Đã xóa câu hỏi riêng', existing.topicName);
   };
 
   const teacherGradeSubmission: AppContextValue['teacherGradeSubmission'] = (
@@ -2791,41 +4770,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     submissionId,
     payload
   ) => {
-    if (!currentUser || !canExecuteTeacherLmsAction(currentUser).allowed) {
-      addToast(
-        'error',
-        'Từ chối truy cập (RBAC Guard)',
-        'Tài khoản Học sinh không có quyền chấm điểm bài tập.'
-      );
-      return;
-    }
-    setClassrooms((prev) =>
-      prev.map((cls) => {
-        if (cls.id !== classroomId) return cls;
-        return {
-          ...cls,
-          assignments: cls.assignments.map((asg) => {
-            if (asg.id !== assignmentId) return asg;
-            return {
-              ...asg,
-              submissions: asg.submissions.map((sub) => {
-                if (sub.id !== submissionId) return sub;
-                return {
-                  ...sub,
-                  gradingStatus: 'GRADED_BY_TEACHER',
-                  finalScoreScale10: payload.finalScoreScale10,
-                  rubricScores: payload.rubricScores ?? sub.rubricScores,
-                  teacherFeedbackComment: payload.teacherFeedbackComment.trim(),
-                  xpBonusAwarded: payload.xpBonusAwarded,
-                };
-              }),
-            };
-          }),
-        };
-      })
-    );
+    const owned = getOwnedClassroomOrWarn(classroomId);
+    if (!owned) return;
+    const nextGradingStatus = payload.gradingStatus ?? 'GRADED_BY_TEACHER';
+    const nextAssignments = owned.assignments.map((asg) => {
+      if (asg.id !== assignmentId) return asg;
+      return {
+        ...asg,
+        submissions: asg.submissions.map((sub) => {
+          if (sub.id !== submissionId) return sub;
+          return {
+            ...sub,
+            gradingStatus: nextGradingStatus,
+            integrityStatus: payload.integrityStatus ?? sub.integrityStatus,
+            finalScoreScale10: payload.finalScoreScale10,
+            rubricScores: payload.rubricScores ?? sub.rubricScores,
+            teacherFeedbackComment: payload.teacherFeedbackComment.trim(),
+            xpBonusAwarded: payload.xpBonusAwarded,
+          };
+        }),
+      };
+    });
 
-    // Persist teacher grading to server vault for cross-device student visibility
+    const nextStudents = owned.students.map((st) => {
+      const subsForStudent = nextAssignments.flatMap((a) =>
+        a.submissions.filter(
+          (s) =>
+            (s.studentUserId === st.userId || s.studentEmail.toLowerCase() === st.email.toLowerCase()) &&
+            s.gradingStatus !== 'RETAKE_GRANTED'
+        )
+      );
+      if (subsForStudent.length === 0) return st;
+      const avg = Number(
+        (subsForStudent.reduce((acc, s) => acc + s.finalScoreScale10, 0) / subsForStudent.length).toFixed(1)
+      );
+      return {
+        ...st,
+        assignmentsSubmitted: subsForStudent.length,
+        averageClassScore10: avg,
+        retakeTokensGranted:
+          nextGradingStatus === 'RETAKE_GRANTED' ? st.retakeTokensGranted + 1 : st.retakeTokensGranted,
+      };
+    });
+
+    const updatedCls: ClassroomGrade10 = {
+      ...owned,
+      assignments: nextAssignments,
+      students: nextStudents,
+    };
+    setClassrooms((prev) => prev.map((cls) => (cls.id === classroomId ? updatedCls : cls)));
+    syncClassroomsToServer([updatedCls]);
+
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       void fetch(`/api/db/submissions/${encodeURIComponent(submissionId)}/grade`, {
         method: 'PATCH',
@@ -2837,14 +4832,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           rubricScores: payload.rubricScores,
           teacherFeedbackComment: payload.teacherFeedbackComment.trim(),
           xpBonusAwarded: payload.xpBonusAwarded,
+          gradingStatus: nextGradingStatus,
+          integrityStatus: payload.integrityStatus,
         }),
       }).catch(() => {});
     }
 
     addToast(
-      'success',
-      `Đã chấm điểm (${payload.finalScoreScale10}/10) & Trả bài!`,
-      'Lời phê sư phạm và điểm Rubric đã được đồng bộ sang Bảng điều khiển của Học sinh.'
+      nextGradingStatus === 'RETAKE_GRANTED'
+        ? 'warning'
+        : payload.integrityStatus === 'INVALIDATED'
+        ? 'error'
+        : 'success',
+      nextGradingStatus === 'RETAKE_GRANTED'
+        ? 'Đã mở lại quyền làm bài'
+        : payload.integrityStatus === 'INVALIDATED'
+        ? 'Đã hủy bài vi phạm (0/10)'
+        : `Đã lưu điểm (${payload.finalScoreScale10}/10) & Trả bài!`,
+      'Kết quả và trạng thái bài làm đã đồng bộ về máy chủ lớp học.'
     );
   };
 
@@ -2896,6 +4901,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         joinedAt: new Date().toISOString().slice(0, 10),
       };
 
+      if (!targetCls.autoApproveJoinRequests) {
+        setClassrooms((prev) =>
+          prev.map((c) =>
+            c.id === targetCls.id
+              ? {
+                  ...c,
+                  pendingJoinStudentIds: Array.from(
+                    new Set([...(c.pendingJoinStudentIds || []), currentUser.id])
+                  ),
+                }
+              : c
+          )
+        );
+        if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+          void fetch(`/api/db/classrooms/${encodeURIComponent(targetCls.id)}/join`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+            body: JSON.stringify({ inviteCode: cleanCode, member: newMember }),
+          }).catch(() => {});
+        }
+        addToast(
+          'warning',
+          `Đã gửi yêu cầu vào lớp ${targetCls.className}`,
+          'Lớp đang bật chế độ duyệt thủ công — vui lòng chờ Giáo viên phê duyệt.'
+        );
+        return { success: true, classroom: targetCls };
+      }
+
       setClassrooms((prev) =>
         prev.map((c) =>
           c.id === targetCls.id
@@ -2903,6 +4936,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             : c
         )
       );
+      if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+        void fetch(`/api/db/classrooms/${encodeURIComponent(targetCls.id)}/join`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+          body: JSON.stringify({ inviteCode: cleanCode, member: newMember }),
+        }).catch(() => {});
+      }
     }
 
     setUsers((prev) =>
@@ -3026,18 +5066,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-    setAuditLogs((prev) => [
-      {
-        id: `aud_diag_${Date.now()}`,
-        actorEmail: currentUser?.email || 'fptcute@gmail.com',
-        actionType: 'RUN_AUTONOMOUS_SELF_DIAGNOSTICS',
-        targetId: '8_SYSTEM_INVARIANT_CHECKS',
-        beforeValue: 'RUNTIME_STATE',
-        afterValue: `PASSED 8/8 Checks (Auto-Fixed: ${out.totalAutoFixed})`,
-        timestamp: nowUtc,
-      },
-      ...prev,
-    ]);
+    const diagEntry: AuditLogEntry = {
+      id: `aud_diag_${Date.now()}`,
+      actorEmail: currentUser?.email || 'fptcute@gmail.com',
+      actionType: 'RUN_AUTONOMOUS_SELF_DIAGNOSTICS',
+      targetId: '8_SYSTEM_INVARIANT_CHECKS',
+      beforeValue: 'RUNTIME_STATE',
+      afterValue: `PASSED 8/8 Checks (Auto-Fixed: ${out.totalAutoFixed})`,
+      timestamp: nowUtc,
+    };
+    setAuditLogs((prev) => [diagEntry, ...prev]);
+    void adminApiRequest('/api/admin/audit', 'POST', diagEntry);
 
     addToast(
       'success',
@@ -3179,7 +5218,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       allPassed
         ? 'Kiểm thử Xâm nhập Đạt Chuẩn 5/5 (100%)!'
         : 'Phát hiện lỗ hổng cần rà soát!',
-      'Báo cáo chi tiết đã được lưu vào Nhật ký Kiểm toán Bảo mật.'
+      'Tóm tắt kết quả đã được ghi vào Nhật ký Kiểm toán Bảo mật.'
     );
 
     return { passed: allPassed, timestamp: nowUtc, checks };
@@ -3190,94 +5229,217 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [users, toClientUser]
   );
 
+  const stableLogin = useStableAction(login);
+  const stableLogout = useStableAction(logout);
+  const stableRegisterStudent = useStableAction(registerStudent);
+  const stableRegisterTeacherCanvaFlow = useStableAction(registerTeacherCanvaFlow);
+  const stableRecordExamAttempt = useStableAction(recordExamAttempt);
+  const stableTeacherCreateClassroom = useStableAction(teacherCreateClassroom);
+  const stableTeacherCreateAssignment = useStableAction(teacherCreateAssignment);
+  const stableTeacherUpdateAssignment = useStableAction(teacherUpdateAssignment);
+  const stableTeacherDeleteAssignment = useStableAction(teacherDeleteAssignment);
+  const stableStudentJoinClassroom = useStableAction(studentJoinClassroom);
+  const stableStudentSubmitAssignment = useStableAction(studentSubmitAssignment);
+
+  const authContextValue = useMemo<AuthContextValue>(
+    () => ({
+      currentUser,
+      login: stableLogin,
+      logout: stableLogout,
+      registerStudent: stableRegisterStudent,
+      registerTeacherCanvaFlow: stableRegisterTeacherCanvaFlow,
+    }),
+    [
+      currentUser,
+      stableLogin,
+      stableLogout,
+      stableRegisterStudent,
+      stableRegisterTeacherCanvaFlow,
+    ]
+  );
+
+  const examContextValue = useMemo<ExamContextValue>(
+    () => ({
+      questions,
+      examAttempts,
+      recordExamAttempt: stableRecordExamAttempt,
+      liveTournaments,
+      noctoriumExamRequest,
+      launchNoctoriumExam,
+      clearNoctoriumExam,
+    }),
+    [
+      questions,
+      examAttempts,
+      stableRecordExamAttempt,
+      liveTournaments,
+      noctoriumExamRequest,
+      launchNoctoriumExam,
+      clearNoctoriumExam,
+    ]
+  );
+
+  const classroomContextValue = useMemo<ClassroomContextValue>(
+    () => ({
+      classrooms,
+      teacherCreateClassroom: stableTeacherCreateClassroom,
+      teacherCreateAssignment: stableTeacherCreateAssignment,
+      teacherUpdateAssignment: stableTeacherUpdateAssignment,
+      teacherDeleteAssignment: stableTeacherDeleteAssignment,
+      studentJoinClassroom: stableStudentJoinClassroom,
+      studentSubmitAssignment: stableStudentSubmitAssignment,
+    }),
+    [
+      classrooms,
+      stableTeacherCreateClassroom,
+      stableTeacherCreateAssignment,
+      stableTeacherUpdateAssignment,
+      stableTeacherDeleteAssignment,
+      stableStudentJoinClassroom,
+      stableStudentSubmitAssignment,
+    ]
+  );
+
   return (
-    <AppContext.Provider
-      value={{
-        route,
-        setRoute,
-        selectedGrade,
-        setSelectedGrade,
-        activeSubjectId,
-        setActiveSubjectId,
-        noctoriumExamRequest,
-        launchNoctoriumExam,
-        clearNoctoriumExam,
-        arenaPreset,
-        launchNoctoriumArena,
-        clearArenaPreset,
-        currentUser,
-        users: clientUsers,
-        subjects,
-        questions,
-        flashcards,
-        examAttempts,
-        appeals,
-        auditLogs,
-        dailyQuests,
-        srsMetadata,
-        studyHeatmap,
-        knowledgeGaps,
-        liveTournaments,
-        mistakeNotebook,
-        toasts,
-        addToast,
-        removeToast,
-        themeMode,
-        resolvedTheme,
-        setThemeMode,
-        cycleThemeMode,
-        isSoundMuted,
-        toggleSoundMuted,
-        failedLoginCount,
-        lockoutUntilMs,
-        mathChallenge,
-        refreshMathChallenge,
-        login,
-        registerStudent,
-        logout,
-        updateFlashcardStatus,
-        rateFlashcardSm2,
-        recordExamAttempt,
-        recordArenaMatchResult,
-        recordMistakeEntry,
-        recordMistakeRedoSuccess,
-        submitFairnessAppeal,
-        adminCreateQuestion,
-        adminResolveAttemptFlag,
-        adminResolveAppeal,
-        adminUpdateUserTrustOrBan,
-        adminCreateTournament,
-        adminToggleTournamentStatus,
-        adminImportQuestionsJson,
-        feedbackItems,
-        submitFeedback,
-        toggleFeedbackUpvote,
-        adminManageFeedback,
-        teacherApplications,
-        classrooms,
-        registerTeacherCanvaFlow,
-        resubmitTeacherProofImage,
-        adminReviewTeacherApplication,
-        teacherCreateClassroom,
-        teacherAddStudentToClass,
-        teacherUpdateStudentRoster,
-        teacherCreateAssignment,
-        teacherGradeSubmission,
-        studentJoinClassroom,
-        studentSubmitAssignment,
-        diagnosticResults,
-        runSelfDiagnosticsAndAutoFix,
-        strictSourceProtection,
-        setStrictSourceProtection,
-        runSecurityPenetrationSelfTest,
-        formulaHandbookOpen,
-        setFormulaHandbookOpen,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+    <AuthProvider value={authContextValue}>
+      <ExamProvider value={examContextValue}>
+        <ClassroomProvider value={classroomContextValue}>
+          <AppContext.Provider
+            value={{
+              route,
+              setRoute,
+              selectedGrade,
+              setSelectedGrade,
+              activeSubjectId,
+              setActiveSubjectId,
+              noctoriumExamRequest,
+              launchNoctoriumExam,
+              clearNoctoriumExam,
+              arenaPreset,
+              launchNoctoriumArena,
+              clearArenaPreset,
+              currentUser,
+              users: clientUsers,
+              subjects,
+              questions,
+              flashcards,
+              examAttempts,
+              appeals,
+              auditLogs,
+              dailyQuests,
+              srsMetadata,
+              studyHeatmap,
+              knowledgeGaps,
+              liveTournaments,
+              mistakeNotebook,
+              toasts: EMPTY_TOASTS,
+              addToast,
+              removeToast,
+              themeMode,
+              resolvedTheme,
+              setThemeMode,
+              cycleThemeMode,
+              isSoundMuted,
+              toggleSoundMuted,
+              failedLoginCount,
+              lockoutUntilMs,
+              mathChallenge,
+              refreshMathChallenge,
+              login: stableLogin,
+              registerStudent: stableRegisterStudent,
+              logout: stableLogout,
+              updateFlashcardStatus,
+              rateFlashcardSm2,
+              recordExamAttempt: stableRecordExamAttempt,
+              recordArenaMatchResult,
+              recordMistakeEntry,
+              recordMistakeRedoSuccess,
+              submitFairnessAppeal,
+              adminCreateQuestion,
+              adminUpdateQuestion,
+              adminDeleteQuestion,
+              adminCloneQuestion,
+              adminToggleVerifyQuestion,
+              adminUpsertSubject,
+              adminDeleteSubject,
+              adminUpsertFlashcard,
+              adminDeleteFlashcard,
+              adminCreateUser,
+              adminUpdateUser,
+              adminDeleteUser,
+              adminResetUserPassword,
+              adminResolveAttemptFlag,
+              adminDeleteAttempt,
+              adminResolveAppeal,
+              adminUpdateUserTrustOrBan,
+              adminCreateTournament,
+              adminUpdateTournament,
+              adminToggleTournamentStatus,
+              adminDeleteTournament,
+              adminKickTournamentParticipant,
+              adminRefreshDuelRooms,
+              adminCloseDuelRoom,
+              adminImportQuestionsJson,
+              systemSettings,
+              adminDuelRooms,
+              adminUpdateSystemSettings,
+              adminExportSystemBackup,
+              adminRestoreSystemBackup,
+              feedbackItems,
+              submitFeedback,
+              toggleFeedbackUpvote,
+              adminManageFeedback,
+              adminDeleteFeedback,
+              teacherApplications,
+              classrooms,
+              registerTeacherCanvaFlow: stableRegisterTeacherCanvaFlow,
+              resubmitTeacherProofImage,
+              adminReviewTeacherApplication,
+              adminCreateClassroom,
+              adminUpdateClassroom,
+              adminDeleteClassroom,
+              adminUpdateAssignment,
+              adminDeleteAssignment,
+              teacherCreateClassroom: stableTeacherCreateClassroom,
+              teacherUpdateClassroom,
+              teacherDeleteClassroom,
+              teacherAddStudentToClass,
+              teacherRemoveStudentFromClass,
+              teacherResolveJoinRequest,
+              teacherUpdateStudentRoster,
+              teacherCreateAssignment: stableTeacherCreateAssignment,
+              teacherUpdateAssignment: stableTeacherUpdateAssignment,
+              teacherDuplicateAssignment,
+              teacherSendAssignmentReminder,
+              teacherDeleteAssignment: stableTeacherDeleteAssignment,
+              teacherCreateQuestion,
+              teacherUpdateQuestion,
+              teacherDeleteQuestion,
+              teacherGradeSubmission,
+              studentJoinClassroom: stableStudentJoinClassroom,
+              studentSubmitAssignment: stableStudentSubmitAssignment,
+              diagnosticResults,
+              runSelfDiagnosticsAndAutoFix,
+              strictSourceProtection,
+              setStrictSourceProtection,
+              runSecurityPenetrationSelfTest,
+              formulaHandbookOpen,
+              setFormulaHandbookOpen,
+            }}
+          >
+            {children}
+          </AppContext.Provider>
+        </ClassroomProvider>
+      </ExamProvider>
+    </AuthProvider>
   );
 };
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <ToastProvider>
+    <AppProviderInner>{children}</AppProviderInner>
+  </ToastProvider>
+);
 
 export function useApp() {
   const ctx = useContext(AppContext);

@@ -27,19 +27,24 @@ function resolveEnvSecret(
   viteEnvValue: string | undefined,
   devFallback: string
 ): string {
+  const isNodeProduction =
+    typeof process !== 'undefined' && process.env?.NODE_ENV === 'production';
+
   if (typeof process !== 'undefined' && process.env) {
-    const serverVal = process.env[serverKey] || process.env[viteKey];
+    const serverVal = isNodeProduction
+      ? process.env[serverKey]
+      : process.env[serverKey] || process.env[viteKey];
     if (serverVal && serverVal.trim()) {
       return serverVal.trim();
     }
   }
-  if (typeof viteEnvValue === 'string' && viteEnvValue.trim()) {
+  if (!isNodeProduction && typeof viteEnvValue === 'string' && viteEnvValue.trim()) {
     return viteEnvValue.trim();
   }
   if (!warnedFallbackSecrets.has(serverKey)) {
     warnedFallbackSecrets.add(serverKey);
     console.warn(
-      `[securityCrypto] Missing ${serverKey}/${viteKey} in environment; using development fallback. Set these values in .env before production.`
+      `[securityCrypto] Missing ${isNodeProduction ? serverKey : `${serverKey}/${viteKey}`} in environment; using development fallback. Set these values in .env before production.`
     );
   }
   return devFallback;
@@ -580,16 +585,139 @@ export function getBrowserDeviceHash(): string {
   return sha256HexSync(`${ua}|${lang}|${tz}`).slice(0, 16);
 }
 
+function bytesToBase64Url(bytes: Uint8Array): string {
+  return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
 function base64UrlEncode(str: string): string {
-  return bytesToBase64(utf8Encoder.encode(str))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/g, '');
+  return bytesToBase64Url(utf8Encoder.encode(str));
 }
 
 function base64UrlDecode(b64u: string): string {
   const padded = b64u.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64u.length + 3) % 4);
   return utf8Decoder.decode(base64ToBytes(padded));
+}
+
+export interface StatelessAccessJwtPayload {
+  sub: string;
+  email: string;
+  role: 'STUDENT' | 'TEACHER' | 'SUPER_ADMIN';
+  jti: string;
+  iat: number;
+  exp: number;
+}
+
+const MIN_JWT_TTL_SECONDS = 8 * 3600;
+const MAX_JWT_TTL_SECONDS = 12 * 3600;
+
+function resolveDefaultJwtTtlSeconds(): number {
+  const rawHours =
+    typeof process !== 'undefined' ? Number(process.env?.JWT_TTL_HOURS || 10) : 10;
+  const seconds = Math.round((Number.isFinite(rawHours) ? rawHours : 10) * 3600);
+  return Math.min(MAX_JWT_TTL_SECONDS, Math.max(MIN_JWT_TTL_SECONDS, seconds));
+}
+
+function signStandardJwtHmacSha256(signingInput: string): string {
+  const mac = hmacSha256Bytes(
+    utf8Encoder.encode(getSessionJwtSecret()),
+    utf8Encoder.encode(signingInput)
+  );
+  return bytesToBase64Url(mac);
+}
+
+export function issueStatelessAccessJwt(
+  payload: {
+    sub: string;
+    email: string;
+    role: 'STUDENT' | 'TEACHER' | 'SUPER_ADMIN';
+    jti?: string;
+  },
+  ttlSeconds?: number
+): { token: string; jti: string; expiresAtMs: number } {
+  const iat = Math.floor(Date.now() / 1000);
+  const resolvedTtl =
+    typeof ttlSeconds === 'number' && Number.isFinite(ttlSeconds)
+      ? Math.floor(ttlSeconds)
+      : resolveDefaultJwtTtlSeconds();
+  const exp = iat + resolvedTtl;
+  const jti = payload.jti && payload.jti.trim() ? payload.jti.trim() : generateRandomHex(16);
+
+  const fullPayload: StatelessAccessJwtPayload = {
+    sub: payload.sub,
+    email: payload.email,
+    role: payload.role,
+    jti,
+    iat,
+    exp,
+  };
+  const headerB64 = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payloadB64 = base64UrlEncode(JSON.stringify(fullPayload));
+  const signingInput = `${headerB64}.${payloadB64}`;
+  const signatureB64 = signStandardJwtHmacSha256(signingInput);
+
+  return {
+    token: `${signingInput}.${signatureB64}`,
+    jti,
+    expiresAtMs: exp * 1000,
+  };
+}
+
+export function verifyStatelessAccessJwt(
+  token: string | undefined | null
+): {
+  valid: boolean;
+  payload?: StatelessAccessJwtPayload;
+  reason?: 'MALFORMED' | 'BAD_SIGNATURE' | 'EXPIRED';
+} {
+  if (!token || typeof token !== 'string') {
+    return { valid: false, reason: 'MALFORMED' };
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
+    return { valid: false, reason: 'MALFORMED' };
+  }
+  const [headerB64, payloadB64, sigB64] = parts;
+  const expectedSig = signStandardJwtHmacSha256(`${headerB64}.${payloadB64}`);
+  if (!constantTimeEqualHex(expectedSig, sigB64)) {
+    return { valid: false, reason: 'BAD_SIGNATURE' };
+  }
+  try {
+    const header = JSON.parse(base64UrlDecode(headerB64)) as { alg?: unknown };
+    if (header?.alg !== 'HS256') {
+      return { valid: false, reason: 'MALFORMED' };
+    }
+    const parsed = JSON.parse(base64UrlDecode(payloadB64)) as Partial<StatelessAccessJwtPayload>;
+    if (
+      typeof parsed?.sub !== 'string' ||
+      !parsed.sub ||
+      typeof parsed?.email !== 'string' ||
+      (parsed.role !== 'STUDENT' && parsed.role !== 'TEACHER' && parsed.role !== 'SUPER_ADMIN') ||
+      typeof parsed?.jti !== 'string' ||
+      !parsed.jti ||
+      typeof parsed?.iat !== 'number' ||
+      !Number.isFinite(parsed.iat) ||
+      typeof parsed?.exp !== 'number' ||
+      !Number.isFinite(parsed.exp)
+    ) {
+      return { valid: false, reason: 'MALFORMED' };
+    }
+    if (!(parsed.exp > Math.floor(Date.now() / 1000))) {
+      return { valid: false, reason: 'EXPIRED' };
+    }
+    return {
+      valid: true,
+      payload: {
+        sub: parsed.sub,
+        email: parsed.email,
+        role: parsed.role,
+        jti: parsed.jti,
+        iat: parsed.iat,
+        exp: parsed.exp,
+      },
+    };
+  } catch {
+    return { valid: false, reason: 'MALFORMED' };
+  }
 }
 
 export function signSessionToken(
@@ -651,6 +779,8 @@ export function getActiveSessionToken(): string | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw =
+      window.localStorage.getItem('g10_universe_active_session') ||
+      window.sessionStorage.getItem('g10_universe_active_session') ||
       window.localStorage.getItem('dl_thpt_v2_session') ||
       window.sessionStorage.getItem('dl_thpt_v2_session');
     if (!raw) return null;
@@ -667,7 +797,7 @@ export function getClientAuthHeaders(): Record<string, string> {
 }
 
 // ============================================================================
-// 6. AST / TOKEN SECURITY FIREWALL (18 FORBIDDEN IDENTIFIERS)
+// 6. AST / TOKEN SECURITY FIREWALL (FORBIDDEN IDENTIFIERS)
 // ============================================================================
 
 export const FORBIDDEN_SANDBOX_IDENTIFIERS = [
@@ -687,6 +817,17 @@ export const FORBIDDEN_SANDBOX_IDENTIFIERS = [
   'prototype',
   'process',
   'globalThis',
+  'global',
+  'this',
+  'self',
+  'Proxy',
+  'Reflect',
+  'Buffer',
+  'WebAssembly',
+  'Atomics',
+  'SharedArrayBuffer',
+  'setTimeout',
+  'setInterval',
   'import',
   'require',
 ] as const;
@@ -695,8 +836,9 @@ const FORBIDDEN_TOKEN_REGEX = new RegExp(
   `\\b(${FORBIDDEN_SANDBOX_IDENTIFIERS.join('|')})\\b`
 );
 
-const OBFUSCATED_BRACKET_REGEX =
-  /\[\s*['"`](window|document|localStorage|sessionStorage|indexedDB|cookie|fetch|XMLHttpRequest|WebSocket|eval|Function|constructor|__proto__|prototype|process|globalThis|import|require)['"`]\s*\]/;
+const OBFUSCATED_BRACKET_REGEX = new RegExp(
+  `\\[\\s*['"\`](${FORBIDDEN_SANDBOX_IDENTIFIERS.join('|')})['"\`]\\s*\\]`
+);
 
 export function sanitizeCodeAndFormulaFirewall(rawCode: string): string {
   if (!rawCode) return rawCode;

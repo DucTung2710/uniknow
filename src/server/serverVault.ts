@@ -1,18 +1,63 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import type { SignedSessionPayload } from '../utils/securityCrypto';
 import {
-  SEED_USERS,
+  hashPasswordWithSalt,
+  isPbkdf2PasswordHash,
+  issueStatelessAccessJwt,
+  verifyStatelessAccessJwt,
+} from '../utils/securityCrypto';
+import type { StorageAdapter } from '../../server/storage/StorageAdapter';
+import type { RuntimeCacheAndBus } from '../../server/storage/redisRuntime';
+import {
+  calculateTabSwitchTrustPenalty,
+  isTeacherVerifiedStatus,
+  verifyPasswordCredential,
+} from '../utils/fairnessEngine';
+import { mergeQuestionBank } from '../utils/adminHelpers';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  type AuditLogEntry,
+  type CanvaTeacherApplication,
+  type ClassroomAssignment,
+  type ClassroomGrade10,
+  type ClientUser,
+  type ExamAttempt,
+  type FairnessAppeal,
+  type FeedbackItem,
+  type FlashcardItem,
+  type IntegrityStatus,
+  type LiveTournament,
+  type Question,
+  type StudentHomeworkSubmission,
+  type Subject,
+  type SystemSettings,
+  type TeacherVerificationStatus,
+  type User,
+  type UserRole,
+} from '../types';
+import {
+  SEED_APPEALS,
+  SEED_AUDIT_LOGS,
   SEED_CLASSROOMS,
   SEED_EXAM_ATTEMPTS,
+  SEED_FEEDBACK_ITEMS,
+  SEED_FLASHCARDS,
+  SEED_LIVE_TOURNAMENTS,
+  SEED_QUESTIONS,
+  SEED_SUBJECTS,
+  SEED_TEACHER_APPLICATIONS,
+  SEED_USERS,
 } from '../data/seedData';
-import type {
-  User,
-  ClassroomGrade10,
-  Question,
-  ExamAttempt,
-  StudentHomeworkSubmission,
-  ClassroomAssignment,
-} from '../types';
+import { NOCTORIUM_MATH_QUESTIONS } from '../data/noctoriumMathQuestions';
+import { MATH_CORE_PDF_QUESTIONS } from '../data/mathCoreQuestions';
+
+export interface ServerAuthSessionRecord {
+  userId: string;
+  expiresAtMs: number;
+  createdAt: string;
+}
 
 export interface ServerVaultData {
   version: number;
@@ -20,7 +65,35 @@ export interface ServerVaultData {
   users: User[];
   classrooms: ClassroomGrade10[];
   customQuestions: Question[];
+  deletedQuestionIds: string[];
+  subjects: Subject[];
+  flashcards: FlashcardItem[];
   examAttempts: ExamAttempt[];
+  appeals: FairnessAppeal[];
+  auditLogs: AuditLogEntry[];
+  liveTournaments: LiveTournament[];
+  feedbackItems: FeedbackItem[];
+  teacherApplications: CanvaTeacherApplication[];
+  systemSettings: SystemSettings;
+  authSessions?: Record<string, ServerAuthSessionRecord>;
+}
+
+export interface SanitizedVaultSnapshot {
+  version: number;
+  updatedAt: string;
+  users: ClientUser[];
+  classrooms: ClassroomGrade10[];
+  customQuestions: Question[];
+  deletedQuestionIds: string[];
+  subjects: Subject[];
+  flashcards: FlashcardItem[];
+  examAttempts: ExamAttempt[];
+  appeals: FairnessAppeal[];
+  auditLogs: AuditLogEntry[];
+  liveTournaments: LiveTournament[];
+  feedbackItems: FeedbackItem[];
+  teacherApplications: CanvaTeacherApplication[];
+  systemSettings: SystemSettings;
 }
 
 export interface ServerVaultOptions {
@@ -29,29 +102,188 @@ export interface ServerVaultOptions {
 
 const DEFAULT_VAULT_PATH = path.resolve(process.cwd(), 'data', 'server-vault.json');
 
+export function stripUserPassword(user: User): ClientUser {
+  const { password: _pwd, ...safe } = user;
+  return structuredClone(safe);
+}
+
+const BOOTSTRAP_ANSWER_FIELDS = new Set([
+  'answerFormula', 'correctShortAnswer', 'expectedNumericAnswer', 'correctOptionLabel',
+  'sealedAnswer', 'isCorrect', 'isTrue', 'conditionExpression', 'explanationWhenTrue',
+  'explanationWhenFalse', 'trapExplanation', 'explanationTemplate',
+  'explanationLatexTemplate', 'testCases', 'testCaseTemplate', 'distractorRules',
+]);
+
+function redactBootstrapAnswers<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(redactBootstrapAnswers) as T;
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => {
+    if (BOOTSTRAP_ANSWER_FIELDS.has(key)) return [];
+    if (key === 'explanationText' || key === 'explanationLatex' || key === 'explanation') return [[key, '']];
+    return [[key, redactBootstrapAnswers(item)]];
+  })) as T;
+}
+
+function normalizeSystemSettings(raw?: Partial<SystemSettings> | null): SystemSettings {
+  const m = raw?.matrixConfig;
+  const t = raw?.tabSwitchConfig;
+  const dur = raw?.defaultExamDurationMinutes;
+  return {
+    matrixConfig: {
+      tier1Percent: Number.isFinite(Number(m?.tier1Percent))
+        ? Math.max(0, Number(m!.tier1Percent))
+        : DEFAULT_SYSTEM_SETTINGS.matrixConfig.tier1Percent,
+      tier2Percent: Number.isFinite(Number(m?.tier2Percent))
+        ? Math.max(0, Number(m!.tier2Percent))
+        : DEFAULT_SYSTEM_SETTINGS.matrixConfig.tier2Percent,
+      tier3Percent: Number.isFinite(Number(m?.tier3Percent))
+        ? Math.max(0, Number(m!.tier3Percent))
+        : DEFAULT_SYSTEM_SETTINGS.matrixConfig.tier3Percent,
+      tier4Percent: Number.isFinite(Number(m?.tier4Percent))
+        ? Math.max(0, Number(m!.tier4Percent))
+        : DEFAULT_SYSTEM_SETTINGS.matrixConfig.tier4Percent,
+    },
+    defaultExamDurationMinutes:
+      dur === 15 || dur === 45 || dur === 50 || dur === 90
+        ? dur
+        : DEFAULT_SYSTEM_SETTINGS.defaultExamDurationMinutes,
+    defaultExamQuestionCount: Number.isFinite(Number(raw?.defaultExamQuestionCount))
+      ? Math.max(1, Math.min(40, Math.round(Number(raw!.defaultExamQuestionCount))))
+      : DEFAULT_SYSTEM_SETTINGS.defaultExamQuestionCount,
+    tabSwitchConfig: {
+      firstPenalty: Number.isFinite(Number(t?.firstPenalty))
+        ? Math.max(0, Number(t!.firstPenalty))
+        : DEFAULT_SYSTEM_SETTINGS.tabSwitchConfig.firstPenalty,
+      secondPenalty: Number.isFinite(Number(t?.secondPenalty))
+        ? Math.max(0, Number(t!.secondPenalty))
+        : DEFAULT_SYSTEM_SETTINGS.tabSwitchConfig.secondPenalty,
+      thirdPenalty: Number.isFinite(Number(t?.thirdPenalty))
+        ? Math.max(0, Number(t!.thirdPenalty))
+        : DEFAULT_SYSTEM_SETTINGS.tabSwitchConfig.thirdPenalty,
+      autoSubmitThreshold: Number.isFinite(Number(t?.autoSubmitThreshold))
+        ? Math.max(1, Math.min(10, Math.round(Number(t!.autoSubmitThreshold))))
+        : DEFAULT_SYSTEM_SETTINGS.tabSwitchConfig.autoSubmitThreshold,
+    },
+    maintenanceMode: Boolean(raw?.maintenanceMode),
+    maintenanceMessage:
+      typeof raw?.maintenanceMessage === 'string' && raw.maintenanceMessage.trim()
+        ? raw.maintenanceMessage.trim()
+        : DEFAULT_SYSTEM_SETTINGS.maintenanceMessage,
+    updatedAt: raw?.updatedAt,
+    updatedBy: raw?.updatedBy,
+  };
+}
+
 function createInitialVaultData(): ServerVaultData {
   return {
-    version: 1,
+    version: 2,
     updatedAt: new Date().toISOString(),
     users: structuredClone(SEED_USERS),
     classrooms: structuredClone(SEED_CLASSROOMS),
     customQuestions: [],
+    deletedQuestionIds: [],
+    subjects: structuredClone(SEED_SUBJECTS),
+    flashcards: structuredClone(SEED_FLASHCARDS),
     examAttempts: structuredClone(SEED_EXAM_ATTEMPTS),
+    appeals: structuredClone(SEED_APPEALS),
+    auditLogs: structuredClone(SEED_AUDIT_LOGS),
+    liveTournaments: structuredClone(SEED_LIVE_TOURNAMENTS),
+    feedbackItems: structuredClone(SEED_FEEDBACK_ITEMS),
+    teacherApplications: structuredClone(SEED_TEACHER_APPLICATIONS),
+    systemSettings: structuredClone(DEFAULT_SYSTEM_SETTINGS),
+    authSessions: {},
   };
 }
 
 /**
  * Atomic File-Backed Server Vault for Production Cross-Device Persistence.
  * Stores Users (with PBKDF2 password hashes), Classrooms, Assignments,
- * Student Submissions, Custom Questions, and Server-Graded Exam Attempts.
+ * Student Submissions, Custom Questions, Subjects, Flashcards, Settings, and Logs.
  */
 export class ServerVault {
   private readonly filePath: string;
   private data: ServerVaultData;
+  private storageAdapter?: StorageAdapter;
+  private runtimeBus?: RuntimeCacheAndBus;
+  private isPostgresBacked = false;
+  private pgSyncChain: Promise<void> = Promise.resolve();
+  private revokedAfterSecByUser = new Map<string, number>();
 
   constructor(options?: ServerVaultOptions) {
     this.filePath = options?.filePath || DEFAULT_VAULT_PATH;
     this.data = this.loadFromDisk();
+  }
+
+  public async attachExternalBackends(deps: {
+    storageAdapter?: StorageAdapter;
+    runtimeBus?: RuntimeCacheAndBus;
+    isPostgresBacked?: boolean;
+  }): Promise<void> {
+    this.storageAdapter = deps.storageAdapter;
+    this.runtimeBus = deps.runtimeBus;
+    this.isPostgresBacked = Boolean(deps.isPostgresBacked && deps.storageAdapter);
+
+    if (this.isPostgresBacked && this.storageAdapter) {
+      const remoteSnap = await this.storageAdapter.loadVaultSnapshot();
+      if (remoteSnap && Array.isArray(remoteSnap.users) && remoteSnap.users.length > 0) {
+        const seed = createInitialVaultData();
+        const { users } = this.normalizeLoadedUsers(remoteSnap.users, seed.users);
+        this.data = {
+          ...seed,
+          ...(remoteSnap as Partial<ServerVaultData>),
+          users,
+          systemSettings: normalizeSystemSettings(remoteSnap.systemSettings),
+        };
+      } else {
+        await this.storageAdapter.persistVaultSnapshot(this.data);
+      }
+    }
+
+    if (this.runtimeBus) {
+      for (const u of this.data.users) {
+        if (u.isBanned) {
+          await this.runtimeBus.setUserBanned(u.id, true);
+        }
+      }
+    }
+  }
+
+  private normalizeLoadedUsers(rawUsers: unknown, seedUsers: User[]): { users: User[]; migrated: boolean } {
+    let migrated = false;
+    const usersById = new Map<string, User>();
+    for (const u of seedUsers) usersById.set(u.id, u);
+
+    if (Array.isArray(rawUsers)) {
+      for (const raw of rawUsers) {
+        if (!raw || typeof raw !== 'object') continue;
+        const u = raw as User;
+        if (!u.id || !u.email) continue;
+        const normalizedStatus: TeacherVerificationStatus | undefined =
+          (u as { teacherStatus?: string }).teacherStatus === 'VERIFIED'
+            ? 'VERIFIED_EDUCATOR'
+            : u.teacherStatus;
+        let pwd = typeof u.password === 'string' ? u.password : '';
+        if (pwd && !isPbkdf2PasswordHash(pwd)) {
+          pwd = hashPasswordWithSalt(pwd);
+          migrated = true;
+        } else if (!pwd) {
+          const seedMatch = usersById.get(u.id);
+          pwd = seedMatch?.password || hashPasswordWithSalt(crypto.randomBytes(16).toString('hex'));
+          migrated = true;
+        }
+        const merged: User = {
+          ...u,
+          password: pwd,
+          teacherStatus: normalizedStatus,
+          ...(u.isAlumni ? { isRankedEligible: false } : {}),
+          ...(u.isImmutableRoot
+            ? { role: 'SUPER_ADMIN', isImmutableRoot: true, isBanned: false, isRankedEligible: false }
+            : {}),
+        };
+        usersById.set(u.id, merged);
+      }
+    }
+    return { users: Array.from(usersById.values()), migrated };
   }
 
   private loadFromDisk(): ServerVaultData {
@@ -61,14 +293,7 @@ export class ServerVault {
         const parsed = JSON.parse(raw) as Partial<ServerVaultData>;
         const seed = createInitialVaultData();
 
-        // Ensure seeded users & classrooms exist alongside persisted records
-        const usersById = new Map<string, User>();
-        for (const u of seed.users) usersById.set(u.id, u);
-        if (Array.isArray(parsed.users)) {
-          for (const u of parsed.users) {
-            if (u && u.id) usersById.set(u.id, u);
-          }
-        }
+        const { users, migrated } = this.normalizeLoadedUsers(parsed.users, seed.users);
 
         const classroomsById = new Map<string, ClassroomGrade10>();
         for (const c of seed.classrooms) classroomsById.set(c.id, c);
@@ -78,18 +303,46 @@ export class ServerVault {
           }
         }
 
-        return {
-          version: parsed.version || 1,
+        const subjectsById = new Map<string, Subject>();
+        for (const s of seed.subjects) subjectsById.set(s.id, s);
+        if (Array.isArray(parsed.subjects) && parsed.subjects.length > 0) {
+          subjectsById.clear();
+          for (const s of parsed.subjects) {
+            if (s && s.id) subjectsById.set(s.id, s);
+          }
+        }
+
+        const loaded: ServerVaultData = {
+          version: Math.max(2, Number(parsed.version || 2)),
           updatedAt: parsed.updatedAt || new Date().toISOString(),
-          users: Array.from(usersById.values()),
+          users,
           classrooms: Array.from(classroomsById.values()),
-          customQuestions: Array.isArray(parsed.customQuestions)
-            ? parsed.customQuestions
+          customQuestions: Array.isArray(parsed.customQuestions) ? parsed.customQuestions : [],
+          deletedQuestionIds: Array.isArray(parsed.deletedQuestionIds)
+            ? parsed.deletedQuestionIds.filter((id): id is string => typeof id === 'string')
             : [],
-          examAttempts: Array.isArray(parsed.examAttempts)
-            ? parsed.examAttempts
-            : seed.examAttempts,
+          subjects: Array.from(subjectsById.values()),
+          flashcards: Array.isArray(parsed.flashcards) ? parsed.flashcards : seed.flashcards,
+          examAttempts: Array.isArray(parsed.examAttempts) ? parsed.examAttempts : seed.examAttempts,
+          appeals: Array.isArray(parsed.appeals) ? parsed.appeals : seed.appeals,
+          auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : seed.auditLogs,
+          liveTournaments: Array.isArray(parsed.liveTournaments)
+            ? parsed.liveTournaments
+            : seed.liveTournaments,
+          feedbackItems: Array.isArray(parsed.feedbackItems) ? parsed.feedbackItems : seed.feedbackItems,
+          teacherApplications: Array.isArray(parsed.teacherApplications)
+            ? parsed.teacherApplications
+            : seed.teacherApplications,
+          systemSettings: normalizeSystemSettings(parsed.systemSettings),
+          authSessions:
+            parsed.authSessions && typeof parsed.authSessions === 'object'
+              ? parsed.authSessions
+              : {},
         };
+        if (migrated) {
+          this.persistToDisk(loaded);
+        }
+        return loaded;
       }
     } catch (err) {
       console.warn(
@@ -110,6 +363,19 @@ export class ServerVault {
         fs.mkdirSync(dir, { recursive: true });
       }
       target.updatedAt = new Date().toISOString();
+      if (this.isPostgresBacked && this.storageAdapter) {
+        const snapClone = structuredClone(target);
+        const adapter = this.storageAdapter;
+        this.pgSyncChain = this.pgSyncChain
+          .then(() => adapter.persistVaultSnapshot(snapClone))
+          .catch((err) => {
+            console.error(
+              '[ServerVault] PostgreSQL persist failed:',
+              err instanceof Error ? err.message : String(err)
+            );
+          });
+        return;
+      }
       const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
       fs.writeFileSync(tmpPath, JSON.stringify(target, null, 2), 'utf-8');
       fs.renameSync(tmpPath, this.filePath);
@@ -121,12 +387,109 @@ export class ServerVault {
     }
   }
 
-  public getSnapshot(): ServerVaultData {
-    return structuredClone(this.data);
+  /** Return full sanitized snapshot (never includes password hashes or auth session tokens). */
+  public getSnapshot(includeAuditLogs: boolean = true): SanitizedVaultSnapshot {
+    return structuredClone({
+      version: this.data.version,
+      updatedAt: this.data.updatedAt,
+      users: this.data.users.map(stripUserPassword),
+      classrooms: this.data.classrooms,
+      customQuestions: this.data.customQuestions,
+      deletedQuestionIds: this.data.deletedQuestionIds,
+      subjects: this.data.subjects,
+      flashcards: this.data.flashcards,
+      examAttempts: this.data.examAttempts,
+      appeals: this.data.appeals,
+      auditLogs: includeAuditLogs ? this.data.auditLogs : [],
+      liveTournaments: this.data.liveTournaments,
+      feedbackItems: this.data.feedbackItems,
+      teacherApplications: this.data.teacherApplications,
+      systemSettings: this.data.systemSettings,
+    });
+  }
+
+  /** Project bootstrap from the current stored identity, never from token role claims. */
+  public getSnapshotForUser(identity: Pick<SignedSessionPayload, 'sub'>): SanitizedVaultSnapshot {
+    const actor = this.data.users.find((user) => user.id === identity.sub);
+    if (!actor || actor.isBanned || !actor.isActive) {
+      throw new Error('Active user required for bootstrap');
+    }
+    if (actor.role === 'SUPER_ADMIN') return this.getSnapshot(true);
+
+    const snapshot = this.getSnapshot(false);
+    const canTeach = actor.role === 'TEACHER' && isTeacherVerifiedStatus(actor.teacherStatus);
+    const ownedClassrooms = new Set(
+      this.data.classrooms.filter((room) => canTeach && room.teacherId === actor.id).map((room) => room.id)
+    );
+    snapshot.users = snapshot.users
+      .filter((user) => user.id === actor.id || !user.isAlumni)
+      .map((user) => {
+        if (user.id === actor.id) return user;
+        // Only the public leaderboard identity and totals are shared across accounts.
+        return {
+          id: user.id,
+          fullName: user.fullName,
+          role: user.role,
+          grade: user.grade,
+          schoolName: user.schoolName,
+          className: user.className,
+          eloRating: user.eloRating,
+          xpPoints: user.xpPoints,
+          streakDays: user.streakDays,
+        } as ClientUser;
+      });
+    snapshot.classrooms = snapshot.classrooms
+      .filter((room) => ownedClassrooms.has(room.id) || room.students.some((student) => student.userId === actor.id) || room.pendingJoinStudentIds.includes(actor.id))
+      .map((room) => {
+        if (ownedClassrooms.has(room.id)) return room;
+        const enrolled = room.students.some((student) => student.userId === actor.id);
+        return {
+          ...room,
+          inviteCode: '',
+          teacherEmail: '',
+          pendingJoinStudentIds: room.pendingJoinStudentIds.filter((id) => id === actor.id),
+          students: room.students.filter((student) => student.userId === actor.id)
+            .map((student) => ({ ...student, teacherPrivateNote: '' })),
+          assignments: enrolled ? room.assignments.filter((assignment) => assignment.isPublished).map((assignment) => ({
+            ...assignment,
+            submissions: assignment.submissions.filter((submission) => submission.studentUserId === actor.id),
+          })) : [],
+        };
+      });
+    snapshot.customQuestions = snapshot.customQuestions.map((question) =>
+      canTeach && question.createdByTeacherId === actor.id ? question : redactBootstrapAnswers(question)
+    );
+    snapshot.examAttempts = snapshot.examAttempts
+      .filter((attempt) => attempt.userId === actor.id)
+      .map((attempt) => ({ ...attempt, questions: attempt.questions.map(redactBootstrapAnswers) }));
+    snapshot.appeals = snapshot.appeals.filter((appeal) => appeal.userId === actor.id);
+    snapshot.teacherApplications = snapshot.teacherApplications.filter((application) => application.teacherUserId === actor.id);
+    snapshot.feedbackItems = snapshot.feedbackItems.filter((feedback) => feedback.authorId === actor.id);
+    snapshot.liveTournaments = snapshot.liveTournaments.map((tournament) => ({
+      ...tournament,
+      liveLeaderboard: tournament.liveLeaderboard.filter((entry) => entry.userId === actor.id),
+    }));
+    return snapshot;
   }
 
   public getUsers(): User[] {
     return structuredClone(this.data.users);
+  }
+
+  public getClientUsers(): ClientUser[] {
+    return this.data.users.map(stripUserPassword);
+  }
+
+  public findUserById(userId: string): User | undefined {
+    const found = this.data.users.find((u) => u.id === userId);
+    return found ? structuredClone(found) : undefined;
+  }
+
+  public findUserByEmail(email: string): User | undefined {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean) return undefined;
+    const found = this.data.users.find((u) => u.email.toLowerCase() === clean);
+    return found ? structuredClone(found) : undefined;
   }
 
   public getClassrooms(): ClassroomGrade10[] {
@@ -137,94 +500,1313 @@ export class ServerVault {
     return structuredClone(this.data.customQuestions);
   }
 
+  public getDeletedQuestionIds(): string[] {
+    return [...this.data.deletedQuestionIds];
+  }
+
+  public getMergedQuestions(): Question[] {
+    return mergeQuestionBank(
+      [...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS, ...MATH_CORE_PDF_QUESTIONS],
+      this.data.customQuestions,
+      this.data.deletedQuestionIds
+    );
+  }
+
+  public bulkImportUsersCsv(
+    csvText: string,
+    actorEmail: string
+  ): {
+    importedCount: number;
+    skippedCount: number;
+    errors: string[];
+    users: ClientUser[];
+  } {
+    const lines = String(csvText || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => Boolean(l));
+    if (lines.length === 0) {
+      return { importedCount: 0, skippedCount: 0, errors: ['File CSV rỗng.'], users: [] };
+    }
+
+    const headerCols = lines[0].split(',').map((h) => h.trim().toLowerCase());
+    const hasHeader =
+      headerCols.includes('username') ||
+      headerCols.includes('email') ||
+      headerCols.includes('fullname');
+    const dataLines = hasHeader ? lines.slice(1) : lines;
+    const colIdx = (name: string, fallbackIdx: number) => {
+      const idx = headerCols.indexOf(name);
+      return hasHeader && idx >= 0 ? idx : fallbackIdx;
+    };
+
+    const existingEmails = new Set(this.data.users.map((u) => u.email.toLowerCase()));
+    const existingUsernames = new Set(this.data.users.map((u) => u.username.toLowerCase()));
+    let importedCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+    const importedUsers: ClientUser[] = [];
+
+    dataLines.forEach((rawLine, lineIdx) => {
+      const cols = rawLine.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+      const username = (cols[colIdx('username', 0)] || '').trim();
+      const email = (cols[colIdx('email', 1)] || '').trim().toLowerCase();
+      const fullName = (cols[colIdx('fullname', 2)] || username).trim();
+      const rawRole = (cols[colIdx('role', 3)] || 'STUDENT').toUpperCase();
+      const gradeNum = Number(cols[colIdx('grade', 4)] || 10);
+      const className = (cols[colIdx('classname', 5)] || '10A1').trim();
+      const schoolName = (cols[colIdx('schoolname', 6)] || 'THPT').trim();
+      const rawPassword = (cols[colIdx('password', 7)] || 'Hocsinh123!').trim();
+      const inviteCode = (cols[colIdx('invitecode', 8)] || '').trim().toUpperCase();
+
+      if (!username || !email || !email.includes('@')) {
+        skippedCount++;
+        errors.push(`Dòng ${lineIdx + 1}: thiếu username hoặc email hợp lệ.`);
+        return;
+      }
+      if (existingEmails.has(email) || existingUsernames.has(username.toLowerCase())) {
+        skippedCount++;
+        return;
+      }
+
+      const role: UserRole =
+        rawRole === 'TEACHER' ? 'TEACHER' : 'STUDENT';
+      const grade = gradeNum === 11 || gradeNum === 12 ? gradeNum : 10;
+      const newUser: User = {
+        id: `u_csv_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+        username,
+        email,
+        password: hashPasswordWithSalt(rawPassword),
+        fullName,
+        role,
+        grade,
+        schoolName,
+        className,
+        textbookSet: 'KNTT',
+        selectedSubjects: [`math${grade}`],
+        teacherStatus: role === 'TEACHER' ? 'VERIFIED_EDUCATOR' : undefined,
+        eloRating: 1200,
+        xpPoints: 0,
+        streakDays: 0,
+        trustScore: 100,
+        calibrationMatchesPlayed: 0,
+        isRankedEligible: role === 'STUDENT',
+        isActive: true,
+        isImmutableRoot: false,
+        createdAt: new Date().toISOString(),
+        subjectMastery: {},
+        eloHistory: [{ date: new Date().toISOString().slice(0, 10), elo: 1200, label: 'Khởi tạo CSV' }],
+      };
+
+      this.data.users.push(newUser);
+      existingEmails.add(email);
+      existingUsernames.add(username.toLowerCase());
+      importedUsers.push(stripUserPassword(newUser));
+      importedCount++;
+
+      if (inviteCode && role === 'STUDENT') {
+        const cls = this.data.classrooms.find(
+          (c) => (c.inviteCode || '').trim().toUpperCase() === inviteCode
+        );
+        if (cls && !(cls.students || []).some((s) => s.userId === newUser.id)) {
+          cls.students.push({
+            userId: newUser.id,
+            username: newUser.username,
+            fullName: newUser.fullName,
+            email: newUser.email,
+            groupTeamName: 'Tổ 1',
+            eloRating: 1200,
+            xpPoints: 0,
+            streakDays: 0,
+            trustScore: 100,
+            rosterStatus: 'ACTIVE',
+            assignmentsSubmitted: 0,
+            assignmentsTotal: (cls.assignments || []).length,
+            averageClassScore10: 0,
+            teacherPrivateNote: 'Nhập từ danh sách CSV trường.',
+            retakeTokensGranted: 0,
+            joinedAt: new Date().toISOString().slice(0, 10),
+          });
+        }
+      }
+    });
+
+    if (importedCount > 0) {
+      this.appendAuditLog({
+        actorEmail,
+        actionType: 'ADMIN_BULK_IMPORT_USERS',
+        targetId: 'csv_import',
+        beforeValue: '0',
+        afterValue: `${importedCount} tài khoản`,
+      });
+      this.persistToDisk();
+    }
+
+    return { importedCount, skippedCount, errors, users: importedUsers };
+  }
+
+  public getSubjects(): Subject[] {
+    return structuredClone(this.data.subjects);
+  }
+
+  public getFlashcards(): FlashcardItem[] {
+    return structuredClone(this.data.flashcards);
+  }
+
   public getExamAttempts(): ExamAttempt[] {
     return structuredClone(this.data.examAttempts);
   }
 
+  public getAppeals(): FairnessAppeal[] {
+    return structuredClone(this.data.appeals);
+  }
+
+  public getAuditLogs(): AuditLogEntry[] {
+    return structuredClone(this.data.auditLogs);
+  }
+
+  public getLiveTournaments(): LiveTournament[] {
+    return structuredClone(this.data.liveTournaments);
+  }
+
+  public getFeedbackItems(): FeedbackItem[] {
+    return structuredClone(this.data.feedbackItems);
+  }
+
+  public getTeacherApplications(): CanvaTeacherApplication[] {
+    return structuredClone(this.data.teacherApplications);
+  }
+
+  public getSystemSettings(): SystemSettings {
+    return structuredClone(this.data.systemSettings);
+  }
+
+  public appendAuditLog(entry: {
+    actorEmail: string;
+    actionType: string;
+    targetId: string;
+    beforeValue: string;
+    afterValue: string;
+    id?: string;
+    timestamp?: string;
+  }): AuditLogEntry {
+    const record: AuditLogEntry = {
+      id: entry.id || `aud_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      actorEmail: entry.actorEmail,
+      actionType: entry.actionType,
+      targetId: entry.targetId,
+      beforeValue: entry.beforeValue,
+      afterValue: entry.afterValue,
+      timestamp: entry.timestamp || new Date().toISOString(),
+    };
+    this.data.auditLogs.unshift(record);
+    if (this.data.auditLogs.length > 1000) {
+      this.data.auditLogs = this.data.auditLogs.slice(0, 1000);
+    }
+    this.persistToDisk();
+    return structuredClone(record);
+  }
+
+  // ============================================================================
+  // SERVER-SIDE OPAQUE AUTH SESSIONS & CREDENTIAL LIFECYCLE
+  // ============================================================================
+  private pruneExpiredSessions(nowMs: number = Date.now()): void {
+    const sessions = this.data.authSessions || {};
+    for (const [tok, meta] of Object.entries(sessions)) {
+      if (!meta || meta.expiresAtMs < nowMs) {
+        delete sessions[tok];
+      }
+    }
+    this.data.authSessions = sessions;
+  }
+
+  public createAuthSession(userId: string, ttlSeconds?: number): string {
+    const user = this.data.users.find((u) => u.id === userId);
+    if (user) {
+      // Stateless 8-12h JWT (default 10h) -> zero DB/disk write on 1,500 simultaneous logins
+      const effectiveTtl =
+        typeof ttlSeconds === 'number' && ttlSeconds > 0 && ttlSeconds <= 12 * 3600
+          ? ttlSeconds
+          : undefined;
+      return issueStatelessAccessJwt(
+        { sub: user.id, email: user.email, role: user.role },
+        effectiveTtl
+      ).token;
+    }
+    this.pruneExpiredSessions();
+    const token = `dl_srv_${crypto.randomBytes(24).toString('hex')}`;
+    const sessions = this.data.authSessions || {};
+    sessions[token] = {
+      userId,
+      expiresAtMs: Date.now() + (ttlSeconds || 36000) * 1000,
+      createdAt: new Date().toISOString(),
+    };
+    this.data.authSessions = sessions;
+    this.persistToDisk();
+    return token;
+  }
+
+  public revokeUserAuthSessions(userId: string): void {
+    this.revokedAfterSecByUser.set(userId, Math.floor(Date.now() / 1000) + 1);
+    const targetUser = this.data.users.find((u) => u.id === userId);
+    if (this.runtimeBus) {
+      void this.runtimeBus.setUserBanned(userId, Boolean(targetUser?.isBanned));
+    }
+    const sessions = this.data.authSessions || {};
+    let changed = false;
+    for (const [tok, meta] of Object.entries(sessions)) {
+      if (meta?.userId === userId) {
+        delete sessions[tok];
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.data.authSessions = sessions;
+      this.persistToDisk();
+    }
+  }
+
+  public verifyOpaqueAuthToken(
+    token: string | undefined | null
+  ): { valid: boolean; user?: User; reason?: string } {
+    if (!token || typeof token !== 'string') {
+      return { valid: false, reason: 'MISSING_TOKEN' };
+    }
+    if (token.includes('.')) {
+      const jwtRes = verifyStatelessAccessJwt(token);
+      if (!jwtRes.valid || !jwtRes.payload) {
+        return {
+          valid: false,
+          reason: jwtRes.reason === 'EXPIRED' ? 'SESSION_EXPIRED' : 'INVALID_SESSION',
+        };
+      }
+      const revokedCutoff = this.revokedAfterSecByUser.get(jwtRes.payload.sub);
+      if (revokedCutoff !== undefined && jwtRes.payload.iat < revokedCutoff) {
+        return { valid: false, reason: 'INVALID_SESSION' };
+      }
+      const user = this.data.users.find((u) => u.id === jwtRes.payload!.sub);
+      if (!user) {
+        return { valid: false, reason: 'USER_NOT_FOUND' };
+      }
+      if (user.isBanned) {
+        return { valid: false, user: structuredClone(user), reason: 'USER_BANNED' };
+      }
+      return { valid: true, user: structuredClone(user) };
+    }
+    const sessions = this.data.authSessions || {};
+    const record = sessions[token];
+    if (!record) {
+      return { valid: false, reason: 'INVALID_SESSION' };
+    }
+    if (record.expiresAtMs < Date.now()) {
+      delete sessions[token];
+      this.persistToDisk();
+      return { valid: false, reason: 'SESSION_EXPIRED' };
+    }
+    const user = this.data.users.find((u) => u.id === record.userId);
+    if (!user) {
+      return { valid: false, reason: 'USER_NOT_FOUND' };
+    }
+    if (user.isBanned) {
+      return { valid: false, user: structuredClone(user), reason: 'USER_BANNED' };
+    }
+    return { valid: true, user: structuredClone(user) };
+  }
+
+  public authenticateWithPassword(
+    identifier: string,
+    password: string
+  ):
+    | { ok: true; user: ClientUser; token: string }
+    | { ok: false; status: number; error: string; isBanned?: boolean; bannedUser?: ClientUser } {
+    const cleanId = identifier.trim().toLowerCase();
+    const user = this.data.users.find(
+      (u) => u.email.toLowerCase() === cleanId || u.username.toLowerCase() === cleanId
+    );
+    if (!user || !verifyPasswordCredential(password, user.password)) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Thông tin Email/Username hoặc Mật khẩu không chính xác.',
+      };
+    }
+
+    if (!isPbkdf2PasswordHash(user.password)) {
+      user.password = hashPasswordWithSalt(password);
+      this.persistToDisk();
+    }
+
+    if (user.isBanned) {
+      return {
+        ok: false,
+        status: 403,
+        isBanned: true,
+        bannedUser: stripUserPassword(user),
+        error: user.banReason || 'Tài khoản đã bị khóa do vi phạm Quy tắc Công bằng.',
+      };
+    }
+
+    const token = this.createAuthSession(user.id);
+    return { ok: true, user: stripUserPassword(user), token };
+  }
+
+  public authenticateOrRegisterGoogleUser(profile: {
+    email: string;
+    fullName?: string;
+    emailVerified?: boolean;
+    sub?: string;
+  }):
+    | { ok: true; user: ClientUser; token: string; isNewUser: boolean }
+    | { ok: false; status: number; error: string; isBanned?: boolean; bannedUser?: ClientUser } {
+    const emailClean = (profile.email || '').trim().toLowerCase();
+    if (!emailClean || !emailClean.includes('@')) {
+      return { ok: false, status: 400, error: 'Tài khoản Google không cung cấp địa chỉ email hợp lệ.' };
+    }
+    if (profile.emailVerified === false) {
+      return { ok: false, status: 400, error: 'Email Google chưa được xác minh bởi Google.' };
+    }
+
+    const existing = this.data.users.find((u) => u.email.toLowerCase() === emailClean);
+    if (existing) {
+      if (existing.isBanned) {
+        return {
+          ok: false,
+          status: 403,
+          isBanned: true,
+          bannedUser: stripUserPassword(existing),
+          error: existing.banReason || 'Tài khoản đã bị khóa do vi phạm Quy tắc Công bằng.',
+        };
+      }
+      const token = this.createAuthSession(existing.id);
+      return { ok: true, user: stripUserPassword(existing), token, isNewUser: false };
+    }
+
+    const localPart = emailClean.split('@')[0]?.replace(/[^a-z0-9_]/g, '_') || 'google_user';
+    const baseUsername = localPart.length >= 3 ? localPart.slice(0, 24) : `${localPart}_gg`;
+    let username = baseUsername;
+    if (this.data.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+      username = `${baseUsername.slice(0, 18)}_${crypto.randomBytes(2).toString('hex')}`;
+    }
+
+    const randomPassword = crypto.randomBytes(24).toString('hex');
+    const displayName = (profile.fullName || '').trim() || emailClean.split('@')[0] || 'Học sinh Google';
+
+    const newUser: User = {
+      id: `usr_google_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      email: emailClean,
+      username,
+      fullName: displayName,
+      password: hashPasswordWithSalt(randomPassword),
+      role: 'STUDENT',
+      grade: 10,
+      schoolName: 'THPT Chuẩn Quốc Gia',
+      className: '10A1',
+      textbookSet: 'KNTT',
+      selectedSubjects: ['math10', 'phys10', 'chem10', 'cs10'],
+      eloRating: 1200,
+      xpPoints: 100,
+      streakDays: 1,
+      trustScore: 100,
+      calibrationMatchesPlayed: 0,
+      isRankedEligible: true,
+      isActive: true,
+      isImmutableRoot: false,
+      createdAt: new Date().toISOString(),
+      subjectMastery: { math10: 70, phys10: 70, chem10: 70, cs10: 70 },
+      eloHistory: [{ date: 'Hôm nay', elo: 1200, label: 'Đăng nhập Google' }],
+    };
+
+    this.data.users.push(newUser);
+    this.appendAuditLog({
+      actorEmail: newUser.email,
+      actionType: 'REGISTER_GOOGLE_STUDENT',
+      targetId: newUser.id,
+      beforeValue: 'NONE',
+      afterValue: `${newUser.fullName} (Google sub=${profile.sub || 'oauth'})`,
+    });
+    const token = this.createAuthSession(newUser.id);
+    return { ok: true, user: stripUserPassword(newUser), token, isNewUser: true };
+  }
+
+  public registerStudentAccount(payload: {
+    fullName: string;
+    username: string;
+    email: string;
+    password: string;
+    schoolName?: string;
+    className?: string;
+    grade?: number;
+    textbookSet?: User['textbookSet'];
+    selectedSubjects?: string[];
+  }): { ok: true; user: ClientUser; token: string } | { ok: false; status: number; error: string } {
+    const emailClean = (payload.email || '').trim().toLowerCase();
+    const userClean = (payload.username || '').trim().toLowerCase();
+    if (!payload.fullName?.trim() || !emailClean || !userClean || !payload.password || payload.password.length < 8) {
+      return { ok: false, status: 400, error: 'Thiếu thông tin hoặc mật khẩu chưa đủ 8 ký tự.' };
+    }
+    if (
+      this.data.users.some(
+        (u) => u.email.toLowerCase() === emailClean || u.username.toLowerCase() === userClean
+      )
+    ) {
+      return { ok: false, status: 409, error: 'Email hoặc Username đã tồn tại trong hệ thống.' };
+    }
+
+    const newUser: User = {
+      id: `usr_student_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      email: payload.email.trim(),
+      username: payload.username.trim(),
+      fullName: payload.fullName.trim(),
+      password: hashPasswordWithSalt(payload.password),
+      role: 'STUDENT',
+      grade: Number(payload.grade) || 10,
+      schoolName: payload.schoolName?.trim() || 'THPT Chuẩn Quốc Gia',
+      className: payload.className?.trim() || '10A1',
+      textbookSet: payload.textbookSet || 'KNTT',
+      selectedSubjects: Array.isArray(payload.selectedSubjects) && payload.selectedSubjects.length > 0
+        ? payload.selectedSubjects
+        : ['math10', 'phys10', 'chem10', 'cs10'],
+      eloRating: 1200,
+      xpPoints: 100,
+      streakDays: 1,
+      trustScore: 100,
+      calibrationMatchesPlayed: 0,
+      isRankedEligible: true,
+      isActive: true,
+      isImmutableRoot: false,
+      createdAt: new Date().toISOString(),
+      subjectMastery: { math10: 70, phys10: 70, chem10: 70, cs10: 70 },
+      eloHistory: [{ date: 'Hôm nay', elo: 1200, label: 'Khởi tạo công bằng' }],
+    };
+
+    this.data.users.push(newUser);
+    this.appendAuditLog({
+      actorEmail: newUser.email,
+      actionType: 'REGISTER_STUDENT',
+      targetId: newUser.id,
+      beforeValue: 'NONE',
+      afterValue: `${newUser.fullName} (${newUser.className})`,
+    });
+    const token = this.createAuthSession(newUser.id);
+    return { ok: true, user: stripUserPassword(newUser), token };
+  }
+
+  public registerTeacherAccount(payload: {
+    fullName: string;
+    username: string;
+    email: string;
+    password: string;
+    phoneNumber?: string;
+    schoolName: string;
+    provinceCity?: string;
+    primarySubjectId?: string;
+    assignedClassNames?: string[];
+    yearsOfExperience?: number;
+    proofDocType?: CanvaTeacherApplication['proofDocType'];
+    proofImageDataUrl?: string;
+    portfolioOrNote?: string;
+  }):
+    | { ok: true; user: ClientUser; token: string; application: CanvaTeacherApplication }
+    | { ok: false; status: number; error: string } {
+    const cleanEmail = (payload.email || '').trim().toLowerCase();
+    const cleanUser = (payload.username || '').trim().toLowerCase();
+    if (cleanEmail === 'fptcute@gmail.com' || cleanEmail === 'quantri.deeplearning@thpt-fpt.edu.vn') {
+      return { ok: false, status: 403, error: 'Email này thuộc quyền sở hữu của Super Admin.' };
+    }
+    if (!payload.fullName?.trim() || !cleanEmail || !cleanUser || !payload.password || payload.password.length < 8) {
+      return { ok: false, status: 400, error: 'Thiếu thông tin hoặc mật khẩu chưa đủ 8 ký tự.' };
+    }
+    if (
+      this.data.users.some(
+        (u) => u.email.toLowerCase() === cleanEmail || u.username.toLowerCase() === cleanUser
+      )
+    ) {
+      return { ok: false, status: 409, error: 'Email hoặc Username này đã được đăng ký.' };
+    }
+
+    const isEduDomain =
+      cleanEmail.endsWith('.edu.vn') || cleanEmail.endsWith('.edu') || cleanEmail.includes('.edu.');
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const newUserId = `usr_teacher_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    const newAppId = `app_canva_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    const classNames =
+      Array.isArray(payload.assignedClassNames) && payload.assignedClassNames.length > 0
+        ? payload.assignedClassNames
+        : ['10A1'];
+    const primarySubjectId = payload.primarySubjectId || 'math10';
+
+    const newTeacherUser: User = {
+      id: newUserId,
+      email: payload.email.trim(),
+      username: payload.username.trim(),
+      fullName: payload.fullName.trim(),
+      password: hashPasswordWithSalt(payload.password),
+      role: 'TEACHER',
+      grade: 10,
+      schoolName: payload.schoolName?.trim() || 'THPT FPT',
+      className: `GV-${classNames[0] || '10A1'}`,
+      textbookSet: 'KNTT',
+      selectedSubjects: [primarySubjectId],
+      eloRating: 1750,
+      xpPoints: 500,
+      streakDays: 1,
+      trustScore: 100,
+      calibrationMatchesPlayed: 0,
+      isRankedEligible: false,
+      isActive: true,
+      isImmutableRoot: false,
+      createdAt: new Date().toISOString(),
+      subjectMastery: { [primarySubjectId]: 90 },
+      eloHistory: [{ date: 'Hôm nay', elo: 1750, label: 'Đăng ký Giáo viên' }],
+      teacherStatus: 'PENDING_REVIEW',
+      teacherApplicationId: newAppId,
+      joinedClassroomCodes: [],
+    };
+
+    const newApp: CanvaTeacherApplication = {
+      id: newAppId,
+      teacherUserId: newUserId,
+      fullName: payload.fullName.trim(),
+      email: payload.email.trim(),
+      emailDomainType: isEduDomain ? 'INSTITUTION_DOMAIN' : 'PERSONAL_EMAIL_WITH_PROOF',
+      phoneNumber: (payload.phoneNumber || '0900000000').trim(),
+      schoolName: newTeacherUser.schoolName,
+      provinceCity: (payload.provinceCity || 'Hà Nội').trim(),
+      primarySubjectId,
+      assignedClassNames: classNames,
+      yearsOfExperience: Number(payload.yearsOfExperience) || 1,
+      proofDocType: payload.proofDocType || 'TEACHER_ID_CARD',
+      proofImageDataUrl: payload.proofImageDataUrl || '',
+      portfolioOrNote: (payload.portfolioOrNote || '').trim(),
+      canvaThreePointCheck: {
+        fullNameMatched: false,
+        schoolNameMatched: false,
+        activeAcademicYearVerified: false,
+      },
+      status: 'PENDING_REVIEW',
+      submittedAt: nowUtc,
+    };
+
+    this.data.users.push(newTeacherUser);
+    this.data.teacherApplications.unshift(newApp);
+    this.appendAuditLog({
+      actorEmail: newTeacherUser.email,
+      actionType: 'REGISTER_TEACHER_PENDING_REVIEW',
+      targetId: newAppId,
+      beforeValue: 'NONE',
+      afterValue: `PENDING_REVIEW (${newTeacherUser.schoolName})`,
+    });
+    const token = this.createAuthSession(newUserId);
+    return { ok: true, user: stripUserPassword(newTeacherUser), token, application: structuredClone(newApp) };
+  }
+
+  public resubmitTeacherProof(
+    actorUserId: string,
+    applicationId: string,
+    payload: {
+      proofDocType: CanvaTeacherApplication['proofDocType'];
+      proofImageDataUrl: string;
+      portfolioOrNote?: string;
+    }
+  ): { ok: true; application: CanvaTeacherApplication } | { ok: false; status: number; error: string } {
+    const app = this.data.teacherApplications.find((a) => a.id === applicationId);
+    if (!app) return { ok: false, status: 404, error: 'Không tìm thấy hồ sơ giáo viên.' };
+    if (app.teacherUserId !== actorUserId) {
+      return { ok: false, status: 403, error: 'Không có quyền cập nhật hồ sơ giáo viên khác.' };
+    }
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    app.proofDocType = payload.proofDocType;
+    app.proofImageDataUrl = payload.proofImageDataUrl;
+    if (payload.portfolioOrNote !== undefined) app.portfolioOrNote = payload.portfolioOrNote;
+    app.status = 'PENDING_REVIEW';
+    app.submittedAt = nowUtc;
+
+    const linkedUser = this.data.users.find((u) => u.id === app.teacherUserId);
+    if (linkedUser) linkedUser.teacherStatus = 'PENDING_REVIEW';
+
+    this.persistToDisk();
+    return { ok: true, application: structuredClone(app) };
+  }
+
+  // ============================================================================
+  // ADMIN USER CRUD, ROLE MANAGEMENT, PASSWORD RESET & ROOT PROTECTION
+  // ============================================================================
+  public adminCreateUser(
+    actorEmail: string,
+    payload: {
+      fullName: string;
+      username: string;
+      email: string;
+      password: string;
+      role?: UserRole;
+      grade?: number;
+      schoolName?: string;
+      className?: string;
+      textbookSet?: User['textbookSet'];
+      eloRating?: number;
+      xpPoints?: number;
+      trustScore?: number;
+      teacherStatus?: TeacherVerificationStatus;
+    }
+  ): { ok: true; user: ClientUser; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const cleanEmail = (payload.email || '').trim().toLowerCase();
+    const cleanUser = (payload.username || '').trim().toLowerCase();
+    if (!payload.fullName?.trim() || !cleanEmail || !cleanUser || !payload.password || payload.password.length < 8) {
+      return { ok: false, status: 400, error: 'Họ tên, email, username hợp lệ và mật khẩu tối thiểu 8 ký tự là bắt buộc.' };
+    }
+    if (this.data.users.some((u) => u.email.toLowerCase() === cleanEmail || u.username.toLowerCase() === cleanUser)) {
+      return { ok: false, status: 409, error: 'Email hoặc Username đã tồn tại.' };
+    }
+    const role: UserRole =
+      payload.role === 'TEACHER' || payload.role === 'SUPER_ADMIN' ? payload.role : 'STUDENT';
+    const created: User = {
+      id: `usr_${role.toLowerCase()}_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      email: payload.email.trim(),
+      username: payload.username.trim(),
+      fullName: payload.fullName.trim(),
+      password: hashPasswordWithSalt(payload.password),
+      role,
+      grade: Number(payload.grade) || 10,
+      schoolName: payload.schoolName?.trim() || 'THPT FPT',
+      className: payload.className?.trim() || (role === 'TEACHER' ? 'GV Bộ Môn' : role === 'SUPER_ADMIN' ? 'Admin' : '10A1'),
+      textbookSet: payload.textbookSet || 'KNTT',
+      selectedSubjects: ['math10'],
+      eloRating: Math.max(0, Math.round(Number(payload.eloRating ?? (role === 'STUDENT' ? 1200 : 1500)))),
+      xpPoints: Math.max(0, Math.round(Number(payload.xpPoints ?? 100))),
+      streakDays: 1,
+      trustScore: Math.max(0, Math.min(100, Math.round(Number(payload.trustScore ?? 100)))),
+      calibrationMatchesPlayed: 0,
+      isRankedEligible: role === 'STUDENT',
+      isActive: true,
+      isBanned: false,
+      isImmutableRoot: false,
+      createdAt: new Date().toISOString(),
+      subjectMastery: { math10: 75 },
+      eloHistory: [{ date: 'Hôm nay', elo: Math.max(0, Math.round(Number(payload.eloRating ?? 1200))), label: 'Admin khởi tạo' }],
+      ...(role === 'TEACHER' ? { teacherStatus: payload.teacherStatus || 'VERIFIED_EDUCATOR' } : {}),
+    };
+
+    this.data.users.unshift(created);
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_CREATE_USER',
+      targetId: created.email,
+      beforeValue: 'NONE',
+      afterValue: `role=${created.role}, class=${created.className}`,
+    });
+    return { ok: true, user: stripUserPassword(created), auditLog };
+  }
+
+  public adminUpdateUser(
+    actorEmail: string,
+    actorUserId: string,
+    userId: string,
+    updates: Partial<
+      Pick<
+        User,
+        | 'fullName'
+        | 'username'
+        | 'email'
+        | 'schoolName'
+        | 'className'
+        | 'grade'
+        | 'textbookSet'
+        | 'role'
+        | 'eloRating'
+        | 'xpPoints'
+        | 'trustScore'
+        | 'isBanned'
+        | 'banReason'
+        | 'isActive'
+        | 'isRankedEligible'
+        | 'teacherStatus'
+      >
+    > & { eloDelta?: number }
+  ): { ok: true; user: ClientUser; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const idx = this.data.users.findIndex((u) => u.id === userId);
+    if (idx < 0) return { ok: false, status: 404, error: 'Không tìm thấy người dùng.' };
+    const target = this.data.users[idx];
+
+    if (target.isImmutableRoot) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Không thể sửa hồ sơ, vai trò, ELO hoặc khóa tài khoản Immutable Root Admin.',
+      };
+    }
+    if (userId === actorUserId) {
+      if ((updates.role && updates.role !== 'SUPER_ADMIN') || updates.isBanned === true) {
+        return { ok: false, status: 400, error: 'Không thể tự hạ vai trò hoặc tự khóa chính tài khoản đang đăng nhập.' };
+      }
+    }
+
+    if (updates.email) {
+      const cleanEmail = updates.email.trim().toLowerCase();
+      if (this.data.users.some((u) => u.id !== userId && u.email.toLowerCase() === cleanEmail)) {
+        return { ok: false, status: 409, error: 'Email mới đã thuộc về tài khoản khác.' };
+      }
+    }
+    if (updates.username) {
+      const cleanUser = updates.username.trim().toLowerCase();
+      if (this.data.users.some((u) => u.id !== userId && u.username.toLowerCase() === cleanUser)) {
+        return { ok: false, status: 409, error: 'Username mới đã thuộc về tài khoản khác.' };
+      }
+    }
+
+    const beforeSummary = `role=${target.role}, Trust=${target.trustScore}%, ELO=${target.eloRating}, XP=${target.xpPoints}, Banned=${!!target.isBanned}`;
+    const nextRole = updates.role || target.role;
+    const nextElo =
+      updates.eloRating !== undefined
+        ? Math.max(0, Math.round(Number(updates.eloRating)))
+        : updates.eloDelta !== undefined
+        ? Math.max(0, target.eloRating + Math.round(Number(updates.eloDelta)))
+        : target.eloRating;
+
+    const updated: User = {
+      ...target,
+      ...(updates.fullName !== undefined ? { fullName: updates.fullName.trim() } : {}),
+      ...(updates.username !== undefined ? { username: updates.username.trim() } : {}),
+      ...(updates.email !== undefined ? { email: updates.email.trim() } : {}),
+      ...(updates.schoolName !== undefined ? { schoolName: updates.schoolName.trim() } : {}),
+      ...(updates.className !== undefined ? { className: updates.className.trim() } : {}),
+      ...(updates.grade !== undefined ? { grade: Number(updates.grade) || target.grade } : {}),
+      ...(updates.textbookSet !== undefined ? { textbookSet: updates.textbookSet } : {}),
+      role: nextRole,
+      eloRating: nextElo,
+      xpPoints:
+        updates.xpPoints !== undefined
+          ? Math.max(0, Math.round(Number(updates.xpPoints)))
+          : target.xpPoints,
+      trustScore:
+        updates.trustScore !== undefined
+          ? Math.max(0, Math.min(100, Math.round(Number(updates.trustScore))))
+          : target.trustScore,
+      isBanned: updates.isBanned !== undefined ? Boolean(updates.isBanned) : target.isBanned,
+      banReason:
+        updates.isBanned === false
+          ? undefined
+          : updates.banReason !== undefined
+          ? updates.banReason
+          : target.banReason,
+      isActive: updates.isActive !== undefined ? Boolean(updates.isActive) : target.isActive,
+      isRankedEligible:
+        updates.isRankedEligible !== undefined
+          ? Boolean(updates.isRankedEligible)
+          : updates.role !== undefined
+          ? nextRole === 'STUDENT'
+          : target.isRankedEligible,
+      teacherStatus:
+        updates.teacherStatus !== undefined
+          ? updates.teacherStatus
+          : nextRole === 'TEACHER'
+          ? target.teacherStatus || 'VERIFIED_EDUCATOR'
+          : undefined,
+      isImmutableRoot: false,
+    };
+
+    this.data.users[idx] = updated;
+    if (updated.isBanned || updates.role !== undefined) {
+      this.revokeUserAuthSessions(updated.id);
+    }
+
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_UPDATE_USER',
+      targetId: updated.email,
+      beforeValue: beforeSummary,
+      afterValue: `role=${updated.role}, Trust=${updated.trustScore}%, ELO=${updated.eloRating}, XP=${updated.xpPoints}, Banned=${!!updated.isBanned}`,
+    });
+    return { ok: true, user: stripUserPassword(updated), auditLog };
+  }
+
+  public adminDeleteUser(
+    actorEmail: string,
+    actorUserId: string,
+    userId: string
+  ): { ok: true; deletedId: string; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const target = this.data.users.find((u) => u.id === userId);
+    if (!target) return { ok: false, status: 404, error: 'Không tìm thấy người dùng cần xóa.' };
+    if (target.isImmutableRoot) {
+      return { ok: false, status: 403, error: 'Không thể xóa tài khoản Immutable Root Admin.' };
+    }
+    if (userId === actorUserId) {
+      return { ok: false, status: 400, error: 'Không thể tự xóa tài khoản đang đăng nhập.' };
+    }
+    if (
+      target.role === 'SUPER_ADMIN' &&
+      this.data.users.filter((u) => u.role === 'SUPER_ADMIN' && u.id !== userId).length === 0
+    ) {
+      return { ok: false, status: 400, error: 'Hệ thống phải giữ tối thiểu 1 tài khoản SUPER_ADMIN.' };
+    }
+
+    this.data.users = this.data.users.filter((u) => u.id !== userId);
+    this.revokeUserAuthSessions(userId);
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_DELETE_USER',
+      targetId: target.email,
+      beforeValue: `id=${target.id}, role=${target.role}`,
+      afterValue: 'DELETED',
+    });
+    return { ok: true, deletedId: userId, auditLog };
+  }
+
+  public adminResetUserPassword(
+    actorEmail: string,
+    userId: string,
+    newPassword: string
+  ): { ok: true; user: ClientUser; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    if (!newPassword || newPassword.length < 8) {
+      return { ok: false, status: 400, error: 'Mật khẩu đặt lại phải có tối thiểu 8 ký tự.' };
+    }
+    const target = this.data.users.find((u) => u.id === userId);
+    if (!target) return { ok: false, status: 404, error: 'Không tìm thấy người dùng.' };
+    if (target.isImmutableRoot) {
+      return { ok: false, status: 403, error: 'Tài khoản Immutable Root Admin không thể đặt lại mật khẩu qua API này.' };
+    }
+    target.password = hashPasswordWithSalt(newPassword);
+    target.mustChangePassword = false;
+    this.revokeUserAuthSessions(userId);
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_RESET_PASSWORD',
+      targetId: target.email,
+      beforeValue: 'HASHED_CREDENTIAL',
+      afterValue: 'RESET_PBKDF2_HASH ([REDACTED])',
+    });
+    return { ok: true, user: stripUserPassword(target), auditLog };
+  }
+
+  public resetUserPasswordByEmail(
+    email: string,
+    newPlainPassword: string
+  ): { ok: boolean; error?: string } {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      return { ok: false, error: 'Thiếu địa chỉ email.' };
+    }
+    if (!newPlainPassword || newPlainPassword.length < 6) {
+      return { ok: false, error: 'Mật khẩu mới phải có tối thiểu 6 ký tự.' };
+    }
+    const target = this.data.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (!target) {
+      return { ok: false, error: 'Không tìm thấy tài khoản với email này.' };
+    }
+    if (target.isImmutableRoot) {
+      return {
+        ok: false,
+        error: 'Tài khoản Immutable Root Admin không thể đặt lại mật khẩu qua OTP.',
+      };
+    }
+    target.password = hashPasswordWithSalt(newPlainPassword);
+    target.mustChangePassword = false;
+    this.revokeUserAuthSessions(target.id);
+    this.appendAuditLog({
+      actorEmail: target.email,
+      actionType: 'USER_PASSWORD_RESET_OTP',
+      targetId: target.email,
+      beforeValue: 'HASHED_CREDENTIAL',
+      afterValue: 'RESET_PBKDF2_HASH ([REDACTED])',
+    });
+    return { ok: true };
+  }
+
+  public teacherResetStudentPassword(
+    teacherActor: User,
+    classroomId: string,
+    studentUserId: string,
+    tempPassword?: string
+  ):
+    | { ok: true; temporaryPassword: string; username: string }
+    | { ok: false; status: number; error: string } {
+    const classroom = this.data.classrooms.find((c) => c.id === classroomId);
+    if (!classroom) {
+      return { ok: false, status: 404, error: 'Không tìm thấy lớp học.' };
+    }
+
+    const isSuperAdmin = teacherActor.role === 'SUPER_ADMIN' && !teacherActor.isBanned;
+    const isOwningVerifiedTeacher =
+      teacherActor.role === 'TEACHER' &&
+      !teacherActor.isBanned &&
+      isTeacherVerifiedStatus(teacherActor.teacherStatus) &&
+      classroom.teacherId === teacherActor.id;
+
+    if (!isSuperAdmin && !isOwningVerifiedTeacher) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Bạn không có quyền cấp lại mật khẩu cho học sinh của lớp học này.',
+      };
+    }
+
+    const isEnrolled = (classroom.students || []).some((s) => s.userId === studentUserId);
+    if (!isEnrolled) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Học sinh không thuộc danh sách lớp học này.',
+      };
+    }
+
+    const targetUser = this.data.users.find((u) => u.id === studentUserId);
+    if (!targetUser) {
+      return { ok: false, status: 404, error: 'Không tìm thấy tài khoản học sinh.' };
+    }
+    if (targetUser.role !== 'STUDENT' || targetUser.isImmutableRoot) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Chỉ được phép cấp lại mật khẩu cho tài khoản Học sinh (STUDENT).',
+      };
+    }
+
+    let finalTempPassword = typeof tempPassword === 'string' ? tempPassword.trim() : '';
+    if (!finalTempPassword) {
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+      const bytes = crypto.randomBytes(8);
+      finalTempPassword = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+    } else if (finalTempPassword.length < 6) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Mật khẩu tạm thời phải có tối thiểu 6 ký tự.',
+      };
+    }
+
+    targetUser.password = hashPasswordWithSalt(finalTempPassword);
+    targetUser.mustChangePassword = true;
+    this.revokeUserAuthSessions(targetUser.id);
+
+    this.appendAuditLog({
+      actorEmail: teacherActor.email,
+      actionType: 'TEACHER_RESET_STUDENT_PASSWORD',
+      targetId: `${classroom.id}/${targetUser.username}`,
+      beforeValue: 'HASHED_CREDENTIAL',
+      afterValue: 'TEMP_PASSWORD_ISSUED (mustChangePassword=true)',
+    });
+
+    return {
+      ok: true,
+      temporaryPassword: finalTempPassword,
+      username: targetUser.username,
+    };
+  }
+
+  public performAcademicYearRollover(
+    newAcademicYear: string,
+    actorEmail: string,
+    archiveOldClassrooms = true
+  ): {
+    archivedClassroomsCount: number;
+    alumniGraduatedCount: number;
+    promotedTo12Count: number;
+    promotedTo11Count: number;
+  } {
+    const nowIso = new Date().toISOString();
+    const currentYear = new Date().getFullYear();
+
+    let archivedClassroomsCount = 0;
+    if (archiveOldClassrooms) {
+      for (const cls of this.data.classrooms) {
+        if (!cls.isArchived) {
+          cls.isArchived = true;
+          cls.archivedAt = nowIso;
+          archivedClassroomsCount++;
+        }
+      }
+    }
+
+    let alumniGraduatedCount = 0;
+    let promotedTo12Count = 0;
+    let promotedTo11Count = 0;
+
+    for (const u of this.data.users) {
+      if (u.role !== 'STUDENT' || u.isImmutableRoot || u.isActive === false || u.isAlumni) {
+        continue;
+      }
+
+      if (u.grade === 12) {
+        u.isAlumni = true;
+        u.graduationYear = currentYear;
+        u.isRankedEligible = false;
+        alumniGraduatedCount++;
+      } else if (u.grade === 11) {
+        u.grade = 12;
+        if (typeof u.className === 'string') {
+          u.className = u.className.replace(/^11/, '12');
+        }
+        if (Array.isArray(u.selectedSubjects)) {
+          u.selectedSubjects = u.selectedSubjects.map((s) => s.replace(/11$/, '12'));
+        }
+        promotedTo12Count++;
+      } else if (u.grade === 10) {
+        u.grade = 11;
+        if (typeof u.className === 'string') {
+          u.className = u.className.replace(/^10/, '11');
+        }
+        if (Array.isArray(u.selectedSubjects)) {
+          u.selectedSubjects = u.selectedSubjects.map((s) => s.replace(/10$/, '11'));
+        }
+        promotedTo11Count++;
+      }
+    }
+
+    this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_ACADEMIC_YEAR_ROLLOVER',
+      targetId: newAcademicYear.trim() || 'NEW_ACADEMIC_YEAR',
+      beforeValue: `archiveOldClassrooms=${archiveOldClassrooms}`,
+      afterValue: `archived=${archivedClassroomsCount}, alumni=${alumniGraduatedCount}, to12=${promotedTo12Count}, to11=${promotedTo11Count}`,
+    });
+
+    return {
+      archivedClassroomsCount,
+      alumniGraduatedCount,
+      promotedTo12Count,
+      promotedTo11Count,
+    };
+  }
+
   public upsertUser(user: User): User {
     const idx = this.data.users.findIndex(
-      (u) =>
-        u.id === user.id ||
-        u.email.toLowerCase() === user.email.toLowerCase()
+      (u) => u.id === user.id || u.email.toLowerCase() === user.email.toLowerCase()
     );
     if (idx >= 0) {
-      // Preserve immutable root role safety
       const existing = this.data.users[idx];
       this.data.users[idx] = existing.isImmutableRoot
         ? {
             ...existing,
             ...user,
+            password: existing.password,
             role: 'SUPER_ADMIN',
             isImmutableRoot: true,
             isBanned: false,
+            isRankedEligible: false,
           }
-        : { ...existing, ...user };
+        : {
+            ...existing,
+            ...user,
+            password: user.password && isPbkdf2PasswordHash(user.password) ? user.password : existing.password,
+          };
     } else {
-      this.data.users.push(user);
+      const safePwd =
+        user.password && isPbkdf2PasswordHash(user.password)
+          ? user.password
+          : hashPasswordWithSalt(user.password || crypto.randomBytes(12).toString('hex'));
+      this.data.users.push({ ...user, password: safePwd });
     }
     this.persistToDisk();
-    return structuredClone(user);
+    return structuredClone(this.data.users[idx >= 0 ? idx : this.data.users.length - 1]);
   }
 
   public syncUsers(incomingUsers: User[]): User[] {
     for (const u of incomingUsers) {
       if (!u || !u.id || !u.email) continue;
-      const idx = this.data.users.findIndex((x) => x.id === u.id);
-      if (idx >= 0) {
-        const existing = this.data.users[idx];
-        this.data.users[idx] = existing.isImmutableRoot
-          ? {
-              ...existing,
-              ...u,
-              role: 'SUPER_ADMIN',
-              isImmutableRoot: true,
-              isBanned: false,
-            }
-          : { ...existing, ...u };
-      } else {
-        this.data.users.push(u);
-      }
+      this.upsertUser(u);
     }
-    this.persistToDisk();
     return this.getUsers();
   }
 
+  // ============================================================================
+  // TEACHER APPLICATION KYB REVIEW + CLASSROOM CRUD
+  // ============================================================================
+  public adminReviewTeacherApplication(
+    actorEmail: string,
+    applicationId: string,
+    payload: {
+      status: 'VERIFIED_EDUCATOR' | 'NEEDS_MORE_INFO' | 'REJECTED';
+      adminReviewFeedback?: string;
+      canvaThreePointCheck?: CanvaTeacherApplication['canvaThreePointCheck'];
+    }
+  ):
+    | {
+        ok: true;
+        application: CanvaTeacherApplication;
+        user?: ClientUser;
+        createdClassroom?: ClassroomGrade10;
+        auditLog: AuditLogEntry;
+      }
+    | { ok: false; status: number; error: string } {
+    const app = this.data.teacherApplications.find((a) => a.id === applicationId);
+    if (!app) return { ok: false, status: 404, error: 'Không tìm thấy hồ sơ giáo viên.' };
+
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const prevStatus = app.status;
+    app.status = payload.status;
+    app.reviewedByAdminEmail = actorEmail;
+    app.reviewedAt = nowUtc;
+    if (payload.adminReviewFeedback !== undefined) {
+      app.adminReviewFeedback = payload.adminReviewFeedback.trim();
+    }
+    if (payload.canvaThreePointCheck) {
+      app.canvaThreePointCheck = payload.canvaThreePointCheck;
+    }
+
+    const user = this.data.users.find((u) => u.id === app.teacherUserId);
+    if (user && !user.isImmutableRoot) {
+      user.teacherStatus = payload.status;
+      if (payload.status === 'VERIFIED_EDUCATOR' && prevStatus !== 'VERIFIED_EDUCATOR') {
+        user.xpPoints += 200;
+      }
+    }
+
+    let createdClassroom: ClassroomGrade10 | undefined;
+    if (payload.status === 'VERIFIED_EDUCATOR') {
+      const hasClass = this.data.classrooms.some((c) => c.teacherId === app.teacherUserId);
+      if (!hasClass) {
+        const firstClass = app.assignedClassNames[0] || '10A1';
+        const codePrefix = app.schoolName
+          .split(/\s+/)
+          .map((w) => w[0]?.toUpperCase() || 'T')
+          .join('')
+          .slice(0, 3);
+        const inviteCode = `${codePrefix || 'DL'}-${firstClass.toUpperCase().replace(/\s+/g, '')}-${Math.floor(10 + Math.random() * 89)}`;
+        createdClassroom = {
+          id: `cls_auto_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+          inviteCode,
+          className: `${firstClass} — ${app.schoolName}`,
+          schoolName: app.schoolName,
+          academicYear: '2026 - 2027',
+          textbookSet: 'KNTT',
+          primarySubjectId: app.primarySubjectId,
+          teacherId: app.teacherUserId,
+          teacherFullName: app.fullName,
+          teacherEmail: app.email,
+          announcementBanner: `Chào mừng các em học sinh Lớp ${firstClass} đến với không gian luyện đề Đẳng cấu công bằng!`,
+          autoApproveJoinRequests: true,
+          pendingJoinStudentIds: [],
+          students: [],
+          assignments: [],
+          createdAt: nowUtc.slice(0, 10),
+        };
+        this.data.classrooms.unshift(createdClassroom);
+      }
+    }
+
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: `CANVA_TEACHER_KYB_${payload.status}`,
+      targetId: `${app.fullName} (${app.email})`,
+      beforeValue: prevStatus,
+      afterValue: `${payload.status} — ${app.adminReviewFeedback || ''}`,
+    });
+
+    return {
+      ok: true,
+      application: structuredClone(app),
+      user: user ? stripUserPassword(user) : undefined,
+      createdClassroom: createdClassroom ? structuredClone(createdClassroom) : undefined,
+      auditLog,
+    };
+  }
+
+  public adminUpdateAssignment(
+    actorEmail: string,
+    classroomId: string,
+    assignmentId: string,
+    updates: Partial<Pick<ClassroomAssignment, 'title' | 'isPublished' | 'description'>>
+  ): { ok: true; classroom: ClassroomGrade10; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const cls = this.data.classrooms.find((c) => c.id === classroomId);
+    if (!cls) return { ok: false, status: 404, error: 'Không tìm thấy lớp học.' };
+    const asg = (cls.assignments || []).find((a) => a.id === assignmentId);
+    if (!asg) return { ok: false, status: 404, error: 'Không tìm thấy bài tập.' };
+    const before = `published=${asg.isPublished}, title=${asg.title}`;
+    if (updates.title !== undefined) asg.title = updates.title.trim() || asg.title;
+    if (updates.description !== undefined) asg.description = updates.description;
+    if (updates.isPublished !== undefined) asg.isPublished = Boolean(updates.isPublished);
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_UPDATE_ASSIGNMENT',
+      targetId: `${classroomId}/${assignmentId}`,
+      beforeValue: before,
+      afterValue: `published=${asg.isPublished}, title=${asg.title}`,
+    });
+    return { ok: true, classroom: structuredClone(cls), auditLog };
+  }
+
+  public adminDeleteAssignment(
+    actorEmail: string,
+    classroomId: string,
+    assignmentId: string
+  ): { ok: true; classroom: ClassroomGrade10; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const cls = this.data.classrooms.find((c) => c.id === classroomId);
+    if (!cls) return { ok: false, status: 404, error: 'Không tìm thấy lớp học.' };
+    const target = (cls.assignments || []).find((a) => a.id === assignmentId);
+    if (!target) return { ok: false, status: 404, error: 'Không tìm thấy bài tập cần xóa.' };
+    cls.assignments = cls.assignments.filter((a) => a.id !== assignmentId);
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_DELETE_ASSIGNMENT',
+      targetId: `${classroomId}/${assignmentId}`,
+      beforeValue: target.title,
+      afterValue: 'DELETED',
+    });
+    return { ok: true, classroom: structuredClone(cls), auditLog };
+  }
+
+  private ensureAssignmentExamCode(
+    assignment: ClassroomAssignment,
+    usedCodes?: Set<string>
+  ): ClassroomAssignment {
+    const raw = typeof assignment.examCode === 'string' ? assignment.examCode.trim().toUpperCase() : '';
+    if (raw) {
+      usedCodes?.add(raw);
+      return { ...assignment, examCode: raw };
+    }
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let candidate = '';
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const bytes = crypto.randomBytes(4);
+      const codeBody = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+      candidate = `KT-${codeBody}`;
+      if (!usedCodes || !usedCodes.has(candidate)) break;
+    }
+    usedCodes?.add(candidate);
+    return { ...assignment, examCode: candidate };
+  }
+
   public upsertClassroom(classroom: ClassroomGrade10): ClassroomGrade10 {
+    const usedCodes = new Set<string>();
+    for (const c of this.data.classrooms) {
+      for (const a of c.assignments || []) {
+        if (a.examCode) usedCodes.add(a.examCode.trim().toUpperCase());
+      }
+    }
     const idx = this.data.classrooms.findIndex((c) => c.id === classroom.id);
     if (idx >= 0) {
-      // Merge assignments & submissions cleanly so cross-device student submissions aren't overwritten
       const existing = this.data.classrooms[idx];
-      const mergedAssignments = this.mergeAssignments(
-        existing.assignments || [],
-        classroom.assignments || []
-      );
-      const studentsMap = new Map((existing.students || []).map((s) => [s.userId, s]));
-      for (const st of classroom.students || []) {
-        studentsMap.set(st.userId, st);
-      }
+      const existingById = new Map((existing.assignments || []).map((a) => [a.id, a]));
+      const mergedAssignments = (classroom.assignments || []).map((inc) => {
+        const prev = existingById.get(inc.id);
+        if (!prev) {
+          return this.ensureAssignmentExamCode(
+            { ...inc, submissions: Array.isArray(inc.submissions) ? inc.submissions : [] },
+            usedCodes
+          );
+        }
+        return this.ensureAssignmentExamCode(this.mergeAssignments([prev], [inc])[0], usedCodes);
+      });
       this.data.classrooms[idx] = {
         ...existing,
         ...classroom,
-        students: Array.from(studentsMap.values()),
+        students: Array.isArray(classroom.students) ? classroom.students : existing.students,
         assignments: mergedAssignments,
       };
     } else {
       const normalizedClassroom: ClassroomGrade10 = {
         ...classroom,
         students: Array.isArray(classroom.students) ? classroom.students : [],
-        assignments: (Array.isArray(classroom.assignments) ? classroom.assignments : []).map(
-          (a) => ({
-            ...a,
-            submissions: Array.isArray(a.submissions) ? a.submissions : [],
-          })
+        assignments: (Array.isArray(classroom.assignments) ? classroom.assignments : []).map((a) =>
+          this.ensureAssignmentExamCode(
+            { ...a, submissions: Array.isArray(a.submissions) ? a.submissions : [] },
+            usedCodes
+          )
         ),
       };
       this.data.classrooms.unshift(normalizedClassroom);
     }
     this.persistToDisk();
-    return structuredClone(
-      this.data.classrooms.find((c) => c.id === classroom.id) || classroom
-    );
+    return structuredClone(this.data.classrooms.find((c) => c.id === classroom.id) || classroom);
   }
 
   private mergeAssignments(
@@ -293,15 +1875,12 @@ export class ServerVault {
 
     const existingSubs = Array.isArray(asg.submissions) ? asg.submissions : [];
     const otherSubs = existingSubs.filter(
-      (s) => s.studentUserId !== submission.studentUserId && s.id !== submission.id
+      (s) => s.studentUserId !== submission.studentUserId
     );
     asg.submissions = [submission, ...otherSubs];
 
-    // Update student submission count if present in roster
     const roster = Array.isArray(cls.students) ? cls.students : [];
-    const rosterStudent = roster.find(
-      (st) => st.userId === submission.studentUserId
-    );
+    const rosterStudent = roster.find((st) => st.userId === submission.studentUserId);
     if (rosterStudent) {
       rosterStudent.assignmentsSubmitted = assignments.reduce(
         (acc, a) =>
@@ -323,8 +1902,24 @@ export class ServerVault {
       rubricScores?: Record<string, number>;
       teacherFeedbackComment: string;
       xpBonusAwarded: number;
+      gradingStatus?: StudentHomeworkSubmission['gradingStatus'];
+      integrityStatus?: IntegrityStatus;
     }
   ): { success: boolean; submission?: StudentHomeworkSubmission; error?: string } {
+    if (
+      !Number.isFinite(payload.finalScoreScale10) ||
+      payload.finalScoreScale10 < 0 ||
+      payload.finalScoreScale10 > 10 ||
+      !Number.isFinite(payload.xpBonusAwarded) ||
+      payload.xpBonusAwarded < 0 ||
+      (payload.rubricScores !== undefined &&
+        (payload.rubricScores === null ||
+          typeof payload.rubricScores !== 'object' ||
+          Array.isArray(payload.rubricScores) ||
+          Object.values(payload.rubricScores).some((score) => !Number.isFinite(score) || score < 0)))
+    ) {
+      return { success: false, error: 'Điểm phải là số hữu hạn từ 0 đến 10; XP và điểm tiêu chí phải là số hữu hạn không âm.' };
+    }
     for (const cls of this.data.classrooms) {
       if (payload.classroomId && cls.id !== payload.classroomId) continue;
       for (const asg of cls.assignments || []) {
@@ -334,20 +1929,23 @@ export class ServerVault {
         if (idx >= 0) {
           const updated: StudentHomeworkSubmission = {
             ...subs[idx],
-            gradingStatus: 'GRADED_BY_TEACHER',
+            gradingStatus: payload.gradingStatus ?? 'GRADED_BY_TEACHER',
+            integrityStatus: payload.integrityStatus ?? subs[idx].integrityStatus,
             finalScoreScale10: Number(payload.finalScoreScale10),
             rubricScores: payload.rubricScores ?? subs[idx].rubricScores,
             teacherFeedbackComment: payload.teacherFeedbackComment.trim(),
             xpBonusAwarded: Number(payload.xpBonusAwarded || 0),
           };
+          const previousBonus = subs[idx].xpBonusAwarded;
+          const xpDelta = updated.xpBonusAwarded -
+            (Number.isFinite(previousBonus) && previousBonus > 0 ? previousBonus : 0);
           subs[idx] = updated;
           asg.submissions = subs;
 
-          // Award XP bonus to student account on server vault as well
-          if (updated.xpBonusAwarded > 0) {
+          if (xpDelta !== 0) {
             const stu = this.data.users.find((u) => u.id === updated.studentUserId);
             if (stu) {
-              stu.xpPoints += updated.xpBonusAwarded;
+              stu.xpPoints += xpDelta;
             }
           }
 
@@ -359,17 +1957,97 @@ export class ServerVault {
     return { success: false, error: `Không tìm thấy bài nộp ${submissionId}.` };
   }
 
+  // ============================================================================
+  // QUESTIONS, SUBJECTS & FLASHCARDS CRUD
+  // ============================================================================
   public syncCustomQuestions(incoming: Question[]): Question[] {
     const byId = new Map<string, Question>();
     for (const q of this.data.customQuestions) byId.set(q.id, q);
     for (const q of incoming) {
-      if (q && q.id) byId.set(q.id, q);
+      if (q && q.id) {
+        byId.set(q.id, q);
+        this.data.deletedQuestionIds = this.data.deletedQuestionIds.filter((id) => id !== q.id);
+      }
     }
     this.data.customQuestions = Array.from(byId.values());
     this.persistToDisk();
     return this.getCustomQuestions();
   }
 
+  public deleteCustomQuestion(questionId: string): boolean {
+    const before = this.data.customQuestions.length;
+    this.data.customQuestions = this.data.customQuestions.filter((q) => q.id !== questionId);
+    const isSeeded = [...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS].some((q) => q.id === questionId);
+    let tombstoned = false;
+    if (isSeeded && !this.data.deletedQuestionIds.includes(questionId)) {
+      this.data.deletedQuestionIds.push(questionId);
+      tombstoned = true;
+    }
+    const changed = this.data.customQuestions.length !== before || tombstoned;
+    if (changed) this.persistToDisk();
+    return changed;
+  }
+
+  public adminUpsertSubject(actorEmail: string, subject: Subject): Subject {
+    const idx = this.data.subjects.findIndex((s) => s.id === subject.id);
+    const prevTitle = idx >= 0 ? this.data.subjects[idx].name : 'NONE';
+    if (idx >= 0) this.data.subjects[idx] = structuredClone(subject);
+    else this.data.subjects.push(structuredClone(subject));
+    this.appendAuditLog({
+      actorEmail,
+      actionType: idx >= 0 ? 'ADMIN_UPDATE_SUBJECT' : 'ADMIN_CREATE_SUBJECT',
+      targetId: subject.id,
+      beforeValue: prevTitle,
+      afterValue: `${subject.name} (Lớp ${subject.grade || 10}, ${subject.chapters.length} chương)`,
+    });
+    return structuredClone(subject);
+  }
+
+  public adminDeleteSubject(actorEmail: string, subjectId: string): boolean {
+    const target = this.data.subjects.find((s) => s.id === subjectId);
+    if (!target) return false;
+    this.data.subjects = this.data.subjects.filter((s) => s.id !== subjectId);
+    this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_DELETE_SUBJECT',
+      targetId: subjectId,
+      beforeValue: target.name,
+      afterValue: 'DELETED',
+    });
+    return true;
+  }
+
+  public adminUpsertFlashcard(actorEmail: string, flashcard: FlashcardItem): FlashcardItem {
+    const idx = this.data.flashcards.findIndex((f) => f.id === flashcard.id);
+    if (idx >= 0) this.data.flashcards[idx] = structuredClone(flashcard);
+    else this.data.flashcards.unshift(structuredClone(flashcard));
+    this.appendAuditLog({
+      actorEmail,
+      actionType: idx >= 0 ? 'ADMIN_UPDATE_FLASHCARD' : 'ADMIN_CREATE_FLASHCARD',
+      targetId: flashcard.id,
+      beforeValue: idx >= 0 ? flashcard.subjectId : 'NONE',
+      afterValue: `${flashcard.subjectId} · ${flashcard.frontTitle}`,
+    });
+    return structuredClone(flashcard);
+  }
+
+  public adminDeleteFlashcard(actorEmail: string, flashcardId: string): boolean {
+    const target = this.data.flashcards.find((f) => f.id === flashcardId);
+    if (!target) return false;
+    this.data.flashcards = this.data.flashcards.filter((f) => f.id !== flashcardId);
+    this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_DELETE_FLASHCARD',
+      targetId: flashcardId,
+      beforeValue: target.frontTitle,
+      afterValue: 'DELETED',
+    });
+    return true;
+  }
+
+  // ============================================================================
+  // EXAM ATTEMPTS, APPEALS, TOURNAMENTS & FEEDBACK
+  // ============================================================================
   public recordExamAttempt(attempt: ExamAttempt): ExamAttempt {
     const existingIdx = this.data.examAttempts.findIndex((a) => a.id === attempt.id);
     if (existingIdx >= 0) {
@@ -381,14 +2059,12 @@ export class ServerVault {
       }
     }
 
-    // Reflect authoritative ELO/XP/Trust update on the stored server user
     const user = this.data.users.find((u) => u.id === attempt.userId);
     if (user) {
-      let penalty = 0;
-      if (attempt.tabSwitchCount === 1) penalty = 2;
-      else if (attempt.tabSwitchCount === 2) penalty = 7;
-      else if (attempt.tabSwitchCount >= 3) penalty = 22;
-
+      const penalty = calculateTabSwitchTrustPenalty(
+        attempt.tabSwitchCount,
+        this.data.systemSettings.tabSwitchConfig
+      );
       const nextElo = user.isImmutableRoot
         ? user.eloRating
         : Math.max(800, user.eloRating + attempt.eloDelta);
@@ -399,15 +2075,603 @@ export class ServerVault {
       user.calibrationMatchesPlayed += 1;
       user.eloHistory = [
         ...user.eloHistory,
-        {
-          date: 'Hôm nay',
-          elo: nextElo,
-          label: attempt.examTitle,
-        },
+        { date: 'Hôm nay', elo: nextElo, label: attempt.examTitle },
       ].slice(-30);
     }
 
     this.persistToDisk();
     return structuredClone(attempt);
   }
+
+  public adminResolveAttempt(
+    actorEmail: string,
+    attemptId: string,
+    payload: {
+      decision: 'CLEAR_FLAG' | 'CONFIRM_CHEAT' | 'BAN_USER';
+      eloDelta?: number;
+      trustDelta?: number;
+    }
+  ): { ok: true; attempt: ExamAttempt; user?: ClientUser; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const att = this.data.examAttempts.find((a) => a.id === attemptId);
+    if (!att) return { ok: false, status: 404, error: 'Không tìm thấy phiên thi.' };
+
+    const beforeStatus = att.integrityStatus;
+    const eloAdj =
+      payload.eloDelta !== undefined
+        ? Math.round(Number(payload.eloDelta))
+        : payload.decision === 'CLEAR_FLAG'
+        ? 18
+        : payload.decision === 'CONFIRM_CHEAT'
+        ? -30
+        : 0;
+    const trustAdj =
+      payload.trustDelta !== undefined
+        ? Math.round(Number(payload.trustDelta))
+        : payload.decision === 'CLEAR_FLAG'
+        ? 15
+        : payload.decision === 'CONFIRM_CHEAT'
+        ? -20
+        : 0;
+
+    if (payload.decision === 'CLEAR_FLAG') {
+      att.integrityStatus = 'CLEAN';
+      att.eloDelta = eloAdj;
+    } else if (payload.decision === 'CONFIRM_CHEAT') {
+      att.integrityStatus = 'INVALIDATED';
+      att.scoreScale10 = 0;
+      att.eloDelta = eloAdj;
+    } else {
+      att.integrityStatus = 'INVALIDATED';
+    }
+
+    const user = this.data.users.find((u) => u.id === att.userId);
+    if (user && !user.isImmutableRoot) {
+      if (payload.decision === 'BAN_USER') {
+        user.isBanned = true;
+        user.banReason = 'Vi phạm nghiêm trọng quy chế chống gian lận trong phòng thi xếp hạng.';
+        user.trustScore = 0;
+        this.revokeUserAuthSessions(user.id);
+      } else {
+        user.trustScore = Math.max(0, Math.min(100, user.trustScore + trustAdj));
+        user.eloRating = Math.max(0, user.eloRating + eloAdj);
+      }
+    }
+
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: `PROCTOR_${payload.decision}`,
+      targetId: attemptId,
+      beforeValue: `status=${beforeStatus}`,
+      afterValue: `decision=${payload.decision}, eloDelta=${eloAdj}, trustDelta=${trustAdj}`,
+    });
+
+    return {
+      ok: true,
+      attempt: structuredClone(att),
+      user: user ? stripUserPassword(user) : undefined,
+      auditLog,
+    };
+  }
+
+  public adminDeleteAttempt(actorEmail: string, attemptId: string): boolean {
+    const target = this.data.examAttempts.find((a) => a.id === attemptId);
+    if (!target) return false;
+    this.data.examAttempts = this.data.examAttempts.filter((a) => a.id !== attemptId);
+    this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_DELETE_ATTEMPT',
+      targetId: attemptId,
+      beforeValue: `${target.userEmail} · ${target.integrityStatus} (${target.scoreScale10}/10)`,
+      afterValue: 'DELETED',
+    });
+    return true;
+  }
+
+  public submitAppeal(appeal: FairnessAppeal): FairnessAppeal {
+    this.data.appeals.unshift(appeal);
+    this.persistToDisk();
+    return structuredClone(appeal);
+  }
+
+  public adminResolveAppeal(
+    actorEmail: string,
+    appealId: string,
+    payload: {
+      status: 'APPROVED' | 'REJECTED';
+      adminResponse: string;
+      eloDelta?: number;
+      trustDelta?: number;
+    }
+  ): { ok: true; appeal: FairnessAppeal; user?: ClientUser; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const target = this.data.appeals.find((a) => a.id === appealId);
+    if (!target) return { ok: false, status: 404, error: 'Không tìm thấy đơn kháng cáo.' };
+    const eloRestored =
+      payload.status === 'APPROVED' ? Math.round(Number(payload.eloDelta ?? 15)) : 0;
+    const trustDelta =
+      payload.status === 'APPROVED' ? Math.round(Number(payload.trustDelta ?? 10)) : 0;
+
+    target.status = payload.status;
+    target.adminResponse = payload.adminResponse;
+    target.resolvedBy = actorEmail;
+    target.eloRestored = eloRestored;
+
+    const user = this.data.users.find((u) => u.id === target.userId);
+    if (user && payload.status === 'APPROVED' && !user.isImmutableRoot) {
+      user.eloRating = Math.max(0, user.eloRating + eloRestored);
+      user.trustScore = Math.max(0, Math.min(100, user.trustScore + trustDelta));
+      user.isBanned = false;
+    }
+
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: `APPEAL_${payload.status}`,
+      targetId: appealId,
+      beforeValue: 'PENDING',
+      afterValue: `${payload.status} (+${eloRestored} ELO): ${payload.adminResponse}`,
+    });
+    return {
+      ok: true,
+      appeal: structuredClone(target),
+      user: user ? stripUserPassword(user) : undefined,
+      auditLog,
+    };
+  }
+
+  public adminUpsertTournament(actorEmail: string, tournament: LiveTournament): LiveTournament {
+    const idx = this.data.liveTournaments.findIndex((t) => t.id === tournament.id);
+    if (idx >= 0) this.data.liveTournaments[idx] = structuredClone(tournament);
+    else this.data.liveTournaments.unshift(structuredClone(tournament));
+    this.appendAuditLog({
+      actorEmail,
+      actionType: idx >= 0 ? 'ADMIN_UPDATE_TOURNAMENT' : 'BROADCAST_LIVE_TOURNAMENT',
+      targetId: tournament.id,
+      beforeValue: idx >= 0 ? 'EXISTING' : 'NONE',
+      afterValue: `${tournament.title} (${tournament.status} · ${tournament.durationMinutes}m)`,
+    });
+    return structuredClone(tournament);
+  }
+
+  public adminUpdateTournament(
+    actorEmail: string,
+    tournamentId: string,
+    updates: Partial<LiveTournament> & { removeLeaderboardUserId?: string }
+  ): { ok: true; tournament: LiveTournament; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const idx = this.data.liveTournaments.findIndex((t) => t.id === tournamentId);
+    if (idx < 0) return { ok: false, status: 404, error: 'Không tìm thấy kỳ thi.' };
+    const prev = this.data.liveTournaments[idx];
+    const nextLeaderboard = updates.removeLeaderboardUserId
+      ? prev.liveLeaderboard.filter((r) => r.userId !== updates.removeLeaderboardUserId)
+      : updates.liveLeaderboard ?? prev.liveLeaderboard;
+
+    const updated: LiveTournament = {
+      ...prev,
+      ...(updates.title !== undefined ? { title: updates.title.trim() || prev.title } : {}),
+      ...(updates.subjectId !== undefined ? { subjectId: updates.subjectId } : {}),
+      ...(updates.durationMinutes !== undefined
+        ? { durationMinutes: Math.max(5, Math.round(Number(updates.durationMinutes))) }
+        : {}),
+      ...(updates.questionCount !== undefined
+        ? { questionCount: Math.max(1, Math.min(60, Math.round(Number(updates.questionCount)))) }
+        : {}),
+      ...(updates.status !== undefined ? { status: updates.status } : {}),
+      ...(updates.matrixConfig !== undefined ? { matrixConfig: updates.matrixConfig } : {}),
+      liveLeaderboard: nextLeaderboard,
+    };
+    this.data.liveTournaments[idx] = updated;
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: updates.removeLeaderboardUserId
+        ? 'ADMIN_TOURNAMENT_KICK_PARTICIPANT'
+        : 'UPDATE_TOURNAMENT_STATUS',
+      targetId: tournamentId,
+      beforeValue: `${prev.status} (${prev.liveLeaderboard.length} thí sinh)`,
+      afterValue: updates.removeLeaderboardUserId
+        ? `Removed ${updates.removeLeaderboardUserId}`
+        : `${updated.status} · ${updated.title}`,
+    });
+    return { ok: true, tournament: structuredClone(updated), auditLog };
+  }
+
+  public adminDeleteTournament(actorEmail: string, tournamentId: string): boolean {
+    const target = this.data.liveTournaments.find((t) => t.id === tournamentId);
+    if (!target) return false;
+    this.data.liveTournaments = this.data.liveTournaments.filter((t) => t.id !== tournamentId);
+    this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_DELETE_TOURNAMENT',
+      targetId: tournamentId,
+      beforeValue: target.title,
+      afterValue: 'DELETED',
+    });
+    return true;
+  }
+
+  public addFeedbackItem(item: FeedbackItem): FeedbackItem {
+    this.data.feedbackItems.unshift(item);
+    this.persistToDisk();
+    return structuredClone(item);
+  }
+
+  public toggleFeedbackUpvote(feedbackId: string, voterId: string): FeedbackItem | null {
+    const item = this.data.feedbackItems.find((f) => f.id === feedbackId);
+    if (!item) return null;
+    const has = item.upvotedByUserIds.includes(voterId);
+    item.upvotedByUserIds = has
+      ? item.upvotedByUserIds.filter((id) => id !== voterId)
+      : [...item.upvotedByUserIds, voterId];
+    this.persistToDisk();
+    return structuredClone(item);
+  }
+
+  public adminUpdateFeedback(
+    actorEmail: string,
+    feedbackId: string,
+    updates: { status?: FeedbackItem['status']; isPinned?: boolean; replyText?: string }
+  ): { ok: true; feedback: FeedbackItem; user?: ClientUser; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const target = this.data.feedbackItems.find((f) => f.id === feedbackId);
+    if (!target) return { ok: false, status: 404, error: 'Không tìm thấy góp ý.' };
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const prevStatus = target.status;
+    const nextStatus = updates.status ?? target.status;
+    const transitioningImplemented = nextStatus === 'IMPLEMENTED' && prevStatus !== 'IMPLEMENTED';
+
+    let updatedAuthor: User | undefined;
+    if (transitioningImplemented) {
+      updatedAuthor = this.data.users.find((u) => u.id === target.authorId);
+      if (updatedAuthor) {
+        updatedAuthor.xpPoints += 50;
+        updatedAuthor.trustScore = Math.min(100, updatedAuthor.trustScore + 2);
+      }
+    }
+
+    target.status = nextStatus;
+    if (updates.isPinned !== undefined) target.isPinned = updates.isPinned;
+    if (updates.replyText !== undefined && updates.replyText.trim().length > 0) {
+      target.adminOfficialReply = {
+        repliedByEmail: actorEmail,
+        repliedAt: nowUtc,
+        message: updates.replyText.trim(),
+        rewardedXp:
+          nextStatus === 'IMPLEMENTED' ? 50 : target.adminOfficialReply?.rewardedXp ?? 0,
+      };
+    } else if (nextStatus === 'IMPLEMENTED' && !target.adminOfficialReply) {
+      target.adminOfficialReply = {
+        repliedByEmail: actorEmail,
+        repliedAt: nowUtc,
+        message:
+          'Cảm ơn đóng góp thiết thực của em! Đề xuất đã được triển khai chính thức lên hệ thống Deep Learning.',
+        rewardedXp: 50,
+      };
+    }
+
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: `FEEDBACK_${nextStatus}`,
+      targetId: feedbackId,
+      beforeValue: `status=${prevStatus}`,
+      afterValue: `status=${nextStatus}, pinned=${Boolean(target.isPinned)}`,
+    });
+    return {
+      ok: true,
+      feedback: structuredClone(target),
+      user: updatedAuthor ? stripUserPassword(updatedAuthor) : undefined,
+      auditLog,
+    };
+  }
+
+  public adminDeleteFeedback(actorEmail: string, feedbackId: string): boolean {
+    const target = this.data.feedbackItems.find((f) => f.id === feedbackId);
+    if (!target) return false;
+    this.data.feedbackItems = this.data.feedbackItems.filter((f) => f.id !== feedbackId);
+    this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_DELETE_FEEDBACK',
+      targetId: feedbackId,
+      beforeValue: target.title,
+      afterValue: 'DELETED',
+    });
+    return true;
+  }
+
+  // ============================================================================
+  // GLOBAL SYSTEM SETTINGS & ATOMIC BACKUP / RESTORE
+  // ============================================================================
+  public updateSystemSettings(
+    actorEmail: string,
+    patch: Partial<SystemSettings>
+  ): { ok: true; settings: SystemSettings; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
+    const next = normalizeSystemSettings({
+      ...this.data.systemSettings,
+      ...patch,
+      matrixConfig: {
+        ...this.data.systemSettings.matrixConfig,
+        ...(patch.matrixConfig || {}),
+      },
+      tabSwitchConfig: {
+        ...this.data.systemSettings.tabSwitchConfig,
+        ...(patch.tabSwitchConfig || {}),
+      },
+      updatedAt: new Date().toISOString(),
+      updatedBy: actorEmail,
+    });
+
+    const matrixSum =
+      next.matrixConfig.tier1Percent +
+      next.matrixConfig.tier2Percent +
+      next.matrixConfig.tier3Percent +
+      next.matrixConfig.tier4Percent;
+    if (Math.abs(matrixSum - 100) > 0.01) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Tổng tỉ lệ 4 mức độ ma trận đề phải bằng 100% (hiện tại: ${matrixSum}%).`,
+      };
+    }
+
+    const prevSummary = JSON.stringify({
+      matrix: this.data.systemSettings.matrixConfig,
+      maint: this.data.systemSettings.maintenanceMode,
+      tab: this.data.systemSettings.tabSwitchConfig,
+    });
+    this.data.systemSettings = next;
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_UPDATE_SYSTEM_SETTINGS',
+      targetId: 'GLOBAL_SYSTEM_SETTINGS',
+      beforeValue: prevSummary,
+      afterValue: JSON.stringify({
+        matrix: next.matrixConfig,
+        maint: next.maintenanceMode,
+        tab: next.tabSwitchConfig,
+      }),
+    });
+    return { ok: true, settings: structuredClone(next), auditLog };
+  }
+
+  public exportSystemBackup(): SanitizedVaultSnapshot & { exportedAt: string } {
+    return {
+      ...this.getSnapshot(true),
+      exportedAt: new Date().toISOString(),
+    };
+  }
+
+  public restoreSystemBackupAtomic(
+    actorEmail: string,
+    raw: unknown
+  ): { ok: true; summary: Record<string, number>; snapshot: SanitizedVaultSnapshot } | { ok: false; status: number; error: string } {
+    if (!raw || typeof raw !== 'object') {
+      return { ok: false, status: 400, error: 'Gói sao lưu không phải là đối tượng JSON hợp lệ.' };
+    }
+    const backup = raw as Partial<ServerVaultData>;
+    const arrayFields: (keyof ServerVaultData)[] = [
+      'users',
+      'classrooms',
+      'customQuestions',
+      'examAttempts',
+    ];
+    for (const key of arrayFields) {
+      if (backup[key] !== undefined && !Array.isArray(backup[key])) {
+        return { ok: false, status: 400, error: `Trường "${String(key)}" trong gói sao lưu không hợp lệ.` };
+      }
+    }
+    if (
+      backup.users === undefined &&
+      backup.classrooms === undefined &&
+      backup.customQuestions === undefined &&
+      backup.subjects === undefined &&
+      backup.flashcards === undefined &&
+      backup.feedbackItems === undefined &&
+      backup.auditLogs === undefined &&
+      backup.systemSettings === undefined
+    ) {
+      return { ok: false, status: 400, error: 'Gói sao lưu trống, không chứa dữ liệu hệ thống nào.' };
+    }
+
+    // Build candidate state completely BEFORE mutating this.data or disk
+    const existingById = new Map(this.data.users.map((u) => [u.id, u]));
+    const immutableRoots = this.data.users.filter((u) => u.isImmutableRoot);
+
+    let nextUsers = structuredClone(this.data.users);
+    if (Array.isArray(backup.users)) {
+      const candidateUsers = new Map<string, User>();
+      for (const root of immutableRoots) {
+        candidateUsers.set(root.id, structuredClone(root));
+      }
+      for (const rawUser of backup.users) {
+        if (!rawUser || typeof rawUser !== 'object' || !rawUser.id || !rawUser.email) continue;
+        const existing = existingById.get(rawUser.id);
+        if (existing?.isImmutableRoot || rawUser.isImmutableRoot) {
+          if (existing?.isImmutableRoot) {
+            candidateUsers.set(existing.id, structuredClone(existing));
+          }
+          continue;
+        }
+        const safePwd =
+          rawUser.password && isPbkdf2PasswordHash(rawUser.password)
+            ? rawUser.password
+            : existing?.password || hashPasswordWithSalt(crypto.randomBytes(16).toString('hex'));
+        candidateUsers.set(rawUser.id, {
+          ...rawUser,
+          password: safePwd,
+          isImmutableRoot: false,
+        });
+      }
+      if (candidateUsers.size === 0) {
+        return { ok: false, status: 400, error: 'Danh sách người dùng sao lưu không hợp lệ.' };
+      }
+      nextUsers = Array.from(candidateUsers.values());
+    }
+
+    const nextSettings = backup.systemSettings
+      ? normalizeSystemSettings(backup.systemSettings)
+      : structuredClone(this.data.systemSettings);
+
+    const nextData: ServerVaultData = {
+      version: Math.max(2, Number(backup.version || this.data.version)),
+      updatedAt: new Date().toISOString(),
+      users: nextUsers,
+      classrooms: Array.isArray(backup.classrooms)
+        ? structuredClone(backup.classrooms)
+        : structuredClone(this.data.classrooms),
+      customQuestions: Array.isArray(backup.customQuestions)
+        ? structuredClone(backup.customQuestions)
+        : structuredClone(this.data.customQuestions),
+      deletedQuestionIds: Array.isArray(backup.deletedQuestionIds)
+        ? structuredClone(backup.deletedQuestionIds)
+        : structuredClone(this.data.deletedQuestionIds),
+      subjects:
+        Array.isArray(backup.subjects) && backup.subjects.length > 0
+          ? structuredClone(backup.subjects)
+          : structuredClone(this.data.subjects),
+      flashcards: Array.isArray(backup.flashcards)
+        ? structuredClone(backup.flashcards)
+        : structuredClone(this.data.flashcards),
+      examAttempts: Array.isArray(backup.examAttempts)
+        ? structuredClone(backup.examAttempts)
+        : structuredClone(this.data.examAttempts),
+      appeals: Array.isArray(backup.appeals)
+        ? structuredClone(backup.appeals)
+        : structuredClone(this.data.appeals),
+      auditLogs: Array.isArray(backup.auditLogs)
+        ? structuredClone(backup.auditLogs)
+        : structuredClone(this.data.auditLogs),
+      liveTournaments: Array.isArray(backup.liveTournaments)
+        ? structuredClone(backup.liveTournaments)
+        : structuredClone(this.data.liveTournaments),
+      feedbackItems: Array.isArray(backup.feedbackItems)
+        ? structuredClone(backup.feedbackItems)
+        : structuredClone(this.data.feedbackItems),
+      teacherApplications: Array.isArray(backup.teacherApplications)
+        ? structuredClone(backup.teacherApplications)
+        : structuredClone(this.data.teacherApplications),
+      systemSettings: nextSettings,
+      authSessions: this.data.authSessions || {},
+    };
+
+    // Atomic commit
+    this.data = nextData;
+    this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_RESTORE_SYSTEM_BACKUP',
+      targetId: 'FULL_SERVER_VAULT',
+      beforeValue: 'PREVIOUS_VAULT',
+      afterValue: `users=${nextData.users.length}, classes=${nextData.classrooms.length}, questions=${nextData.customQuestions.length}`,
+    });
+
+    return {
+      ok: true,
+      summary: {
+        users: nextData.users.length,
+        classrooms: nextData.classrooms.length,
+        customQuestions: nextData.customQuestions.length,
+        subjects: nextData.subjects.length,
+        flashcards: nextData.flashcards.length,
+        feedbackItems: nextData.feedbackItems.length,
+        auditLogs: nextData.auditLogs.length,
+      },
+      snapshot: this.getSnapshot(true),
+    };
+  }
+
+  public deleteClassroom(classroomId: string): boolean {
+    const before = this.data.classrooms.length;
+    this.data.classrooms = this.data.classrooms.filter((c) => c.id !== classroomId);
+    if (this.data.classrooms.length === before) return false;
+    this.persistToDisk();
+    return true;
+  }
+}
+
+/** Verify Bearer session actor has verified educator or Super Admin authority. */
+export function isVerifiedTeacherOrAdmin(
+  payload: SignedSessionPayload | null | undefined,
+  users: User[]
+): boolean {
+  if (!payload) return false;
+  if (payload.role === 'SUPER_ADMIN') {
+    const storedAdmin = users.find((u) => u.id === payload.sub);
+    return storedAdmin ? !storedAdmin.isBanned && storedAdmin.role === 'SUPER_ADMIN' : true;
+  }
+  if (payload.role !== 'TEACHER') return false;
+  const stored = users.find((u) => u.id === payload.sub);
+  if (!stored) return false;
+  return (
+    !stored.isBanned &&
+    stored.role === 'TEACHER' &&
+    isTeacherVerifiedStatus(stored.teacherStatus)
+  );
+}
+
+/** Authorize classroom creation or update so teachers only mutate their own classrooms. */
+export function authorizeClassroomSync(
+  payload: SignedSessionPayload | null | undefined,
+  users: User[],
+  existingClassrooms: ClassroomGrade10[],
+  incomingClassrooms: ClassroomGrade10[]
+): { allowed: boolean; error?: string } {
+  if (!isVerifiedTeacherOrAdmin(payload, users)) {
+    return { allowed: false, error: 'Tài khoản chưa được cấp quyền Giáo viên LMS đã duyệt.' };
+  }
+  if (payload!.role === 'SUPER_ADMIN') return { allowed: true };
+
+  for (const inc of incomingClassrooms) {
+    if (!inc || !inc.id) continue;
+    const existing = existingClassrooms.find((c) => c.id === inc.id);
+    if (existing && existing.teacherId !== payload!.sub) {
+      return { allowed: false, error: 'Không được chỉnh sửa lớp học của giáo viên khác.' };
+    }
+    if (!existing && inc.teacherId !== payload!.sub) {
+      return { allowed: false, error: 'teacherId lớp học phải khớp tài khoản giáo viên.' };
+    }
+  }
+  return { allowed: true };
+}
+
+/** Authorize teacher/admin submission grading by classroom ownership. */
+export function authorizeSubmissionGrading(
+  payload: SignedSessionPayload | null | undefined,
+  users: User[],
+  classrooms: ClassroomGrade10[],
+  classroomId?: string
+): { allowed: boolean; error?: string } {
+  if (!isVerifiedTeacherOrAdmin(payload, users)) {
+    return { allowed: false, error: 'Chỉ giáo viên đã duyệt hoặc Admin mới được chấm bài.' };
+  }
+  if (payload!.role === 'SUPER_ADMIN') return { allowed: true };
+  const cls = classrooms.find((c) => c.id === classroomId);
+  if (!cls || cls.teacherId !== payload!.sub) {
+    return { allowed: false, error: 'Không có quyền chấm bài của lớp giáo viên khác.' };
+  }
+  return { allowed: true };
+}
+
+/** Enforce question bank boundaries: teachers edit/delete only their own unlocked questions. */
+export function authorizeQuestionMutation(
+  payload: SignedSessionPayload | null | undefined,
+  users: User[],
+  existingQuestions: Question[],
+  incomingQuestions: Question[]
+): { allowed: boolean; error?: string } {
+  if (!isVerifiedTeacherOrAdmin(payload, users)) {
+    return { allowed: false, error: 'Chưa có quyền chỉnh sửa ngân hàng câu hỏi.' };
+  }
+  if (payload!.role === 'SUPER_ADMIN') return { allowed: true };
+
+  for (const inc of incomingQuestions) {
+    if (!inc || !inc.id) continue;
+    const existing = existingQuestions.find((q) => q.id === inc.id);
+    if (existing) {
+      if (
+        existing.isSystemLocked ||
+        existing.createdByTeacherId !== payload!.sub ||
+        inc.createdByTeacherId !== existing.createdByTeacherId ||
+        Boolean(inc.isSystemLocked) !== Boolean(existing.isSystemLocked)
+      ) {
+        return { allowed: false, error: 'Không thể sửa hoặc xóa câu hỏi hệ thống hoặc của người khác.' };
+      }
+    } else if (inc.createdByTeacherId !== payload!.sub || inc.isSystemLocked) {
+      return { allowed: false, error: 'Câu hỏi giáo viên tạo phải gắn đúng chủ sở hữu.' };
+    }
+  }
+  return { allowed: true };
 }
