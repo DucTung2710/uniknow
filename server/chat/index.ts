@@ -49,6 +49,11 @@ export function createVaultChatAuthProvider(serverVault: ServerVault): ChatAuthP
       if (!user || user.isBanned || !user.isActive) return null;
       return mapUserToChatUser(user);
     },
+    updateUserAvatar(userId: string, avatarUrl?: string | null): ChatUser | null {
+      const updated = serverVault.updateUserAvatar(userId, avatarUrl);
+      if (!updated) return null;
+      return mapUserToChatUser(updated);
+    },
   };
 }
 

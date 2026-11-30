@@ -1411,6 +1411,24 @@ export class ServerVault {
     return { ok: true };
   }
 
+  public updateUserAvatar(userId: string, avatarUrl?: string | null): User | null {
+    const user = this.data.users.find((u) => u.id === userId);
+    if (!user || user.isBanned) return null;
+    const raw = typeof avatarUrl === 'string' ? avatarUrl.trim() : '';
+    if (!raw) {
+      user.avatarUrl = undefined;
+    } else {
+      const isAllowedDataImage = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw);
+      const isAllowedPreset = /^preset:[a-z0-9_-]{2,24}$/.test(raw);
+      if ((!isAllowedDataImage && !isAllowedPreset) || raw.length > 300_000) {
+        return null;
+      }
+      user.avatarUrl = raw;
+    }
+    this.persistToDisk();
+    return structuredClone(user);
+  }
+
   public teacherResetStudentPassword(
     teacherActor: User,
     classroomId: string,

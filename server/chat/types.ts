@@ -24,6 +24,7 @@ export interface ChatAuthProvider {
   authenticate(token: string | undefined): ChatUser | null;
   listUsers(): ChatUser[];
   findUserById?(id: string): ChatUser | null;
+  updateUserAvatar?(userId: string, avatarUrl?: string | null): ChatUser | null;
 }
 
 export interface ChatRoom {
@@ -68,6 +69,7 @@ export interface ChatMessage {
   roomId: string;
   senderId: string;
   senderName?: string;
+  senderAvatar?: string;
   senderRole?: ChatRole;
   text: string;
   attachmentId?: string;

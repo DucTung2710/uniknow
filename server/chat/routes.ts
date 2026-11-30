@@ -102,6 +102,7 @@ export function createChatRouter(deps: {
     return {
       ...msg,
       senderName: sender?.fullName || msg.senderName || 'Người dùng',
+      senderAvatar: sender?.avatar,
       senderRole: sender?.role || msg.senderRole || 'student',
       text: isRemoved
         ? msg.removedByRole === 'admin'
@@ -149,6 +150,7 @@ export function createChatRouter(deps: {
       lastMessage,
       pinnedMessage,
       partnerId: partner?.id,
+      partnerAvatar: partner?.avatar,
       partnerRole: partner?.role,
       partnerOnline: partner ? onlineSet.has(partner.id) : false,
     };
@@ -925,6 +927,31 @@ export function createChatRouter(deps: {
       storage.removeFriend(actor.id, friendUserId);
       socketHub.publishRoomChange('friends', [actor.id, friendUserId], 'friend_updated');
       res.json({ success: true });
+    })
+  );
+
+  router.post(
+    '/profile/avatar',
+    wrapAsync((req, res) => {
+      const actor = (req as ChatAuthedRequest).chatUser!;
+      if (!authProvider.updateUserAvatar) {
+        throw new ChatError(501, 'Máy chủ chưa hỗ trợ cập nhật ảnh đại diện.');
+      }
+      const raw = req.body?.avatarUrl;
+      if (raw !== null && raw !== undefined && typeof raw !== 'string') {
+        throw new ChatError(400, 'Định dạng ảnh đại diện không hợp lệ.');
+      }
+      const updated = authProvider.updateUserAvatar(actor.id, raw);
+      if (!updated) {
+        throw new ChatError(400, 'Ảnh đại diện không hợp lệ hoặc vượt quá dung lượng cho phép.');
+      }
+      const { users } = buildUsersMap();
+      socketHub.publishRoomChange(
+        'profile',
+        users.map((u) => u.id),
+        'avatar_updated'
+      );
+      res.json({ user: updated });
     })
   );
 

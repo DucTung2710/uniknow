@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { ChatRoom, ChatTypingState } from './types';
 import { RoleBadge } from './RoleBadge';
+import { ChatAvatar } from './ChatAvatar';
 
 interface ChatHeaderProps {
   room: ChatRoom;
@@ -92,12 +93,13 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 <BookOpen className="w-5 h-5" />
               </div>
             ) : (
-              <div className="relative w-9 h-9 rounded-full bg-[#F97316]/15 text-[#F97316] font-extrabold text-sm flex items-center justify-center shrink-0">
-                {room.name.charAt(0).toUpperCase()}
-                {room.partnerOnline && (
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--chat-surface)]" />
-                )}
-              </div>
+              <ChatAvatar
+                name={room.name}
+                avatar={room.partnerAvatar}
+                sizeClass="w-9 h-9"
+                textSizeClass="text-sm"
+                isOnline={room.partnerOnline}
+              />
             )}
 
             <div className="min-w-0 flex-1">

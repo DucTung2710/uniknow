@@ -12,9 +12,11 @@ import {
   UserCheck,
   UserMinus,
   Check,
+  Camera,
 } from 'lucide-react';
 import type { ChatFriendRequest, ChatRoom, ChatUser, SidebarFilter } from './types';
 import { RoleBadge } from './RoleBadge';
+import { ChatAvatar } from './ChatAvatar';
 
 interface SidebarProps {
   currentUser: ChatUser;
@@ -35,6 +37,7 @@ interface SidebarProps {
   ) => void;
   onRemoveFriend: (targetUser: ChatUser) => void;
   onOpenCreateGroup: () => void;
+  onOpenAvatarModal: () => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
 }
@@ -62,6 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onRespondFriendRequest,
   onRemoveFriend,
   onOpenCreateGroup,
+  onOpenAvatarModal,
   isOpenMobile,
   onCloseMobile,
 }) => {
@@ -176,14 +180,42 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Top Header + Actions */}
         <div className="p-3.5 border-b space-y-3" style={{ borderColor: 'var(--chat-border)' }}>
           <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display font-extrabold text-sm truncate">Tin nhắn nội bộ</h2>
-                <RoleBadge role={currentUser.role} compact />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={onOpenAvatarModal}
+                title="Thay đổi ảnh đại diện"
+                aria-label="Thay đổi ảnh đại diện"
+                className="relative group/avatar shrink-0 rounded-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F97316]"
+              >
+                <ChatAvatar
+                  name={currentUser.fullName}
+                  avatar={currentUser.avatar}
+                  sizeClass="w-10 h-10"
+                  textSizeClass="text-sm"
+                  isOnline
+                />
+                <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#1C1917] dark:bg-[#27272A] text-white border border-white dark:border-[#3F3F46] flex items-center justify-center shadow-xs group-hover/avatar:bg-[#F97316] transition-colors">
+                  <Camera className="w-2.5 h-2.5" />
+                </span>
+              </button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="font-display font-extrabold text-sm truncate">Tin nhắn nội bộ</h2>
+                  <RoleBadge role={currentUser.role} compact />
+                </div>
+                <div className="flex items-center gap-2 text-[11px] truncate mt-0.5" style={{ color: 'var(--chat-muted)' }}>
+                  <span>{users.filter((u) => u.isOnline).length} trực tuyến</span>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={onOpenAvatarModal}
+                    className="text-[#EA580C] dark:text-[#FB923C] font-semibold hover:underline cursor-pointer"
+                  >
+                    Đổi ảnh đại diện
+                  </button>
+                </div>
               </div>
-              <p className="text-[11px] truncate mt-0.5" style={{ color: 'var(--chat-muted)' }}>
-                {users.filter((u) => u.isOnline).length} đang trực tuyến
-              </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
@@ -335,14 +367,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }}
                       className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                     >
-                      <div className="relative shrink-0">
-                        <div className="w-8 h-8 rounded-full bg-[#F97316]/15 text-[#F97316] font-bold text-xs flex items-center justify-center">
-                          {u.fullName.charAt(0).toUpperCase()}
-                        </div>
-                        {u.isOnline && (
-                          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--chat-surface)]" />
-                        )}
-                      </div>
+                      <ChatAvatar
+                        name={u.fullName}
+                        avatar={u.avatar}
+                        sizeClass="w-8 h-8"
+                        isOnline={u.isOnline}
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-bold truncate">{u.fullName}</span>
@@ -446,9 +476,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         }}
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-[#F97316]/15 text-[#F97316] font-bold text-xs flex items-center justify-center shrink-0">
-                            {sender.fullName.charAt(0).toUpperCase()}
-                          </div>
+                          <ChatAvatar
+                            name={sender.fullName}
+                            avatar={sender.avatar}
+                            sizeClass="w-8 h-8"
+                            isOnline={sender.isOnline}
+                          />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
                               <span className="text-xs font-bold truncate">{sender.fullName}</span>
@@ -510,14 +543,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         }}
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="relative shrink-0">
-                            <div className="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold text-xs flex items-center justify-center">
-                              {u.fullName.charAt(0).toUpperCase()}
-                            </div>
-                            {u.isOnline && (
-                              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--chat-surface)]" />
-                            )}
-                          </div>
+                          <ChatAvatar
+                            name={u.fullName}
+                            avatar={u.avatar}
+                            sizeClass="w-8 h-8"
+                            isOnline={u.isOnline}
+                            tone="emerald"
+                          />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1">
                               <span className="text-xs font-bold truncate">{u.fullName}</span>
@@ -674,12 +706,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <BookOpen className="w-5 h-5" />
                       </div>
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-[#F97316]/15 text-[#F97316] font-extrabold text-sm flex items-center justify-center">
-                        {room.name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                    {room.kind === 'direct' && room.partnerOnline && (
-                      <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[var(--chat-surface)]" />
+                      <ChatAvatar
+                        name={room.name}
+                        avatar={room.partnerAvatar}
+                        sizeClass="w-10 h-10"
+                        textSizeClass="text-sm"
+                        isOnline={room.kind === 'direct' && room.partnerOnline}
+                      />
                     )}
                   </div>
 

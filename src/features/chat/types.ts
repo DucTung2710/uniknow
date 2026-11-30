@@ -56,6 +56,7 @@ export interface ChatMessage {
   roomId: string;
   senderId: string;
   senderName?: string;
+  senderAvatar?: string;
   senderRole?: ChatRole;
   text: string;
   attachmentId?: string;
@@ -90,6 +91,7 @@ export interface ChatRoom {
   unreadCount?: number;
   lastMessage?: ChatMessage;
   partnerId?: string;
+  partnerAvatar?: string;
   partnerRole?: ChatRole;
   partnerOnline?: boolean;
 }

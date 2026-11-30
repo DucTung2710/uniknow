@@ -21,6 +21,7 @@ export interface User {
   email: string;
   username: string;
   fullName: string;
+  avatarUrl?: string;
   password: string;
   role: UserRole;
   grade: number;

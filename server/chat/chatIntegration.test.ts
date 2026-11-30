@@ -832,4 +832,32 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
       assert.equal(secondLogin.isNewUser, false);
     }
   });
+
+  it('10. Validates and persists user profile avatar updates inside Tin nhắn', async () => {
+    const badRes = await api('/api/chat/profile/avatar', {
+      method: 'POST',
+      token: studentToken,
+      body: { avatarUrl: 'javascript:alert(1)' },
+    });
+    assert.equal(badRes.status, 400);
+
+    const presetRes = await api('/api/chat/profile/avatar', {
+      method: 'POST',
+      token: studentToken,
+      body: { avatarUrl: 'preset:fox' },
+    });
+    assert.equal(presetRes.status, 200);
+    assert.equal(presetRes.data.user.avatar, 'preset:fox');
+
+    const boot = await api('/api/chat/bootstrap', { token: studentToken });
+    assert.equal(boot.data.currentUser.avatar, 'preset:fox');
+
+    const resetRes = await api('/api/chat/profile/avatar', {
+      method: 'POST',
+      token: studentToken,
+      body: { avatarUrl: null },
+    });
+    assert.equal(resetRes.status, 200);
+    assert.equal(resetRes.data.user.avatar, undefined);
+  });
 });

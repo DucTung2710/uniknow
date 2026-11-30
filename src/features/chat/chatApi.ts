@@ -247,6 +247,13 @@ export const chatApi = {
       method: 'DELETE',
     });
   },
+
+  updateAvatar(avatarUrl: string | null): Promise<{ user: ChatBootstrapResponse['currentUser'] }> {
+    return chatFetch('/api/chat/profile/avatar', {
+      method: 'POST',
+      body: JSON.stringify({ avatarUrl }),
+    });
+  },
 };
 
 const blobUrlCache = new Map<string, string>();

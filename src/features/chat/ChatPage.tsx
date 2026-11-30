@@ -10,6 +10,7 @@ import { ChatComposer } from './ChatComposer';
 import { ChatDetailsDrawer } from './ChatDetailsDrawer';
 import { ImageViewerModal } from './ImageViewerModal';
 import { CreateGroupModal } from './CreateGroupModal';
+import { AvatarPickerModal } from './ChatAvatar';
 import { playReactionSound, playReceivedSound, playSentSound } from './sound';
 import type {
   ChatFriendRequest,
@@ -54,6 +55,7 @@ export const ChatPage: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
+  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchInChatText, setSearchInChatText] = useState('');
   const [messageLayout, setMessageLayout] = useState<'discord' | 'bubble'>(() => {
@@ -459,6 +461,7 @@ export const ChatPage: React.FC = () => {
         }
         onRemoveFriend={(u) => void handleRemoveFriend(u)}
         onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
+        onOpenAvatarModal={() => setIsAvatarModalOpen(true)}
         isOpenMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
@@ -605,6 +608,27 @@ export const ChatPage: React.FC = () => {
         users={users}
         onClose={() => setIsCreateGroupOpen(false)}
         onCreate={handleCreateGroup}
+      />
+
+      <AvatarPickerModal
+        key={chatUser.avatar || 'none'}
+        isOpen={isAvatarModalOpen}
+        currentName={chatUser.fullName}
+        currentAvatar={chatUser.avatar}
+        onClose={() => setIsAvatarModalOpen(false)}
+        onSave={async (avatarUrl) => {
+          const res = await chatApi.updateAvatar(avatarUrl);
+          setChatUser(res.user);
+          await loadBootstrap(true);
+          if (activeRoomId) {
+            await loadRoomMessages(activeRoomId);
+          }
+          addToast(
+            'success',
+            'Đã cập nhật ảnh đại diện',
+            avatarUrl ? 'Ảnh đại diện mới đã đồng bộ trên Tin nhắn.' : 'Đã chuyển về hiển thị chữ cái mặc định.'
+          );
+        }}
       />
 
       {previewImage && (

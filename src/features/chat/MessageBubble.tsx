@@ -18,6 +18,7 @@ import {
 import type { ChatMessage, ChatRoom, ChatUser } from './types';
 import { RoleBadge } from './RoleBadge';
 import { AuthorizedImage } from './AuthorizedImage';
+import { ChatAvatar } from './ChatAvatar';
 import { downloadAuthorizedAttachment } from './chatApi';
 
 interface MessageBubbleProps {
@@ -432,8 +433,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         )}
 
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#F97316]/15 text-[#F97316] font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">
-            {(message.senderName || 'U').charAt(0).toUpperCase()}
+          <div className="mt-0.5 shrink-0">
+            <ChatAvatar
+              name={message.senderName || 'U'}
+              avatar={message.senderAvatar}
+              sizeClass="w-9 h-9"
+              textSizeClass="text-xs"
+            />
           </div>
 
           <div className="flex-1 min-w-0">
@@ -484,8 +490,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         }`}
       >
         {!isOutgoing && (
-          <div className="w-8 h-8 rounded-full bg-[#F97316]/15 text-[#F97316] font-extrabold text-xs flex items-center justify-center shrink-0 mb-1">
-            {(message.senderName || 'U').charAt(0).toUpperCase()}
+          <div className="mb-1 shrink-0">
+            <ChatAvatar
+              name={message.senderName || 'U'}
+              avatar={message.senderAvatar}
+              sizeClass="w-8 h-8"
+              textSizeClass="text-xs"
+            />
           </div>
         )}
 

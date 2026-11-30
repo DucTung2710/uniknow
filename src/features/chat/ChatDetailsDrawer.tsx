@@ -23,6 +23,7 @@ import type {
 } from './types';
 import { RoleBadge } from './RoleBadge';
 import { AuthorizedImage } from './AuthorizedImage';
+import { ChatAvatar } from './ChatAvatar';
 import { chatApi, downloadAuthorizedAttachment } from './chatApi';
 
 interface ChatDetailsDrawerProps {
@@ -472,14 +473,13 @@ export const ChatDetailsDrawer: React.FC<ChatDetailsDrawerProps> = ({
                         isSelf ? 'cursor-default' : 'cursor-pointer'
                       }`}
                     >
-                      <div className="relative shrink-0">
-                        <div className="w-8 h-8 rounded-full bg-[#F97316]/15 text-[#F97316] font-bold text-xs flex items-center justify-center">
-                          {member.fullName.charAt(0).toUpperCase()}
-                        </div>
-                        {member.isOnline && (
-                          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--chat-surface)]" />
-                        )}
-                      </div>
+                      <ChatAvatar
+                        name={member.fullName}
+                        avatar={member.avatar}
+                        sizeClass="w-8 h-8"
+                        textSizeClass="text-xs"
+                        isOnline={member.isOnline}
+                      />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-bold truncate">
