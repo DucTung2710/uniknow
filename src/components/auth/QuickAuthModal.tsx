@@ -7,7 +7,7 @@ import {
   UiverseFloatingInput,
   UiverseSvgCheckbox,
 } from '../uiverse';
-import { QuickDemoLoginPills } from './QuickDemoLoginPills';
+import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface QuickAuthModalProps {
   isOpen: boolean;
@@ -166,16 +166,6 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
               </p>
             </div>
 
-            {/* ĐĂNG NHẬP NHANH DEMO 1-CLICK */}
-            <QuickDemoLoginPills
-              compact
-              onSelectCredentials={(u, p) => {
-                setLoginId(u);
-                setPassword(p);
-                setError('');
-              }}
-            />
-
             {/* FORM ĐĂNG NHẬP CHÍNH */}
             <form onSubmit={handleQuickSubmit} className="space-y-4 pt-1">
               {error && (
@@ -278,6 +268,8 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                 </UiverseMagicButton>
               </div>
             </form>
+
+            <GoogleSignInButton onBeforeStart={() => setError('')} />
 
             {/* Chuyển sang đăng ký tài khoản */}
             <div className="border-t border-[#E6E0D4] dark:border-[#27272A] pt-4 text-center text-xs text-[#57534E] dark:text-[#A1A1AA] space-y-1">
