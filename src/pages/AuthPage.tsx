@@ -212,16 +212,8 @@ export const AuthPage: React.FC = () => {
   const [schoolName, setSchoolName] = useState('THPT Chuyên FPT');
   const [className, setClassName] = useState('THPT-A1');
   const [schoolStudentCode, setSchoolStudentCode] = useState('');
-  const [textbookSet, setTextbookSet] = useState<TextbookSet>('KNTT');
-  const [selectedSubjects, setSelectedSubjects] = useState<string[]>([
-    'math10',
-    'lit10',
-    'eng10',
-    'hist10',
-    'phys10',
-    'chem10',
-    'cs10',
-  ]);
+  const textbookSet: TextbookSet = 'KNTT';
+  const selectedSubjects = ['math10', 'lit10', 'eng10', 'hist10', 'phys10', 'chem10', 'cs10'];
   const [honorPledge, setHonorPledge] = useState(false);
   const [regError, setRegError] = useState('');
 
@@ -369,13 +361,6 @@ export const AuthPage: React.FC = () => {
     if (!res.success) {
       setRegError(res.error || 'Không thể đăng ký tài khoản.');
     }
-  };
-
-  const toggleElectiveSubject = (subjId: string, isMandatory: boolean) => {
-    if (isMandatory) return;
-    setSelectedSubjects((prev) =>
-      prev.includes(subjId) ? prev.filter((id) => id !== subjId) : [...prev, subjId]
-    );
   };
 
   return (
@@ -908,58 +893,18 @@ export const AuthPage: React.FC = () => {
 
                     <div className="space-y-2">
                       <label className="text-xs font-semibold text-[#3F3B36] dark:text-[#D4D4D8]">
-                        Chọn Bộ Sách Giáo Khoa Cấp 3 (THPT) Chính:
+                        Bộ Sách Giáo Khoa Cấp 3 (THPT) Mặc định:
                       </label>
-                      <div className="grid grid-cols-3 gap-2.5">
-                        {[
-                          { id: 'KNTT', name: 'Kết nối tri thức' },
-                          { id: 'CTST', name: 'Chân trời sáng tạo' },
-                          { id: 'CD', name: 'Cánh diều' },
-                        ].map((b) => (
-                          <button
-                            key={b.id}
-                            type="button"
-                            onClick={() => setTextbookSet(b.id as TextbookSet)}
-                            className={`p-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                              textbookSet === b.id
-                                ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FB923C]'
-                                : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A] text-[#57534E] dark:text-[#A1A1AA]'
-                            }`}
-                          >
-                            <div>{b.id}</div>
-                            <div className="text-[11px] font-normal opacity-85 mt-0.5">
-                              {b.name}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-xs font-semibold text-[#3F3B36] dark:text-[#D4D4D8]">
-                        Chọn Tổ hợp Môn học Cấp 3 (THPT) (4 môn bắt buộc đã khóa sẵn):
-                      </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto pr-1">
-                        {subjects.map((subj) => {
-                          const active = selectedSubjects.includes(subj.id);
-                          return (
-                            <button
-                              key={subj.id}
-                              type="button"
-                              onClick={() => toggleElectiveSubject(subj.id, subj.isMandatory)}
-                              className={`p-2.5 rounded-xl border text-left text-xs transition-all cursor-pointer ${
-                                active
-                                  ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FB923C]'
-                                  : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#27272A] text-[#686259] dark:text-[#A1A1AA]'
-                              }`}
-                            >
-                              <div className="font-bold">{subj.shortName}</div>
-                              <div className="text-[10px] opacity-85">
-                                {subj.isMandatory ? 'Bắt buộc' : active ? 'Đã chọn' : 'Tự chọn'}
-                              </div>
-                            </button>
-                          );
-                        })}
+                      <div className="p-3 rounded-xl border border-[#F97316] bg-[#FFF7ED] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FB923C] flex items-center justify-between gap-3 text-xs font-semibold">
+                        <div>
+                          <div className="font-bold">KNTT</div>
+                          <div className="text-[11px] font-normal opacity-90 mt-0.5">
+                            Kết nối tri thức
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F97316] text-white shrink-0">
+                          Mặc định
+                        </span>
                       </div>
                     </div>
 
