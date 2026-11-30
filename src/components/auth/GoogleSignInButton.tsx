@@ -5,7 +5,7 @@ interface GoogleSignInButtonProps {
   onBeforeStart?: () => void;
 }
 
-/** Shared Google OAuth 2.0 trigger button + live .env setup guidance for login views. */
+/** Shared Google OAuth trigger; setup details are limited to development builds. */
 export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBeforeStart }) => {
   const [googleConfig, setGoogleConfig] = useState<{ configured: boolean; redirectUri: string }>({
     configured: false,
@@ -14,25 +14,25 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBefore
   });
   const [setupHintOpen, setSetupHintOpen] = useState(false);
   const [copiedUri, setCopiedUri] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(true);
 
   const loadGoogleConfig = useCallback(async () => {
     if (typeof fetch === 'undefined') return false;
     setChecking(true);
     try {
-      const res = await fetch('/api/auth/google/config');
-      if (!res.ok) return false;
+      const res = await fetch('/api/auth/google/config', { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error('Google sign-in is unavailable');
       const data = (await res.json()) as { configured?: boolean; redirectUri?: string } | null;
-      if (!data) return false;
-      const nextConfigured = Boolean(data.configured);
+      const nextConfigured = data?.configured === true;
       setGoogleConfig({
         configured: nextConfigured,
         redirectUri:
-          data.redirectUri ||
+          data?.redirectUri ||
           (typeof window !== 'undefined' ? `${window.location.origin}/api/auth/google/callback` : ''),
       });
       return nextConfigured;
     } catch {
+      setGoogleConfig((previous) => ({ ...previous, configured: false }));
       return false;
     } finally {
       setChecking(false);
@@ -44,7 +44,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBefore
   }, [loadGoogleConfig]);
 
   const handleClick = async () => {
-    onBeforeStart?.();
+    if (checking) return;
     if (!googleConfig.configured) {
       const liveConfigured = await loadGoogleConfig();
       if (!liveConfigured) {
@@ -52,6 +52,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBefore
         return;
       }
     }
+    onBeforeStart?.();
     window.location.assign('/api/auth/google/start');
   };
 
@@ -75,8 +76,10 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBefore
 
       <button
         type="button"
+        disabled={checking}
+        aria-busy={checking}
         onClick={() => void handleClick()}
-        className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#202024] hover:border-[#F97316] hover:bg-[#FFF7ED]/70 dark:hover:bg-[#27272A] flex items-center justify-center gap-2.5 text-xs sm:text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-all cursor-pointer"
+        className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#202024] hover:border-[#F97316] hover:bg-[#FFF7ED]/70 dark:hover:bg-[#27272A] flex flex-wrap items-center justify-center gap-2.5 text-xs sm:text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
       >
         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -97,14 +100,19 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBefore
           />
         </svg>
         <span>Đăng nhập bằng Google</span>
-        {!googleConfig.configured && (
+        {!googleConfig.configured && !checking && (
           <span className="px-1.5 py-0.5 rounded bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-[10px] font-mono font-semibold text-[#78716C] dark:text-[#A1A1AA]">
-            Cần điền khóa .env
+            Tạm chưa khả dụng
           </span>
         )}
       </button>
 
       {setupHintOpen && !googleConfig.configured && (
+        <p role="status" className="text-xs leading-relaxed text-[#57534E] dark:text-[#D4D4D8]">
+          Đăng nhập Google hiện chưa sẵn sàng. Bạn có thể đăng nhập bằng email hoặc tên đăng nhập và mật khẩu.
+        </p>
+      )}
+      {import.meta.env.DEV && setupHintOpen && !googleConfig.configured && (
         <div className="p-3.5 rounded-xl bg-[#FFFBEB] dark:bg-[#D97706]/10 border border-[#FDE68A] dark:border-amber-700/50 text-[11px] text-[#78350F] dark:text-[#FDE68A] space-y-2 leading-relaxed">
           <div className="font-bold">
             Đã tạo sẵn file <code className="font-mono">.env</code> — chỉ cần điền 2 khóa Google OAuth:

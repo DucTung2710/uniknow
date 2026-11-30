@@ -1,6 +1,6 @@
 // Deep Learning THPT — Offline Service Worker (PWA Module 8)
 // Network-first for app shell & bundles; never intercepts Vite dev modules (/src/*, /@*, /node_modules/*).
-const CACHE_NAME = 'deep_learning_thpt_v4';
+const CACHE_NAME = 'deep_learning_thpt_v5';
 const STATIC_ASSETS = [
   '/favicon.ico',
   '/manifest.json',
@@ -22,22 +22,14 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      const staleKeys = keys.filter((key) => key !== CACHE_NAME);
+      const staleKeys = keys.filter((key) =>
+        key !== CACHE_NAME &&
+        (key.startsWith('deep_learning_thpt_') || key.startsWith('g10_universe_'))
+      );
       await Promise.all(staleKeys.map((key) => caches.delete(key)));
       await self.clients.claim();
 
-      // If upgrading from legacy cache (e.g. g10_universe_v3_offline), reload stale tabs once
-      if (staleKeys.length > 0) {
-        const windowClients = await self.clients.matchAll({
-          type: 'window',
-          includeUncontrolled: true,
-        });
-        await Promise.all(
-          windowClients.map((client) =>
-            'navigate' in client ? client.navigate(client.url).catch(() => undefined) : Promise.resolve()
-          )
-        );
-      }
+      // Existing tabs may contain unsaved answers: let users choose when to reload.
     })()
   );
 });

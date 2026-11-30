@@ -11,7 +11,7 @@ import './landing.css';
 const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
 export const LandingPage: React.FC = () => {
-  const { setRoute, currentUser, questions, subjects, setActiveSubjectId } = useApp();
+  const { setRoute, currentUser, questions, subjects, setActiveSubjectId, setSelectedGrade } = useApp();
   const [search, setSearch] = useState('');
   const [grade, setGrade] = useState(10);
   const [companionExpression, setCompanionExpression] = useState<KienExpression>('wave');
@@ -25,7 +25,9 @@ export const LandingPage: React.FC = () => {
   const grades = [...new Set(subjects.map((subject) => subject.grade ?? 10))].sort((a, b) => a - b);
   const visibleSubjects = useMemo(() => subjects.filter((subject) => (subject.grade ?? 10) === grade && normalize(`${subject.name} ${subject.shortName} ${subject.description} ${subject.chapters.map((chapter) => chapter.title).join(' ')}`).includes(normalize(search.trim()))), [subjects, grade, search]);
   const openSubject = (id: string) => {
-    if (currentUser) setActiveSubjectId(id);
+    const subject = subjects.find((item) => item.id === id);
+    if (subject?.grade) setSelectedGrade(subject.grade);
+    setActiveSubjectId(id);
     setRoute('learn');
   };
   return (

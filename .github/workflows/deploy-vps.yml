@@ -31,7 +31,7 @@ jobs:
           cache: "npm"
 
       - name: Install, lint, test, and build
-        run: npm ci && npm run lint && npm test && npm run build
+        run: npm ci && npm run lint && npm test && npm run test:pwa && npm run test:server && npm run build
 
   deploy:
     name: Rolling Deploy to VPS

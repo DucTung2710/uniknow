@@ -32,3 +32,26 @@ for (const [navigator, expected] of [[{}, 'warning'], [{ clipboard: { writeText:
 }
 assert.ok(fs.readFileSync(new URL('./FeedbackHub.tsx', import.meta.url), 'utf8').includes(": '—';"));
 console.log('PASS: modal shortcut isolation; interactive input preservation; repeat/modifier guards; clipboard unavailable/rejected/success states; truthful empty feedback rating');
+
+// Exercise the real navigation handlers: choosing a grade resets the active subject.
+// An explicit subject selection must happen afterwards, including for guests.
+const landingSource = fs.readFileSync(new URL('./LandingPage.tsx', import.meta.url), 'utf8');
+const openSubjectBody = landingSource.match(/const openSubject = \(id: string\) => \{([\s\S]*?)\n  \};/)[1];
+const openSubject = new Function('id', 'subjects', 'setSelectedGrade', 'setActiveSubjectId', 'setRoute', 'currentUser', openSubjectBody);
+for (const currentUser of [null, { id: 'student' }]) {
+  const state = { grade: 10, subject: 'math10', route: 'landing' };
+  openSubject('phys11', [{ id: 'phys11', grade: 11 }],
+    (grade) => { state.grade = grade; state.subject = `math${grade}`; },
+    (id) => { state.subject = id; }, (route) => { state.route = route; }, currentUser);
+  assert.deepEqual(state, { grade: 11, subject: 'phys11', route: 'learn' });
+}
+const shellSource = fs.readFileSync(new URL('../components/layout/AppShell.tsx', import.meta.url), 'utf8');
+const paletteHandler = shellSource.split('key={subj.id}')[1].split('onClick={() => {')[1].split('\n                  }}')[0];
+const selectPaletteSubject = new Function('subj', 'setSelectedGrade', 'setActiveSubjectId', 'setSearchOpen', 'handleNavClick', paletteHandler);
+const paletteState = { grade: 10, subject: 'math10', searchOpen: true, route: 'landing' };
+selectPaletteSubject({ id: 'chem12', grade: 12 },
+  (grade) => { paletteState.grade = grade; paletteState.subject = `math${grade}`; },
+  (id) => { paletteState.subject = id; },
+  (open) => { paletteState.searchOpen = open; }, (route) => { paletteState.route = route; });
+assert.deepEqual(paletteState, { grade: 12, subject: 'chem12', searchOpen: false, route: 'learn' });
+console.log('PASS: guest and student landing selections and command-palette selections retain the requested subject and grade');

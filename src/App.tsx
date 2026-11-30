@@ -5,10 +5,18 @@ import { AppShell } from './components/layout/AppShell';
 import { UiverseToastStack } from './components/layout/ToastStack';
 import { UiverseQuantumLoader } from './components/uiverse';
 import { LandingPage } from './pages/LandingPage';
-import { AuthPage } from './pages/AuthPage';
-import { StudentDashboard } from './pages/StudentDashboard';
 import { OfflineIndicator } from './components/uiverse/PWAComponents';
-import { FocusSession } from './components/focus/FocusSession';
+import { PageErrorBoundary } from './components/layout/PageErrorBoundary';
+
+const AuthPage = lazy(() =>
+  import('./pages/AuthPage').then((m) => ({ default: m.AuthPage }))
+);
+const StudentDashboard = lazy(() =>
+  import('./pages/StudentDashboard').then((m) => ({ default: m.StudentDashboard }))
+);
+const FocusSession = lazy(() =>
+  import('./components/focus/FocusSession').then((m) => ({ default: m.FocusSession }))
+);
 
 const SubjectLearning = lazy(() =>
   import('./pages/SubjectLearning').then((m) => ({ default: m.SubjectLearning }))
@@ -46,30 +54,32 @@ const PageLoader: React.FC = () => (
 );
 
 const MainRouter: React.FC = () => {
-  const { route, currentUser } = useApp();
+  const { route, currentUser, setRoute } = useApp();
   const [teacherTab, setTeacherTab] = useState<TeacherTab>('classrooms');
 
   return (
     <>
       <OfflineIndicator />
       <AppShell teacherTab={teacherTab} onTeacherTabChange={setTeacherTab}>
-        {currentUser && (route === 'dashboard' || route === 'learn') && (
-          <FocusSession key={currentUser.id} userId={currentUser.id} />
-        )}
-        <Suspense fallback={<PageLoader />}>
-          {route === 'landing' && <LandingPage />}
-          {route === 'auth' && <AuthPage />}
-          {route === 'dashboard' && <StudentDashboard />}
-          {route === 'learn' && <SubjectLearning />}
-          {route === 'exam_hub' && <ExamHub />}
-          {route === 'exam' && <ExamRoom />}
-          {route === 'arena' && <Arena1v1 />}
-          {route === 'chat' && <ChatPage />}
-          {route === 'leaderboard' && <Leaderboard />}
-          {route === 'feedback' && <FeedbackHub />}
-          {route === 'teacher' && <TeacherPortal activeTab={teacherTab} setActiveTab={setTeacherTab} />}
-          {route === 'admin' && <AdminPortal />}
-        </Suspense>
+        <PageErrorBoundary key={route} onReturnHome={() => setRoute('landing')}>
+          <Suspense fallback={<PageLoader />}>
+            {currentUser && (route === 'dashboard' || route === 'learn') && (
+              <FocusSession key={currentUser.id} userId={currentUser.id} />
+            )}
+            {route === 'landing' && <LandingPage />}
+            {route === 'auth' && <AuthPage />}
+            {route === 'dashboard' && <StudentDashboard />}
+            {route === 'learn' && <SubjectLearning />}
+            {route === 'exam_hub' && <ExamHub />}
+            {route === 'exam' && <ExamRoom />}
+            {route === 'arena' && <Arena1v1 />}
+            {route === 'chat' && <ChatPage />}
+            {route === 'leaderboard' && <Leaderboard />}
+            {route === 'feedback' && <FeedbackHub />}
+            {route === 'teacher' && <TeacherPortal activeTab={teacherTab} setActiveTab={setTeacherTab} />}
+            {route === 'admin' && <AdminPortal />}
+          </Suspense>
+        </PageErrorBoundary>
       </AppShell>
       <UiverseToastStack />
     </>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Download, Smartphone, WifiOff, Share, X } from 'lucide-react';
 import { playMechanicalClick } from '../../utils/soundEffects';
 
@@ -113,6 +113,39 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 }) => {
   const { isInstalled, isIos, promptInstall } = usePWAInstall();
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const guideRef = useRef<HTMLDialogElement>(null);
+  const guideTitleId = useId();
+
+  useEffect(() => {
+    const dialog = guideRef.current;
+    if (!showGuideModal || isInstalled || !dialog) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.getPropertyValue('overflow');
+    const previousPriority = document.body.style.getPropertyPriority('overflow');
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const controls = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]')];
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    dialog.showModal();
+    dialog.addEventListener('keydown', trapFocus);
+    document.body.style.setProperty('overflow', 'hidden');
+    return () => {
+      dialog.removeEventListener('keydown', trapFocus);
+      dialog.close();
+      if (previousOverflow) document.body.style.setProperty('overflow', previousOverflow, previousPriority);
+      else document.body.style.removeProperty('overflow');
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [showGuideModal, isInstalled]);
 
   if (isInstalled) return null;
 
@@ -140,12 +173,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       </button>
 
       {showGuideModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+        <dialog
+          ref={guideRef}
+          aria-labelledby={guideTitleId}
+          onCancel={() => setShowGuideModal(false)}
+          onClose={() => setShowGuideModal(false)}
+          className="fixed inset-0 z-50 m-0 w-full max-w-none h-full max-h-none border-0 open:flex items-center justify-center p-4 bg-black/50 text-inherit backdrop-blur-xs"
+        >
           <div className="w-full max-w-md rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
               <div className="flex items-center gap-2 font-display text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                 <Smartphone className="w-4 h-4 text-[#F97316]" />
-                <span>Cài Đặt Deep Learning Về Thiết Bị</span>
+                <span id={guideTitleId}>Cài Đặt Deep Learning Về Thiết Bị</span>
               </div>
               <button
                 type="button"
@@ -193,7 +232,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
     </>
   );

@@ -1951,8 +1951,8 @@ export const AppShell: React.FC<{
                   key={subj.id}
                   type="button"
                   onClick={() => {
-                    setActiveSubjectId(subj.id);
                     if (subj.grade) setSelectedGrade(subj.grade);
+                    setActiveSubjectId(subj.id);
                     setSearchOpen(false);
                     handleNavClick('learn');
                   }}

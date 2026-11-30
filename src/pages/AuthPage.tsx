@@ -367,7 +367,7 @@ export const AuthPage: React.FC = () => {
     <div className="min-h-[calc(100vh-76px)] py-8 sm:py-12 px-4 sm:px-6 flex items-center justify-center bg-dot-grid">
       <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
         {/* LEFT COLUMN: DEEPTRACK EDITORIAL STORY PANEL */}
-        <div className="lg:col-span-5 flex flex-col justify-between p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#EFF6FF] via-[#FFFDF9] to-[#FFF7ED] dark:from-[#18181B] dark:via-[#18181B] dark:to-[#1E293B] border border-[#E6E0D4] dark:border-[#27272A] shadow-[0_18px_40px_-14px_rgba(120,105,80,0.14)] space-y-6">
+        <div className="order-last lg:order-first lg:col-span-5 flex flex-col justify-between p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#EFF6FF] via-[#FFFDF9] to-[#FFF7ED] dark:from-[#18181B] dark:via-[#18181B] dark:to-[#1E293B] border border-[#E6E0D4] dark:border-[#27272A] shadow-[0_18px_40px_-14px_rgba(120,105,80,0.14)] space-y-6">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <FptBrandBadge label="TRƯỜNG PHỔ THÔNG FPT · FSCHOOL" compact />
@@ -478,7 +478,7 @@ export const AuthPage: React.FC = () => {
         </div>
 
         {/* RIGHT COLUMN: AUTH FORM CARD */}
-        <UiverseSpotlightBentoCard className="lg:col-span-7">
+        <UiverseSpotlightBentoCard className="order-first lg:order-last lg:col-span-7">
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E0D4] dark:border-[#27272A]">
               <div className="flex items-center gap-2 min-w-0">
