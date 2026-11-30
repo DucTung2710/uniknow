@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Search, Sparkles, GraduationCap, Swords, Library, ShieldCheck, ChevronDown, Compass, Code2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Search, Sparkles, Swords, Library, ShieldCheck, ChevronDown, Compass, Code2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { KienMascot, KIEN_EXPRESSION_LABELS, type KienExpression } from '../components/mascot/KienMascot';
 import { UiverseSpotlightBentoCard, UiverseFlipFlashcard, UiverseHexagonRadio, UiverseCodeTerminal } from '../components/uiverse';
@@ -207,8 +207,6 @@ export const LandingPage: React.FC = () => {
           {pythonDemoQuestion && <div className="study-python"><h3>Thực hành Python</h3><p>{pythonDemoQuestion.contentTemplate}</p><UiverseCodeTerminal starterCode={pythonDemoQuestion.starterCode ?? ''} functionName={pythonDemoQuestion.functionName ?? 'solve'} testCases={pythonDemoQuestion.testCases ?? []} /><button type="button" className="study-button study-button-quiet" onClick={() => { const subject = subjects.find((item) => item.baseCode === 'cs' && (item.grade ?? 10) === grade); if (subject) openSubject(subject.id); else setRoute('learn'); }}>Mở chuyên đề Tin học <ArrowRight size={16} /></button></div>}
           <p className="study-data-note">Đây là bài tập minh họa. Kết quả không được ghi vào thành tích của bạn.</p>
         </div></details></section>}
-        {/* FPT School × Teacher LMS Spotlight Strip */}
-        <section className="study-teacher study-shell"><div className="study-teacher-icon"><GraduationCap size={28} /></div><div><p className="study-eyebrow">DÀNH CHO GIÁO VIÊN</p><h2>Thêm thời gian cho việc dạy.</h2><p>Tạo mã đề, giao bài theo lớp và theo dõi quá trình học tập.</p></div><button type="button" className="study-button study-button-quiet" onClick={() => setRoute('teacher')}>Mở cổng giáo viên <ArrowRight size={17} /></button></section>
     </div>
   );
 };
