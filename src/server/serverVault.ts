@@ -248,6 +248,36 @@ export class ServerVault {
     }
   }
 
+  private allocateUniqueFriendCode(extraUsed?: Set<string>): string {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const existing = new Set<string>(
+      (this.data?.users || []).map((u) => (u.friendCode || '').toUpperCase()).filter(Boolean)
+    );
+    if (extraUsed) {
+      for (const c of extraUsed) existing.add(c.toUpperCase());
+    }
+    for (let attempt = 0; attempt < 32; attempt++) {
+      let suffix = '';
+      for (let i = 0; i < 6; i++) {
+        suffix += alphabet[crypto.randomInt(0, alphabet.length)];
+      }
+      const candidate = `UK-${suffix}`;
+      if (!existing.has(candidate)) {
+        extraUsed?.add(candidate);
+        return candidate;
+      }
+    }
+    const fallback = `UK-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    extraUsed?.add(fallback);
+    return fallback;
+  }
+
+  private normalizeSchoolStudentCode(raw: unknown): string | undefined {
+    if (typeof raw !== 'string') return undefined;
+    const clean = raw.trim().replace(/\s+/g, '').toUpperCase();
+    return clean ? clean.slice(0, 32) : undefined;
+  }
+
   private normalizeLoadedUsers(rawUsers: unknown, seedUsers: User[]): { users: User[]; migrated: boolean } {
     let migrated = false;
     const usersById = new Map<string, User>();
@@ -283,7 +313,18 @@ export class ServerVault {
         usersById.set(u.id, merged);
       }
     }
-    return { users: Array.from(usersById.values()), migrated };
+
+    const usedCodes = new Set<string>();
+    const allUsers = Array.from(usersById.values()).map((u) => {
+      if (u.friendCode && !usedCodes.has(u.friendCode.toUpperCase())) {
+        usedCodes.add(u.friendCode.toUpperCase());
+        return u;
+      }
+      migrated = true;
+      return { ...u, friendCode: this.allocateUniqueFriendCode(usedCodes) };
+    });
+
+    return { users: allUsers, migrated };
   }
 
   private loadFromDisk(): ServerVaultData {
@@ -558,6 +599,9 @@ export class ServerVault {
       const schoolName = (cols[colIdx('schoolname', 6)] || 'THPT').trim();
       const rawPassword = (cols[colIdx('password', 7)] || 'Hocsinh123!').trim();
       const inviteCode = (cols[colIdx('invitecode', 8)] || '').trim().toUpperCase();
+      const rawSchoolStudentCode =
+        cols[colIdx('studentcode', 9)] || cols[colIdx('masohocsinh', 9)] || '';
+      const schoolStudentCode = this.normalizeSchoolStudentCode(rawSchoolStudentCode);
 
       if (!username || !email || !email.includes('@')) {
         skippedCount++;
@@ -568,6 +612,14 @@ export class ServerVault {
         skippedCount++;
         return;
       }
+      if (
+        schoolStudentCode &&
+        this.data.users.some((u) => (u.schoolStudentCode || '').toUpperCase() === schoolStudentCode)
+      ) {
+        skippedCount++;
+        errors.push(`Dòng ${lineIdx + 1}: mã số học sinh ${schoolStudentCode} đã tồn tại.`);
+        return;
+      }
 
       const role: UserRole =
         rawRole === 'TEACHER' ? 'TEACHER' : 'STUDENT';
@@ -576,6 +628,8 @@ export class ServerVault {
         id: `u_csv_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
         username,
         email,
+        friendCode: this.allocateUniqueFriendCode(),
+        ...(schoolStudentCode ? { schoolStudentCode } : {}),
         password: hashPasswordWithSalt(rawPassword),
         fullName,
         role,
@@ -896,6 +950,7 @@ export class ServerVault {
       email: emailClean,
       username,
       fullName: displayName,
+      friendCode: this.allocateUniqueFriendCode(),
       password: hashPasswordWithSalt(randomPassword),
       role: 'STUDENT',
       grade: 10,
@@ -938,9 +993,11 @@ export class ServerVault {
     grade?: number;
     textbookSet?: User['textbookSet'];
     selectedSubjects?: string[];
+    schoolStudentCode?: string;
   }): { ok: true; user: ClientUser; token: string } | { ok: false; status: number; error: string } {
     const emailClean = (payload.email || '').trim().toLowerCase();
     const userClean = (payload.username || '').trim().toLowerCase();
+    const schoolStudentCode = this.normalizeSchoolStudentCode(payload.schoolStudentCode);
     if (!payload.fullName?.trim() || !emailClean || !userClean || !payload.password || payload.password.length < 8) {
       return { ok: false, status: 400, error: 'Thiếu thông tin hoặc mật khẩu chưa đủ 8 ký tự.' };
     }
@@ -951,12 +1008,20 @@ export class ServerVault {
     ) {
       return { ok: false, status: 409, error: 'Email hoặc Username đã tồn tại trong hệ thống.' };
     }
+    if (
+      schoolStudentCode &&
+      this.data.users.some((u) => (u.schoolStudentCode || '').toUpperCase() === schoolStudentCode)
+    ) {
+      return { ok: false, status: 409, error: 'Mã số học sinh này đã được gán cho tài khoản khác.' };
+    }
 
     const newUser: User = {
       id: `usr_student_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
       email: payload.email.trim(),
       username: payload.username.trim(),
       fullName: payload.fullName.trim(),
+      friendCode: this.allocateUniqueFriendCode(),
+      ...(schoolStudentCode ? { schoolStudentCode } : {}),
       password: hashPasswordWithSalt(payload.password),
       role: 'STUDENT',
       grade: Number(payload.grade) || 10,
@@ -1040,6 +1105,7 @@ export class ServerVault {
       email: payload.email.trim(),
       username: payload.username.trim(),
       fullName: payload.fullName.trim(),
+      friendCode: this.allocateUniqueFriendCode(),
       password: hashPasswordWithSalt(payload.password),
       role: 'TEACHER',
       grade: 10,
@@ -1142,6 +1208,7 @@ export class ServerVault {
       grade?: number;
       schoolName?: string;
       className?: string;
+      schoolStudentCode?: string;
       textbookSet?: User['textbookSet'];
       eloRating?: number;
       xpPoints?: number;
@@ -1151,11 +1218,18 @@ export class ServerVault {
   ): { ok: true; user: ClientUser; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
     const cleanEmail = (payload.email || '').trim().toLowerCase();
     const cleanUser = (payload.username || '').trim().toLowerCase();
+    const schoolStudentCode = this.normalizeSchoolStudentCode(payload.schoolStudentCode);
     if (!payload.fullName?.trim() || !cleanEmail || !cleanUser || !payload.password || payload.password.length < 8) {
       return { ok: false, status: 400, error: 'Họ tên, email, username hợp lệ và mật khẩu tối thiểu 8 ký tự là bắt buộc.' };
     }
     if (this.data.users.some((u) => u.email.toLowerCase() === cleanEmail || u.username.toLowerCase() === cleanUser)) {
       return { ok: false, status: 409, error: 'Email hoặc Username đã tồn tại.' };
+    }
+    if (
+      schoolStudentCode &&
+      this.data.users.some((u) => (u.schoolStudentCode || '').toUpperCase() === schoolStudentCode)
+    ) {
+      return { ok: false, status: 409, error: 'Mã số học sinh này đã được gán cho tài khoản khác.' };
     }
     const role: UserRole =
       payload.role === 'TEACHER' || payload.role === 'SUPER_ADMIN' ? payload.role : 'STUDENT';
@@ -1164,6 +1238,8 @@ export class ServerVault {
       email: payload.email.trim(),
       username: payload.username.trim(),
       fullName: payload.fullName.trim(),
+      friendCode: this.allocateUniqueFriendCode(),
+      ...(schoolStudentCode ? { schoolStudentCode } : {}),
       password: hashPasswordWithSalt(payload.password),
       role,
       grade: Number(payload.grade) || 10,
@@ -1209,6 +1285,7 @@ export class ServerVault {
         | 'email'
         | 'schoolName'
         | 'className'
+        | 'schoolStudentCode'
         | 'grade'
         | 'textbookSet'
         | 'role'
@@ -1252,6 +1329,18 @@ export class ServerVault {
         return { ok: false, status: 409, error: 'Username mới đã thuộc về tài khoản khác.' };
       }
     }
+    const nextSchoolStudentCode =
+      updates.schoolStudentCode !== undefined
+        ? this.normalizeSchoolStudentCode(updates.schoolStudentCode)
+        : target.schoolStudentCode;
+    if (
+      nextSchoolStudentCode &&
+      this.data.users.some(
+        (u) => u.id !== userId && (u.schoolStudentCode || '').toUpperCase() === nextSchoolStudentCode
+      )
+    ) {
+      return { ok: false, status: 409, error: 'Mã số học sinh này đã được gán cho tài khoản khác.' };
+    }
 
     const beforeSummary = `role=${target.role}, Trust=${target.trustScore}%, ELO=${target.eloRating}, XP=${target.xpPoints}, Banned=${!!target.isBanned}`;
     const nextRole = updates.role || target.role;
@@ -1269,6 +1358,10 @@ export class ServerVault {
       ...(updates.email !== undefined ? { email: updates.email.trim() } : {}),
       ...(updates.schoolName !== undefined ? { schoolName: updates.schoolName.trim() } : {}),
       ...(updates.className !== undefined ? { className: updates.className.trim() } : {}),
+      ...(updates.schoolStudentCode !== undefined
+        ? { schoolStudentCode: nextSchoolStudentCode }
+        : {}),
+      friendCode: target.friendCode || this.allocateUniqueFriendCode(),
       ...(updates.grade !== undefined ? { grade: Number(updates.grade) || target.grade } : {}),
       ...(updates.textbookSet !== undefined ? { textbookSet: updates.textbookSet } : {}),
       role: nextRole,

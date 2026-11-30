@@ -875,18 +875,57 @@ export function createChatRouter(deps: {
     });
   });
 
+  router.get(
+    '/friends/lookup',
+    wrapAsync((req, res) => {
+      const actor = (req as ChatAuthedRequest).chatUser!;
+      const rawCode = String(req.query?.code || '').trim().toUpperCase();
+      if (!rawCode) {
+        throw new ChatError(400, 'Vui lòng nhập mã kết bạn hoặc mã số học sinh.');
+      }
+      const { users } = buildUsersMap();
+      const matched = users.find(
+        (u) =>
+          (u.friendCode || '').toUpperCase() === rawCode ||
+          (u.schoolStudentCode || '').toUpperCase() === rawCode
+      );
+      if (!matched) {
+        throw new ChatError(404, `Không tìm thấy tài khoản nào với mã "${rawCode}".`);
+      }
+      if (matched.id === actor.id) {
+        throw new ChatError(400, 'Đây chính là mã tài khoản của bạn.');
+      }
+      res.json({ user: matched });
+    })
+  );
+
   router.post(
     '/friends/request',
     wrapAsync((req, res) => {
       const actor = (req as ChatAuthedRequest).chatUser!;
-      const targetUserId = String(req.body?.targetUserId || '').trim();
+      const rawTargetId = String(req.body?.targetUserId || '').trim();
+      const rawCode = String(req.body?.code || '').trim().toUpperCase();
+      const { users, map } = buildUsersMap();
+
+      let targetUserId = rawTargetId;
+      if (!targetUserId && rawCode) {
+        const matched = users.find(
+          (u) =>
+            (u.friendCode || '').toUpperCase() === rawCode ||
+            (u.schoolStudentCode || '').toUpperCase() === rawCode
+        );
+        if (!matched) {
+          throw new ChatError(404, `Không tìm thấy tài khoản nào với mã "${rawCode}".`);
+        }
+        targetUserId = matched.id;
+      }
+
       if (!targetUserId) {
-        throw new ChatError(400, 'Thiếu targetUserId để gửi lời mời kết bạn.');
+        throw new ChatError(400, 'Thiếu targetUserId hoặc mã kết bạn để gửi lời mời.');
       }
       if (targetUserId === actor.id) {
         throw new ChatError(400, 'Không thể tự gửi lời mời kết bạn cho chính mình.');
       }
-      const { map } = buildUsersMap();
       if (!map.has(targetUserId)) {
         throw new ChatError(404, 'Không tìm thấy người dùng muốn kết bạn.');
       }

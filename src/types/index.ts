@@ -22,6 +22,10 @@ export interface User {
   username: string;
   fullName: string;
   avatarUrl?: string;
+  /** Unique immutable 1-per-account friend code allocated at account creation time. */
+  friendCode?: string;
+  /** School-issued student ID (Mã số học sinh của nhà trường cấp). */
+  schoolStudentCode?: string;
   password: string;
   role: UserRole;
   grade: number;

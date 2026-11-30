@@ -12,6 +12,8 @@ export interface ChatUser {
   fullName: string;
   username: string;
   avatar?: string;
+  friendCode?: string;
+  schoolStudentCode?: string;
   role: ChatRole;
   canManageClasses: boolean;
   className?: string;

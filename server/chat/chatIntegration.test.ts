@@ -860,4 +860,65 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     assert.equal(resetRes.status, 200);
     assert.equal(resetRes.data.user.avatar, undefined);
   });
+
+  it('11. Allocates 1 unique friendCode per account and supports lookup + add friend by friendCode or schoolStudentCode', async () => {
+    const createStudent3 = await api('/api/admin/users', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        fullName: 'Trần Gia Huy',
+        username: 'giahuy_10a3',
+        email: 'giahuy10a3@thpt-fpt.edu.vn',
+        password: 'Password123!',
+        role: 'STUDENT',
+        grade: 10,
+        className: '10A3',
+        schoolStudentCode: 'HS20269999',
+      },
+    });
+    assert.equal(createStudent3.status, 201);
+    const created3 = createStudent3.data.item;
+    assert.match(String(created3.friendCode), /^UK-[A-Z0-9]+$/);
+    assert.equal(created3.schoolStudentCode, 'HS20269999');
+
+    // Duplicate schoolStudentCode must be rejected -> 409
+    const dupCodeRes = await api('/api/admin/users', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        fullName: 'Duplicate Student',
+        username: 'dup_10a4',
+        email: 'dup10a4@thpt-fpt.edu.vn',
+        password: 'Password123!',
+        role: 'STUDENT',
+        grade: 10,
+        className: '10A4',
+        schoolStudentCode: 'HS20269999',
+      },
+    });
+    assert.equal(dupCodeRes.status, 409);
+
+    // Lookup by friendCode (UK-...) and by schoolStudentCode (HS20269999)
+    const lookupFriendCode = await api(
+      `/api/chat/friends/lookup?code=${encodeURIComponent(created3.friendCode)}`,
+      { token: studentToken }
+    );
+    assert.equal(lookupFriendCode.status, 200);
+    assert.equal(lookupFriendCode.data.user.id, created3.id);
+
+    const lookupSchoolCode = await api('/api/chat/friends/lookup?code=hs20269999', {
+      token: studentToken,
+    });
+    assert.equal(lookupSchoolCode.status, 200);
+    assert.equal(lookupSchoolCode.data.user.id, created3.id);
+
+    // Send friend request directly using code
+    const addByCode = await api('/api/chat/friends/request', {
+      method: 'POST',
+      token: studentToken,
+      body: { code: 'HS20269999' },
+    });
+    assert.equal(addByCode.status, 201);
+    assert.equal(addByCode.data.request.toUserId, created3.id);
+  });
 });

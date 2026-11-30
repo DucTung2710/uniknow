@@ -37,6 +37,7 @@ export const AdminUsersPanel: React.FC = () => {
   const [cGrade, setCGrade] = useState<GradeLevel>(10);
   const [cClass, setCClass] = useState('10A1');
   const [cSchool, setCSchool] = useState('THPT FPT');
+  const [cStudentCode, setCStudentCode] = useState('');
   const [cElo, setCElo] = useState(1200);
   const [cXp, setCXp] = useState(100);
   const [cTrust, setCTrust] = useState(100);
@@ -51,6 +52,7 @@ export const AdminUsersPanel: React.FC = () => {
   const [eGrade, setEGrade] = useState<GradeLevel>(10);
   const [eClass, setEClass] = useState('');
   const [eSchool, setESchool] = useState('');
+  const [eStudentCode, setEStudentCode] = useState('');
   const [eElo, setEElo] = useState(1200);
   const [eXp, setEXp] = useState(0);
   const [eTrust, setETrust] = useState(100);
@@ -67,7 +69,7 @@ export const AdminUsersPanel: React.FC = () => {
       if (banFilter === 'ACTIVE' && u.isBanned) return false;
       if (banFilter === 'BANNED' && !u.isBanned) return false;
       if (!q) return true;
-      return `${u.fullName} ${u.email} ${u.username} ${u.className} ${u.schoolName}`
+      return `${u.fullName} ${u.email} ${u.username} ${u.className} ${u.schoolName} ${u.friendCode || ''} ${u.schoolStudentCode || ''}`
         .toLowerCase()
         .includes(q);
     });
@@ -82,6 +84,7 @@ export const AdminUsersPanel: React.FC = () => {
     setEGrade((u.grade === 11 || u.grade === 12 ? u.grade : 10) as GradeLevel);
     setEClass(u.className);
     setESchool(u.schoolName);
+    setEStudentCode(u.schoolStudentCode || '');
     setEElo(u.eloRating);
     setEXp(u.xpPoints);
     setETrust(u.trustScore);
@@ -100,6 +103,7 @@ export const AdminUsersPanel: React.FC = () => {
       grade: cGrade,
       className: cClass,
       schoolName: cSchool,
+      schoolStudentCode: cStudentCode.trim() || undefined,
       eloRating: Number(cElo) || 1200,
       xpPoints: Number(cXp) || 0,
       trustScore: Number(cTrust) || 100,
@@ -111,6 +115,7 @@ export const AdminUsersPanel: React.FC = () => {
     setCFullName('');
     setCUsername('');
     setCEmail('');
+    setCStudentCode('');
     setShowCreateForm(false);
   };
 
@@ -125,6 +130,7 @@ export const AdminUsersPanel: React.FC = () => {
       grade: eGrade,
       className: eClass.trim(),
       schoolName: eSchool.trim(),
+      schoolStudentCode: eStudentCode.trim(),
       eloRating: Number(eElo),
       xpPoints: Number(eXp),
       trustScore: Number(eTrust),
@@ -213,6 +219,13 @@ export const AdminUsersPanel: React.FC = () => {
                   value={cTrust}
                   onChange={(e) => setCTrust(Number(e.target.value))}
                   className="w-20 h-9 rounded-lg bg-white dark:bg-[#18181B] border px-2 font-mono text-xs"
+                />
+                <input
+                  type="text"
+                  value={cStudentCode}
+                  onChange={(e) => setCStudentCode(e.target.value)}
+                  placeholder="Mã số HS trường cấp (nếu có)"
+                  className="h-9 rounded-lg bg-white dark:bg-[#18181B] border px-2.5 font-mono text-xs min-w-[190px]"
                 />
               </div>
               {createErr && <span className="text-xs font-semibold text-[#BE123C]">{createErr}</span>}
@@ -311,6 +324,13 @@ export const AdminUsersPanel: React.FC = () => {
               <UiverseFloatingInput label="Trust (0-100)" type="number" value={String(eTrust)} onChange={(e) => setETrust(Number(e.target.value))} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="w-56">
+                <UiverseFloatingInput
+                  label="Mã số HS trường cấp"
+                  value={eStudentCode}
+                  onChange={(e) => setEStudentCode(e.target.value)}
+                />
+              </div>
               <div className="flex-1 min-w-[200px]">
                 <UiverseFloatingInput label="Lý do khóa / Ghi chú (nếu khóa)" value={eBanReason} onChange={(e) => setEBanReason(e.target.value)} />
               </div>
@@ -338,6 +358,16 @@ export const AdminUsersPanel: React.FC = () => {
                       <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-mono font-bold">
                         {u.role}
                       </span>
+                      {u.friendCode && (
+                        <span className="px-2 py-0.5 rounded bg-orange-100 dark:bg-orange-950/50 border border-orange-300/60 dark:border-orange-700/50 text-[10px] font-mono font-bold text-[#C2410C] dark:text-[#FB923C]">
+                          Mã TK: {u.friendCode}
+                        </span>
+                      )}
+                      {u.schoolStudentCode && (
+                        <span className="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950/50 border border-blue-300/60 dark:border-blue-700/50 text-[10px] font-mono font-bold text-blue-700 dark:text-blue-300">
+                          MSHS: {u.schoolStudentCode}
+                        </span>
+                      )}
                       {u.isImmutableRoot && (
                         <span className="px-2 py-0.5 rounded bg-amber-100 border border-amber-300 text-[10px] font-mono font-bold text-amber-800">
                           ROOT BẤT KHẢ XÂM PHẠM

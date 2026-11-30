@@ -58,6 +58,8 @@ export function mapUserToChatUser(user: User, isOnline = false): ChatUser {
     fullName: user.fullName || user.username,
     username: user.username,
     avatar: user.avatarUrl,
+    friendCode: user.friendCode,
+    schoolStudentCode: user.schoolStudentCode,
     role,
     canManageClasses,
     className: user.className,

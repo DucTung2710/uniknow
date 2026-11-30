@@ -211,6 +211,7 @@ export const AuthPage: React.FC = () => {
   const [confirmPass, setConfirmPass] = useState('');
   const [schoolName, setSchoolName] = useState('THPT Chuyên FPT');
   const [className, setClassName] = useState('THPT-A1');
+  const [schoolStudentCode, setSchoolStudentCode] = useState('');
   const [textbookSet, setTextbookSet] = useState<TextbookSet>('KNTT');
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([
     'math10',
@@ -361,6 +362,7 @@ export const AuthPage: React.FC = () => {
       password,
       schoolName,
       className,
+      schoolStudentCode: schoolStudentCode.trim() || undefined,
       textbookSet,
       selectedSubjects,
     });
@@ -886,7 +888,7 @@ export const AuthPage: React.FC = () => {
 
                 {regStep === 2 && (
                   <div className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <UiverseFloatingInput
                         label="Trường THPT"
                         value={schoolName}
@@ -896,6 +898,11 @@ export const AuthPage: React.FC = () => {
                         label="Lớp học (ví dụ: 10A1)"
                         value={className}
                         onChange={(e) => setClassName(e.target.value)}
+                      />
+                      <UiverseFloatingInput
+                        label="Mã số HS nhà trường cấp (nếu có)"
+                        value={schoolStudentCode}
+                        onChange={(e) => setSchoolStudentCode(e.target.value.toUpperCase())}
                       />
                     </div>
 

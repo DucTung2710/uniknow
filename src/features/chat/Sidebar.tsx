@@ -13,10 +13,13 @@ import {
   UserMinus,
   Check,
   Camera,
+  Copy,
+  KeyRound,
 } from 'lucide-react';
 import type { ChatFriendRequest, ChatRoom, ChatUser, SidebarFilter } from './types';
 import { RoleBadge } from './RoleBadge';
 import { ChatAvatar } from './ChatAvatar';
+import { chatApi } from './chatApi';
 
 interface SidebarProps {
   currentUser: ChatUser;
@@ -71,6 +74,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showPeoplePicker, setShowPeoplePicker] = useState(false);
+  const [codeQuery, setCodeQuery] = useState('');
+  const [codeLookupLoading, setCodeLookupLoading] = useState(false);
+  const [codeLookupError, setCodeLookupError] = useState('');
+  const [codeLookupResult, setCodeLookupResult] = useState<ChatUser | null>(null);
+  const [copiedMyCode, setCopiedMyCode] = useState(false);
 
   const filteredRooms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -101,9 +109,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
         (!q ||
           u.fullName.toLowerCase().includes(q) ||
           u.username.toLowerCase().includes(q) ||
-          (u.className || '').toLowerCase().includes(q))
+          (u.className || '').toLowerCase().includes(q) ||
+          (u.friendCode || '').toLowerCase().includes(q) ||
+          (u.schoolStudentCode || '').toLowerCase().includes(q))
     );
   }, [users, currentUser.id, searchQuery]);
+
+  const handleLookupByCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = codeQuery.trim().toUpperCase();
+    setCodeLookupError('');
+    setCodeLookupResult(null);
+    if (!clean) {
+      setCodeLookupError('Vui lòng nhập mã kết bạn hoặc mã số học sinh.');
+      return;
+    }
+    setCodeLookupLoading(true);
+    try {
+      const res = await chatApi.lookupFriendByCode(clean);
+      setCodeLookupResult(res.user);
+    } catch (err) {
+      setCodeLookupError(err instanceof Error ? err.message : 'Không tìm thấy tài khoản.');
+    } finally {
+      setCodeLookupLoading(false);
+    }
+  };
+
+  const handleCopyMyCode = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedMyCode(true);
+      setTimeout(() => setCopiedMyCode(false), 1800);
+    } catch {}
+  };
 
   const formatTime = (iso?: string) => {
     if (!iso) return '';
@@ -448,6 +486,151 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex-1 overflow-y-auto chat-scroll p-2.5 space-y-3">
           {filter === 'friends' ? (
             <>
+              {/* 0. My Unique Friend Code + School Student Code & Lookup By Code */}
+              <div
+                className="p-3 rounded-xl border space-y-2.5"
+                style={{
+                  backgroundColor: 'var(--chat-bg)',
+                  borderColor: 'var(--chat-border)',
+                }}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
+                      <KeyRound className="w-3 h-3" />
+                      Mã kết bạn của bạn (1 mã duy nhất)
+                    </span>
+                    {currentUser.friendCode && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyMyCode(currentUser.friendCode!)}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#EA580C] dark:text-[#FB923C] hover:underline cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>{copiedMyCode ? 'Đã chép' : 'Sao chép'}</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-md bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#FDBA74] dark:border-[#F97316]/35 font-mono text-xs font-extrabold text-[#C2410C] dark:text-[#FB923C]">
+                      {currentUser.friendCode || 'Đang cấp'}
+                    </span>
+                    {currentUser.schoolStudentCode && (
+                      <span className="px-2 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/30 font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                        MSHS: {currentUser.schoolStudentCode}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <form onSubmit={(e) => void handleLookupByCode(e)} className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={codeQuery}
+                      onChange={(e) => {
+                        setCodeQuery(e.target.value.toUpperCase());
+                        if (codeLookupError) setCodeLookupError('');
+                      }}
+                      placeholder="Nhập mã kết bạn (UK-...) hoặc MSHS"
+                      className="min-w-0 flex-1 h-8 px-2.5 rounded-lg border text-[11px] font-mono uppercase focus:outline-none focus:border-[#F97316]"
+                      style={{
+                        backgroundColor: 'var(--chat-surface)',
+                        borderColor: 'var(--chat-border)',
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={codeLookupLoading}
+                      className="h-8 px-2.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-bold shrink-0 cursor-pointer disabled:opacity-60"
+                    >
+                      {codeLookupLoading ? '...' : 'Tìm mã'}
+                    </button>
+                  </div>
+                  {codeLookupError && (
+                    <p className="text-[11px] text-rose-500 font-semibold">{codeLookupError}</p>
+                  )}
+                </form>
+
+                {codeLookupResult && (
+                  <div
+                    className="p-2 rounded-lg border flex items-center justify-between gap-2"
+                    style={{
+                      backgroundColor: 'var(--chat-surface)',
+                      borderColor: 'var(--chat-border)',
+                    }}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ChatAvatar
+                        name={codeLookupResult.fullName}
+                        avatar={codeLookupResult.avatar}
+                        sizeClass="w-8 h-8"
+                        isOnline={codeLookupResult.isOnline}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-bold truncate">{codeLookupResult.fullName}</span>
+                          <RoleBadge role={codeLookupResult.role} compact />
+                        </div>
+                        <div className="text-[10px] font-mono truncate" style={{ color: 'var(--chat-muted)' }}>
+                          {codeLookupResult.friendCode}
+                          {codeLookupResult.schoolStudentCode
+                            ? ` · MSHS ${codeLookupResult.schoolStudentCode}`
+                            : ''}
+                        </div>
+                      </div>
+                    </div>
+                    {friendIdSet.has(codeLookupResult.id) ? (
+                      <button
+                        type="button"
+                        onClick={() => onStartDirectMessage(codeLookupResult)}
+                        className="px-2 py-1 rounded-lg bg-[#F97316]/15 text-[#F97316] text-[10.5px] font-bold shrink-0 cursor-pointer"
+                      >
+                        Nhắn tin
+                      </button>
+                    ) : incomingRequestByUserId.get(codeLookupResult.id) ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onRespondFriendRequest(
+                            incomingRequestByUserId.get(codeLookupResult.id)!.id,
+                            'accept',
+                            codeLookupResult.fullName
+                          )
+                        }
+                        className="px-2 py-1 rounded-lg bg-[#059669] text-white text-[10.5px] font-bold shrink-0 cursor-pointer"
+                      >
+                        Đồng ý
+                      </button>
+                    ) : outgoingRequestByUserId.get(codeLookupResult.id) ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onRespondFriendRequest(
+                            outgoingRequestByUserId.get(codeLookupResult.id)!.id,
+                            'cancel',
+                            codeLookupResult.fullName
+                          )
+                        }
+                        className="px-2 py-1 rounded-lg border text-[10.5px] font-semibold shrink-0 cursor-pointer"
+                        style={{ borderColor: 'var(--chat-border)' }}
+                      >
+                        Đã gửi
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onSendFriendRequest(codeLookupResult)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EA580C] text-white text-[10.5px] font-bold shrink-0 cursor-pointer"
+                      >
+                        <UserPlus className="w-3 h-3" />
+                        <span>Kết bạn</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* 1. Incoming Friend Requests */}
               <div className="space-y-1.5">
                 <div className="px-1.5 flex items-center justify-between">

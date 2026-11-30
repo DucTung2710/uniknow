@@ -223,12 +223,17 @@ export const chatApi = {
     return chatFetch('/api/chat/friends');
   },
 
+  lookupFriendByCode(code: string): Promise<{ user: ChatBootstrapResponse['currentUser'] }> {
+    return chatFetch(`/api/chat/friends/lookup?code=${encodeURIComponent(code.trim())}`);
+  },
+
   sendFriendRequest(
-    targetUserId: string
+    target: string | { targetUserId?: string; code?: string }
   ): Promise<{ request: ChatFriendRequest; autoAccepted: boolean }> {
+    const body = typeof target === 'string' ? { targetUserId: target } : target;
     return chatFetch('/api/chat/friends/request', {
       method: 'POST',
-      body: JSON.stringify({ targetUserId }),
+      body: JSON.stringify(body),
     });
   },
 

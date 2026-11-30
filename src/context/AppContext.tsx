@@ -223,6 +223,7 @@ interface AppContextValue {
     password: string;
     schoolName: string;
     className: string;
+    schoolStudentCode?: string;
     textbookSet: TextbookSet;
     selectedSubjects: string[];
   }) => Promise<{ success: boolean; error?: string; user?: ClientUser }>;
@@ -284,6 +285,7 @@ interface AppContextValue {
     grade?: GradeLevel;
     className?: string;
     schoolName?: string;
+    schoolStudentCode?: string;
     textbookSet?: TextbookSet;
     eloRating?: number;
     xpPoints?: number;
@@ -301,6 +303,7 @@ interface AppContextValue {
         | 'grade'
         | 'className'
         | 'schoolName'
+        | 'schoolStudentCode'
         | 'textbookSet'
         | 'eloRating'
         | 'xpPoints'
@@ -1796,6 +1799,10 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       email: payload.email.trim(),
       username: payload.username.trim(),
       fullName: payload.fullName.trim(),
+      friendCode: `UK-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+      ...(payload.schoolStudentCode?.trim()
+        ? { schoolStudentCode: payload.schoolStudentCode.trim().toUpperCase() }
+        : {}),
       password: hashPasswordWithSalt(payload.password),
       role: 'STUDENT',
       grade: 10,
