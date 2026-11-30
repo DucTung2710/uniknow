@@ -1,4 +1,7 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import dotenv from 'dotenv';
 import express from 'express';
 import { DuelRoomManager } from './duelRoomManager';
 import { ServerVault, stripUserPassword } from './serverVault';
@@ -101,10 +104,32 @@ export function mountAuthAndAdminRoutes(
     { user: ClientUser; token: string; isNewUser: boolean; expiresAtMs: number }
   >();
 
+  const readDotEnvOverrides = (): Record<string, string> => {
+    try {
+      const envPath = path.join(process.cwd(), '.env');
+      if (!fs.existsSync(envPath)) return {};
+      return dotenv.parse(fs.readFileSync(envPath, 'utf8'));
+    } catch {
+      return {};
+    }
+  };
+
   const getGoogleOAuthConfig = (req?: express.Request) => {
-    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
-    const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
-    const configuredRedirect = (process.env.GOOGLE_REDIRECT_URI || '').trim();
+    const fileEnv =
+      process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+        ? {}
+        : readDotEnvOverrides();
+    const clientId = (process.env.GOOGLE_CLIENT_ID || fileEnv.GOOGLE_CLIENT_ID || '').trim();
+    const clientSecret = (
+      process.env.GOOGLE_CLIENT_SECRET ||
+      fileEnv.GOOGLE_CLIENT_SECRET ||
+      ''
+    ).trim();
+    const configuredRedirect = (
+      process.env.GOOGLE_REDIRECT_URI ||
+      fileEnv.GOOGLE_REDIRECT_URI ||
+      ''
+    ).trim();
     const host = req?.get('x-forwarded-host') || req?.get('host') || 'localhost:3000';
     const proto = req?.get('x-forwarded-proto') || req?.protocol || 'http';
     const redirectUri = configuredRedirect || `${proto}://${host}/api/auth/google/callback`;

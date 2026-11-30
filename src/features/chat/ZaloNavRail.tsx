@@ -47,9 +47,8 @@ export const ZaloNavRail: React.FC<ZaloNavRailProps> = ({
   return (
     <nav
       aria-label="Thanh điều hướng tin nhắn"
-      className="hidden md:flex w-14 lg:w-16 h-full shrink-0 flex-col items-center justify-between py-3 border-r select-none"
+      className="chat-nav-rail hidden md:flex w-14 lg:w-16 h-full shrink-0 flex-col items-center justify-between py-3 border-r select-none"
       style={{
-        backgroundColor: 'var(--chat-rail-bg)',
         borderColor: 'var(--chat-rail-border)',
         color: 'var(--chat-rail-ink)',
       }}
@@ -70,7 +69,7 @@ export const ZaloNavRail: React.FC<ZaloNavRailProps> = ({
             textSizeClass="text-sm"
             isOnline
           />
-          <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-900/90 text-white border border-white/60 flex items-center justify-center opacity-90 group-hover/avatar:bg-[#0068FF] transition-colors">
+          <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-900/90 text-white border border-white/60 flex items-center justify-center opacity-90 group-hover/avatar:bg-[#F97316] transition-colors">
             <Camera className="w-2.5 h-2.5" />
           </span>
         </button>

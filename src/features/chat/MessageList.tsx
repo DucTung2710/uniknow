@@ -77,9 +77,9 @@ export const MessageList: React.FC<MessageListProps> = ({
     const el = document.getElementById(`msg-${messageId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('ring-2', 'ring-[#0068FF]');
+      el.classList.add('ring-2', 'ring-[#F97316]');
       setTimeout(() => {
-        el.classList.remove('ring-2', 'ring-[#0068FF]');
+        el.classList.remove('ring-2', 'ring-[#F97316]');
       }, 1500);
     }
   };
@@ -118,7 +118,7 @@ export const MessageList: React.FC<MessageListProps> = ({
   };
 
   return (
-    <div className="relative flex-1 overflow-hidden flex flex-col" style={{ backgroundColor: 'var(--chat-bg)' }}>
+    <div className="chat-canvas relative flex-1 overflow-hidden flex flex-col">
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
@@ -6,7 +7,6 @@ import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
-import dotenv from 'dotenv';
 import {
   ServerVault,
   authorizeClassroomSync,
@@ -42,8 +42,6 @@ import type {
   StudentHomeworkSubmission,
   User,
 } from './src/types';
-
-dotenv.config();
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const aiClient =

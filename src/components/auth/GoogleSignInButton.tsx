@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Check, Copy, ExternalLink, RefreshCw } from 'lucide-react';
 
 interface GoogleSignInButtonProps {
   onBeforeStart?: () => void;
 }
 
-/** Shared Google OAuth 2.0 trigger button + configuration guidance for login views. */
+/** Shared Google OAuth 2.0 trigger button + live .env setup guidance for login views. */
 export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBeforeStart }) => {
   const [googleConfig, setGoogleConfig] = useState<{ configured: boolean; redirectUri: string }>({
     configured: false,
@@ -12,36 +13,56 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBefore
       typeof window !== 'undefined' ? `${window.location.origin}/api/auth/google/callback` : '',
   });
   const [setupHintOpen, setSetupHintOpen] = useState(false);
+  const [copiedUri, setCopiedUri] = useState(false);
+  const [checking, setChecking] = useState(false);
 
-  useEffect(() => {
-    if (typeof fetch === 'undefined') return;
-    let cancelled = false;
-    fetch('/api/auth/google/config')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { configured?: boolean; redirectUri?: string } | null) => {
-        if (cancelled || !data) return;
-        setGoogleConfig({
-          configured: Boolean(data.configured),
-          redirectUri:
-            data.redirectUri ||
-            (typeof window !== 'undefined'
-              ? `${window.location.origin}/api/auth/google/callback`
-              : ''),
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+  const loadGoogleConfig = useCallback(async () => {
+    if (typeof fetch === 'undefined') return false;
+    setChecking(true);
+    try {
+      const res = await fetch('/api/auth/google/config');
+      if (!res.ok) return false;
+      const data = (await res.json()) as { configured?: boolean; redirectUri?: string } | null;
+      if (!data) return false;
+      const nextConfigured = Boolean(data.configured);
+      setGoogleConfig({
+        configured: nextConfigured,
+        redirectUri:
+          data.redirectUri ||
+          (typeof window !== 'undefined' ? `${window.location.origin}/api/auth/google/callback` : ''),
+      });
+      return nextConfigured;
+    } catch {
+      return false;
+    } finally {
+      setChecking(false);
+    }
   }, []);
 
-  const handleClick = () => {
+  useEffect(() => {
+    void loadGoogleConfig();
+  }, [loadGoogleConfig]);
+
+  const handleClick = async () => {
     onBeforeStart?.();
     if (!googleConfig.configured) {
-      setSetupHintOpen((v) => !v);
-      return;
+      const liveConfigured = await loadGoogleConfig();
+      if (!liveConfigured) {
+        setSetupHintOpen((v) => !v);
+        return;
+      }
     }
     window.location.assign('/api/auth/google/start');
+  };
+
+  const handleCopyUri = async () => {
+    try {
+      await navigator.clipboard.writeText(googleConfig.redirectUri);
+      setCopiedUri(true);
+      setTimeout(() => setCopiedUri(false), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
   };
 
   return (
@@ -54,7 +75,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBefore
 
       <button
         type="button"
-        onClick={handleClick}
+        onClick={() => void handleClick()}
         className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#202024] hover:border-[#F97316] hover:bg-[#FFF7ED]/70 dark:hover:bg-[#27272A] flex items-center justify-center gap-2.5 text-xs sm:text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-all cursor-pointer"
       >
         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -78,22 +99,54 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({ onBefore
         <span>Đăng nhập bằng Google</span>
         {!googleConfig.configured && (
           <span className="px-1.5 py-0.5 rounded bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] text-[10px] font-mono font-semibold text-[#78716C] dark:text-[#A1A1AA]">
-            Cần cấu hình .env
+            Cần điền khóa .env
           </span>
         )}
       </button>
 
       {setupHintOpen && !googleConfig.configured && (
-        <div className="p-3 rounded-xl bg-[#FFFBEB] dark:bg-[#D97706]/10 border border-[#FDE68A] dark:border-amber-700/50 text-[11px] text-[#78350F] dark:text-[#FDE68A] space-y-1 leading-relaxed">
+        <div className="p-3.5 rounded-xl bg-[#FFFBEB] dark:bg-[#D97706]/10 border border-[#FDE68A] dark:border-amber-700/50 text-[11px] text-[#78350F] dark:text-[#FDE68A] space-y-2 leading-relaxed">
           <div className="font-bold">
-            Chưa bật Google OAuth trên máy chủ (thiếu GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET):
+            Đã tạo sẵn file <code className="font-mono">.env</code> — chỉ cần điền 2 khóa Google OAuth:
           </div>
-          <div>
-            Thêm 2 biến trong <code className="font-mono font-bold">.env</code> và khai báo Authorized
-            redirect URI tại Google Cloud Console:
+          <ol className="list-decimal list-inside space-y-1">
+            <li>
+              Tạo <strong>OAuth client ID (Web application)</strong> trên Google Cloud Console.
+            </li>
+            <li>Khai báo Authorized redirect URI bên dưới rồi dán 2 khóa vào <code className="font-mono font-bold">uniknow/.env</code>:</li>
+          </ol>
+
+          <div className="flex items-center gap-1.5 font-mono text-[10.5px] px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-black/35 border border-black/5 dark:border-white/10">
+            <span className="flex-1 break-all select-all">{googleConfig.redirectUri}</span>
+            <button
+              type="button"
+              onClick={() => void handleCopyUri()}
+              className="px-2 py-1 rounded bg-[#F97316]/15 text-[#EA580C] dark:text-[#FB923C] font-sans font-bold text-[10px] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              {copiedUri ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+              <span>{copiedUri ? 'Đã chép' : 'Sao chép'}</span>
+            </button>
           </div>
-          <div className="font-mono text-[10.5px] px-2 py-1 rounded bg-white/70 dark:bg-black/30 break-all">
-            {googleConfig.redirectUri}
+
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <a
+              href="https://console.cloud.google.com/apis/credentials"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-[10.5px]"
+            >
+              <span>Mở Google Cloud Console</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <button
+              type="button"
+              disabled={checking}
+              onClick={() => void loadGoogleConfig()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-500/40 font-bold text-[10.5px] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <RefreshCw className={`w-3 h-3 ${checking ? 'animate-spin' : ''}`} />
+              <span>{checking ? 'Đang kiểm tra...' : 'Kiểm tra lại .env'}</span>
+            </button>
           </div>
         </div>
       )}

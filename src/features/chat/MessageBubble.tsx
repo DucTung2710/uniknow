@@ -418,8 +418,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           mentionsCurrentUser ? 'chat-mention-highlight' : ''
         }`}
         style={{
-          backgroundColor: 'var(--chat-surface)',
-          borderColor: isPinned ? 'var(--chat-accent)' : 'var(--chat-border)',
+          backgroundColor: isOutgoing ? 'var(--chat-bubble-out)' : 'var(--chat-surface)',
+          borderColor: isPinned
+            ? 'var(--chat-accent)'
+            : isOutgoing
+            ? 'var(--chat-bubble-out-border)'
+            : 'var(--chat-border)',
         }}
       >
         {message.replyTo && (

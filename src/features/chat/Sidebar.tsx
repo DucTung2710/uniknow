@@ -189,9 +189,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         {/* Mobile Mini Account + Rail Switcher */}
         <div
-          className="md:hidden px-3 py-2.5 border-b flex items-center justify-between gap-2"
+          className="chat-nav-rail md:hidden px-3 py-2.5 border-b flex items-center justify-between gap-2"
           style={{
-            backgroundColor: 'var(--chat-rail-bg)',
             borderColor: 'var(--chat-rail-border)',
             color: 'var(--chat-rail-ink)',
           }}
