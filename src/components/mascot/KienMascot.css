@@ -59,14 +59,48 @@
   animation: kien-companion-float 3.6s ease-in-out infinite;
 }
 
+.kien-companion--animated .fox-tail {
+  transform-box: fill-box;
+  transform-origin: 20% 80%;
+  animation: fox-tail-wag 2.8s ease-in-out infinite;
+}
+
+.kien-companion--animated .fox-paw-wave {
+  transform-box: fill-box;
+  transform-origin: 70% 85%;
+  animation: fox-paw-wave 1.5s ease-in-out infinite;
+}
+
+.kien-companion--animated .fox-prop-float {
+  animation: fox-prop-bob 2.4s ease-in-out infinite;
+}
+
 @keyframes kien-companion-float {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+  50% { transform: translateY(-2.5px); }
+}
+
+@keyframes fox-tail-wag {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(7deg); }
+}
+
+@keyframes fox-paw-wave {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-11deg); }
+}
+
+@keyframes fox-prop-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.5px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .kien-companion__avatar-wrap,
-  .kien-companion--animated .kien-companion__avatar-wrap {
+  .kien-companion--animated .kien-companion__avatar-wrap,
+  .kien-companion--animated .fox-tail,
+  .kien-companion--animated .fox-paw-wave,
+  .kien-companion--animated .fox-prop-float {
     animation: none;
     transition: none;
   }
