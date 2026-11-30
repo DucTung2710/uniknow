@@ -1,0 +1,177 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    shm_size: 256mb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-uniknow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-uniknow_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-uniknow}
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - synchronous_commit=on
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-uniknow} -d $${POSTGRES_DB:-uniknow}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - volatile-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_APP_MODE: ${VITE_APP_MODE:-production}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3000
+      VITE_APP_MODE: ${VITE_APP_MODE:-production}
+      JWT_TTL_HOURS: ${JWT_TTL_HOURS:-10}
+      DATABASE_URL: ${DATABASE_URL:-postgres://uniknow:uniknow_change_me@postgres:5432/uniknow}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      SYSTEM_PEPPER: ${SYSTEM_PEPPER:-}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+      EXAM_SEAL_SECRET: ${EXAM_SEAL_SECRET:-}
+      VAULT_ENC_SECRET: ${VAULT_ENC_SECRET:-}
+      VAULT_MAC_SECRET: ${VAULT_MAC_SECRET:-}
+      ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_APP_PASSWORD: ${SMTP_APP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+    deploy:
+      replicas: ${APP_REPLICAS:-3}
+      resources:
+        limits:
+          memory: 1536M
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - app_data:/app/data
+      - dist_static:/app/dist
+      - pg_backups:/backups:ro
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - dist_static:/srv/dist:ro
+      - app_data:/srv/data:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  pg-backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-uniknow}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-uniknow_change_me}
+      PGDATABASE: ${POSTGRES_DB:-uniknow}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_ENC_KEY: ${BACKUP_ENC_KEY:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ./scripts:/scripts:ro
+      - pg_backups:/backups
+      - app_data:/app_data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache openssl aws-cli >/dev/null 2>&1 || true
+        echo "0 2 * * * /bin/sh /scripts/backup-pg.sh >> /proc/1/fd/1 2>&1" > /etc/crontabs/root
+        exec crond -f -l 2
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  pg_data:
+  redis_data:
+  app_data:
+  dist_static:
+  caddy_data:
+  caddy_config:
+  pg_backups:

@@ -1,24 +1,43 @@
+import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import dotenv from 'dotenv';
-import { SEED_QUESTIONS, SEED_SUBJECTS } from './src/data/seedData';
-import { NOCTORIUM_MATH_QUESTIONS } from './src/data/noctoriumMathQuestions';
-import { ServerVault } from './src/server/serverVault';
+import {
+  ServerVault,
+  authorizeClassroomSync,
+  authorizeQuestionMutation,
+  authorizeSubmissionGrading,
+  isVerifiedTeacherOrAdmin,
+} from './src/server/serverVault';
+import {
+  createRequireAuthMiddleware,
+  mountAuthAndAdminRoutes,
+  requireRole,
+  type AuthenticatedRequest,
+} from './src/server/adminRoutes';
 import {
   AuthoritativeExamSessionStore,
+  blockPrivateDataMiddleware,
+  createAnswerPdfHandler,
   type StartExamSessionPayload,
   type GradeAuthoritativePayload,
 } from './src/server/authoritativeExamEngine';
 import { DuelRoomManager, type ServerDuelRoom } from './src/server/duelRoomManager';
+import { mountChatModule } from './server/chat';
+import { createHealthMonitor } from './server/ops/healthMonitor';
+import { createStorageAdapter, type StorageAdapter } from './server/storage/StorageAdapter';
+import { createRuntimeCacheAndBus, type RuntimeCacheAndBus } from './server/storage/redisRuntime';
 import { sanitizeDuelPin } from './src/utils/duelNetworkEngine';
-import { verifySessionToken } from './src/utils/securityCrypto';
+import type { SignedSessionPayload } from './src/utils/securityCrypto';
 import type {
   ClassroomGrade10,
+  FairnessAppeal,
+  FeedbackItem,
   Question,
   StudentHomeworkSubmission,
   User,
@@ -34,21 +53,6 @@ const aiClient =
         httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
       })
     : null;
-
-function requireAuth(
-  req: express.Request,
-  res: express.Response,
-  next: express.NextFunction
-) {
-  const token = req.headers.authorization?.split(' ')[1];
-  const { valid, payload } = verifySessionToken(token);
-  if (!valid) {
-    res.status(401).json({ error: 'Unauthorized' });
-    return;
-  }
-  (req as express.Request & { sessionPayload?: unknown }).sessionPayload = payload;
-  next();
-}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -155,21 +159,72 @@ function localSanityCheckFallback(payload: SanityCheckRequestPayload) {
   };
 }
 
-async function startServer() {
+export interface CreateServerOptions {
+  vaultFilePath?: string;
+  chatDataDir?: string;
+  attachFrontend?: boolean;
+  port?: number;
+  storageAdapter?: StorageAdapter;
+  runtimeBus?: RuntimeCacheAndBus;
+}
+
+export async function createServerInstance(options?: CreateServerOptions) {
   const app = express();
   const httpServer = http.createServer(app);
-  const PORT = parseInt(process.env.PORT || '3000', 10);
+  const PORT = options?.port ?? parseInt(process.env.PORT || '3000', 10);
+
+  const isStrictVpsProd =
+    process.env.NODE_ENV === 'production' && !options?.vaultFilePath;
+  const storageAdapter =
+    options?.storageAdapter ??
+    createStorageAdapter({
+      databaseUrl: process.env.DATABASE_URL,
+      strictProduction: isStrictVpsProd,
+      dataDir: options?.vaultFilePath ? path.dirname(options.vaultFilePath) : undefined,
+    });
+  await storageAdapter.init();
+
+  const runtimeBus =
+    options?.runtimeBus ??
+    createRuntimeCacheAndBus({
+      redisUrl: process.env.REDIS_URL,
+      strictProduction: isStrictVpsProd,
+    });
 
   // Core Production Fullstack Services
-  const serverVault = new ServerVault();
+  const serverVault = new ServerVault(
+    options?.vaultFilePath ? { filePath: options.vaultFilePath } : undefined
+  );
+  await serverVault.attachExternalBackends({
+    storageAdapter,
+    runtimeBus,
+    isPostgresBacked: Boolean(process.env.DATABASE_URL && !options?.vaultFilePath),
+  });
   const examSessionStore = new AuthoritativeExamSessionStore();
+  examSessionStore.attachExternalStores({ runtimeBus, storageAdapter });
   const duelRoomManager = new DuelRoomManager();
+  const requireAuth = createRequireAuthMiddleware(serverVault);
+  const resolvedDataDir = options?.vaultFilePath
+    ? path.dirname(options.vaultFilePath)
+    : path.resolve(process.cwd(), 'data');
+  const resolvedChatDataDir =
+    options?.chatDataDir ??
+    (options?.vaultFilePath ? path.join(path.dirname(options.vaultFilePath), 'chat') : undefined);
+  const healthMonitor = createHealthMonitor({
+    storageAdapter,
+    runtimeBus,
+    dataDir: resolvedDataDir,
+    chatUploadsDir: path.join(
+      resolvedChatDataDir || path.join(resolvedDataDir, 'chat'),
+      'uploads'
+    ),
+  });
 
-  // WebSocket Server for Cross-Device Real-Time 1v1 Arena on same HTTP port
-  const wss = new WebSocketServer({ server: httpServer, path: '/ws/duel' });
+  // WebSocket Server for Cross-Device Real-Time 1v1 Arena (routed via shared httpServer upgrade)
+  const wss = new WebSocketServer({ noServer: true });
   const wsPinRooms = new Map<string, Set<WebSocket>>();
 
-  const broadcastDuelRoom = (room: ServerDuelRoom) => {
+  const deliverLocalDuelRoom = (room: ServerDuelRoom) => {
     const subscribers = wsPinRooms.get(room.pin);
     if (!subscribers || subscribers.size === 0) return;
     const msg = JSON.stringify({ type: 'room_update', room });
@@ -180,12 +235,93 @@ async function startServer() {
     }
   };
 
+  let unsubDuelBus: (() => void) | null = null;
+  unsubDuelBus = await runtimeBus.subscribeEvents('ws:duel:events', (evt) => {
+    if (evt.kind === 'duel_update' && evt.room && typeof evt.room === 'object') {
+      const incomingRoom = evt.room as ServerDuelRoom;
+      duelRoomManager.upsertExternalRoom(incomingRoom);
+      deliverLocalDuelRoom(incomingRoom);
+    }
+  });
+
+  const broadcastDuelRoom = (room: ServerDuelRoom) => {
+    deliverLocalDuelRoom(room);
+    void runtimeBus.publishEvent('ws:duel:events', {
+      kind: 'duel_update',
+      room,
+    });
+  };
+
+  const extractDuelWsToken = (req: http.IncomingMessage): string | undefined => {
+    const authHeader = req.headers.authorization;
+    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+      const t = authHeader.slice(7).trim();
+      if (t) return t;
+    }
+    try {
+      const parsed = new URL(req.url || '/ws/duel', `http://localhost:${PORT}`);
+      const qp = parsed.searchParams.get('token')?.trim();
+      if (qp) return qp;
+    } catch {
+      // Ignore malformed URL
+    }
+    return undefined;
+  };
+
   wss.on('connection', (ws, req) => {
+    const wsToken = extractDuelWsToken(req);
+    const authCheck = serverVault.verifyOpaqueAuthToken(wsToken);
+    if (!authCheck.valid || !authCheck.user) {
+      ws.close(4001, 'Unauthorized');
+      return;
+    }
+    const authUser = authCheck.user;
     let subscribedPin: string | null = null;
 
-    const bindPin = (rawPin: string) => {
+    const canAccessDuelRoom = (room: ServerDuelRoom | null): room is ServerDuelRoom => {
+      if (!room) return false;
+      return (
+        authUser.role === 'SUPER_ADMIN' ||
+        room.hostUserId === authUser.id ||
+        room.guestUserId === authUser.id
+      );
+    };
+
+    const resolveParticipantRole = (
+      room: ServerDuelRoom,
+      requestedRole?: 'HOST' | 'GUEST'
+    ): 'HOST' | 'GUEST' | null => {
+      if (room.hostUserId === authUser.id) {
+        if (requestedRole && requestedRole !== 'HOST' && authUser.role !== 'SUPER_ADMIN') {
+          return null;
+        }
+        return 'HOST';
+      }
+      if (room.guestUserId === authUser.id) {
+        if (requestedRole && requestedRole !== 'GUEST' && authUser.role !== 'SUPER_ADMIN') {
+          return null;
+        }
+        return 'GUEST';
+      }
+      if (authUser.role === 'SUPER_ADMIN' && (requestedRole === 'HOST' || requestedRole === 'GUEST')) {
+        return requestedRole;
+      }
+      return null;
+    };
+
+    const bindPin = (rawPin: string, closeOnForbidden = false) => {
       const pin = sanitizeDuelPin(rawPin);
       if (pin.length !== 6) return;
+      const room = duelRoomManager.getRoom(pin);
+      if (!canAccessDuelRoom(room)) {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'error', error: 'Forbidden: Không có quyền truy cập phòng đấu này.' }));
+        }
+        if (closeOnForbidden) {
+          ws.close(4003, 'Forbidden');
+        }
+        return;
+      }
       if (subscribedPin && subscribedPin !== pin) {
         wsPinRooms.get(subscribedPin)?.delete(ws);
       }
@@ -196,8 +332,7 @@ async function startServer() {
         wsPinRooms.set(pin, set);
       }
       set.add(ws);
-      const room = duelRoomManager.getRoom(pin);
-      if (room && ws.readyState === WebSocket.OPEN) {
+      if (ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'room_update', room }));
       }
     };
@@ -205,7 +340,7 @@ async function startServer() {
     try {
       const parsedUrl = new URL(req.url || '/ws/duel', `http://localhost:${PORT}`);
       const initialPin = parsedUrl.searchParams.get('pin');
-      if (initialPin) bindPin(initialPin);
+      if (initialPin) bindPin(initialPin, true);
     } catch {
       // Ignore malformed query string
     }
@@ -227,11 +362,28 @@ async function startServer() {
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ type: 'pong', serverTime: Date.now() }));
           }
-        } else if (msg.type === 'progress' && msg.pin && (msg.role === 'HOST' || msg.role === 'GUEST')) {
-          const updated = duelRoomManager.updateProgress(msg.pin, msg.role, {
-            score: Number(msg.score || 0),
-            questionIndex: Number(msg.questionIndex || 0),
-            lockedRound: Number(msg.lockedRound ?? -1),
+        } else if (msg.type === 'progress') {
+          const targetPin = sanitizeDuelPin(msg.pin || subscribedPin || '');
+          if (targetPin.length !== 6) return;
+          const room = duelRoomManager.getRoom(targetPin);
+          if (!room) return;
+          const resolvedRole = resolveParticipantRole(room, msg.role);
+          if (!resolvedRole) {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'error', error: 'Forbidden: Không có quyền cập nhật điểm phòng đấu này.' }));
+            }
+            return;
+          }
+          const score = Number(msg.score ?? 0);
+          const questionIndex = Number(msg.questionIndex ?? 0);
+          const lockedRound = Number(msg.lockedRound ?? -1);
+          if (!Number.isFinite(score) || !Number.isFinite(questionIndex) || !Number.isFinite(lockedRound)) {
+            return;
+          }
+          const updated = duelRoomManager.updateProgress(targetPin, resolvedRole, {
+            score: Math.max(0, Math.min(10000, Math.round(score))),
+            questionIndex: Math.max(0, Math.min(100, Math.round(questionIndex))),
+            lockedRound: Math.max(-1, Math.min(100, Math.round(lockedRound))),
             finished: Boolean(msg.finished),
           });
           if (updated.success && updated.room) {
@@ -256,6 +408,11 @@ async function startServer() {
 
   app.disable('x-powered-by');
   app.use((req, res, next) => {
+    res.on('finish', () => {
+      if (res.statusCode >= 500) {
+        healthMonitor.recordHttp5xx();
+      }
+    });
     if (req.path === '/sw.js') {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
@@ -272,12 +429,30 @@ async function startServer() {
 
   app.use(express.json({ limit: '5mb' }));
 
+  app.use('/data', blockPrivateDataMiddleware);
+
   app.use('/api', (req, res, next) => {
     const openPaths = [
       '/auth/login',
       '/auth/register',
+      '/auth/register-teacher',
+      '/auth/forgot-password',
+      '/auth/reset-password',
+      '/system/status',
+      '/system/health',
+      '/internal/authorize-asset',
       '/api/auth/login',
       '/api/auth/register',
+      '/api/auth/register-teacher',
+      '/api/auth/forgot-password',
+      '/api/auth/reset-password',
+      '/api/auth/google/config',
+      '/api/auth/google/start',
+      '/api/auth/google/callback',
+      '/api/auth/google/exchange',
+      '/api/system/status',
+      '/api/system/health',
+      '/api/internal/authorize-asset',
     ];
     if (openPaths.includes(req.path) || openPaths.includes(req.baseUrl + req.path)) {
       return next();
@@ -285,29 +460,229 @@ async function startServer() {
     return requireAuth(req, res, next);
   });
 
+  app.get('/api/system/health', async (_req, res) => {
+    const [dbOk, cacheOk] = await Promise.all([
+      storageAdapter.ping().catch(() => false),
+      runtimeBus.ping().catch(() => false),
+    ]);
+    const ok = dbOk && cacheOk;
+    res.status(ok ? 200 : 503).json({
+      ok,
+      workerId: runtimeBus.workerId,
+      cacheBackend: runtimeBus.backend,
+      dbOk,
+      cacheOk,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Caddy forward_auth endpoint (<1ms, zero PDF/file bytes streamed through Node.js)
+  app.get('/api/internal/authorize-asset', (req, res) => {
+    const rawHeader = req.headers.authorization;
+    const bearer =
+      typeof rawHeader === 'string' && rawHeader.startsWith('Bearer ')
+        ? rawHeader.slice(7).trim()
+        : undefined;
+    const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : undefined;
+    const authCheck = serverVault.verifyOpaqueAuthToken(bearer || queryToken);
+    if (!authCheck.valid || !authCheck.user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const user = authCheck.user;
+    const kind = String(req.query.kind || '');
+    const rawAssetPath = String(req.query.path || '');
+    const baseName = path.basename(rawAssetPath);
+
+    if (!baseName || baseName.includes('..')) {
+      res.status(400).json({ error: 'Invalid asset path' });
+      return;
+    }
+
+    if (kind === 'chat-upload') {
+      res.status(204).end();
+      return;
+    }
+
+    if (kind === 'answer-pdf') {
+      if (user.role === 'SUPER_ADMIN' || user.role === 'TEACHER') {
+        res.status(204).end();
+        return;
+      }
+      // Students may only view answer PDFs after submitting an exam session matching that PDF
+      const hasSubmittedMatch = examSessionStore.hasSubmittedSessionForPdf(user.id, baseName);
+      if (!hasSubmittedMatch) {
+        res.status(403).json({
+          error: 'Đáp án PDF chỉ mở khóa sau khi thí sinh hoàn thành nộp bài.',
+        });
+        return;
+      }
+      res.status(204).end();
+      return;
+    }
+
+    res.status(403).json({ error: 'Unsupported asset kind' });
+  });
+
+  app.get('/api/system/status', (_req, res) => {
+    const settings = serverVault.getSystemSettings();
+    res.json({
+      maintenanceMode: settings.maintenanceMode,
+      maintenanceMessage: settings.maintenanceMessage,
+    });
+  });
+
+  mountAuthAndAdminRoutes(app, {
+    serverVault,
+    duelRoomManager,
+    requireAuth,
+    runtimeBus,
+    healthMonitor,
+  });
+
+  const chatModule = mountChatModule({
+    app,
+    serverVault,
+    runtimeBus,
+    dataDir: resolvedChatDataDir,
+  });
+
+  httpServer.on('upgrade', (req, socket, head) => {
+    try {
+      const parsed = new URL(req.url || '/', `http://localhost:${PORT}`);
+      if (parsed.pathname === '/ws/duel') {
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit('connection', ws, req);
+        });
+        return;
+      }
+      if (parsed.pathname === '/ws/chat') {
+        chatModule.socketHub.handleUpgrade(req, socket, head);
+        return;
+      }
+    } catch {
+      // Ignore malformed WebSocket upgrade URL
+    }
+    socket.destroy();
+  });
+
+  httpServer.on('close', () => {
+    healthMonitor.stop();
+  });
+
+  wss.on('close', () => {
+    healthMonitor.stop();
+    if (unsubDuelBus) {
+      unsubDuelBus();
+      unsubDuelBus = null;
+    }
+    chatModule.socketHub.close();
+    void runtimeBus.close();
+    void storageAdapter.close();
+  });
+
   // ============================================================================
   // 1. SERVER-AUTHORITATIVE EXAM ENGINE (ZERO ANSWER LEAKAGE TO CLIENT)
   // ============================================================================
-  const getAuthoritativeQuestionPool = (): Question[] => {
-    const custom = serverVault.getCustomQuestions();
-    const byId = new Map<string, Question>();
-    for (const q of [...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS, ...custom]) {
-      byId.set(q.id, q);
-    }
-    return Array.from(byId.values());
-  };
-
   app.post('/api/exam/start-session', (req, res) => {
     try {
       const body = req.body as StartExamSessionPayload;
-      if (!body || !body.userId || !body.subjectId) {
-        res.status(400).json({ error: 'Thiếu thông tin userId hoặc subjectId để khởi tạo phiên thi.' });
+      if (!body || !body.subjectId) {
+        res.status(400).json({ error: 'Thiếu thông tin subjectId để khởi tạo phiên thi.' });
         return;
       }
 
-      const pool = getAuthoritativeQuestionPool();
-      const subj = SEED_SUBJECTS.find((s) => s.id === body.subjectId);
-      const clientSafeSession = examSessionStore.createSession(body, pool, subj?.name);
+      const authReq = req as AuthenticatedRequest;
+      const authUser = authReq.authUser!;
+      const settings = serverVault.getSystemSettings();
+      if (settings.maintenanceMode && authUser.role !== 'SUPER_ADMIN') {
+        res.status(503).json({ error: settings.maintenanceMessage });
+        return;
+      }
+
+      const isAdmin = authUser.role === 'SUPER_ADMIN';
+      const allowedDurations = [15, 45, 50, 90] as const;
+      const normalizeAllowedDuration = (
+        val: unknown,
+        fallback: 15 | 45 | 50 | 90
+      ): 15 | 45 | 50 | 90 => {
+        const num = Number(val);
+        return (allowedDurations as readonly number[]).includes(num)
+          ? (num as 15 | 45 | 50 | 90)
+          : fallback;
+      };
+      const safeStandardDuration = normalizeAllowedDuration(
+        body.durationMinutes,
+        settings.defaultExamDurationMinutes
+      );
+
+      const matchedTournament = body.tournamentTitle
+        ? serverVault.getLiveTournaments().find((t) => t.title === body.tournamentTitle)
+        : undefined;
+
+      const safeNoctoriumReq = body.noctoriumRequest
+        ? {
+            ...body.noctoriumRequest,
+            durationMinutes: normalizeAllowedDuration(
+              body.noctoriumRequest.durationMinutes,
+              settings.defaultExamDurationMinutes
+            ),
+            part1Count: Math.max(0, Math.min(25, Math.round(Number(body.noctoriumRequest.part1Count ?? 12)))),
+            part2Count: Math.max(0, Math.min(25, Math.round(Number(body.noctoriumRequest.part2Count ?? 4)))),
+            part3Count: Math.max(0, Math.min(25, Math.round(Number(body.noctoriumRequest.part3Count ?? 6)))),
+          }
+        : null;
+
+      const configuredGrace = Math.min(
+        60,
+        Math.max(30, Number(process.env.EXAM_GRACE_PERIOD_SECONDS || 45))
+      );
+      const effectivePayload: StartExamSessionPayload = isAdmin
+        ? {
+            ...body,
+            userId: authUser.id,
+            userFullName: authUser.fullName,
+            userEmail: authUser.email,
+            userClass: authUser.className,
+            userRole: authUser.role,
+            userElo: authUser.eloRating,
+            userTrustScore: authUser.trustScore,
+            userCalibrationMatches: authUser.calibrationMatchesPlayed,
+            durationMinutes: body.durationMinutes || settings.defaultExamDurationMinutes,
+            questionCount: body.questionCount || settings.defaultExamQuestionCount,
+            gracePeriodSeconds: configuredGrace,
+            matrixConfig: body.matrixConfig || settings.matrixConfig,
+            tabSwitchConfig: settings.tabSwitchConfig,
+          }
+        : {
+            subjectId: matchedTournament ? matchedTournament.subjectId : body.subjectId,
+            tournamentTitle: matchedTournament ? matchedTournament.title : body.tournamentTitle,
+            noctoriumRequest: matchedTournament ? null : safeNoctoriumReq,
+            userId: authUser.id,
+            userFullName: authUser.fullName,
+            userEmail: authUser.email,
+            userClass: authUser.className,
+            userRole: authUser.role,
+            userElo: authUser.eloRating,
+            userTrustScore: authUser.trustScore,
+            userCalibrationMatches: authUser.calibrationMatchesPlayed,
+            durationMinutes: matchedTournament
+              ? matchedTournament.durationMinutes
+              : safeNoctoriumReq
+              ? safeNoctoriumReq.durationMinutes
+              : safeStandardDuration,
+            questionCount: matchedTournament
+              ? matchedTournament.questionCount
+              : settings.defaultExamQuestionCount,
+            gracePeriodSeconds: configuredGrace,
+            matrixConfig: matchedTournament?.matrixConfig || settings.matrixConfig,
+            tabSwitchConfig: settings.tabSwitchConfig,
+          };
+
+      const pool = serverVault.getMergedQuestions();
+      const subj = serverVault.getSubjects().find((s) => s.id === effectivePayload.subjectId);
+      const clientSafeSession = examSessionStore.createSession(effectivePayload, pool, subj?.name);
       res.json(clientSafeSession);
     } catch (err) {
       res.status(500).json({
@@ -316,7 +691,290 @@ async function startServer() {
     }
   });
 
-  app.post('/api/exam/grade-authoritative', (req, res) => {
+  const resolveTeacherCodeMatch = (
+    rawCode: unknown,
+    requester: User,
+    requestedAssignmentId?: unknown
+  ):
+    | {
+        ok: true;
+        kind: 'assignment' | 'classroom';
+        code: string;
+        classroom: ClassroomGrade10;
+        assignment: ClassroomGrade10['assignments'][number] | null;
+        publishedAssignments: ClassroomGrade10['assignments'];
+      }
+    | { ok: false; status: number; error: string } => {
+    const code = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
+    if (!code) {
+      return { ok: false, status: 400, error: 'Vui lòng nhập mã đề thi hoặc mã lớp do giáo viên cung cấp.' };
+    }
+    const classrooms = serverVault.getClassrooms();
+
+    // 1. Direct match by assignment examCode (e.g. KT-8F2A)
+    for (const cls of classrooms) {
+      const hit = (cls.assignments || []).find(
+        (a) => typeof a.examCode === 'string' && a.examCode.trim().toUpperCase() === code
+      );
+      if (hit) {
+        const isPrivilegedOwner =
+          requester.role === 'SUPER_ADMIN' ||
+          (requester.role === 'TEACHER' && cls.teacherId === requester.id);
+        if (!hit.isPublished && !isPrivilegedOwner) {
+          return {
+            ok: false,
+            status: 403,
+            error: 'Đề kiểm tra này hiện đang đóng hoặc chưa được giáo viên phát hành.',
+          };
+        }
+        return {
+          ok: true,
+          kind: 'assignment',
+          code,
+          classroom: cls,
+          assignment: hit,
+          publishedAssignments: [hit],
+        };
+      }
+    }
+
+    // 2. Match by classroom inviteCode (e.g. FPT-10A1)
+    const clsHit = classrooms.find(
+      (c) => typeof c.inviteCode === 'string' && c.inviteCode.trim().toUpperCase() === code
+    );
+    if (clsHit) {
+      const isPrivilegedOwner =
+        requester.role === 'SUPER_ADMIN' ||
+        (requester.role === 'TEACHER' && clsHit.teacherId === requester.id);
+      const isEnrolled = (clsHit.students || []).some((st) => st.userId === requester.id);
+      if (!isPrivilegedOwner && !isEnrolled && !clsHit.autoApproveJoinRequests) {
+        return {
+          ok: false,
+          status: 403,
+          error:
+            'Lớp học này yêu cầu giáo viên duyệt thành viên. Hãy dùng Mã đề kiểm tra (VD: KT-XXXX) hoặc xin tham gia lớp từ Bàn học.',
+        };
+      }
+      const published = (clsHit.assignments || [])
+        .filter((a) => a.isPublished || isPrivilegedOwner)
+        .sort((a, b) => {
+          if (a.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' && b.deliveryMode !== 'ISOMORPHIC_AUTO_EXAM') return -1;
+          if (b.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' && a.deliveryMode !== 'ISOMORPHIC_AUTO_EXAM') return 1;
+          return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        });
+      const pickedId =
+        typeof requestedAssignmentId === 'string' ? requestedAssignmentId.trim() : '';
+      const picked = pickedId
+        ? published.find((a) => a.id === pickedId) || null
+        : published[0] || null;
+      if (pickedId && !picked) {
+        return { ok: false, status: 404, error: 'Không tìm thấy đề kiểm tra đã chọn trong lớp này.' };
+      }
+      return {
+        ok: true,
+        kind: 'classroom',
+        code,
+        classroom: clsHit,
+        assignment: picked,
+        publishedAssignments: published,
+      };
+    }
+
+    return {
+      ok: false,
+      status: 404,
+      error: `Không tìm thấy mã "${code}". Vui lòng kiểm tra lại mã lớp hoặc mã đề với giáo viên.`,
+    };
+  };
+
+  const toSafeAssignmentPreview = (
+    cls: ClassroomGrade10,
+    asg: ClassroomGrade10['assignments'][number],
+    subjectsById: Map<string, { name: string; shortName: string }>
+  ) => ({
+    assignmentId: asg.id,
+    classroomId: cls.id,
+    classroomName: cls.className,
+    teacherFullName: cls.teacherFullName,
+    examCode: asg.examCode || '',
+    title: asg.title,
+    description: asg.description || '',
+    subjectId: asg.subjectId,
+    subjectName: subjectsById.get(asg.subjectId)?.name || asg.subjectId,
+    deliveryMode: asg.deliveryMode,
+    durationMinutes: asg.durationMinutes > 0 ? asg.durationMinutes : 45,
+    questionCount: Math.max(asg.questionIds?.length || 0, 1),
+    strictAntiCheat: Boolean(asg.strictAntiCheat),
+    allowFormulaSheet: Boolean(asg.allowFormulaSheet),
+    dueDate: asg.dueDate,
+  });
+
+  app.post('/api/exam/resolve-code', requireAuth, (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const settings = serverVault.getSystemSettings();
+    if (settings.maintenanceMode && authUser.role !== 'SUPER_ADMIN') {
+      res.status(503).json({ error: settings.maintenanceMessage });
+      return;
+    }
+
+    const match = resolveTeacherCodeMatch(req.body?.code, authUser);
+    if (!match.ok) {
+      res.status(match.status).json({ error: match.error });
+      return;
+    }
+
+    const subjectsById = new Map(serverVault.getSubjects().map((s) => [s.id, s]));
+    const previews = match.publishedAssignments.map((a) =>
+      toSafeAssignmentPreview(match.classroom, a, subjectsById)
+    );
+    res.json({
+      kind: match.kind,
+      code: match.code,
+      classroomId: match.classroom.id,
+      classroomName: match.classroom.className,
+      teacherFullName: match.classroom.teacherFullName,
+      selectedAssignment: match.assignment
+        ? toSafeAssignmentPreview(match.classroom, match.assignment, subjectsById)
+        : null,
+      assignments: previews,
+    });
+  });
+
+  app.post('/api/exam/enter-by-code', requireAuth, async (req, res) => {
+    try {
+      const authUser = (req as AuthenticatedRequest).authUser!;
+      const settings = serverVault.getSystemSettings();
+      if (settings.maintenanceMode && authUser.role !== 'SUPER_ADMIN') {
+        res.status(503).json({ error: settings.maintenanceMessage });
+        return;
+      }
+
+      const match = resolveTeacherCodeMatch(req.body?.code, authUser, req.body?.assignmentId);
+      if (!match.ok) {
+        res.status(match.status).json({ error: match.error });
+        return;
+      }
+      if (!match.assignment) {
+        res.status(404).json({
+          error: `Lớp "${match.classroom.className}" hiện chưa có đề kiểm tra nào đang mở.`,
+        });
+        return;
+      }
+
+      const cls = match.classroom;
+      if (cls.isArchived) {
+        res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
+        return;
+      }
+      const asg = match.assignment;
+      // Auto-enroll into open classrooms when entering by code
+      const alreadyEnrolled = (cls.students || []).some((s) => s.userId === authUser.id);
+      if (match.kind === 'classroom' && !alreadyEnrolled && cls.autoApproveJoinRequests && authUser.role === 'STUDENT') {
+        const nextStudents = [
+          ...(cls.students || []),
+          {
+            userId: authUser.id,
+            username: authUser.username,
+            fullName: authUser.fullName,
+            email: authUser.email,
+            groupTeamName: 'Tổ 1',
+            eloRating: authUser.eloRating,
+            xpPoints: authUser.xpPoints,
+            streakDays: authUser.streakDays,
+            trustScore: authUser.trustScore,
+            rosterStatus: 'ACTIVE' as const,
+            assignmentsSubmitted: 0,
+            assignmentsTotal: (cls.assignments || []).length,
+            averageClassScore10: 0,
+            teacherPrivateNote: 'Tham gia thi qua Mã phòng thi.',
+            retakeTokensGranted: 0,
+            joinedAt: new Date().toISOString().slice(0, 10),
+          },
+        ];
+        serverVault.upsertClassroom({ ...cls, students: nextStudents });
+      }
+
+      // Cache base question pool for this assignment on Redis/RAM so 1,500 concurrent entries don't hammer DB
+      const templateCacheKey = `exam:template:${asg.id}`;
+      let pool = await runtimeBus.getJson<Question[]>(templateCacheKey);
+      if (!pool || !Array.isArray(pool) || pool.length === 0) {
+        const fullPool = serverVault.getMergedQuestions();
+        const filtered =
+          Array.isArray(asg.questionIds) && asg.questionIds.length > 0
+            ? fullPool.filter((q) => asg.questionIds.includes(q.id))
+            : [];
+        pool = filtered.length > 0 ? filtered : fullPool;
+        await runtimeBus.setJson(templateCacheKey, pool, 4 * 3600);
+      }
+
+      const subjectsById = new Map(serverVault.getSubjects().map((s) => [s.id, s]));
+      const subj = subjectsById.get(asg.subjectId);
+      const effectiveDuration = asg.durationMinutes > 0 ? asg.durationMinutes : 45;
+      const configuredGrace = Math.min(
+        60,
+        Math.max(30, Number(process.env.EXAM_GRACE_PERIOD_SECONDS || 45))
+      );
+      const clientSafeSession = examSessionStore.createSession(
+        {
+          userId: authUser.id,
+          userFullName: authUser.fullName,
+          userEmail: authUser.email,
+          userClass: authUser.className,
+          userRole: authUser.role,
+          userElo: authUser.eloRating,
+          userTrustScore: authUser.trustScore,
+          userCalibrationMatches: authUser.calibrationMatchesPlayed,
+          subjectId: asg.subjectId,
+          durationMinutes: effectiveDuration,
+          questionCount: Math.max(
+            asg.questionIds?.length || settings.defaultExamQuestionCount || 5,
+            1
+          ),
+          explicitQuestionIds: asg.questionIds,
+          customExamTitle: `${asg.title} · ${cls.className}`,
+          classroomId: cls.id,
+          assignmentId: asg.id,
+          examCode: asg.examCode || match.code,
+          gracePeriodSeconds: configuredGrace,
+          matrixConfig: asg.matrixConfig || settings.matrixConfig,
+          tabSwitchConfig: settings.tabSwitchConfig,
+        },
+        pool,
+        subj?.name
+      );
+
+      res.json({
+        ...clientSafeSession,
+        gracePeriodSeconds: configuredGrace,
+        examMeta: toSafeAssignmentPreview(cls, asg, subjectsById),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Lỗi máy chủ khi vào phòng thi bằng mã.',
+      });
+    }
+  });
+
+  app.patch('/api/exam/sessions/:sessionId/draft', requireAuth, async (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const session = await examSessionStore.resolveSessionAsync(req.params.sessionId);
+    if (!session) {
+      res.status(404).json({ error: 'Không tìm thấy phiên thi.' });
+      return;
+    }
+    if (session.userId !== authUser.id && authUser.role !== 'SUPER_ADMIN') {
+      res.status(403).json({ error: 'Không có quyền lưu nháp cho phiên thi của người khác.' });
+      return;
+    }
+    const answers =
+      req.body?.answers && typeof req.body.answers === 'object'
+        ? (req.body.answers as Record<string, unknown>)
+        : {};
+    await examSessionStore.saveDraftAnswers(session.sessionId, answers);
+    res.json({ ok: true, savedAt: new Date().toISOString() });
+  });
+
+  app.post('/api/exam/grade-authoritative', async (req, res) => {
     try {
       const body = req.body as GradeAuthoritativePayload;
       if (!body || !body.sessionId) {
@@ -324,14 +982,58 @@ async function startServer() {
         return;
       }
 
+      const authPayload = (req as AuthenticatedRequest).sessionPayload;
+      const existingSession = await examSessionStore.resolveSessionAsync(body.sessionId);
+      if (
+        existingSession &&
+        authPayload &&
+        existingSession.userId !== authPayload.sub &&
+        authPayload.role !== 'SUPER_ADMIN'
+      ) {
+        res.status(403).json({ error: 'Không có quyền nộp bài cho phiên thi của thí sinh khác.' });
+        return;
+      }
+
       const result = examSessionStore.gradeSessionAuthoritatively(body);
       if (!result.success) {
-        res.status(404).json({ error: result.error });
+        res.status(result.status ?? 404).json({ error: result.error });
         return;
       }
 
       if (!result.data.alreadySubmitted) {
         serverVault.recordExamAttempt(result.data.attempt);
+        if (existingSession?.classroomId && existingSession?.assignmentId) {
+          const authUser = (req as AuthenticatedRequest).authUser;
+          const elapsedSec = Math.max(
+            1,
+            Math.round((Date.now() - existingSession.startedAtMs) / 1000)
+          );
+          serverVault.addHomeworkSubmission(
+            existingSession.classroomId,
+            existingSession.assignmentId,
+            {
+              id: `sub_${crypto.randomBytes(8).toString('hex')}`,
+              assignmentId: existingSession.assignmentId,
+              classroomId: existingSession.classroomId,
+              studentUserId: existingSession.userId,
+              studentFullName: authUser?.fullName || existingSession.userFullName,
+              studentEmail: authUser?.email || existingSession.userEmail,
+              submittedAt: new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC',
+              isLate: false,
+              seedSignatureUsed: result.data.attempt.seedSignature,
+              autoGradedScore10: result.data.attempt.scoreScale10,
+              finalScoreScale10: result.data.attempt.scoreScale10,
+              gradingStatus: 'AUTO_GRADED',
+              tabSwitchCount: result.data.attempt.tabSwitchCount,
+              timeSpentSeconds: elapsedSec,
+              integrityStatus: result.data.attempt.integrityStatus,
+              teacherFeedbackComment: existingSession.examCode
+                ? `Nộp tự động từ Phòng thi (Mã ${existingSession.examCode}).`
+                : 'Nộp tự động từ Phòng thi.',
+              xpBonusAwarded: result.data.attempt.xpEarned,
+            }
+          );
+        }
       }
 
       res.json(result.data);
@@ -342,35 +1044,271 @@ async function startServer() {
     }
   });
 
+  app.get('/api/exam/sessions/:sessionId/answer-pdf', createAnswerPdfHandler(examSessionStore));
+
   // ============================================================================
   // 2. SERVER-SIDE DATABASE VAULT (CROSS-DEVICE TEACHER <-> STUDENT SYNC)
   // ============================================================================
-  app.get('/api/db/bootstrap', (_req, res) => {
-    const snapshot = serverVault.getSnapshot();
+  app.get('/api/db/bootstrap', (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const snapshot = serverVault.getSnapshotForUser({ sub: authUser.id });
     res.json(snapshot);
   });
 
-  app.post('/api/db/users/sync', (req, res) => {
+  app.post('/api/db/users/sync', requireRole('SUPER_ADMIN'), (req, res) => {
     const incoming = Array.isArray(req.body?.users)
       ? (req.body.users as User[])
       : req.body?.user
       ? [req.body.user as User]
       : [];
-    const users = serverVault.syncUsers(incoming);
-    res.json({ success: true, count: users.length, users });
+    serverVault.syncUsers(incoming);
+    const clientUsers = serverVault.getClientUsers();
+    res.json({ success: true, count: clientUsers.length, users: clientUsers });
   });
 
-  app.post('/api/db/classrooms/sync', (req, res) => {
+  app.post('/api/db/classrooms/sync', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
+    const payload = (req as AuthenticatedRequest).sessionPayload;
     const incoming = Array.isArray(req.body?.classrooms)
       ? (req.body.classrooms as ClassroomGrade10[])
       : req.body?.classroom
       ? [req.body.classroom as ClassroomGrade10]
       : [];
+    const auth = authorizeClassroomSync(
+      payload,
+      serverVault.getUsers(),
+      serverVault.getClassrooms(),
+      incoming
+    );
+    if (!auth.allowed) {
+      res.status(403).json({ error: auth.error || 'Forbidden' });
+      return;
+    }
     const classrooms = serverVault.syncClassrooms(incoming);
     res.json({ success: true, count: classrooms.length, classrooms });
   });
 
-  app.post('/api/db/submissions', (req, res) => {
+  // Granular PATCH/POST/DELETE endpoints (eliminating full-classroom-array resyncs)
+  app.patch('/api/db/classrooms/:id', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
+    const payload = (req as AuthenticatedRequest).sessionPayload;
+    const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Không tìm thấy lớp học.' });
+      return;
+    }
+    if (
+      !isVerifiedTeacherOrAdmin(payload, serverVault.getUsers()) ||
+      (payload?.role !== 'SUPER_ADMIN' && target.teacherId !== payload?.sub)
+    ) {
+      res.status(403).json({ error: 'Không có quyền chỉnh sửa lớp học này.' });
+      return;
+    }
+    const patch = (req.body || {}) as Partial<ClassroomGrade10>;
+    const updated = serverVault.upsertClassroom({
+      ...target,
+      ...(typeof patch.className === 'string' ? { className: patch.className.trim() || target.className } : {}),
+      ...(typeof patch.announcementBanner === 'string' ? { announcementBanner: patch.announcementBanner } : {}),
+      ...(typeof patch.autoApproveJoinRequests === 'boolean'
+        ? { autoApproveJoinRequests: patch.autoApproveJoinRequests }
+        : {}),
+    });
+    res.json({ success: true, classroom: updated });
+  });
+
+  app.post('/api/db/classrooms/:id/assignments', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
+    const payload = (req as AuthenticatedRequest).sessionPayload;
+    const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Không tìm thấy lớp học.' });
+      return;
+    }
+    if (target.isArchived) {
+      res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
+      return;
+    }
+    if (
+      !isVerifiedTeacherOrAdmin(payload, serverVault.getUsers()) ||
+      (payload?.role !== 'SUPER_ADMIN' && target.teacherId !== payload?.sub)
+    ) {
+      res.status(403).json({ error: 'Không có quyền giao bài cho lớp học này.' });
+      return;
+    }
+    const incomingAsg = req.body?.assignment as ClassroomGrade10['assignments'][number] | undefined;
+    if (!incomingAsg || !incomingAsg.id || !incomingAsg.title) {
+      res.status(400).json({ error: 'Thiếu dữ liệu assignment hợp lệ.' });
+      return;
+    }
+    const updated = serverVault.upsertClassroom({
+      ...target,
+      assignments: [incomingAsg, ...(target.assignments || []).filter((a) => a.id !== incomingAsg.id)],
+    });
+    void runtimeBus.del(`exam:template:${incomingAsg.id}`);
+    const savedAsg = updated.assignments.find((a) => a.id === incomingAsg.id);
+    res.status(201).json({ success: true, assignment: savedAsg, classroom: updated });
+  });
+
+  app.patch(
+    '/api/db/classrooms/:id/assignments/:assignmentId',
+    requireRole('TEACHER', 'SUPER_ADMIN'),
+    (req, res) => {
+      const payload = (req as AuthenticatedRequest).sessionPayload;
+      const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
+      if (!target) {
+        res.status(404).json({ error: 'Không tìm thấy lớp học.' });
+        return;
+      }
+      if (
+        !isVerifiedTeacherOrAdmin(payload, serverVault.getUsers()) ||
+        (payload?.role !== 'SUPER_ADMIN' && target.teacherId !== payload?.sub)
+      ) {
+        res.status(403).json({ error: 'Không có quyền cập nhật bài tập của lớp này.' });
+        return;
+      }
+      const existingAsg = (target.assignments || []).find((a) => a.id === req.params.assignmentId);
+      if (!existingAsg) {
+        res.status(404).json({ error: 'Không tìm thấy bài tập cần cập nhật.' });
+        return;
+      }
+      const updates = (req.body?.updates || req.body || {}) as Partial<typeof existingAsg>;
+      const nextAssignments = target.assignments.map((a) =>
+        a.id === existingAsg.id ? { ...a, ...updates, id: existingAsg.id, classroomId: target.id } : a
+      );
+      const updated = serverVault.upsertClassroom({ ...target, assignments: nextAssignments });
+      void runtimeBus.del(`exam:template:${existingAsg.id}`);
+      res.json({
+        success: true,
+        assignment: updated.assignments.find((a) => a.id === existingAsg.id),
+      });
+    }
+  );
+
+  app.post('/api/admin/users/import-csv', requireRole('SUPER_ADMIN'), (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const csvText = typeof req.body?.csvText === 'string' ? req.body.csvText : '';
+    const outcome = serverVault.bulkImportUsersCsv(csvText, authUser.email);
+    res.json({ success: true, ...outcome });
+  });
+
+  app.delete('/api/db/classrooms/:id', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
+    const payload = (req as AuthenticatedRequest).sessionPayload;
+    const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Không tìm thấy lớp học.' });
+      return;
+    }
+    if (
+      !isVerifiedTeacherOrAdmin(payload, serverVault.getUsers()) ||
+      (payload?.role !== 'SUPER_ADMIN' && target.teacherId !== payload?.sub)
+    ) {
+      res.status(403).json({ error: 'Không có quyền xóa lớp học này.' });
+      return;
+    }
+    serverVault.deleteClassroom(target.id);
+    res.json({ success: true });
+  });
+
+  app.post('/api/db/classrooms/:id/join', requireAuth, (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Không tìm thấy lớp học.' });
+      return;
+    }
+    if (target.isArchived) {
+      res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
+      return;
+    }
+
+    const suppliedCode = String(req.body?.inviteCode || '').trim().toUpperCase();
+    const expectedCode = String(target.inviteCode || '').trim().toUpperCase();
+    if (
+      authUser.role !== 'SUPER_ADMIN' &&
+      (!expectedCode || !suppliedCode || suppliedCode !== expectedCode)
+    ) {
+      res.status(403).json({ error: 'Mã mời lớp học (inviteCode) không hợp lệ hoặc bị thiếu.' });
+      return;
+    }
+
+    const rawGroupName = req.body?.member?.groupTeamName;
+    const safeGroupTeamName =
+      typeof rawGroupName === 'string' && rawGroupName.trim()
+        ? rawGroupName.trim().slice(0, 40)
+        : 'Tổ 1';
+
+    const safeMember: ClassroomGrade10['students'][number] = {
+      userId: authUser.id,
+      username: authUser.username,
+      fullName: authUser.fullName,
+      email: authUser.email,
+      groupTeamName: safeGroupTeamName,
+      eloRating: authUser.eloRating,
+      xpPoints: authUser.xpPoints,
+      streakDays: authUser.streakDays,
+      trustScore: authUser.trustScore,
+      rosterStatus: 'ACTIVE',
+      assignmentsSubmitted: 0,
+      assignmentsTotal: Array.isArray(target.assignments) ? target.assignments.length : 0,
+      averageClassScore10: 0,
+      teacherPrivateNote: 'Gia nhập lớp qua Mã mời Invite Code.',
+      retakeTokensGranted: 0,
+      joinedAt: new Date().toISOString().slice(0, 10),
+    };
+
+    const nextPending = Array.isArray(target.pendingJoinStudentIds) ? [...target.pendingJoinStudentIds] : [];
+    const nextStudents = Array.isArray(target.students) ? [...target.students] : [];
+    if (target.autoApproveJoinRequests) {
+      if (!nextStudents.some((s) => s.userId === authUser.id)) {
+        nextStudents.push(safeMember);
+      }
+    } else if (!nextPending.includes(authUser.id) && !nextStudents.some((s) => s.userId === authUser.id)) {
+      nextPending.push(authUser.id);
+    }
+    const updated = serverVault.upsertClassroom({
+      ...target,
+      pendingJoinStudentIds: nextPending,
+      students: nextStudents,
+    });
+    const safeClassroom =
+      authUser.role === 'SUPER_ADMIN'
+        ? updated
+        : {
+            ...updated,
+            inviteCode: '',
+            teacherEmail: '',
+            pendingJoinStudentIds: updated.pendingJoinStudentIds.filter((id) => id === authUser.id),
+            students: updated.students
+              .filter((s) => s.userId === authUser.id)
+              .map((s) => ({ ...s, teacherPrivateNote: '' })),
+          };
+    res.json({ success: true, classroom: safeClassroom });
+  });
+
+  app.post(
+    '/api/db/classrooms/:id/students/:studentId/reset-password',
+    requireRole('TEACHER', 'SUPER_ADMIN'),
+    (req, res) => {
+      const authUser = (req as AuthenticatedRequest).authUser!;
+      const tempPassword =
+        typeof req.body?.tempPassword === 'string' ? req.body.tempPassword : undefined;
+      const outcome = serverVault.teacherResetStudentPassword(
+        authUser,
+        req.params.id,
+        req.params.studentId,
+        tempPassword
+      );
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      res.json({
+        success: true,
+        temporaryPassword: outcome.temporaryPassword,
+        username: outcome.username,
+      });
+    }
+  );
+
+  app.post('/api/db/submissions', requireAuth, (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
     const { classroomId, assignmentId, submission } = req.body as {
       classroomId?: string;
       assignmentId?: string;
@@ -380,7 +1318,87 @@ async function startServer() {
       res.status(400).json({ error: 'Thiếu classroomId, assignmentId hoặc submission.' });
       return;
     }
-    const outcome = serverVault.addHomeworkSubmission(classroomId, assignmentId, submission);
+    if (authUser.role !== 'SUPER_ADMIN' && submission.studentUserId && submission.studentUserId !== authUser.id) {
+      res.status(403).json({ error: 'Không có quyền nộp bài thay cho học sinh khác.' });
+      return;
+    }
+
+    const target = serverVault.getClassrooms().find((c) => c.id === classroomId);
+    if (!target) {
+      res.status(404).json({ error: `Không tìm thấy lớp học ${classroomId}.` });
+      return;
+    }
+    if (target.isArchived) {
+      res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
+      return;
+    }
+
+    let safeSubmission: StudentHomeworkSubmission;
+    if (authUser.role === 'SUPER_ADMIN') {
+      safeSubmission = {
+        ...submission,
+        id: submission.id || `sub_${crypto.randomBytes(8).toString('hex')}`,
+      };
+    } else {
+      const cls = target;
+      const asg = (cls.assignments || []).find((a) => a.id === assignmentId);
+      if (!asg) {
+        res.status(404).json({ error: `Không tìm thấy bài tập ${assignmentId}.` });
+        return;
+      }
+      if (!asg.isPublished) {
+        res.status(403).json({ error: 'Bài tập này chưa được công bố.' });
+        return;
+      }
+      const isEnrolled = (cls.students || []).some((st) => st.userId === authUser.id);
+      if (!isEnrolled) {
+        res.status(403).json({ error: 'Bạn chưa là thành viên của lớp học này nên không thể nộp bài.' });
+        return;
+      }
+
+      const tabSwitchCount = Math.max(
+        0,
+        Math.min(100, Math.round(Number(submission.tabSwitchCount || 0) || 0))
+      );
+      const timeSpentSeconds = Math.max(
+        0,
+        Math.min(86400, Math.round(Number(submission.timeSpentSeconds || 0) || 0))
+      );
+      const dueMs = asg.dueDate ? Date.parse(asg.dueDate) : NaN;
+      const isLate = Number.isFinite(dueMs) && Date.now() > dueMs;
+
+      safeSubmission = {
+        id: `sub_${crypto.randomBytes(8).toString('hex')}`,
+        assignmentId,
+        classroomId,
+        studentUserId: authUser.id,
+        studentFullName: authUser.fullName,
+        studentEmail: authUser.email,
+        submittedAt: new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC',
+        isLate,
+        seedSignatureUsed:
+          typeof submission.seedSignatureUsed === 'string'
+            ? submission.seedSignatureUsed.slice(0, 80)
+            : '',
+        autoGradedScore10: 0,
+        writtenWorkLatexOrText:
+          typeof submission.writtenWorkLatexOrText === 'string'
+            ? submission.writtenWorkLatexOrText.slice(0, 20000)
+            : undefined,
+        pythonCodeSubmitted:
+          typeof submission.pythonCodeSubmitted === 'string'
+            ? submission.pythonCodeSubmitted.slice(0, 20000)
+            : undefined,
+        tabSwitchCount,
+        timeSpentSeconds,
+        integrityStatus: tabSwitchCount >= 3 ? 'FLAGGED' : 'CLEAN',
+        gradingStatus: 'PENDING_TEACHER_REVIEW',
+        finalScoreScale10: 0,
+        xpBonusAwarded: 0,
+      };
+    }
+
+    const outcome = serverVault.addHomeworkSubmission(classroomId, assignmentId, safeSubmission);
     if (!outcome.success) {
       res.status(404).json({ error: outcome.error });
       return;
@@ -388,7 +1406,8 @@ async function startServer() {
     res.json({ success: true, submission: outcome.submission });
   });
 
-  app.patch('/api/db/submissions/:id/grade', (req, res) => {
+  app.patch('/api/db/submissions/:id/grade', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
+    const payload = (req as AuthenticatedRequest).sessionPayload;
     const submissionId = req.params.id;
     const body = req.body as {
       classroomId?: string;
@@ -397,18 +1416,32 @@ async function startServer() {
       rubricScores?: Record<string, number>;
       teacherFeedbackComment?: string;
       xpBonusAwarded?: number;
+      gradingStatus?: StudentHomeworkSubmission['gradingStatus'];
+      integrityStatus?: StudentHomeworkSubmission['integrityStatus'];
     };
     if (body.finalScoreScale10 === undefined) {
       res.status(400).json({ error: 'Thiếu điểm chấm finalScoreScale10.' });
       return;
     }
+    const auth = authorizeSubmissionGrading(
+      payload,
+      serverVault.getUsers(),
+      serverVault.getClassrooms(),
+      body.classroomId
+    );
+    if (!auth.allowed) {
+      res.status(403).json({ error: auth.error || 'Forbidden' });
+      return;
+    }
     const outcome = serverVault.gradeHomeworkSubmission(submissionId, {
       classroomId: body.classroomId,
       assignmentId: body.assignmentId,
-      finalScoreScale10: Number(body.finalScoreScale10),
+      finalScoreScale10: body.finalScoreScale10,
       rubricScores: body.rubricScores,
       teacherFeedbackComment: String(body.teacherFeedbackComment || ''),
-      xpBonusAwarded: Number(body.xpBonusAwarded || 0),
+      xpBonusAwarded: body.xpBonusAwarded === undefined ? 0 : body.xpBonusAwarded,
+      gradingStatus: body.gradingStatus,
+      integrityStatus: body.integrityStatus,
     });
     if (!outcome.success) {
       res.status(404).json({ error: outcome.error });
@@ -417,20 +1450,126 @@ async function startServer() {
     res.json({ success: true, submission: outcome.submission });
   });
 
-  app.post('/api/db/questions/sync', (req, res) => {
+  app.post('/api/db/questions/sync', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
+    const payload = (req as AuthenticatedRequest).sessionPayload;
     const incoming = Array.isArray(req.body?.questions)
       ? (req.body.questions as Question[])
       : req.body?.question
       ? [req.body.question as Question]
       : [];
+    const auth = authorizeQuestionMutation(
+      payload,
+      serverVault.getUsers(),
+      serverVault.getMergedQuestions(),
+      incoming
+    );
+    if (!auth.allowed) {
+      res.status(403).json({ error: auth.error || 'Forbidden' });
+      return;
+    }
     const customQuestions = serverVault.syncCustomQuestions(incoming);
     res.json({ success: true, count: customQuestions.length, customQuestions });
+  });
+
+  app.delete('/api/db/questions/:id', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
+    const payload = (req as AuthenticatedRequest).sessionPayload;
+    const existing = serverVault.getCustomQuestions().find((q) => q.id === req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'Không tìm thấy câu hỏi cần xóa.' });
+      return;
+    }
+    const auth = authorizeQuestionMutation(
+      payload,
+      serverVault.getUsers(),
+      [existing],
+      [existing]
+    );
+    if (!auth.allowed) {
+      res.status(403).json({ error: auth.error || 'Forbidden' });
+      return;
+    }
+    serverVault.deleteCustomQuestion(existing.id);
+    res.json({ success: true });
+  });
+
+  // Authenticated community feedback & appeals submission persistence
+  app.post('/api/db/feedback', requireAuth, (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const rawItem = (req.body?.item ?? req.body) as Partial<FeedbackItem> | undefined;
+    if (!rawItem || !rawItem.title?.trim() || !rawItem.content?.trim()) {
+      res.status(400).json({ error: 'Thiếu dữ liệu góp ý hợp lệ.' });
+      return;
+    }
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    const fullItem: FeedbackItem = {
+      id: rawItem.id || `fb_${Date.now()}`,
+      authorId: authUser.id,
+      authorName: authUser.fullName,
+      authorClass: authUser.className,
+      authorSchool: authUser.schoolName,
+      authorElo: authUser.eloRating,
+      authorTrustScore: authUser.trustScore,
+      isVerifiedLearner: rawItem.isVerifiedLearner ?? true,
+      category: rawItem.category || 'FEATURE_REQUEST',
+      subjectId: rawItem.subjectId || 'all',
+      rating: rawItem.rating || 5,
+      moodTag: rawItem.moodTag || 'HAPPY',
+      title: rawItem.title.trim(),
+      content: rawItem.content.trim(),
+      attachedContext: rawItem.attachedContext,
+      upvotedByUserIds: Array.isArray(rawItem.upvotedByUserIds)
+        ? rawItem.upvotedByUserIds
+        : [authUser.id],
+      status: 'OPEN',
+      isPinned: false,
+      createdAt: rawItem.createdAt || nowUtc,
+    };
+    const persisted = serverVault.addFeedbackItem(fullItem);
+    res.status(201).json({ success: true, item: persisted });
+  });
+
+  app.post('/api/db/feedback/:id/upvote', requireAuth, (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const updated = serverVault.toggleFeedbackUpvote(req.params.id, authUser.id);
+    if (!updated) {
+      res.status(404).json({ error: 'Không tìm thấy góp ý.' });
+      return;
+    }
+    res.json({ success: true, item: updated });
+  });
+
+  app.post('/api/db/appeals', requireAuth, (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const rawAppeal = (req.body?.appeal ?? req.body) as Partial<FairnessAppeal> | undefined;
+    if (!rawAppeal || !rawAppeal.studentReason?.trim()) {
+      res.status(400).json({ error: 'Thiếu nội dung đơn khiếu nại.' });
+      return;
+    }
+    const created = serverVault.submitAppeal({
+      id: rawAppeal.id || `app_${Date.now()}`,
+      userId: authUser.id,
+      userFullName: authUser.fullName,
+      userEmail: authUser.email,
+      attemptId: rawAppeal.attemptId,
+      questionId: rawAppeal.questionId,
+      appealType: rawAppeal.appealType || 'FALSE_POSITIVE_ANTICHEAT',
+      studentReason: rawAppeal.studentReason.trim(),
+      status: 'PENDING',
+      createdAt: rawAppeal.createdAt || new Date().toISOString(),
+    });
+    res.status(201).json({ success: true, appeal: created });
   });
 
   // ============================================================================
   // 3. CROSS-DEVICE REAL-TIME 1V1 ARENA ROOM APIs (REST + WS BROADCAST)
   // ============================================================================
   app.post('/api/duel/rooms', (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const settings = serverVault.getSystemSettings();
+    if (settings.maintenanceMode && authUser.role !== 'SUPER_ADMIN') {
+      res.status(503).json({ error: settings.maintenanceMessage });
+      return;
+    }
     const body = req.body as {
       hostUserId?: string;
       hostName?: string;
@@ -438,45 +1577,68 @@ async function startServer() {
       subjectId?: string;
       preferredPin?: string;
     };
-    if (!body?.hostUserId || !body?.hostName || !body?.subjectId) {
-      res.status(400).json({ error: 'Thiếu hostUserId, hostName hoặc subjectId.' });
+    if (!body?.subjectId) {
+      res.status(400).json({ error: 'Thiếu subjectId.' });
       return;
     }
+    const isAdmin = authUser.role === 'SUPER_ADMIN';
     const room = duelRoomManager.createRoom({
-      hostUserId: body.hostUserId,
-      hostName: body.hostName,
-      hostElo: body.hostElo,
+      hostUserId: isAdmin && body.hostUserId ? body.hostUserId : authUser.id,
+      hostName: isAdmin && body.hostName ? body.hostName : authUser.fullName,
+      hostElo: isAdmin && body.hostElo !== undefined ? body.hostElo : authUser.eloRating,
       subjectId: body.subjectId,
       preferredPin: body.preferredPin,
     });
+    broadcastDuelRoom(room);
     broadcastDuelRoom(room);
     res.json({ success: true, room, serverTime: Date.now() });
   });
 
   app.get('/api/duel/rooms/:pin', (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
     const room = duelRoomManager.getRoom(req.params.pin);
     if (!room) {
       res.status(404).json({ error: 'Không tìm thấy phòng đấu hoặc phòng đã hết hạn.' });
+      return;
+    }
+    if (
+      authUser.role !== 'SUPER_ADMIN' &&
+      room.hostUserId !== authUser.id &&
+      room.guestUserId !== authUser.id
+    ) {
+      res.status(403).json({ error: 'Bạn không phải người chơi trong phòng đấu này.' });
       return;
     }
     res.json({ success: true, room, serverTime: Date.now() });
   });
 
   app.post('/api/duel/rooms/:pin/join', (req, res) => {
-    const body = req.body as {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const settings = serverVault.getSystemSettings();
+    if (settings.maintenanceMode && authUser.role !== 'SUPER_ADMIN') {
+      res.status(503).json({ error: settings.maintenanceMessage });
+      return;
+    }
+    const body = (req.body || {}) as {
       guestUserId?: string;
       guestName?: string;
       guestElo?: number;
     };
-    if (!body?.guestUserId || !body?.guestName) {
-      res.status(400).json({ error: 'Thiếu guestUserId hoặc guestName.' });
+    if (
+      body.guestUserId &&
+      body.guestUserId !== authUser.id &&
+      body.guestUserId !== `${authUser.id}_guest` &&
+      authUser.role !== 'SUPER_ADMIN'
+    ) {
+      res.status(403).json({ error: 'Không có quyền tham gia phòng đấu thay cho người chơi khác.' });
       return;
     }
+    const isAdmin = authUser.role === 'SUPER_ADMIN';
     const outcome = duelRoomManager.joinRoom({
       pin: req.params.pin,
-      guestUserId: body.guestUserId,
-      guestName: body.guestName,
-      guestElo: body.guestElo,
+      guestUserId: isAdmin && body.guestUserId ? body.guestUserId : authUser.id,
+      guestName: isAdmin && body.guestName ? body.guestName : authUser.fullName,
+      guestElo: isAdmin && body.guestElo !== undefined ? body.guestElo : authUser.eloRating,
     });
     if (!outcome.success || !outcome.room) {
       res.status(400).json({ success: false, error: outcome.error });
@@ -487,6 +1649,16 @@ async function startServer() {
   });
 
   app.post('/api/duel/rooms/:pin/start', (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const existingRoom = duelRoomManager.getRoom(req.params.pin);
+    if (!existingRoom) {
+      res.status(404).json({ success: false, error: `Không tìm thấy phòng PIN ${req.params.pin}.` });
+      return;
+    }
+    if (authUser.role !== 'SUPER_ADMIN' && existingRoom.hostUserId !== authUser.id) {
+      res.status(403).json({ success: false, error: 'Chỉ chủ phòng hoặc Quản trị viên mới được bắt đầu trận đấu.' });
+      return;
+    }
     const outcome = duelRoomManager.startMatch(req.params.pin);
     if (!outcome.success || !outcome.room) {
       res.status(404).json({ success: false, error: outcome.error });
@@ -497,21 +1669,46 @@ async function startServer() {
   });
 
   app.post('/api/duel/rooms/:pin/progress', (req, res) => {
-    const body = req.body as {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const existingRoom = duelRoomManager.getRoom(req.params.pin);
+    if (!existingRoom) {
+      res.status(404).json({ success: false, error: `Không tìm thấy phòng PIN ${req.params.pin}.` });
+      return;
+    }
+    const body = (req.body || {}) as {
       role?: 'HOST' | 'GUEST';
       score?: number;
       questionIndex?: number;
       lockedRound?: number;
       finished?: boolean;
     };
-    if (body?.role !== 'HOST' && body?.role !== 'GUEST') {
-      res.status(400).json({ error: 'Vai trò role phải là HOST hoặc GUEST.' });
+    let resolvedRole: 'HOST' | 'GUEST' | null = null;
+    if (existingRoom.hostUserId === authUser.id) {
+      resolvedRole = 'HOST';
+    } else if (existingRoom.guestUserId === authUser.id) {
+      resolvedRole = 'GUEST';
+    } else if (authUser.role === 'SUPER_ADMIN' && (body.role === 'HOST' || body.role === 'GUEST')) {
+      resolvedRole = body.role;
+    }
+    if (!resolvedRole) {
+      res.status(403).json({ error: 'Bạn không phải người chơi trong phòng đấu này.' });
       return;
     }
-    const outcome = duelRoomManager.updateProgress(req.params.pin, body.role, {
-      score: Number(body.score || 0),
-      questionIndex: Number(body.questionIndex || 0),
-      lockedRound: Number(body.lockedRound ?? -1),
+    if (body.role && authUser.role !== 'SUPER_ADMIN' && body.role !== resolvedRole) {
+      res.status(403).json({ error: 'Không có quyền cập nhật điểm cho vai trò đối thủ.' });
+      return;
+    }
+    const score = Number(body.score ?? 0);
+    const questionIndex = Number(body.questionIndex ?? 0);
+    const lockedRound = Number(body.lockedRound ?? -1);
+    if (!Number.isFinite(score) || !Number.isFinite(questionIndex) || !Number.isFinite(lockedRound)) {
+      res.status(400).json({ error: 'Dữ liệu tiến trình trận đấu không hợp lệ.' });
+      return;
+    }
+    const outcome = duelRoomManager.updateProgress(req.params.pin, resolvedRole, {
+      score: Math.max(0, Math.min(10000, Math.round(score))),
+      questionIndex: Math.max(0, Math.min(100, Math.round(questionIndex))),
+      lockedRound: Math.max(-1, Math.min(100, Math.round(lockedRound))),
       finished: Boolean(body.finished),
     });
     if (!outcome.success || !outcome.room) {
@@ -523,6 +1720,12 @@ async function startServer() {
   });
 
   app.delete('/api/duel/rooms/:pin', (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const room = duelRoomManager.getRoom(req.params.pin);
+    if (room && authUser.role !== 'SUPER_ADMIN' && room.hostUserId !== authUser.id) {
+      res.status(403).json({ error: 'Chỉ chủ phòng hoặc Quản trị viên mới được xóa phòng đấu.' });
+      return;
+    }
     duelRoomManager.removeRoom(req.params.pin);
     res.json({ success: true });
   });
@@ -647,23 +1850,273 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+  // Teacher AI / Deterministic Question Extractor (returns drafts for Preview & Edit + Sanity Check)
+  app.post(
+    '/api/gemini/extract-questions',
+    requireRole('TEACHER', 'SUPER_ADMIN'),
+    async (req, res) => {
+      const authUser = (req as AuthenticatedRequest).authUser!;
+      const rl = await runtimeBus.checkRateLimit(`ratelimit:ai:teacher:${authUser.id}`, 15, 3600);
+      if (!rl.allowed) {
+        res.status(429).json({
+          error: `Đã đạt giới hạn trích xuất AI (15 lượt/giờ). Vui lòng thử lại sau ${rl.retryAfterSeconds}s.`,
+        });
+        return;
+      }
+
+      const rawText = typeof req.body?.rawText === 'string' ? req.body.rawText.trim() : '';
+      const subjectId = typeof req.body?.subjectId === 'string' ? req.body.subjectId : 'math10';
+      if (!rawText) {
+        res.status(400).json({ error: 'Vui lòng dán nội dung câu hỏi hoặc văn bản đề thi.' });
+        return;
+      }
+
+      // Deterministic block parser fallback when GEMINI_API_KEY is absent or unreachable
+      const parseFallbackDrafts = (text: string) => {
+        const blocks = text
+          .split(/\n\s*(?=(?:Câu\s*\d+|Bài\s*\d+|\d+[\.\)]))/i)
+          .map((b) => b.trim())
+          .filter(Boolean);
+        return blocks.slice(0, 25).map((block, idx) => {
+          const lines = block.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          const stem = lines[0]?.replace(/^(?:Câu|Bài)?\s*\d+[\.\):]?\s*/i, '') || block;
+          const optLines = lines.slice(1).filter((l) => /^(\*)?[A-D][\.\)]/i.test(l));
+          const hasStar = optLines.some((l) => l.startsWith('*'));
+          const staticOptions =
+            optLines.length >= 2
+              ? optLines.slice(0, 4).map((l, oIdx) => {
+                  const isCorrect = hasStar ? l.startsWith('*') : oIdx === 0;
+                  const clean = l.replace(/^(\*)?[A-D][\.\)]\s*/i, '').trim();
+                  return {
+                    id: ['a', 'b', 'c', 'd'][oIdx] || `o${oIdx}`,
+                    text: clean,
+                    isCorrect,
+                  };
+                })
+              : [
+                  { id: 'a', text: 'Đáp án A', isCorrect: true },
+                  { id: 'b', text: 'Đáp án B', isCorrect: false },
+                  { id: 'c', text: 'Đáp án C', isCorrect: false },
+                  { id: 'd', text: 'Đáp án D', isCorrect: false },
+                ];
+          const sanity = localSanityCheckFallback({
+            renderedQuestionText: stem,
+            calculatedAnswer: staticOptions.find((o) => o.isCorrect)?.text || 'A',
+            subjectName: subjectId,
+          });
+          return {
+            tempId: `draft_${Date.now()}_${idx + 1}`,
+            subjectId,
+            questionType: 'MULTIPLE_CHOICE',
+            difficultyTier: 2,
+            topicName: 'Câu hỏi trích xuất',
+            contentTemplate: stem,
+            staticOptions,
+            explanationText: 'Lời giải chi tiết do giáo viên biên tập.',
+            sanityCheck: sanity,
+          };
+        });
+      };
+
+      if (!aiClient) {
+        res.json({ drafts: parseFallbackDrafts(rawText), mode: 'fallback' });
+        return;
+      }
+
+      try {
+        const response = await generateWithModelFallback(aiClient, {
+          contents: `Trích xuất danh sách câu hỏi trắc nghiệm chuẩn GDPT 2018 (công thức bọc trong $...$) cho môn ${subjectId} từ văn bản sau:\n\n${rawText.slice(0, 12000)}`,
+          responseMimeType: 'application/json',
+          temperature: 0.15,
+          maxOutputTokens: 2000,
+        });
+        const parsed = JSON.parse(response.text || '[]');
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          res.json({ drafts: parseFallbackDrafts(rawText), mode: 'fallback' });
+          return;
+        }
+        const drafts = parsed.slice(0, 25).map((item: any, idx: number) => {
+          const contentTemplate = String(item.contentTemplate || item.question || '').trim();
+          const sanity = localSanityCheckFallback({
+            renderedQuestionText: contentTemplate,
+            calculatedAnswer: item.correctShortAnswer ?? 'A',
+            subjectName: subjectId,
+          });
+          return {
+            tempId: `draft_ai_${Date.now()}_${idx + 1}`,
+            subjectId,
+            questionType: item.questionType || 'MULTIPLE_CHOICE',
+            difficultyTier: [1, 2, 3, 4].includes(Number(item.difficultyTier))
+              ? Number(item.difficultyTier)
+              : 2,
+            topicName: String(item.topicName || 'Chuyên đề trích xuất AI'),
+            contentTemplate,
+            staticOptions: Array.isArray(item.staticOptions) ? item.staticOptions : undefined,
+            correctShortAnswer: item.correctShortAnswer,
+            explanationText: String(item.explanationText || ''),
+            sanityCheck: sanity,
+          };
+        });
+        res.json({ drafts, mode: 'gemini' });
+      } catch {
+        res.json({ drafts: parseFallbackDrafts(rawText), mode: 'fallback' });
+      }
+    }
+  );
+
+  // Student Post-Exam Mistake Explanation with 2-Tier Cache (Redis + PostgreSQL) & Per-User Rate Limit
+  app.post('/api/gemini/explain-mistake', requireAuth, async (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    const questionId = String(req.body?.questionId || '').trim();
+    const selectedOption = String(req.body?.selectedOption || 'BO_TRONG')
+      .trim()
+      .slice(0, 120);
+    const questionContent = String(req.body?.questionContent || '').trim();
+    const correctAnswer = String(req.body?.correctAnswer || '').trim();
+    const staticExplanation = String(req.body?.staticExplanation || '').trim();
+    const subjectName = String(req.body?.subjectName || 'THPT').trim();
+
+    if (!questionId || !questionContent) {
+      res.status(400).json({ error: 'Thiếu questionId hoặc nội dung câu hỏi.' });
+      return;
+    }
+
+    const redisKey = `ai:explain:${questionId}:${selectedOption}`;
+
+    // 1. Check L1 Redis cache (<1ms)
+    const cachedRedis = await runtimeBus.getJson<string>(redisKey);
+    if (cachedRedis) {
+      res.json({ explanation: cachedRedis, cached: true, layer: 'redis' });
+      return;
+    }
+
+    // 2. Check L2 PostgreSQL / StorageAdapter durable cache
+    const cachedDb = await storageAdapter.getExplanationCache(questionId, selectedOption);
+    if (cachedDb) {
+      await runtimeBus.setJson(redisKey, cachedDb, 30 * 86400);
+      res.json({ explanation: cachedDb, cached: true, layer: 'database' });
+      return;
+    }
+
+    const buildSafeFallback = () =>
+      `💡 **Phân tích lỗi sai:** Em đã chọn **${selectedOption}**, trong khi đáp án đúng là **${correctAnswer || 'theo lời giải chuẩn'}**.\n\n` +
+      (staticExplanation
+        ? `📘 **Hướng dẫn chuẩn:** ${staticExplanation}`
+        : `Hãy đối chiếu lại điều kiện xác định và dấu của biểu thức trước khi kết luận đáp án nhé!`);
+
+    // 3. Enforce per-student rate limit (8 AI calls per 10 minutes)
+    const rl = await runtimeBus.checkRateLimit(`ratelimit:ai:student:${authUser.id}`, 8, 600);
+    if (!rl.allowed || !aiClient) {
+      const fallbackText = buildSafeFallback();
+      if (!aiClient) {
+        // Cache deterministic pedagogical explanation so repeated clicks stay instant
+        await storageAdapter.setExplanationCache(
+          questionId,
+          selectedOption,
+          fallbackText,
+          'static-fallback'
+        );
+        await runtimeBus.setJson(redisKey, fallbackText, 3600);
+      }
+      res.json({
+        explanation: fallbackText,
+        cached: false,
+        mode: !rl.allowed ? 'rate_limited_fallback' : 'fallback',
+      });
+      return;
+    }
+
+    try {
+      const response = await generateWithModelFallback(aiClient, {
+        contents: `Môn ${subjectName}. Câu hỏi: ${questionContent}\nHọc sinh chọn sai: "${selectedOption}". Đáp án đúng: "${correctAnswer}". Lời giải gốc: "${staticExplanation}".\nHãy giải thích ngắn gọn (3-4 câu, dùng LaTeX $...$) vì sao học sinh dễ nhầm sang "${selectedOption}" và cách sửa nhanh để ra "${correctAnswer}".`,
+        temperature: 0.25,
+        maxOutputTokens: 320,
+      });
+      const text = (response.text || '').trim() || buildSafeFallback();
+      await storageAdapter.setExplanationCache(questionId, selectedOption, text, GEMINI_MODEL);
+      await runtimeBus.setJson(redisKey, text, 30 * 86400);
+      res.json({ explanation: text, cached: false, mode: 'gemini' });
+    } catch {
+      res.json({ explanation: buildSafeFallback(), cached: false, mode: 'fallback' });
+    }
+  });
+
+  if (options?.attachFrontend !== false) {
+    if (process.env.NODE_ENV !== 'production') {
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distPath = path.join(__dirname, 'dist');
+      app.use(express.static(distPath));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.join(distPath, 'index.html'));
+      });
+    }
   }
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on http://localhost:${PORT} (REST + WebSocket /ws/duel)`);
-  });
+  return {
+    app,
+    httpServer,
+    wss,
+    serverVault,
+    duelRoomManager,
+    examSessionStore,
+    chatModule,
+    storageAdapter,
+    runtimeBus,
+    healthMonitor,
+    PORT,
+  };
 }
 
-startServer();
+async function startServer() {
+  const { httpServer, wss, runtimeBus, storageAdapter, healthMonitor, PORT } =
+    await createServerInstance({
+      attachFrontend: true,
+    });
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(
+      `Server [${runtimeBus.workerId}] running on http://localhost:${PORT} (REST + WS /ws/duel & /ws/chat)`
+    );
+  });
+
+  let shuttingDown = false;
+  const gracefulShutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    healthMonitor.stop();
+    console.log(`[${signal}] Draining active requests & closing connections...`);
+    const forceTimer = setTimeout(() => {
+      process.exit(0);
+    }, 15_000);
+    forceTimer.unref();
+
+    try {
+      for (const client of wss.clients) {
+        try {
+          client.close(1001, 'Server restarting');
+        } catch {}
+      }
+      await new Promise<void>((resolve) => wss.close(() => resolve()));
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+      await Promise.allSettled([runtimeBus.close(), storageAdapter.close()]);
+    } finally {
+      process.exit(0);
+    }
+  };
+
+  process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => void gracefulShutdown('SIGINT'));
+}
+
+const isDirectEntry =
+  typeof process !== 'undefined' &&
+  Boolean(process.argv[1]) &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isDirectEntry) {
+  startServer();
+}

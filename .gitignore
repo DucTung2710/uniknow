@@ -9,3 +9,5 @@ coverage/
 !.env.example
 data/
 
+# Track source fixtures; keep persisted data vaults ignored.
+!src/data/

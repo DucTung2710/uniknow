@@ -1,0 +1,47 @@
+{$DOMAIN_NAME:localhost} {
+	encode zstd gzip
+
+	@backend path /api/* /ws/*
+	handle @backend {
+		reverse_proxy app:3000 {
+			lb_policy round_robin
+			health_uri /api/system/health
+			health_interval 10s
+			health_timeout 3s
+		}
+	}
+
+	handle /answer-pdfs/* {
+		route {
+			forward_auth app:3000 {
+				uri /api/internal/authorize-asset?kind=answer-pdf&path={path}
+				copy_headers Authorization
+			}
+			uri strip_prefix /answer-pdfs
+			root * /srv/data/answer-pdfs
+			file_server
+		}
+	}
+
+	handle /chat-uploads/* {
+		route {
+			forward_auth app:3000 {
+				uri /api/internal/authorize-asset?kind=chat-upload&path={path}
+				copy_headers Authorization
+			}
+			uri strip_prefix /chat-uploads
+			root * /srv/data/chat/uploads
+			file_server
+		}
+	}
+
+	handle {
+		root * /srv/dist
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html path / /index.html
+		header @html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
