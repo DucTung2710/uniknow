@@ -1603,6 +1603,137 @@ export class ServerVault {
     };
   }
 
+  private allocateUniqueSchoolStudentCode(grade: number): string {
+    const yy = String(new Date().getFullYear()).slice(-2);
+    const g = grade === 11 || grade === 12 ? grade : 10;
+    const used = new Set(
+      this.data.users.map((u) => (u.schoolStudentCode || '').toUpperCase()).filter(Boolean)
+    );
+    for (let i = 0; i < 64; i++) {
+      const num = crypto.randomInt(1000, 9999);
+      const candidate = `HS${yy}-${g}${num}`;
+      if (!used.has(candidate)) return candidate;
+    }
+    return `HS${yy}-${g}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  }
+
+  public teacherAssignStudentCode(
+    teacherActor: User,
+    classroomId: string,
+    studentUserId: string,
+    rawCode?: string
+  ):
+    | { ok: true; schoolStudentCode: string; friendCode?: string; studentUserId: string; username: string }
+    | { ok: false; status: number; error: string } {
+    const classroom = this.data.classrooms.find((c) => c.id === classroomId);
+    if (!classroom) {
+      return { ok: false, status: 404, error: 'Không tìm thấy lớp học.' };
+    }
+
+    const isSuperAdmin = teacherActor.role === 'SUPER_ADMIN' && !teacherActor.isBanned;
+    const isOwningVerifiedTeacher =
+      teacherActor.role === 'TEACHER' &&
+      !teacherActor.isBanned &&
+      isTeacherVerifiedStatus(teacherActor.teacherStatus) &&
+      classroom.teacherId === teacherActor.id;
+
+    if (!isSuperAdmin && !isOwningVerifiedTeacher) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Bạn không có quyền cấp mã số học sinh cho lớp học này.',
+      };
+    }
+
+    const isEnrolled = (classroom.students || []).some((s) => s.userId === studentUserId);
+    if (!isEnrolled) {
+      return { ok: false, status: 403, error: 'Học sinh không thuộc danh sách lớp học này.' };
+    }
+
+    const targetUser = this.data.users.find((u) => u.id === studentUserId);
+    if (!targetUser) {
+      return { ok: false, status: 404, error: 'Không tìm thấy tài khoản học sinh.' };
+    }
+    if (targetUser.role !== 'STUDENT' || targetUser.isImmutableRoot) {
+      return { ok: false, status: 403, error: 'Chỉ được phép cấp mã số học sinh cho tài khoản STUDENT.' };
+    }
+
+    const normalized =
+      rawCode && rawCode.trim().toUpperCase() !== 'AUTO'
+        ? this.normalizeSchoolStudentCode(rawCode)
+        : undefined;
+    const nextCode = normalized || this.allocateUniqueSchoolStudentCode(targetUser.grade);
+
+    if (
+      this.data.users.some(
+        (u) => u.id !== targetUser.id && (u.schoolStudentCode || '').toUpperCase() === nextCode
+      )
+    ) {
+      return { ok: false, status: 409, error: `Mã số học sinh "${nextCode}" đã thuộc về học sinh khác.` };
+    }
+
+    const beforeCode = targetUser.schoolStudentCode || 'NONE';
+    targetUser.schoolStudentCode = nextCode;
+    if (!targetUser.friendCode) {
+      targetUser.friendCode = this.allocateUniqueFriendCode();
+    }
+    this.appendAuditLog({
+      actorEmail: teacherActor.email,
+      actionType: 'TEACHER_ASSIGN_STUDENT_CODE',
+      targetId: `${classroom.id}/${targetUser.username}`,
+      beforeValue: beforeCode,
+      afterValue: nextCode,
+    });
+    return {
+      ok: true,
+      schoolStudentCode: nextCode,
+      friendCode: targetUser.friendCode,
+      studentUserId: targetUser.id,
+      username: targetUser.username,
+    };
+  }
+
+  public teacherBulkAssignMissingStudentCodes(
+    teacherActor: User,
+    classroomId: string
+  ):
+    | { ok: true; updated: Array<{ studentUserId: string; schoolStudentCode: string }> }
+    | { ok: false; status: number; error: string } {
+    const classroom = this.data.classrooms.find((c) => c.id === classroomId);
+    if (!classroom) {
+      return { ok: false, status: 404, error: 'Không tìm thấy lớp học.' };
+    }
+    const isSuperAdmin = teacherActor.role === 'SUPER_ADMIN' && !teacherActor.isBanned;
+    const isOwningVerifiedTeacher =
+      teacherActor.role === 'TEACHER' &&
+      !teacherActor.isBanned &&
+      isTeacherVerifiedStatus(teacherActor.teacherStatus) &&
+      classroom.teacherId === teacherActor.id;
+    if (!isSuperAdmin && !isOwningVerifiedTeacher) {
+      return { ok: false, status: 403, error: 'Bạn không có quyền cấp mã số học sinh hàng loạt cho lớp này.' };
+    }
+
+    const updated: Array<{ studentUserId: string; schoolStudentCode: string }> = [];
+    for (const st of classroom.students || []) {
+      const targetUser = this.data.users.find((u) => u.id === st.userId);
+      if (!targetUser || targetUser.role !== 'STUDENT' || targetUser.schoolStudentCode) continue;
+      const code = this.allocateUniqueSchoolStudentCode(targetUser.grade);
+      targetUser.schoolStudentCode = code;
+      if (!targetUser.friendCode) targetUser.friendCode = this.allocateUniqueFriendCode();
+      updated.push({ studentUserId: targetUser.id, schoolStudentCode: code });
+    }
+    if (updated.length > 0) {
+      this.appendAuditLog({
+        actorEmail: teacherActor.email,
+        actionType: 'TEACHER_BULK_ASSIGN_STUDENT_CODES',
+        targetId: classroom.id,
+        beforeValue: 'MISSING_CODES',
+        afterValue: `count=${updated.length}`,
+      });
+    }
+    return { ok: true, updated };
+  }
+
   public performAcademicYearRollover(
     newAcademicYear: string,
     actorEmail: string,

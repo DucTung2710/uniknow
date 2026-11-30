@@ -1307,6 +1307,47 @@ export async function createServerInstance(options?: CreateServerOptions) {
     }
   );
 
+  app.post(
+    '/api/db/classrooms/:id/students/:studentId/student-code',
+    requireRole('TEACHER', 'SUPER_ADMIN'),
+    (req, res) => {
+      const authUser = (req as AuthenticatedRequest).authUser!;
+      const rawCode =
+        typeof req.body?.schoolStudentCode === 'string' ? req.body.schoolStudentCode : undefined;
+      const outcome = serverVault.teacherAssignStudentCode(
+        authUser,
+        req.params.id,
+        req.params.studentId,
+        rawCode
+      );
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      res.json({
+        success: true,
+        schoolStudentCode: outcome.schoolStudentCode,
+        friendCode: outcome.friendCode,
+        studentUserId: outcome.studentUserId,
+        username: outcome.username,
+      });
+    }
+  );
+
+  app.post(
+    '/api/db/classrooms/:id/students/bulk-student-codes',
+    requireRole('TEACHER', 'SUPER_ADMIN'),
+    (req, res) => {
+      const authUser = (req as AuthenticatedRequest).authUser!;
+      const outcome = serverVault.teacherBulkAssignMissingStudentCodes(authUser, req.params.id);
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      res.json({ success: true, updated: outcome.updated });
+    }
+  );
+
   app.post('/api/db/submissions', requireAuth, (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
     const { classroomId, assignmentId, submission } = req.body as {

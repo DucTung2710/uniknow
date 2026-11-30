@@ -921,4 +921,46 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     assert.equal(addByCode.status, 201);
     assert.equal(addByCode.data.request.toUserId, created3.id);
   });
+
+  it('12. Allows verified Teacher to issue MSHS student codes in their class and blocks students (403)', async () => {
+    const createClsRes = await api('/api/admin/classrooms', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        className: '10A1 Test MSHS',
+        teacherId,
+        autoApproveJoinRequests: true,
+      },
+    });
+    assert.equal(createClsRes.status, 201);
+    const teacherCls = createClsRes.data.item as { id: string; inviteCode: string };
+
+    const joinRes = await api(`/api/db/classrooms/${teacherCls.id}/join`, {
+      method: 'POST',
+      token: studentToken,
+      body: { inviteCode: teacherCls.inviteCode },
+    });
+    assert.equal(joinRes.status, 200);
+
+    const forbiddenRes = await api(`/api/db/classrooms/${teacherCls.id}/students/${studentId}/student-code`, {
+      method: 'POST',
+      token: studentToken,
+      body: { schoolStudentCode: 'HS26-HACK' },
+    });
+    assert.equal(forbiddenRes.status, 403);
+
+    const assignRes = await api(`/api/db/classrooms/${teacherCls.id}/students/${studentId}/student-code`, {
+      method: 'POST',
+      token: teacherToken,
+      body: { schoolStudentCode: 'HS26-10A1-01' },
+    });
+    assert.equal(assignRes.status, 200);
+    assert.equal(assignRes.data.schoolStudentCode, 'HS26-10A1-01');
+
+    const lookupAssigned = await api('/api/chat/friends/lookup?code=HS26-10A1-01', {
+      token: student2Token,
+    });
+    assert.equal(lookupAssigned.status, 200);
+    assert.equal(lookupAssigned.data.user.id, studentId);
+  });
 });

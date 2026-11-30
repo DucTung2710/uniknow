@@ -191,6 +191,115 @@ export const TeacherPortal: React.FC<{
     temporaryPassword: string;
   } | null>(null);
   const [copiedTempPass, setCopiedTempPass] = useState(false);
+  const [studentCodeDrafts, setStudentCodeDrafts] = useState<Record<string, string>>({});
+  const [assignedStudentCodes, setAssignedStudentCodes] = useState<Record<string, string>>({});
+  const [assigningCodeStudentId, setAssigningCodeStudentId] = useState<string | null>(null);
+  const [bulkAssigningCodes, setBulkAssigningCodes] = useState(false);
+
+  const userByIdMap = useMemo(() => {
+    const map = new Map<string, (typeof users)[number]>();
+    for (const u of users) map.set(u.id, u);
+    return map;
+  }, [users]);
+
+  const handleAssignStudentCode = async (
+    studentUserId: string,
+    studentFullName: string,
+    mode: 'manual' | 'auto'
+  ) => {
+    if (!activeClassroom || assigningCodeStudentId) return;
+    const manualValue = (studentCodeDrafts[studentUserId] || '').trim().toUpperCase();
+    if (mode === 'manual' && !manualValue) {
+      addToast('warning', 'Chưa nhập mã số HS', 'Vui lòng nhập MSHS muốn cấp hoặc bấm "Cấp tự động".');
+      return;
+    }
+    setAssigningCodeStudentId(studentUserId);
+    try {
+      const resp = await fetch(
+        `/api/db/classrooms/${encodeURIComponent(activeClassroom.id)}/students/${encodeURIComponent(studentUserId)}/student-code`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getClientAuthHeaders(),
+          },
+          body: JSON.stringify({
+            schoolStudentCode: mode === 'auto' ? 'AUTO' : manualValue,
+          }),
+        }
+      );
+      const data = (await resp.json().catch(() => ({}))) as {
+        success?: boolean;
+        schoolStudentCode?: string;
+        error?: string;
+      };
+      if (!resp.ok || !data.schoolStudentCode) {
+        addToast('error', 'Không thể cấp MSHS', data.error || 'Vui lòng thử lại.');
+        return;
+      }
+      setAssignedStudentCodes((prev) => ({
+        ...prev,
+        [studentUserId]: data.schoolStudentCode!,
+      }));
+      setStudentCodeDrafts((prev) => ({
+        ...prev,
+        [studentUserId]: data.schoolStudentCode!,
+      }));
+      addToast(
+        'success',
+        'Đã cấp mã số học sinh',
+        `${studentFullName} → MSHS: ${data.schoolStudentCode}`
+      );
+    } catch {
+      addToast('error', 'Lỗi kết nối', 'Không thể kết nối máy chủ để cấp MSHS.');
+    } finally {
+      setAssigningCodeStudentId(null);
+    }
+  };
+
+  const handleBulkAssignStudentCodes = async () => {
+    if (!activeClassroom || bulkAssigningCodes) return;
+    setBulkAssigningCodes(true);
+    try {
+      const resp = await fetch(
+        `/api/db/classrooms/${encodeURIComponent(activeClassroom.id)}/students/bulk-student-codes`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getClientAuthHeaders(),
+          },
+        }
+      );
+      const data = (await resp.json().catch(() => ({}))) as {
+        success?: boolean;
+        updated?: Array<{ studentUserId: string; schoolStudentCode: string }>;
+        error?: string;
+      };
+      if (!resp.ok || !Array.isArray(data.updated)) {
+        addToast('error', 'Không thể cấp mã hàng loạt', data.error || 'Vui lòng thử lại.');
+        return;
+      }
+      if (data.updated.length === 0) {
+        addToast('success', 'Cả lớp đã có MSHS', 'Tất cả học sinh trong lớp này đều đã có mã số học sinh.');
+        return;
+      }
+      setAssignedStudentCodes((prev) => {
+        const next = { ...prev };
+        for (const row of data.updated!) next[row.studentUserId] = row.schoolStudentCode;
+        return next;
+      });
+      addToast(
+        'success',
+        `Đã cấp MSHS cho ${data.updated.length} học sinh`,
+        'Học sinh có thể dùng mã này để kết bạn và tra cứu hồ sơ ngay.'
+      );
+    } catch {
+      addToast('error', 'Lỗi kết nối', 'Không thể cấp mã số học sinh hàng loạt.');
+    } finally {
+      setBulkAssigningCodes(false);
+    }
+  };
 
   const handleResetStudentPassword = async (studentUserId: string, studentFullName: string) => {
     if (!activeClassroom || resettingStudentId) return;
@@ -514,10 +623,15 @@ export const TeacherPortal: React.FC<{
   // TEACHER LMS SUITE — 5 TABS
   // ============================================================================
   const filteredRoster = (activeClassroom?.students || []).filter((st) => {
+    const linkedUser = userByIdMap.get(st.userId);
+    const effectiveStudentCode = assignedStudentCodes[st.userId] || linkedUser?.schoolStudentCode || '';
+    const effectiveFriendCode = linkedUser?.friendCode || '';
     if (
       rosterSearch.trim() &&
       !st.fullName.toLowerCase().includes(rosterSearch.toLowerCase()) &&
-      !st.email.toLowerCase().includes(rosterSearch.toLowerCase())
+      !st.email.toLowerCase().includes(rosterSearch.toLowerCase()) &&
+      !effectiveStudentCode.toLowerCase().includes(rosterSearch.toLowerCase()) &&
+      !effectiveFriendCode.toLowerCase().includes(rosterSearch.toLowerCase())
     ) {
       return false;
     }
@@ -1280,9 +1394,17 @@ export const TeacherPortal: React.FC<{
                 aria-label="Tìm học sinh theo tên hoặc email"
                 value={rosterSearch}
                 onChange={(e) => setRosterSearch(e.target.value)}
-                placeholder="Tìm nhanh học sinh theo tên hoặc email..."
+                placeholder="Tìm nhanh học sinh theo tên, email hoặc MSHS..."
                 className="w-full sm:w-80 max-w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs text-[#1C1917] dark:text-[#F4F4F5]"
               />
+              <button
+                type="button"
+                disabled={bulkAssigningCodes}
+                onClick={() => void handleBulkAssignStudentCodes()}
+                className="px-3 py-2 rounded-xl border border-blue-300 dark:border-blue-700/60 bg-blue-50 dark:bg-blue-950/30 text-xs font-bold text-blue-700 dark:text-blue-300 hover:border-blue-500 cursor-pointer disabled:opacity-50"
+              >
+                {bulkAssigningCodes ? '⏳ Đang cấp MSHS...' : '🎓 Cấp MSHS cả lớp'}
+              </button>
               {activeClassroom.assignments.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <select
@@ -1346,6 +1468,14 @@ export const TeacherPortal: React.FC<{
                       </span>
                       <span className="font-mono text-xs text-[#F97316] dark:text-[#FB923C] font-bold">
                         ({st.email})
+                      </span>
+                      {userByIdMap.get(st.userId)?.friendCode && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#FED7AA] dark:border-[#F97316]/35 font-mono text-[11px] font-bold text-[#C2410C] dark:text-[#FB923C]">
+                          Mã TK: {userByIdMap.get(st.userId)?.friendCode}
+                        </span>
+                      )}
+                      <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 font-mono text-[11px] font-bold text-blue-700 dark:text-blue-300">
+                        MSHS: {assignedStudentCodes[st.userId] || userByIdMap.get(st.userId)?.schoolStudentCode || 'Chưa cấp'}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-md bg-[#F3EFE6] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#3F3B36] dark:text-[#D4D4D8]">
                         {st.groupTeamName}
@@ -1496,6 +1626,47 @@ export const TeacherPortal: React.FC<{
                   >
                     Lưu ghi chú
                   </UiverseNeoBrutalButton>
+                </div>
+
+                {/* Teacher Issue / Edit School Student Code (MSHS) */}
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E6E0D4]/60 dark:border-[#27272A]/60 text-xs">
+                  <span className="font-bold text-[#57534E] dark:text-[#A1A1AA] shrink-0">
+                    🎓 Mã số HS trường cấp:
+                  </span>
+                  <input
+                    type="text"
+                    aria-label={`Mã số học sinh của ${st.fullName}`}
+                    value={
+                      studentCodeDrafts[st.userId] ??
+                      assignedStudentCodes[st.userId] ??
+                      userByIdMap.get(st.userId)?.schoolStudentCode ??
+                      ''
+                    }
+                    onChange={(e) =>
+                      setStudentCodeDrafts((prev) => ({
+                        ...prev,
+                        [st.userId]: e.target.value.toUpperCase(),
+                      }))
+                    }
+                    placeholder="VD: HS26-10001"
+                    className="w-40 h-9 px-2.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs uppercase text-[#1C1917] dark:text-[#F4F4F5]"
+                  />
+                  <button
+                    type="button"
+                    disabled={assigningCodeStudentId === st.userId}
+                    onClick={() => void handleAssignStudentCode(st.userId, st.fullName, 'manual')}
+                    className="px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Lưu MSHS
+                  </button>
+                  <button
+                    type="button"
+                    disabled={assigningCodeStudentId === st.userId}
+                    onClick={() => void handleAssignStudentCode(st.userId, st.fullName, 'auto')}
+                    className="px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-700/60 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 font-bold hover:border-blue-500 cursor-pointer disabled:opacity-50"
+                  >
+                    Cấp tự động
+                  </button>
                 </div>
               </div>
               ))
