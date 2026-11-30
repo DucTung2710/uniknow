@@ -1,0 +1,139 @@
+/* Shell-only surfaces: exam content deliberately never receives these classes. */
+.app-shell, .shell-drawer {
+  --shell-ink: #1c1917;
+  --shell-paper: #fffdf9;
+  --shell-line: #e6e0d4;
+  --shell-accent: #ea580c;
+  --shell-active-ink: #c2410c;
+  --shell-tint: #ffedd5;
+}
+.dark .app-shell, .dark .shell-drawer {
+  --shell-ink: #f4f4f5;
+  --shell-paper: #121214;
+  --shell-line: #27272a;
+  --shell-accent: #fb923c;
+  --shell-active-ink: #fb923c;
+  --shell-tint: rgba(249, 115, 22, 0.16);
+}
+.dark .app-shell .shell-header nav[aria-label="Điều hướng trang chủ"],
+.dark .app-shell .shell-utilities button[aria-label*="âm thanh"],
+.dark .app-shell .shell-utilities button[aria-label*="giao diện"],
+.dark .app-shell .shell-register,
+.dark .app-shell .shell-header button[aria-controls="shell-mobile-navigation"] {
+  background: #18181b;
+  border-color: #27272a;
+  color: #f4f4f5;
+}
+.dark .app-shell .shell-header nav[aria-label="Điều hướng trang chủ"] button:hover {
+  background: #27272a;
+  color: #ffffff;
+}
+.dark .app-shell > footer {
+  background: #121214;
+  border-color: #27272a;
+}
+.app-shell .shell-header, .app-shell .shell-sidebar, .shell-drawer {
+  background: var(--shell-paper);
+  color: var(--shell-ink);
+  border-color: var(--shell-line);
+}
+.app-shell .shell-header {
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.04);
+}
+.app-shell .shell-header button { min-height: 40px; }
+.app-shell .shell-header button[aria-controls="shell-mobile-navigation"] {
+  min-width: 40px;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+}
+@media (min-width: 1024px) {
+  .app-shell .shell-workspace-header button[aria-controls="shell-mobile-navigation"] { display: none; }
+}
+@media (min-width: 1280px) {
+  .app-shell .shell-public-header button[aria-controls="shell-mobile-navigation"] { display: none; }
+}
+.app-shell .shell-sidebar nav button[aria-current="page"],
+.shell-drawer button[aria-current="page"] {
+  background: var(--shell-tint);
+  color: var(--shell-active-ink);
+  font-weight: 700;
+  box-shadow: inset 3px 0 var(--shell-accent);
+}
+.app-shell .shell-sidebar nav button[aria-current="page"] svg,
+.shell-drawer button[aria-current="page"] svg { color: var(--shell-active-ink); }
+.app-shell .shell-sidebar nav { scrollbar-width: thin; }
+.app-shell .shell-sidebar nav button { min-height: 44px; }
+.app-shell .shell-xp-trigger {
+  background: var(--shell-tint);
+  color: var(--shell-accent);
+  border-color: var(--shell-line);
+  box-shadow: none;
+}
+.app-shell .shell-header button:focus-visible,
+.app-shell .shell-sidebar button:focus-visible,
+.shell-drawer button:focus-visible,
+.shell-toast-close:focus-visible {
+  outline: 3px solid #f97316;
+  outline-offset: 3px;
+}
+.shell-drawer-overlay { z-index: 60; }
+.shell-drawer {
+  width: min(360px, calc(100vw - 24px));
+  max-width: none;
+  overscroll-behavior: contain;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+}
+.shell-drawer > div:first-child { padding-bottom: 24px; }
+.shell-drawer button { min-height: 44px; }
+.shell-drawer [aria-label="Đóng menu"] { min-width: 44px; flex-shrink: 0; }
+.shell-drawer > div:first-child > div:first-child > div { flex-wrap: wrap; gap: 6px; }
+.app-shell .shell-profile-popover { width: min(320px, calc(100vw - 24px)); }
+.app-shell .shell-xp-popover { width: min(400px, calc(100vw - 24px)); }
+@media (max-width: 639px) {
+  .app-shell .shell-public-header-inner { padding-inline: 12px; gap: 8px; }
+  .app-shell .shell-public-brand { flex-shrink: 1; }
+  .app-shell .shell-public-brand > button { gap: 6px; }
+  .app-shell .shell-public-brand > button > span,
+  .app-shell .shell-public-brand img,
+  .app-shell .shell-public-brand > button > div > span { display: none; }
+  .app-shell .shell-public-brand .font-display { font-size: 15px; }
+  .app-shell .shell-support-label { display: none; }
+  .app-shell .shell-utilities > button:first-child { width: 40px; justify-content: center; padding: 8px; }
+  .app-shell .shell-utilities > button:first-child svg { width: 16px; height: 16px; }
+  .app-shell .shell-login { min-height: 40px; padding-inline: 12px; }
+  .app-shell .shell-workspace-header { padding-inline: 12px; }
+  .app-shell .shell-workspace-header .shell-utilities { display: none; }
+  .app-shell .shell-xp-trigger { gap: 4px; padding-inline: 6px; }
+  .app-shell .shell-xp-trigger > span:first-child { display: none; }
+  .app-shell .shell-xp-popover { position: fixed; top: 72px; right: 12px; }
+}
+.shell-toast-stack {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  max-height: 38dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: none;
+}
+.shell-toast-card { flex-shrink: 0; pointer-events: auto; padding: 12px 8px 12px 14px; }
+.shell-toast-copy { min-width: 0; overflow-wrap: anywhere; }
+.shell-toast-close { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 10px; flex-shrink: 0; }
+.shell-toast-overflow { margin: 0; font-size: 11px; text-align: right; padding-inline: 4px; color: var(--text-sub); }
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .shell-header *, .app-shell .shell-sidebar * { transition-duration: 0s; }
+}
+
+@media (min-width: 640px) and (max-width: 1279px) {
+  .app-shell .shell-workspace-header .shell-utilities,
+  .app-shell .shell-workspace-header button[aria-label="Mở hồ sơ tài khoản"] > div:nth-child(2),
+  .app-shell .shell-workspace-header button[aria-label="Mở hồ sơ tài khoản"] > svg,
+  .app-shell .shell-workspace-header button[aria-label="Tìm kiếm công thức và chuyên đề"] > span,
+  .app-shell .shell-workspace-header button[aria-label="Tìm kiếm công thức và chuyên đề"] > kbd { display: none; }
+}

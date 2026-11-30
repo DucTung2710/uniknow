@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { playMechanicalClick } from '../../utils/soundEffects';
-import { MathFormula } from './MathFormula';
+import { MathFormula, RichMathText } from './MathFormula';
 import {
   generateSocraticTutorResponse,
   generateIsomorphicQuestion,
@@ -168,7 +168,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                   ĐỀ BÀI ĐANG PHÂN TÍCH:
                 </div>
                 <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                  {instanceObj.renderedContent}
+                  <RichMathText text={instanceObj.renderedContent} />
                 </p>
                 {studentAnswer !== undefined && studentAnswer !== '' && (
                   <div className="text-xs font-mono text-[#B45309] dark:text-[#FBBF24]">
@@ -190,7 +190,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                     </span>
                   </div>
                   <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                    {aiStepMessages[1] || step1Msg.content}
+                    <RichMathText text={aiStepMessages[1] || step1Msg.content} />
                   </p>
                 </div>
 
@@ -206,7 +206,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                       </span>
                     </div>
                     <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                      {aiStepMessages[2] || step2Msg.content}
+                      <RichMathText text={aiStepMessages[2] || step2Msg.content} />
                     </p>
                     {step2Msg.formulaLatex && (
                       <div className="p-2.5 rounded-lg bg-[#FFFDF9] dark:bg-[#1E293B] border border-[#E6E0D4] dark:border-[#3F3F46]">
@@ -239,7 +239,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                       </span>
                     </div>
                     <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                      {aiStepMessages[3] || step3Msg.content}
+                      <RichMathText text={aiStepMessages[3] || step3Msg.content} />
                     </p>
                     {step3Msg.formulaLatex && (
                       <div className="p-2.5 rounded-lg bg-[#FFFDF9] dark:bg-[#1E293B] border border-[#E6E0D4] dark:border-[#3F3F46]">
@@ -284,7 +284,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                       Biến thể đẳng cấu #{variantSeedCounter} (Mã biến thể: {practiceVariant.instanceId}):
                     </div>
                     <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                      {practiceVariant.renderedContent}
+                      <RichMathText text={practiceVariant.renderedContent} />
                     </p>
                     <div className="flex items-center gap-2">
                       <input
@@ -299,14 +299,16 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                         onClick={() => setVariantChecked(true)}
                         className="px-3.5 py-2 rounded-lg bg-[#F97316] text-white font-mono text-xs font-bold cursor-pointer"
                       >
-                        Kiểm tra
+                        Xem giải
                       </button>
                     </div>
                     {variantChecked && (
                       <div className="text-xs font-mono text-[#047857] dark:text-[#34D399]">
                         Lời giải chuẩn của biến thể này:{' '}
                         <span className="font-bold">
-                          {practiceVariant.expectedNumericAnswer ?? practiceVariant.explanationText}
+                          {practiceVariant.expectedNumericAnswer ?? (
+                            <RichMathText text={practiceVariant.explanationText} />
+                          )}
                         </span>
                       </div>
                     )}

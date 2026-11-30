@@ -10,6 +10,7 @@ import {
   calculateSm2SrsMetadata,
   inspectPythonCodeQuality,
   generateSocraticTutorResponse,
+  isStudentRankingEligible,
   calculateNormalizedClassClanStandings,
   applyArenaMatchResultToUser,
   recoverSessionUserFromStoragePayload,
@@ -32,7 +33,14 @@ import {
   signSessionToken,
   verifySessionToken,
 } from './securityCrypto';
-import { SEED_USERS, SEED_QUESTIONS } from '../data/seedData';
+import { SEED_USERS } from '../data/seedData';
+import {
+  arithmeticSequenceFixture,
+  cubicFixture,
+  decayFixture,
+  parabolFixture,
+  cosineFixture,
+} from './mathEngine.testFixtures';
 import type { Question, TrueFalseClusterStatement, User } from '../types';
 
 test('GDPT 2018 True/False 4-Statement Cluster scoring follows exact 0.1 / 0.25 / 0.5 / 1.0 rule', () => {
@@ -369,14 +377,9 @@ test('v2.0 Normalized Class Clan Score ranks high-ELO/high-trust small class abo
 });
 
 test('Multi-Grade (Grade 11 & Grade 12) Isomorphic Questions generate exact answers and distinct options', async () => {
-  const { SEED_QUESTIONS } = await import('../data/seedData');
-  const math11Q = SEED_QUESTIONS.find((q) => q.id === 'q_math11_01');
-  const math12Q = SEED_QUESTIONS.find((q) => q.id === 'q_math12_01');
-  const phys12Q = SEED_QUESTIONS.find((q) => q.id === 'q_phys12_01');
-
-  assert.ok(math11Q, 'Grade 11 Math question exists');
-  assert.ok(math12Q, 'Grade 12 Math question exists');
-  assert.ok(phys12Q, 'Grade 12 Physics question exists');
+  const math11Q = arithmeticSequenceFixture;
+  const math12Q = cubicFixture;
+  const phys12Q = decayFixture;
 
   const inst11 = generateIsomorphicQuestion(math11Q!, 'student_grade11_seed');
   const expected11 =
@@ -562,14 +565,20 @@ test('Session storage recovery maintains user identity across simulated reloads'
   assert.equal(recovered?.fullName, 'Lê Hoàng Bảo');
 });
 
-test('RBAC guard rejects student attempts to modify teacher classroom rosters', () => {
+test('RBAC guard rejects student attempts and unverified teachers from modifying classroom rosters', () => {
   const studentActor = {
     role: 'STUDENT' as const,
     isBanned: false,
   };
+  const pendingTeacherActor = {
+    role: 'TEACHER' as const,
+    isBanned: false,
+    teacherStatus: 'PENDING_REVIEW' as const,
+  };
   const teacherActor = {
     role: 'TEACHER' as const,
     isBanned: false,
+    teacherStatus: 'VERIFIED_EDUCATOR' as const,
   };
   const superAdminActor = {
     role: 'SUPER_ADMIN' as const,
@@ -578,6 +587,7 @@ test('RBAC guard rejects student attempts to modify teacher classroom rosters', 
 
   assert.equal(canExecuteTeacherLmsAction(null).allowed, false);
   assert.equal(canExecuteTeacherLmsAction(studentActor).allowed, false);
+  assert.equal(canExecuteTeacherLmsAction(pendingTeacherActor).allowed, false);
   assert.equal(canExecuteTeacherLmsAction(teacherActor).allowed, true);
   assert.equal(canExecuteTeacherLmsAction(superAdminActor).allowed, true);
 });
@@ -652,7 +662,7 @@ test('Security 3: AST Sandbox Firewall blocks dangerous identifiers in math, con
 });
 
 test('Security 4: Zero-Knowledge Exam sealing strips plaintext answers while grading and unsealing still succeed', () => {
-  const packet = buildIsomorphicExamPacket(SEED_QUESTIONS, 'math10', 'zk_seed_2026', 5);
+  const packet = buildIsomorphicExamPacket([parabolFixture, cosineFixture], 'math10', 'zk_seed_2026', 2);
   assert.ok(packet.questions.length > 0);
   const originalFirst = packet.questions[0];
   const expectedCorrectLabel = originalFirst.correctOptionLabel;
@@ -715,3 +725,53 @@ test('Security 5: Signed Session Tokens reject forged SUPER_ADMIN privilege esca
 
 
 
+
+
+test('only eligible students enter individual and class rankings, even with incorrect staff flags', () => {
+  const student = {
+    ...SEED_USERS.find((user) => user.role === 'STUDENT')!,
+    role: 'STUDENT' as const,
+    isRankedEligible: true,
+    isImmutableRoot: false,
+    className: '10A1',
+    schoolName: 'Ranking test school',
+  };
+  const excluded: User[] = [
+    { ...student, id: 'teacher', role: 'TEACHER', eloRating: 9999 },
+    { ...student, id: 'admin', role: 'SUPER_ADMIN', eloRating: 9999 },
+    { ...student, id: 'root', isImmutableRoot: true },
+    { ...student, id: 'unranked', isRankedEligible: false },
+  ];
+  assert.equal(isStudentRankingEligible(student), true);
+  for (const user of excluded) assert.equal(isStudentRankingEligible(user), false);
+  assert.deepEqual(
+    calculateNormalizedClassClanStandings([student, ...excluded]),
+    calculateNormalizedClassClanStandings([student])
+  );
+  assert.deepEqual(calculateNormalizedClassClanStandings(excluded), []);
+});
+
+test('Security 6: Node VM Python sandbox blocks global/this escapes and terminates infinite loops within timeout', () => {
+  const startMs = Date.now();
+  const loopRes = evaluatePythonCodeSubmission(
+    'def loop_forever(n):\n    while True:\n        pass\n    return n',
+    'loop_forever',
+    [{ id: 'tc1', description: 'infinite loop', input: '5', expectedOutput: '5' }]
+  );
+  const elapsedMs = Date.now() - startMs;
+  assert.equal(loopRes.passedCount, 0);
+  assert.ok(loopRes.caseResults[0].actualOutput.includes('RuntimeError'));
+  assert.ok(elapsedMs < 1500, `Expected VM timeout well under 1.5s, took ${elapsedMs}ms`);
+
+  for (const dangerous of ['global', 'this', 'self']) {
+    assert.throws(
+      () =>
+        evaluatePythonCodeSubmission(
+          `def f(x):\n    return ${dangerous}`,
+          'f',
+          [{ id: '1', description: 'escape', input: '1', expectedOutput: '1' }]
+        ),
+      SecurityViolationError
+    );
+  }
+});

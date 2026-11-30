@@ -45,7 +45,7 @@ export function runLocalHeuristicSanityCheck(
     unrealisticDataWarning: warnings.length > 0 ? warnings.join(' ') : undefined,
     wordingSuggestion: suggestions.length > 0 ? suggestions.join(' ') : undefined,
     quickSummary: passed
-      ? 'Đề chuẩn: Số liệu thực tế, câu cú mạch lạc, thuật toán đại số chính xác.'
+      ? 'Kiểm tra sơ bộ: Chưa phát hiện cảnh báo theo các quy tắc kiểm tra cục bộ.'
       : `Phát hiện cảnh báo: ${warnings.join(' ')}`,
   };
 }
@@ -95,7 +95,7 @@ export async function quickSanityCheckQuestionWithGemini(
       wordingSuggestion: parsed.wordingSuggestion || undefined,
       quickSummary:
         parsed.quickSummary ||
-        'Đề chuẩn: Số liệu thực tế, câu cú mạch lạc (Điểm kiểm định: 9.8/10).',
+        'Chưa có tóm tắt kiểm định; không thể xác nhận mức điểm 9.8/10 này.',
     };
   } catch {
     return localCheck;

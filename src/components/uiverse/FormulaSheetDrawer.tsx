@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
-import { MathFormula } from './MathFormula';
+import React, { useEffect, useRef, useState } from 'react';
+import { MathFormula, RichMathText } from './MathFormula';
 import { playMechanicalClick } from '../../utils/soundEffects';
 import {
+  K12_FORMULAS,
   K12_LEVEL_OPTIONS,
+  PERIODIC_ELEMENTS_K12,
+  PHYSICS_CONSTANTS_K12,
   filterPeriodicElements,
   filterK12Formulas,
   filterPhysicsConstants,
@@ -18,7 +21,7 @@ const FORMULA_TABS: { id: K12FormulaTab; label: string }[] = [
 ];
 
 // ============================================================================
-// UiverseFormulaSheetDrawer — Sổ Tay Công Thức & Hằng Số Toàn Diện Lớp 1–12
+// UiverseFormulaSheetDrawer — Sổ tay công thức & hằng số mẫu
 // ============================================================================
 export const UiverseFormulaSheetDrawer: React.FC<{
   isOpen: boolean;
@@ -26,45 +29,102 @@ export const UiverseFormulaSheetDrawer: React.FC<{
 }> = ({ isOpen, onClose }) => {
   const [tab, setTab] = useState<K12FormulaTab>('periodic');
   const [level, setLevel] = useState<K12FormulaLevel>('ALL');
+  const [scope, setScope] = useState<'ALL' | 'BASIC' | 'ADVANCED'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [zoomPercent, setZoomPercent] = useState<80 | 100 | 125>(100);
+
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const drawer = drawerRef.current;
+    if (!drawer) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.getPropertyValue('overflow');
+    const previousPriority = document.body.style.getPropertyPriority('overflow');
+    const focusable = () => Array.from(drawer.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+    )).filter((element) => element.tabIndex >= 0 && !element.hidden);
+    const focusFirst = () => (focusable()[0] ?? drawer).focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeRef.current();
+      } else if (event.key === 'Tab') {
+        const controls = focusable();
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (!first) {
+          event.preventDefault();
+          drawer.focus();
+        } else if (event.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !drawer.contains(document.activeElement))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    const handleFocusIn = (event: FocusEvent) => {
+      if (!drawer.contains(event.target as Node)) focusFirst();
+    };
+    document.body.style.setProperty('overflow', 'hidden');
+    focusFirst();
+    document.addEventListener('keydown', handleKeyDown, true);
+    document.addEventListener('focusin', handleFocusIn);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true);
+      document.removeEventListener('focusin', handleFocusIn);
+      if (previousOverflow) document.body.style.setProperty('overflow', previousOverflow, previousPriority);
+      else document.body.style.removeProperty('overflow');
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const filteredElements = filterPeriodicElements(searchQuery);
-  const filteredMath = filterK12Formulas({ level, subject: 'math', query: searchQuery });
+  const filteredMath = filterK12Formulas({ level, subject: 'math', query: searchQuery, scope });
   const filteredPhysicsFormulas = filterK12Formulas({
     level,
     subject: 'physics',
     query: searchQuery,
+    scope,
   });
   const filteredPhysicsConstants = filterPhysicsConstants({ level, query: searchQuery });
   const filteredChemistry = filterK12Formulas({
     level,
     subject: 'chemistry',
     query: searchQuery,
+    scope,
   });
 
   return (
     <div
+      ref={drawerRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Sổ Tay Công Thức và Hằng Số Toàn Diện Từ Lớp 1 Đến Lớp 12"
+      aria-label="Sổ tay công thức mẫu"
       className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/35 dark:bg-black/60 backdrop-blur-sm"
     >
       <div className="w-full max-w-2xl bg-[#FFFDF9] dark:bg-[#18181B] border-l border-[#E6E0D4] dark:border-[#27272A] h-full flex flex-col justify-between overflow-y-auto p-5 sm:p-6 shadow-2xl text-[#1C1917] dark:text-[#F4F4F5]">
         <div className="space-y-4">
           {/* Header */}
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E6E0D4] dark:border-[#27272A]">
+          <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#E6E0D4] dark:border-[#27272A]">
             <div>
               <div className="text-[11px] font-mono text-[#059669] dark:text-[#34D399] font-bold">
-                ✓ TRA CỨU NỘI BỘ HỢP LỆ — KHÔNG BỊ TÍNH LÀ RỜI TAB PHÒNG THI
+                TRA CỨU NHANH · CƠ BẢN &amp; NÂNG CAO
               </div>
               <h3 className="text-lg sm:text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
-                Sổ Tay Công Thức &amp; Hằng Số Toàn Diện Từ Lớp 1 Đến Lớp 12
+                Sổ tay công thức &amp; hằng số (Lớp 1–12)
               </h3>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5">
               {([80, 100, 125] as const).map((pct) => (
                 <button
                   key={pct}
@@ -89,14 +149,14 @@ export const UiverseFormulaSheetDrawer: React.FC<{
             </div>
           </div>
 
-          {/* Search Bar + K-12 Grade Level Filter */}
+          {/* Search Bar + K-12 Grade Level & Scope Filter */}
           <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Tìm kiếm công thức, ký hiệu hoặc hằng số"
-              placeholder="🔍 Tìm nhanh theo tên công thức, ký hiệu (VD: Heron, Vi-ét, Planck, 24.79, mol, hình tròn)..."
+              placeholder="Tìm tên công thức, chuyên đề, nâng cao hoặc nguyên tố (ví dụ: Bayes, Nernst, đạo hàm)…"
               className="w-full px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#686259] dark:placeholder:text-[#A1A1AA] focus:border-[#F97316] outline-none"
             />
             <div className="flex flex-wrap items-center gap-1.5">
@@ -118,6 +178,33 @@ export const UiverseFormulaSheetDrawer: React.FC<{
                 </button>
               ))}
             </div>
+            {tab !== 'periodic' && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E6E0D4]/60 dark:border-[#27272A]">
+                <span className="text-[11px] font-mono font-bold text-[#57534E] dark:text-[#A1A1AA] mr-1">
+                  MỨC ĐỘ:
+                </span>
+                {(
+                  [
+                    { id: 'ALL', label: 'Tất cả' },
+                    { id: 'BASIC', label: 'Cơ bản' },
+                    { id: 'ADVANCED', label: 'Nâng cao' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setScope(opt.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                      scope === opt.id
+                        ? 'bg-[#F97316] text-white border-[#F97316]'
+                        : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#D4D4D8] border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#F97316]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 4 Subject Tabs */}
@@ -184,7 +271,7 @@ export const UiverseFormulaSheetDrawer: React.FC<{
               <div className="space-y-3 pt-2">
                 {filteredMath.length === 0 ? (
                   <div className="text-center py-6 text-xs text-[#57534E]">
-                    Không tìm thấy công thức Toán khớp bộ lọc hiện tại.
+                    Chưa thấy công thức Toán. Hãy đổi từ khóa hoặc cấp học.
                   </div>
                 ) : (
                   filteredMath.map((item) => (
@@ -204,7 +291,7 @@ export const UiverseFormulaSheetDrawer: React.FC<{
                         <MathFormula tex={item.tex} displayMode />
                       </div>
                       <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
-                        {item.note}
+                        <RichMathText text={item.note} />
                       </p>
                     </div>
                   ))
@@ -226,7 +313,7 @@ export const UiverseFormulaSheetDrawer: React.FC<{
                     {filteredPhysicsConstants.length > 0 && (
                       <div className="space-y-2">
                         <div className="text-xs font-mono font-extrabold text-[#F97316] dark:text-[#FB923C]">
-                          HẰNG SỐ VẬT LÍ CHUẨN QUỐC TẾ ({filteredPhysicsConstants.length})
+                          HẰNG SỐ VẬT LÍ THAM KHẢO ({filteredPhysicsConstants.length})
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {filteredPhysicsConstants.map((c) => (
@@ -273,7 +360,7 @@ export const UiverseFormulaSheetDrawer: React.FC<{
                               <MathFormula tex={item.tex} displayMode />
                             </div>
                             <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
-                              {item.note}
+                              <RichMathText text={item.note} />
                             </p>
                           </div>
                         ))}
@@ -295,7 +382,7 @@ export const UiverseFormulaSheetDrawer: React.FC<{
                   </div>
                 ) : filteredChemistry.length === 0 ? (
                   <div className="text-center py-6 text-xs text-[#57534E]">
-                    Không tìm thấy công thức Hóa Học khớp bộ lọc hiện tại.
+                    Chưa thấy công thức Hóa học. Hãy đổi từ khóa hoặc cấp học.
                   </div>
                 ) : (
                   filteredChemistry.map((item) => (
@@ -315,7 +402,7 @@ export const UiverseFormulaSheetDrawer: React.FC<{
                         <MathFormula tex={item.tex} displayMode />
                       </div>
                       <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
-                        {item.note}
+                        <RichMathText text={item.note} />
                       </p>
                     </div>
                   ))
@@ -326,8 +413,7 @@ export const UiverseFormulaSheetDrawer: React.FC<{
         </div>
 
         <div className="pt-4 border-t border-[#E6E0D4] dark:border-[#27272A] text-[11px] font-mono text-[#57534E] dark:text-[#A1A1AA]">
-          Sổ tay công thức &amp; hằng số tích hợp toàn diện Lớp 1–12 chuẩn GDPT 2018 (KaTeX sắc
-          nét).
+          Bao gồm {K12_FORMULAS.length} công thức trọng tâm (Lớp 1–12), {PERIODIC_ELEMENTS_K12.length} nguyên tố hóa học và {PHYSICS_CONSTANTS_K12.length} hằng số vật lí.
         </div>
       </div>
     </div>

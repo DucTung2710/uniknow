@@ -21,7 +21,7 @@ type PenColor = '#F97316' | '#1C1917' | '#DC2626' | '#059669' | '#7C3AED';
 type PaperGrid = 'GRID_CARO' | 'DOTS' | 'BLANK';
 
 const INK_OPTIONS: { color: PenColor; label: string }[] = [
-  { color: '#F97316', label: 'Mực Xanh dương' },
+  { color: '#F97316', label: 'Mực Cam nổi bật' },
   { color: '#1C1917', label: 'Mực Đen than chì' },
   { color: '#DC2626', label: 'Mực Đỏ nhấn mạnh' },
   { color: '#059669', label: 'Mực Xanh lá' },
@@ -329,7 +329,7 @@ export const InteractiveScratchpad: React.FC<InteractiveScratchpadProps> = ({
                     {gridStyle === 'GRID_CARO'
                       ? 'Ô ly caro'
                       : gridStyle === 'DOTS'
-                      ? 'Chấm dot'
+                      ? 'Giấy chấm'
                       : 'Giấy trắng'}
                   </span>
                 </button>

@@ -6,6 +6,7 @@ export type HashAppRoute =
   | 'exam_hub'
   | 'exam'
   | 'arena'
+  | 'chat'
   | 'leaderboard'
   | 'feedback'
   | 'teacher'
@@ -19,6 +20,7 @@ export const VALID_APP_ROUTES: readonly HashAppRoute[] = [
   'exam_hub',
   'exam',
   'arena',
+  'chat',
   'leaderboard',
   'feedback',
   'teacher',

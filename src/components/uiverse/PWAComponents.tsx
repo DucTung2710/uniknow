@@ -97,7 +97,7 @@ export const OfflineIndicator: React.FC = () => {
       className="fixed bottom-4 left-4 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#FFFBEB] dark:bg-[#27272A] border border-[#F59E0B] text-[#92400E] dark:text-[#FCD34D] shadow-lg text-xs font-semibold"
     >
       <WifiOff className="w-4 h-4 shrink-0" />
-      <span>Đang ở chế độ Offline — Thẻ Flashcard & Công thức đã lưu vẫn hoạt động bình thường.</span>
+      <span>Bạn đang ngoại tuyến — Hãy thử mở thẻ nhớ và công thức đã lưu; một số tính năng cần mạng.</span>
     </div>
   );
 };

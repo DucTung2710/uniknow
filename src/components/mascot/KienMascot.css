@@ -1,0 +1,73 @@
+.kien-companion {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  user-select: none;
+}
+
+.kien-companion__avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  border: 0;
+  border-radius: 28%;
+  background: transparent;
+  box-shadow: none;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.kien-companion__avatar {
+  display: inline-flex;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.kien-companion__portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.kien-companion__avatar-wrap:focus-within {
+  outline: 3px solid #c2410c;
+  outline-offset: 3px;
+}
+
+.kien-companion__speech {
+  max-width: 260px;
+  padding: 8px 12px;
+  border: 1px solid #e6e0d4;
+  border-radius: 16px;
+  background: transparent;
+  color: #1c1917;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 1px 2px #0000000d;
+}
+
+.kien-companion--animated .kien-companion__avatar-wrap {
+  animation: kien-companion-float 3.6s ease-in-out infinite;
+}
+
+@keyframes kien-companion-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kien-companion__avatar-wrap,
+  .kien-companion--animated .kien-companion__avatar-wrap {
+    animation: none;
+    transition: none;
+  }
+}

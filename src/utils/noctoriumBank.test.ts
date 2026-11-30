@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { NOCTORIUM_MATH_QUESTIONS } from '../data/noctoriumMathQuestions';
-import { SEED_QUESTIONS } from '../data/seedData';
+import { createGdpt2018QuestionFixtures } from './noctoriumBank.testFixtures';
 import {
   generateAlgorithmicIsomorphicQuestion,
   parseNumericOrFractionAnswer,
@@ -20,9 +20,16 @@ import {
   normalizeNoctoriumPatternEntry,
 } from './noctoriumBankEngine';
 
-test('Every Noctorium math template generates valid isomorphic variants across 20 seeds', () => {
-  assert.ok(NOCTORIUM_MATH_QUESTIONS.length >= 26, 'Expected at least 26 math templates');
-  for (const q of NOCTORIUM_MATH_QUESTIONS) {
+test('Demo Noctorium inventory remains one grade-10 multiple-choice template', () => {
+  assert.equal(NOCTORIUM_MATH_QUESTIONS.length, 1);
+  assert.equal(NOCTORIUM_MATH_QUESTIONS[0].grade, 10);
+  assert.equal(NOCTORIUM_MATH_QUESTIONS[0].questionType, 'MULTIPLE_CHOICE');
+});
+
+test('Synthetic GDPT templates generate valid variants across 20 seeds', () => {
+  const templates = createGdpt2018QuestionFixtures();
+  assert.equal(templates.length, 22);
+  for (const q of templates) {
     assert.ok(q.maDang && q.maDang.length > 4, `Missing maDang on ${q.id}`);
     assert.ok(q.baiHoc && q.baiHoc.length > 4, `Missing baiHoc on ${q.id}`);
     for (let s = 1; s <= 20; s++) {
@@ -117,7 +124,7 @@ test('generateNoctoriumIsomorphicPacket builds 22-question GDPT 2018 packet & gr
       part2Count: 4,
       part3Count: 6,
     },
-    SEED_QUESTIONS,
+    createGdpt2018QuestionFixtures(),
     'unit_test_seed_2026'
   );
 

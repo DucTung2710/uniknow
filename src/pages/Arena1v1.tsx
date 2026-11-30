@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Copy, Check, KeyRound, Radio, Users } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
@@ -11,8 +11,10 @@ import {
   UiverseServerTimer,
   UiverseFloatingInput,
   UiverseGlassModal,
+  UiverseSegmentedTabs,
 } from '../components/uiverse';
-import { MathFormula } from '../components/uiverse/MathFormula';
+import { Leaderboard } from './Leaderboard';
+import { MathFormula, RichMathText } from '../components/uiverse/MathFormula';
 import {
   buildIsomorphicExamPacket,
   calculateArenaQuestionScore,
@@ -51,8 +53,8 @@ export const Arena1v1: React.FC = () => {
     currentUser,
     subjects,
     questions,
+    systemSettings,
     addToast,
-    setRoute,
     arenaPreset,
     clearArenaPreset,
     recordArenaMatchResult,
@@ -74,6 +76,7 @@ export const Arena1v1: React.FC = () => {
     calibrationMatchesPlayed: 0,
   };
 
+  const [arenaView, setArenaView] = useState<'arena' | 'leaderboard'>('arena');
   const [phase, setPhase] = useState<
     'lobby' | 'searching' | 'room_waiting' | 'duel' | 'finished'
   >('lobby');
@@ -139,6 +142,7 @@ export const Arena1v1: React.FC = () => {
     else setSelectedSubject(arenaPreset.subjectId || 'noc_xfm');
     setActiveTargetMaDang(arenaPreset.targetMaDang);
     setActivePresetTitle(arenaPreset.title);
+    setArenaView('arena');
     setPhase('lobby');
   }, [arenaPreset]);
 
@@ -146,6 +150,22 @@ export const Arena1v1: React.FC = () => {
     const noc = NOCTORIUM_ARENA_POOLS.find((p) => p.id === subId);
     return noc ? noc.mappedSubjectId : subId;
   };
+
+  const mcCountBySubject = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const q of questions) {
+      if (q.questionType === 'MULTIPLE_CHOICE') {
+        counts[q.subjectId] = (counts[q.subjectId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [questions]);
+
+  const isSelectedSubjectReady = useMemo(() => {
+    if (selectedSubject === 'all') return Object.keys(mcCountBySubject).length > 0;
+    if (NOCTORIUM_ARENA_POOLS.some((p) => p.id === selectedSubject)) return true;
+    return (mcCountBySubject[selectedSubject] ?? 0) > 0;
+  }, [selectedSubject, mcCountBySubject]);
 
   const launchDuelWithSeed = (
     subjectId: string,
@@ -275,6 +295,22 @@ export const Arena1v1: React.FC = () => {
   ]);
 
   const startMatchmaking = () => {
+    if (!isSelectedSubjectReady) {
+      addToast(
+        'warning',
+        'Môn học chưa có ngân hàng câu hỏi 1v1',
+        'Vui lòng chọn Toán hoặc một gói Noctorium đang mở ở sảnh đấu.'
+      );
+      return;
+    }
+    if (systemSettings.maintenanceMode && player.role !== 'SUPER_ADMIN') {
+      addToast(
+        'warning',
+        'Đấu trường đang tạm bảo trì',
+        systemSettings.maintenanceMessage || 'Quản trị viên đang tạm khóa phòng đấu ELO.'
+      );
+      return;
+    }
     playMechanicalClick();
     setDuelMode('RADAR');
     setActiveRoom(null);
@@ -287,24 +323,48 @@ export const Arena1v1: React.FC = () => {
   };
 
   const handleCreatePrivateRoom = async () => {
+    if (!isSelectedSubjectReady) {
+      addToast(
+        'warning',
+        'Môn học chưa có ngân hàng câu hỏi 1v1',
+        'Vui lòng chọn Toán hoặc một gói Noctorium đang mở trước khi tạo phòng.'
+      );
+      return;
+    }
+    if (systemSettings.maintenanceMode && player.role !== 'SUPER_ADMIN') {
+      addToast(
+        'warning',
+        'Đấu trường đang tạm bảo trì',
+        systemSettings.maintenanceMessage || 'Không thể tạo phòng mới trong chế độ bảo trì.'
+      );
+      return;
+    }
     playMechanicalClick();
     hasRecordedRef.current = false;
     setSavedMatchSummary(null);
-    const created = await duelNetwork.createRoomAsync({
-      hostUserId: actorId,
-      hostName: player.fullName,
-      hostElo: player.eloRating,
-      subjectId: selectedSubject,
-    });
-    setDuelMode('PIN_ROOM');
-    setRoomRole('HOST');
-    setActiveRoom(created);
-    setPhase('room_waiting');
-    addToast(
-      'success',
-      `🔑 Đã tạo phòng đấu liên thiết bị PIN ${created.pin}`,
-      'Gửi mã PIN 6 số cho bạn bè ở bất kỳ thiết bị nào để cùng vào phòng thời gian thực.'
-    );
+    try {
+      const created = await duelNetwork.createRoomAsync({
+        hostUserId: actorId,
+        hostName: player.fullName,
+        hostElo: player.eloRating,
+        subjectId: selectedSubject,
+      });
+      setDuelMode('PIN_ROOM');
+      setRoomRole('HOST');
+      setActiveRoom(created);
+      setPhase('room_waiting');
+      addToast(
+        'success',
+        `🔑 Đã tạo phòng đấu liên thiết bị PIN ${created.pin}`,
+        'Gửi mã PIN 6 số cho bạn bè ở bất kỳ thiết bị nào để cùng vào phòng thời gian thực.'
+      );
+    } catch (err) {
+      addToast(
+        'warning',
+        'Không thể tạo phòng đấu',
+        err instanceof Error ? err.message : 'Hệ thống đang tạm bảo trì.'
+      );
+    }
   };
 
   const handleJoinPrivateRoom = async (e: React.FormEvent) => {
@@ -401,7 +461,7 @@ export const Arena1v1: React.FC = () => {
       setLockoutSeconds(scoreRes.lockoutSeconds);
       addToast(
         'warning',
-        'Chế tài Ngăn chặn Thao tác Chọn Ngẫu nhiên Thiếu Tư duy!',
+        'Tạm khóa chọn đáp án: bạn trả lời sai trong 3 giây đầu!',
         'Bạn chọn sai trong 3 giây đầu tiên. Hệ thống tạm khóa thao tác chọn lại trong 3 giây!'
       );
       return;
@@ -467,7 +527,22 @@ export const Arena1v1: React.FC = () => {
   });
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-10 space-y-8">
+    <>
+      <div className="max-w-5xl mx-auto px-6 pt-8 pb-2 flex flex-wrap items-center justify-between gap-3">
+        <UiverseSegmentedTabs
+          tabs={[
+            { id: 'arena', label: '⚡ Phòng Đấu 1v1 (PIN)' },
+            { id: 'leaderboard', label: '🏆 Bảng Xếp Hạng ELO' },
+          ]}
+          activeId={arenaView}
+          onChange={(id) => setArenaView(id as 'arena' | 'leaderboard')}
+        />
+      </div>
+
+      {arenaView === 'leaderboard' ? (
+        <Leaderboard />
+      ) : (
+        <div className="max-w-5xl mx-auto px-6 pb-10 pt-4 space-y-8">
       {phase === 'lobby' && (
         <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
           <div className="space-y-6">
@@ -480,11 +555,11 @@ export const Arena1v1: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <FptBrandBadge label="ĐẤU TRƯỜNG FPT SCHOOL" compact />
                     <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-                      SKILL-BASED ELO MATCHMAKING (±100 ELO)
+                      GHÉP CẶP THEO TRÌNH ĐỘ (±100 ELO)
                     </span>
                   </div>
                   <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                    Đấu Trí Học Thuật Đối Kháng 1-1 Thời Gian Thực
+                    Đấu 1-1 trực tiếp
                   </h1>
                 </div>
               </div>
@@ -539,25 +614,42 @@ export const Arena1v1: React.FC = () => {
                 >
                   ⚡ Tổng Hợp THPT
                 </button>
-                {subjects.slice(0, 4).map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedSubject(s.id);
-                      setActiveTargetMaDang(undefined);
-                      setActivePresetTitle(undefined);
-                      clearArenaPreset();
-                    }}
-                    className={`p-3 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
-                      selectedSubject === s.id
-                        ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#0C4A6E]/40 text-[#C2410C] dark:text-[#FB923C] shadow-[0_2px_0_#F97316]'
-                        : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
-                    }`}
-                  >
-                    {s.shortName}
-                  </button>
-                ))}
+                {subjects.slice(0, 4).map((s) => {
+                  const hasBank = (mcCountBySubject[s.id] ?? 0) > 0;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      disabled={!hasBank}
+                      title={
+                        hasBank
+                          ? s.name
+                          : `${s.name} hiện chưa có ngân hàng câu hỏi trắc nghiệm Đấu trường`
+                      }
+                      onClick={() => {
+                        if (!hasBank) return;
+                        setSelectedSubject(s.id);
+                        setActiveTargetMaDang(undefined);
+                        setActivePresetTitle(undefined);
+                        clearArenaPreset();
+                      }}
+                      className={`p-3 rounded-xl border text-left text-xs font-bold transition-all flex items-center justify-between gap-1.5 ${
+                        !hasBank
+                          ? 'border-[#E6E0D4] dark:border-[#27272A] bg-[#F3EFE6] dark:bg-[#18181B] text-[#78716C] dark:text-[#71717A] opacity-65 cursor-not-allowed'
+                          : selectedSubject === s.id
+                          ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#0C4A6E]/40 text-[#C2410C] dark:text-[#FB923C] shadow-[0_2px_0_#F97316] cursor-pointer'
+                          : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] cursor-pointer'
+                      }`}
+                    >
+                      <span>{s.shortName}</span>
+                      {!hasBank && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/5">
+                          Chưa có đề
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -765,6 +857,30 @@ export const Arena1v1: React.FC = () => {
         </UiverseSpotlightBentoCard>
       )}
 
+      {phase === 'duel' && !duelQuestions[qIndex] && (
+        <UiverseSpotlightBentoCard className="py-12 text-center space-y-4">
+          <div className="text-4xl">🛡️</div>
+          <h2 className="font-display text-xl font-bold text-[#1C1917] dark:text-[#F4F4F5]">
+            Chưa có ngân hàng câu hỏi Đấu trường cho môn học này
+          </h2>
+          <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA] max-w-md mx-auto">
+            Môn học bạn chọn hiện chưa có đủ câu hỏi trắc nghiệm Đấu trí 1v1. Vui lòng quay lại sảnh đấu để chọn môn Toán hoặc gói Noctorium.
+          </p>
+          <div className="pt-2">
+            <UiverseNeoBrutalButton
+              accent="amber"
+              onClick={() => {
+                setDuelQuestions([]);
+                setActiveRoom(null);
+                setPhase('lobby');
+              }}
+            >
+              ← Quay lại sảnh đấu
+            </UiverseNeoBrutalButton>
+          </div>
+        </UiverseSpotlightBentoCard>
+      )}
+
       {phase === 'duel' && duelQuestions[qIndex] && (
         <div className="space-y-6">
           <UiverseSpotlightBentoCard>
@@ -841,7 +957,7 @@ export const Arena1v1: React.FC = () => {
             </div>
 
             <p className="text-base sm:text-lg font-semibold text-[#1C1917] dark:text-[#F4F4F5]">
-              {duelQuestions[qIndex].renderedContent}
+              <RichMathText text={duelQuestions[qIndex].renderedContent} />
             </p>
 
             {duelQuestions[qIndex].formulaLatex && (
@@ -856,6 +972,7 @@ export const Arena1v1: React.FC = () => {
                   key={opt.label}
                   label={opt.label}
                   text={opt.text}
+                  latex={opt.latex}
                   selected={playerLocked === opt.label}
                   disabled={lockoutSeconds > 0 || !!playerLocked}
                   isCorrectAnswer={
@@ -924,7 +1041,7 @@ export const Arena1v1: React.FC = () => {
             </UiverseMagicButton>
             <UiverseNeoBrutalButton
               accent="indigo"
-              onClick={() => setRoute('leaderboard')}
+              onClick={() => setArenaView('leaderboard')}
             >
               Xem Bảng Xếp Hạng ELO
             </UiverseNeoBrutalButton>
@@ -976,6 +1093,8 @@ export const Arena1v1: React.FC = () => {
           </div>
         </form>
       </UiverseGlassModal>
-    </div>
+        </div>
+      )}
+    </>
   );
 };

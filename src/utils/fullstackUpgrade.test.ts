@@ -16,14 +16,13 @@ import {
   formatRouteHash,
   isProtectedRoute,
 } from './hashRouter';
-import { SEED_QUESTIONS } from '../data/seedData';
-import { NOCTORIUM_MATH_QUESTIONS } from '../data/noctoriumMathQuestions';
+import { createGdpt2018QuestionFixtures } from './noctoriumBank.testFixtures';
 import type { StudentHomeworkSubmission } from '../types';
 
 describe('Pillar 1: Server-Authoritative Exam Grading (Zero Answer Leakage)', () => {
   it('strips all answer keys, sealed hashes, booleans, and explanations before sending to client', () => {
     const store = new AuthoritativeExamSessionStore();
-    const pool = [...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS];
+    const pool = createGdpt2018QuestionFixtures();
 
     const clientSession = store.createSession(
       {
@@ -75,7 +74,7 @@ describe('Pillar 1: Server-Authoritative Exam Grading (Zero Answer Leakage)', ()
 
   it('independently grades GDPT 2018 (Phần I 0.25đ, Phần II 0.1/0.25/0.5/1.0đ, Phần III 0.5đ) and protects against double-submit', () => {
     const store = new AuthoritativeExamSessionStore();
-    const pool = [...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS];
+    const pool = createGdpt2018QuestionFixtures();
 
     const clientSession = store.createSession(
       {
@@ -175,11 +174,47 @@ describe('Pillar 2: ServerVault Cross-Device Persistence (Student -> Teacher Gra
 
     try {
       const vaultDeviceB = new ServerVault({ filePath: vaultFile });
-      const classrooms = vaultDeviceB.getClassrooms();
-      assert.ok(classrooms.length > 0);
-      const targetClass = classrooms.find((c) => c.assignments.length > 0) || classrooms[0];
+      assert.deepEqual(vaultDeviceB.getClassrooms(), []);
+      const targetClass = vaultDeviceB.upsertClassroom({
+        id: 'fixture_class_cross_device',
+        inviteCode: 'FIXTURE-12A1',
+        grade: 12,
+        className: 'Synthetic 12A1',
+        schoolName: 'Test school',
+        academicYear: '2026 - 2027',
+        textbookSet: 'KNTT',
+        primarySubjectId: 'math12',
+        teacherId: 'fixture_teacher',
+        teacherFullName: 'Test teacher',
+        teacherEmail: 'teacher@example.test',
+        announcementBanner: '',
+        autoApproveJoinRequests: false,
+        pendingJoinStudentIds: [],
+        students: [],
+        assignments: [{
+          id: 'fixture_assignment_cross_device',
+          classroomId: 'fixture_class_cross_device',
+          title: 'Synthetic grading assignment',
+          description: 'Cross-device persistence fixture',
+          subjectId: 'math12',
+          chapterNumber: 1,
+          deliveryMode: 'HYBRID_WORKSHEET_UPLOAD',
+          durationMinutes: 0,
+          dueDate: '2026-12-31T23:59:59.000Z',
+          allowLateSubmission: true,
+          strictAntiCheat: false,
+          allowFormulaSheet: false,
+          matrixConfig: { tier1Percent: 100, tier2Percent: 0, tier3Percent: 0, tier4Percent: 0 },
+          questionIds: [],
+          attachments: [],
+          rubricCriteria: [],
+          submissions: [],
+          isPublished: true,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      });
       const targetAsg = targetClass.assignments[0];
-      assert.ok(targetAsg, 'Seed classroom must have at least one assignment');
 
       const submission: StudentHomeworkSubmission = {
         id: 'sub_cross_device_1',

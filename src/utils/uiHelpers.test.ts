@@ -4,6 +4,7 @@ import {
   parseTeacherClassTags,
   removeTeacherClassTag,
   accumulateQuestionElapsedMs,
+  buildPaginationItems,
 } from './uiHelpers';
 
 test('parseTeacherClassTags parses comma/semicolon lists and deduplicates case-insensitively', () => {
@@ -28,4 +29,11 @@ test('accumulateQuestionElapsedMs safely merges elapsed time without mutating in
 
   const ignored = accumulateQuestionElapsedMs(initial, undefined, 500);
   assert.deepEqual(ignored, initial);
+});
+
+test('buildPaginationItems builds compact windowed pages with ellipses', () => {
+  assert.deepEqual(buildPaginationItems(1, 5), [1, 2, 3, 4, 5]);
+  assert.deepEqual(buildPaginationItems(1, 69), [1, 2, 3, 4, 'ellipsis', 69]);
+  assert.deepEqual(buildPaginationItems(10, 69), [1, 'ellipsis', 9, 10, 11, 'ellipsis', 69]);
+  assert.deepEqual(buildPaginationItems(69, 69), [1, 'ellipsis', 66, 67, 68, 69]);
 });

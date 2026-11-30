@@ -1,0 +1,40 @@
+.student-workspace { color: #1c1917; }
+.dark .student-workspace { color: #f4f4f5; }
+.student-assignments, .student-self-study, .student-more { border: 1px solid #e6e0d4; border-radius: 1rem; background: #fffdf9; padding: 1rem; }
+.dark .student-assignments, .dark .student-self-study, .dark .student-more { border-color: #3f3f46; background: #18181b; }
+.student-assignments { border-top: 3px solid #f97316; }
+.student-section-heading, .student-class-heading, .student-assignment { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.student-section-heading h2, .student-self-study h2 { font-size: 1.125rem; font-weight: 800; }
+.student-section-heading p, .student-class-heading span, .student-class-info, .student-empty, .student-assignment-meta, .student-task-details { color: #57534e; font-size: .75rem; }
+.dark .student-section-heading p, .dark .student-class-heading span, .dark .student-class-info, .dark .student-empty, .dark .student-assignment-meta, .dark .student-task-details { color: #a1a1aa; }
+.student-workspace summary { cursor: pointer; min-height: 2.75rem; display: list-item; align-content: center; font-weight: 600; }
+.student-join { flex-shrink: 0; font-size: .8125rem; }
+.student-join-form { display: grid; gap: .5rem; max-width: 20rem; padding: .75rem 0; }
+.student-join-form input { min-height: 2.75rem; border: 1px solid #a8a29e; border-radius: .5rem; padding: .5rem; background: transparent; width: 100%; }
+.student-join-form button, .student-task-action { background: #c2410c; color: white; border-radius: .625rem; padding: .625rem .875rem; min-height: 2.75rem; font-size: .75rem; font-weight: 700; cursor: pointer; }
+.student-join-form [role="alert"] { color: #be123c; }
+.dark .student-join-form [role="alert"] { color: #fda4af; }
+.student-classroom { margin-top: 1rem; border-top: 1px solid #e6e0d4; padding-top: .75rem; }
+.dark .student-classroom { border-color: #3f3f46; }
+.student-class-heading h3, .student-assignment h4 { font-size: .875rem; font-weight: 700; overflow-wrap: anywhere; }
+.student-class-info p, .student-task-details p { margin-bottom: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.student-assignment { padding: .75rem; border-radius: .75rem; background: #faf7f2; margin-top: .5rem; align-items: flex-start; }
+.dark .student-assignment { background: #202024; }
+.student-assignment-main { min-width: 0; flex: 1; }
+.student-assignment-meta { display: flex; flex-wrap: wrap; gap: .375rem .875rem; margin-top: .375rem; }
+.student-status { font-weight: 700; color: #9a3412; }
+.dark .student-status { color: #fdba74; }
+.student-task-action { flex-shrink: 0; }
+.student-empty { padding: .75rem 0; }
+.student-subject-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.student-subject-links button { min-height: 2.75rem; padding: .5rem 1rem; border: 1px solid #d6d3d1; border-radius: .625rem; font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.dark .student-subject-links button { border-color: #3f3f46; }
+.student-more > summary { font-size: .875rem; }
+.student-more[open] > summary { margin-bottom: 1rem; }
+.student-workspace button:focus-visible, .student-workspace summary:focus-visible, .student-workspace input:focus-visible { outline: 2px solid #f97316; outline-offset: 3px; }
+@media (max-width: 40rem) {
+  .student-section-heading, .student-class-heading { align-items: flex-start; flex-wrap: wrap; }
+  .student-join { width: 100%; }
+  .student-assignment { flex-direction: column; }
+  .student-task-action { width: 100%; }
+}

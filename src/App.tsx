@@ -1,4 +1,5 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
+import type { TeacherTab } from './pages/TeacherPortal';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppShell } from './components/layout/AppShell';
 import { UiverseToastStack } from './components/layout/ToastStack';
@@ -7,6 +8,7 @@ import { LandingPage } from './pages/LandingPage';
 import { AuthPage } from './pages/AuthPage';
 import { StudentDashboard } from './pages/StudentDashboard';
 import { OfflineIndicator } from './components/uiverse/PWAComponents';
+import { FocusSession } from './components/focus/FocusSession';
 
 const SubjectLearning = lazy(() =>
   import('./pages/SubjectLearning').then((m) => ({ default: m.SubjectLearning }))
@@ -33,6 +35,10 @@ const AdminPortal = lazy(() =>
   import('./pages/AdminPortal').then((m) => ({ default: m.AdminPortal }))
 );
 
+const ChatPage = lazy(() =>
+  import('./features/chat/ChatPage').then((m) => ({ default: m.ChatPage }))
+);
+
 const PageLoader: React.FC = () => (
   <div className="min-h-[60vh] flex items-center justify-center p-8">
     <UiverseQuantumLoader label="Đang tải phân hệ học tập..." />
@@ -40,12 +46,16 @@ const PageLoader: React.FC = () => (
 );
 
 const MainRouter: React.FC = () => {
-  const { route } = useApp();
+  const { route, currentUser } = useApp();
+  const [teacherTab, setTeacherTab] = useState<TeacherTab>('classrooms');
 
   return (
     <>
       <OfflineIndicator />
-      <AppShell>
+      <AppShell teacherTab={teacherTab} onTeacherTabChange={setTeacherTab}>
+        {currentUser && (route === 'dashboard' || route === 'learn') && (
+          <FocusSession key={currentUser.id} userId={currentUser.id} />
+        )}
         <Suspense fallback={<PageLoader />}>
           {route === 'landing' && <LandingPage />}
           {route === 'auth' && <AuthPage />}
@@ -54,9 +64,10 @@ const MainRouter: React.FC = () => {
           {route === 'exam_hub' && <ExamHub />}
           {route === 'exam' && <ExamRoom />}
           {route === 'arena' && <Arena1v1 />}
+          {route === 'chat' && <ChatPage />}
           {route === 'leaderboard' && <Leaderboard />}
           {route === 'feedback' && <FeedbackHub />}
-          {route === 'teacher' && <TeacherPortal />}
+          {route === 'teacher' && <TeacherPortal activeTab={teacherTab} setActiveTab={setTeacherTab} />}
           {route === 'admin' && <AdminPortal />}
         </Suspense>
       </AppShell>

@@ -301,7 +301,7 @@ export async function executeCodeInWorker(
         cleanUp();
         resolve({
           success: false,
-          error: `TimeLimitExceeded: Mã thực thi vượt quá thời gian tối đa cho phép (${timeoutMs}ms). Vui lòng kiểm tra lại vòng lặp vô hạn!`,
+          error: `TimeLimitExceeded: Mã chạy vượt giới hạn (${timeoutMs}ms). Hãy kiểm tra điều kiện dừng vòng lặp và số phép tính.`,
           executionMs: timeoutMs,
           isTimeout: true,
           runtimeEngine: 'ISOLATED_WORKER_JS',
@@ -396,7 +396,7 @@ export async function executeCodeInWorker(
           resolve({
             success: false,
             error: isTimeout
-              ? `TimeLimitExceeded: Mã thực thi vượt quá thời gian tối đa cho phép (${timeoutMs}ms). Vui lòng kiểm tra lại vòng lặp vô hạn!`
+              ? `TimeLimitExceeded: Mã chạy vượt giới hạn (${timeoutMs}ms). Hãy kiểm tra điều kiện dừng vòng lặp và số phép tính.`
               : msg,
             executionMs: isTimeout ? timeoutMs : elapsed,
             isTimeout,

@@ -67,6 +67,107 @@ function collectKatexPrintCss(): string {
   }
 }
 
+const MATH_WORDS = new Set([
+  'sin',
+  'cos',
+  'tan',
+  'cot',
+  'sqrt',
+  'log',
+  'ln',
+  'lg',
+  'abs',
+  'lim',
+  'max',
+  'min',
+  'gcd',
+]);
+
+function isSafePlainMathExpression(candidate: string): boolean {
+  if (!/[=^]/.test(candidate)) return false;
+  let depth = 0;
+  for (const ch of candidate) {
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth < 0) return false;
+    }
+  }
+  if (depth !== 0) return false;
+  const words = candidate.match(/[A-Za-z]+/g) ?? [];
+  return words.every((word) => word.length <= 2 || MATH_WORDS.has(word));
+}
+
+function stripOuterParens(expr: string): string {
+  const trimmed = expr.trim();
+  if (!trimmed.startsWith('(') || !trimmed.endsWith(')')) return trimmed;
+  let depth = 0;
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] === '(') depth += 1;
+    else if (trimmed[i] === ')') {
+      depth -= 1;
+      if (depth === 0 && i < trimmed.length - 1) return trimmed;
+    }
+  }
+  return trimmed.slice(1, -1).trim();
+}
+
+export function convertPlainMathToLatex(expr: string): string {
+  const atom = String.raw`(?:\([^()\n]+\)|[A-Za-z0-9_^{}]+)`;
+  const withFractions = expr
+    .replace(
+      new RegExp(`(^|[=(+\\s])(-?)\\s*(${atom})\\s*/\\s*(${atom})`, 'g'),
+      (_m, prefix: string, sign: string, num: string, den: string) =>
+        `${prefix}${sign}\\frac{${stripOuterParens(num)}}{${stripOuterParens(den)}}`
+    )
+    .replace(/\s*\*\s*/g, ' \\cdot ')
+    .replace(/\^\s*(-?\d+)/g, (_m, exp: string) => (exp.length > 1 ? `^{${exp}}` : `^${exp}`));
+  return withFractions.trim();
+}
+
+function renderPlainSegmentWithAutoMath(segment: string): string {
+  if (!/[=^]/.test(segment)) return escapeHtml(segment);
+  const pattern =
+    /(^|[^\p{L}\d_])([A-Za-z0-9_^{}()+\-*/·]+(?:\s*[+\-*/=·]\s*[A-Za-z0-9_^{}()+\-*/·]+)*)(?=$|[^\p{L}\d_])/gu;
+  let result = '';
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(segment)) !== null) {
+    const leading = match[1];
+    let expr = match[2];
+    const start = match.index + leading.length;
+    let balance = 0;
+    for (const ch of expr) {
+      if (ch === '(') balance += 1;
+      else if (ch === ')') balance -= 1;
+    }
+    while (balance < 0 && expr.endsWith(')')) {
+      expr = expr.slice(0, -1);
+      balance += 1;
+    }
+    if (!expr || !isSafePlainMathExpression(expr)) continue;
+    if (start > lastIndex) {
+      result += escapeHtml(segment.slice(lastIndex, start));
+    }
+    try {
+      result += katex.renderToString(convertPlainMathToLatex(expr), {
+        throwOnError: false,
+        strict: false,
+        displayMode: false,
+      });
+    } catch {
+      result += escapeHtml(expr);
+    }
+    lastIndex = start + expr.length;
+  }
+
+  if (lastIndex < segment.length) {
+    result += escapeHtml(segment.slice(lastIndex));
+  }
+  return result;
+}
+
 export function renderRichLatexToHtml(text: string): string {
   if (!text) return '';
   const regex = /(\$\$[\s\S]+?\$\$|\$(?:\\.|[^$\n])+?\$)/g;
@@ -76,18 +177,20 @@ export function renderRichLatexToHtml(text: string): string {
 
   while ((match = regex.exec(text)) !== null) {
     if (match.index > lastIndex) {
-      result += escapeHtml(text.slice(lastIndex, match.index));
+      result += renderPlainSegmentWithAutoMath(text.slice(lastIndex, match.index));
     }
     const token = match[0];
     try {
       if (token.startsWith('$$') && token.endsWith('$$')) {
         result += katex.renderToString(token.slice(2, -2).trim(), {
           throwOnError: false,
+          strict: false,
           displayMode: true,
         });
       } else {
         result += katex.renderToString(token.slice(1, -1).trim(), {
           throwOnError: false,
+          strict: false,
           displayMode: false,
         });
       }
@@ -98,7 +201,7 @@ export function renderRichLatexToHtml(text: string): string {
   }
 
   if (lastIndex < text.length) {
-    result += escapeHtml(text.slice(lastIndex));
+    result += renderPlainSegmentWithAutoMath(text.slice(lastIndex));
   }
 
   return result;
@@ -436,7 +539,7 @@ export function printExamPaperHtml(params: ExamPrintParams): {
   const html = buildA4ExamPrintHtml(params);
 
   if (typeof document === 'undefined') {
-    return { success: false, html, error: 'Document không khả dụng ngoài trình duyệt.' };
+    return { success: false, html, error: 'Không thể in ở đây. Hãy mở bằng trình duyệt.' };
   }
 
   try {
@@ -481,7 +584,7 @@ export function printExamPaperHtml(params: ExamPrintParams): {
     return {
       success: false,
       html,
-      error: err instanceof Error ? err.message : 'Không thể khởi tạo khung in A4.',
+      error: err instanceof Error ? err.message : 'Không mở được khung in A4. Thử lại.',
     };
   }
 }

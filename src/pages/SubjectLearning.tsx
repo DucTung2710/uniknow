@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
+import { ExamHub } from './ExamHub';
 import {
   UiverseMagicButton,
   UiverseNeoBrutalButton,
@@ -13,16 +14,18 @@ import {
   UiverseSrsTimelineBar,
   UiverseSocraticChatDrawer,
 } from '../components/uiverse';
-import { MathFormula } from '../components/uiverse/MathFormula';
+import { MathFormula, RichMathText } from '../components/uiverse/MathFormula';
 import {
   generateIsomorphicQuestion,
   gradeQuestionInstance,
 } from '../utils/fairnessEngine';
 import { KienMascot } from '../components/mascot/KienMascot';
-import type { GeneratedQuestionInstance } from '../types';
+import { K12_FORMULAS } from '../data/k12FormulaCatalog';
+import type { GeneratedQuestionInstance, GradeLevel } from '../types';
 
 export const SubjectLearning: React.FC = () => {
   const {
+    currentUser,
     subjects,
     selectedGrade,
     setSelectedGrade,
@@ -33,6 +36,7 @@ export const SubjectLearning: React.FC = () => {
     rateFlashcardSm2,
     questions,
     setRoute,
+    setFormulaHandbookOpen,
     addToast,
   } = useApp();
 
@@ -46,7 +50,29 @@ export const SubjectLearning: React.FC = () => {
     filteredSubjects[0] ||
     subjects[0];
 
+  const [learnMode, setLearnMode] = useState<'study' | 'exam_hub'>('study');
   const [tab, setTab] = useState<'theory' | 'flashcards' | 'sandbox'>('theory');
+  const hasAppliedDefaultGradeRef = useRef(false);
+
+  useEffect(() => {
+    if (hasAppliedDefaultGradeRef.current) return;
+    hasAppliedDefaultGradeRef.current = true;
+    if (selectedGrade === 'ALL' && (!currentUser || currentUser.role === 'STUDENT')) {
+      const gradeMatch = currentUser?.className?.match(/(10|11|12)/);
+      const defaultGrade = (
+        gradeMatch ? Number(gradeMatch[1]) : subjects.find((s) => s.id === activeSubjectId)?.grade ?? 10
+      ) as GradeLevel;
+      setSelectedGrade(defaultGrade);
+    }
+  }, [selectedGrade, currentUser, subjects, activeSubjectId, setSelectedGrade]);
+
+  const questionCountBySubject = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const q of questions) {
+      counts[q.subjectId] = (counts[q.subjectId] ?? 0) + 1;
+    }
+    return counts;
+  }, [questions]);
   const [seedTick, setSeedTick] = useState(1);
   const [practiceAnswers, setPracticeAnswers] = useState<Record<string, any>>({});
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>({});
@@ -68,12 +94,25 @@ export const SubjectLearning: React.FC = () => {
     if (tab !== 'flashcards') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        !activeCardId ||
+        document.querySelector('[role="dialog"][aria-modal="true"]')
+      ) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
+          target.tagName === 'BUTTON' ||
+          target.tagName === 'A' ||
           target.isContentEditable)
       ) {
         return;
@@ -118,22 +157,73 @@ export const SubjectLearning: React.FC = () => {
     return filtered.map((q) => generateIsomorphicQuestion(q, `practice_${seedTick}`));
   }, [questions, currentSubject.id, seedTick]);
 
+  const k12FallbackFormulas = useMemo(() => {
+    const subjectMap: Record<string, 'math' | 'physics' | 'chemistry'> = {
+      math: 'math',
+      phys: 'physics',
+      chem: 'chemistry',
+    };
+    const mappedSubject = subjectMap[currentSubject.baseCode ?? ''];
+    if (!mappedSubject) return [];
+    const gradeTag = `Lớp ${currentSubject.grade ?? 10}`;
+    const thptList = K12_FORMULAS.filter(
+      (f) => f.subject === mappedSubject && f.level === 'THPT'
+    );
+    const gradeMatched = thptList.filter((f) => f.gradeRange.includes(gradeTag));
+    return (gradeMatched.length > 0 ? gradeMatched : thptList).slice(0, 8);
+  }, [currentSubject.baseCode, currentSubject.grade]);
+
+  const hasChapterFormulas = useMemo(
+    () => currentSubject.chapters.some((ch) => ch.formulas.length > 0),
+    [currentSubject.chapters]
+  );
+
+  const handleCopyLatex = async (latex: string, title: string) => {
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(latex);
+      addToast('success', 'Đã sao chép công thức LaTeX', title);
+    } catch {
+      addToast(
+        'warning',
+        'Chưa thể sao chép',
+        'Trình duyệt chưa cho phép truy cập bộ nhớ tạm. Bạn có thể chọn và sao chép công thức trực tiếp.'
+      );
+    }
+  };
+
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-8 space-y-6">
+    <>
+      {/* Sub-mode Switcher: Chuyên Đề & Flashcard vs Kho Đề PDF Tham Khảo */}
+      <div className="max-w-[1440px] mx-auto px-6 pt-6 pb-2 flex flex-wrap items-center justify-between gap-3">
+        <UiverseSegmentedTabs
+          tabs={[
+            { id: 'study', label: '📚 Chuyên Đề & Flashcard' },
+            { id: 'exam_hub', label: '📄 Kho Đề PDF Tham Khảo' },
+          ]}
+          activeId={learnMode}
+          onChange={(id) => setLearnMode(id as 'study' | 'exam_hub')}
+        />
+      </div>
+
+      {learnMode === 'exam_hub' ? (
+        <ExamHub />
+      ) : (
+        <div className="max-w-[1440px] mx-auto px-6 pb-8 pt-3 space-y-6">
       {/* Cấp 3 - THPT Switcher Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-xs">
         <div className="space-y-0.5">
           <div className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-            CHƯƠNG TRÌNH CẤP 3 — CẤP THPT (GDPT 2018 & TỐT NGHIỆP THPT)
+            GÓC HỌC TẬP · LỚP 10–12
           </div>
           <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-            Chọn Chuyên đề Cấp 3 (THPT) để lọc Sổ tay Công thức KaTeX, Thẻ 3D Flashcard SM-2 và Trạm Thực hành Đẳng cấu:
+            Chọn lớp và môn học, sau đó ôn công thức, lật thẻ ghi nhớ hoặc luyện bài tập.
           </p>
         </div>
 
         <UiverseSegmentedTabs
           tabs={[
-            { id: 'ALL', label: 'Tất Cả Chuyên Đề Cấp 3 (THPT)', count: subjects.length },
+            { id: 'ALL', label: 'Tất cả lớp', count: subjects.length },
             {
               id: '10',
               label: 'Lớp 10 · Nền tảng',
@@ -166,6 +256,7 @@ export const SubjectLearning: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           {filteredSubjects.map((subj) => {
             const isSelected = subj.id === currentSubject.id;
+            const qCount = questionCountBySubject[subj.id] ?? 0;
             return (
               <button
                 key={subj.id}
@@ -176,13 +267,24 @@ export const SubjectLearning: React.FC = () => {
                   setCheckedMap({});
                   setSelectedCardId('');
                 }}
-                className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   isSelected
                     ? 'bg-[#F97316] text-white border-[#F97316] shadow-sm'
                     : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#D4D4D8] border-[#E6E0D4] dark:border-[#27272A] shadow-2xs hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#FAF7F2] dark:hover:bg-[#27272A]'
                 }`}
               >
-                {subj.shortName}
+                <span>{subj.shortName}</span>
+                {qCount === 0 && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${
+                      isSelected
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#F5F1E8] dark:bg-[#27272A] text-[#78716C] dark:text-[#A1A1AA] border border-[#E6E0D4] dark:border-[#3F3F46]'
+                    }`}
+                  >
+                    Sắp ra mắt
+                  </span>
+                )}
               </button>
             );
           })}
@@ -226,15 +328,15 @@ export const SubjectLearning: React.FC = () => {
 
           <UiverseSegmentedTabs
             tabs={[
-              { id: 'theory', label: '1. Sổ Tay Công Thức' },
+              { id: 'theory', label: '1. Công thức' },
               {
                 id: 'flashcards',
-                label: '2. Thẻ Lật 3D SM-2',
+                label: '2. Thẻ ghi nhớ',
                 count: subjectFlashcards.length,
               },
               {
                 id: 'sandbox',
-                label: '3. Trạm Thực Hành & AI Socratic',
+                label: '3. Luyện tập',
                 count: subjectQuestions.length,
               },
             ]}
@@ -246,57 +348,148 @@ export const SubjectLearning: React.FC = () => {
 
       {/* TAB 1: SMART FORMULA SUMMARY */}
       {tab === 'theory' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {currentSubject.chapters.map((ch) => (
-            <UiverseSpotlightBentoCard key={ch.number}>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
-                  <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">{ch.title}</h2>
-                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-                    Tiến độ {ch.progress}%
-                  </span>
-                </div>
-
+        hasChapterFormulas ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {currentSubject.chapters.map((ch) => (
+              <UiverseSpotlightBentoCard key={ch.number}>
                 <div className="space-y-4">
-                  {ch.formulas.map((f, idx) => (
-                    <div
-                      key={idx}
-                      className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/60 border border-[#E6E0D4] dark:border-[#3F3F46] space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                          {f.title}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(f.latex).catch(() => {});
-                            addToast(
-                              'success',
-                              'Đã sao chép công thức LaTeX!',
-                              `Đã lưu "${f.title}" vào bộ nhớ tạm.`
-                            );
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#F3EFE6] dark:hover:bg-[#3F3F46] border border-[#E6E0D4] dark:border-[#3F3F46] text-[11px] font-mono font-bold text-[#F97316] dark:text-[#FB923C] cursor-pointer"
-                        >
-                          📋 Copy LaTeX
-                        </button>
-                      </div>
+                  <div className="flex items-center justify-between border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
+                    <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">{ch.title}</h2>
+                    <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
+                      Tiến độ {ch.progress}%
+                    </span>
+                  </div>
 
-                      <div className="p-3 rounded-lg bg-[#FFFDF9] dark:bg-[#1E1E22] border border-[#F97316]/35 overflow-x-auto text-center text-[#1C1917] dark:text-[#F4F4F5]">
-                        <MathFormula latex={f.latex} block />
-                      </div>
-
-                      <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
-                        💡 Ghi chú giải nhanh: {f.note}
+                  <div className="space-y-4">
+                    {ch.formulas.length === 0 ? (
+                      <p className="text-xs text-[#78716C] dark:text-[#A1A1AA] py-4 text-center border border-dashed border-[#E6E0D4] dark:border-[#3F3F46] rounded-xl">
+                        Chương này chưa có công thức riêng.
                       </p>
-                    </div>
-                  ))}
+                    ) : ch.formulas.map((f, idx) => (
+                      <div
+                        key={idx}
+                        className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/60 border border-[#E6E0D4] dark:border-[#3F3F46] space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5]">
+                            {f.title}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+                                await navigator.clipboard.writeText(f.latex);
+                                addToast('success', 'Đã sao chép công thức LaTeX', f.title);
+                              } catch {
+                                addToast(
+                                  'warning',
+                                  'Chưa thể sao chép',
+                                  'Trình duyệt chưa cho phép truy cập bộ nhớ tạm. Bạn có thể chọn và sao chép công thức trực tiếp.'
+                                );
+                              }
+                          }}
+                            className="px-2.5 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#F3EFE6] dark:hover:bg-[#3F3F46] border border-[#E6E0D4] dark:border-[#3F3F46] text-[11px] font-mono font-bold text-[#F97316] dark:text-[#FB923C] cursor-pointer"
+                          >
+                            📋 Sao chép LaTeX
+                          </button>
+                        </div>
+
+                        <div className="p-3 rounded-lg bg-[#FFFDF9] dark:bg-[#1E1E22] border border-[#F97316]/35 overflow-x-auto text-center text-[#1C1917] dark:text-[#F4F4F5]">
+                          <MathFormula latex={f.latex} block />
+                        </div>
+
+                        <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+                          💡 Ghi chú giải nhanh: <RichMathText text={f.note} />
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
+              </UiverseSpotlightBentoCard>
+            ))}
+          </div>
+        ) : k12FallbackFormulas.length > 0 ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A]">
+              <div className="space-y-0.5">
+                <div className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
+                  SỔ TAY CÔNG THỨC THPT THAM KHẢO · {currentSubject.name.toUpperCase()}
+                </div>
+                <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                  Hiển thị bộ công thức trọng tâm từ Sổ tay K12 trong khi giáo viên chưa bổ sung công thức riêng cho chương.
+                </p>
               </div>
-            </UiverseSpotlightBentoCard>
-          ))}
-        </div>
+              <UiverseNeoBrutalButton
+                accent="amber"
+                size="sm"
+                onClick={() => setFormulaHandbookOpen(true)}
+              >
+                📘 Mở Sổ tay Công thức K12
+              </UiverseNeoBrutalButton>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {k12FallbackFormulas.map((f) => (
+                <UiverseSpotlightBentoCard key={f.id}>
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[10px] font-bold text-[#F97316] dark:text-[#FB923C]">
+                          {f.topic} · {f.gradeRange}
+                        </span>
+                        <h3 className="text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
+                          {f.title}
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyLatex(f.tex, f.title)}
+                        className="px-2.5 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#F3EFE6] dark:hover:bg-[#3F3F46] border border-[#E6E0D4] dark:border-[#3F3F46] text-[11px] font-mono font-bold text-[#F97316] dark:text-[#FB923C] cursor-pointer shrink-0"
+                      >
+                        📋 Sao chép LaTeX
+                      </button>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-[#FAF7F2] dark:bg-[#1E1E22] border border-[#F97316]/35 overflow-x-auto text-center text-[#1C1917] dark:text-[#F4F4F5]">
+                      <MathFormula latex={f.tex} block />
+                    </div>
+
+                    <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+                      💡 <RichMathText text={f.note} />
+                    </p>
+                  </div>
+                </UiverseSpotlightBentoCard>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-12 border border-dashed border-[#E6E0D4] dark:border-[#3F3F46] rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] p-8 space-y-4">
+            <div className="text-3xl">📖</div>
+            <h3 className="font-display font-bold text-lg text-[#1C1917] dark:text-[#F4F4F5]">
+              Môn {currentSubject.name} chưa có công thức chuyên đề được nạp
+            </h3>
+            <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
+              Giáo viên hoặc Quản trị viên có thể bổ sung công thức trong Cổng Quản Trị. Bạn vẫn có thể tra cứu Sổ tay K12 (Toán, Lí, Hóa) hoặc luyện tập môn Toán ngay.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <UiverseNeoBrutalButton
+                accent="amber"
+                size="sm"
+                onClick={() => setFormulaHandbookOpen(true)}
+              >
+                📘 Mở Sổ tay Công thức K12
+              </UiverseNeoBrutalButton>
+              <UiverseNeoBrutalButton
+                accent="cyan"
+                size="sm"
+                onClick={() => setTab('flashcards')}
+              >
+                📚 Xem Thẻ ghi nhớ
+              </UiverseNeoBrutalButton>
+            </div>
+          </div>
+        )
       )}
 
       {/* TAB 2: 3D FLASHCARD DECK WITH ANKI SM-2 SPACED REPETITION */}
@@ -305,7 +498,7 @@ export const SubjectLearning: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                Bộ Thẻ Lật 3D Học Thuật & Thuật Toán Nhớ Ngắt Quãng Anki SM-2
+                Ôn từng thẻ, nhớ lâu hơn
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
                 Nhấn vào thẻ để lật 180 độ theo trục Y. Chọn mức độ phản xạ bên dưới để
@@ -322,14 +515,54 @@ export const SubjectLearning: React.FC = () => {
           </div>
 
           {subjectFlashcards.length === 0 ? (
-            <div className="text-center py-12 border border-dashed border-[#E6E0D4] dark:border-[#3F3F46] rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] p-8 space-y-3">
-              <div className="text-3xl">📚</div>
-              <h3 className="font-display font-bold text-lg text-[#1C1917] dark:text-[#F4F4F5]">
-                Chuyên đề môn {currentSubject.name} đang được cập nhật thêm thẻ nhớ
-              </h3>
-              <p className="text-xs text-[#78716C] dark:text-[#A1A1AA] max-w-md mx-auto">
-                Hệ thống đang đồng bộ dữ liệu chuẩn SGK mới. Bạn có thể chuyển sang tab Sổ Tay Công Thức hoặc Trạm Thực Hành để học tiếp nhé!
-              </p>
+            <div className="space-y-6">
+              <div className="text-center py-10 border border-dashed border-[#E6E0D4] dark:border-[#3F3F46] rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] p-6 sm:p-8 space-y-3">
+                <div className="text-3xl">📚</div>
+                <h3 className="font-display font-bold text-lg text-[#1C1917] dark:text-[#F4F4F5]">
+                  Chuyên đề môn {currentSubject.name} hiện chưa có thẻ nhớ SM-2 riêng
+                </h3>
+                <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] max-w-md mx-auto">
+                  {k12FallbackFormulas.length > 0
+                    ? 'Bạn có thể lật thẻ ôn nhanh từ Sổ tay Công thức THPT bên dưới hoặc chuyển sang tab Công thức / Luyện tập.'
+                    : 'Bạn có thể chuyển sang tab Công thức hoặc Luyện tập, hoặc mở Sổ tay Công thức K12 để tiếp tục ôn tập.'}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <UiverseNeoBrutalButton accent="amber" size="sm" onClick={() => setTab('theory')}>
+                    📖 Xem Công thức
+                  </UiverseNeoBrutalButton>
+                  <UiverseNeoBrutalButton accent="cyan" size="sm" onClick={() => setFormulaHandbookOpen(true)}>
+                    📘 Sổ tay Công thức K12
+                  </UiverseNeoBrutalButton>
+                  <UiverseNeoBrutalButton accent="emerald" size="sm" onClick={() => setTab('sandbox')}>
+                    🎯 Luyện tập
+                  </UiverseNeoBrutalButton>
+                </div>
+              </div>
+
+              {k12FallbackFormulas.length > 0 && (
+                <div className="space-y-3">
+                  <div className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
+                    THẺ LẬT ÔN NHANH TỪ SỔ TAY THPT ({k12FallbackFormulas.length} THẺ THAM KHẢO)
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {k12FallbackFormulas.map((f) => (
+                      <UiverseFlipFlashcard
+                        key={f.id}
+                        frontTitle={f.title}
+                        frontPrompt={`${f.topic} · ${f.gradeRange}`}
+                        backTitle="Công thức chuẩn THPT"
+                        backExplanation={f.note}
+                        backLatex={f.tex}
+                        accentColor={currentSubject.accentColor}
+                        flipped={!!flippedCardMap[f.id]}
+                        onFlipChange={(next) =>
+                          setFlippedCardMap((prev) => ({ ...prev, [f.id]: next }))
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <>
@@ -415,7 +648,7 @@ export const SubjectLearning: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                Trạm Thực Hành Nhanh & Gia Sư Gợi Mở Socratic THPT-Mentor
+                Luyện tập và nhận gợi ý
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
                 Có đầy đủ 4 định dạng thi mới: Trắc nghiệm ABCD, Đúng-Sai 4 mệnh đề (0.1 →
@@ -436,7 +669,36 @@ export const SubjectLearning: React.FC = () => {
           </div>
 
           <div className="space-y-6">
-            {subjectQuestions.map((inst, idx) => {
+            {subjectQuestions.length === 0 ? (
+              <div className="text-center py-12 border border-dashed border-[#E6E0D4] dark:border-[#3F3F46] rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] p-8 space-y-3">
+                <div className="text-3xl">🎯</div>
+                <h3 className="font-display font-bold text-lg text-[#1C1917] dark:text-[#F4F4F5]">
+                  Môn {currentSubject.name} hiện chưa có câu hỏi luyện tập trong kho
+                </h3>
+                <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] max-w-md mx-auto">
+                  Bạn có thể quay lại xem Công thức, mở Sổ tay K12 hoặc chuyển sang Toán 10 / Phòng Thi để làm đề luyện tập ngay.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <UiverseNeoBrutalButton accent="amber" size="sm" onClick={() => setTab('theory')}>
+                    📖 Xem Công thức
+                  </UiverseNeoBrutalButton>
+                  <UiverseNeoBrutalButton
+                    accent="cyan"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedGrade('ALL');
+                      setActiveSubjectId('math10');
+                    }}
+                  >
+                    📐 Chuyển sang Toán 10
+                  </UiverseNeoBrutalButton>
+                  <UiverseNeoBrutalButton accent="emerald" size="sm" onClick={() => setRoute('exam_hub')}>
+                    🏛️ Mở Phòng Thi
+                  </UiverseNeoBrutalButton>
+                </div>
+              </div>
+            ) : (
+              subjectQuestions.map((inst, idx) => {
               const userAns = practiceAnswers[inst.instanceId];
               const isChecked = !!checkedMap[inst.instanceId];
               const gradeRes = isChecked
@@ -463,7 +725,7 @@ export const SubjectLearning: React.FC = () => {
                     </div>
 
                     <p className="text-base font-medium text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                      {inst.renderedContent}
+                      <RichMathText text={inst.renderedContent} />
                     </p>
 
                     {inst.formulaLatex && (
@@ -517,7 +779,7 @@ export const SubjectLearning: React.FC = () => {
                                   <strong className="font-mono text-[#F97316] dark:text-[#FB923C] mr-2">
                                     {stmt.id})
                                   </strong>
-                                  {stmt.text}
+                                  <RichMathText text={stmt.text} />
                                 </div>
                                 {stmt.latex && (
                                   <div className="pl-5">
@@ -595,7 +857,7 @@ export const SubjectLearning: React.FC = () => {
                             setCheckedMap((p) => ({ ...p, [inst.instanceId]: true }))
                           }
                         >
-                          ✓ Kiểm Tra Đáp Án & Xem Lời Giải Chi Tiết
+                          ✓ Kiểm tra và xem lời giải
                         </UiverseNeoBrutalButton>
 
                         <UiverseNeoBrutalButton
@@ -625,7 +887,7 @@ export const SubjectLearning: React.FC = () => {
                         <div className="font-bold text-[#F97316] dark:text-[#FB923C]">
                           📘 Lời giải chi tiết:
                         </div>
-                        <p>{inst.explanationText}</p>
+                        <p><RichMathText text={inst.explanationText} /></p>
                         {inst.explanationLatex && (
                           <MathFormula latex={inst.explanationLatex} />
                         )}
@@ -634,7 +896,8 @@ export const SubjectLearning: React.FC = () => {
                   </div>
                 </UiverseSpotlightBentoCard>
               );
-            })}
+            })
+            )}
           </div>
         </div>
       )}
@@ -649,6 +912,8 @@ export const SubjectLearning: React.FC = () => {
         }
         isLockedDuringRankedExam={false}
       />
-    </div>
+        </div>
+      )}
+    </>
   );
 };

@@ -1,7 +1,7 @@
 // Module 6: Arena 1v1 Cross-Device Real-Time Network Sync Engine
 // Supports WebSocket (/ws/duel) + 800ms REST Polling Fallback + local BroadcastChannel mirror
 
-import { getClientAuthHeaders } from './securityCrypto';
+import { getActiveSessionToken, getClientAuthHeaders } from './securityCrypto';
 
 export interface DuelRoomData {
   pin: string;
@@ -143,6 +143,10 @@ export class DuelNetworkEngine {
         headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
         body: JSON.stringify(payload),
       });
+      if (res.status === 503) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errData.error || 'Hệ thống đang bảo trì đấu trường 1v1.');
+      }
       if (res.ok) {
         const data = (await res.json()) as { success?: boolean; room?: DuelRoomData };
         if (data.success && data.room) {
@@ -152,7 +156,10 @@ export class DuelNetworkEngine {
           return data.room;
         }
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && /bảo trì/i.test(err.message)) {
+        throw err;
+      }
       // Fall back to local room if network unavailable
     }
     return this.createRoom(payload);
@@ -188,6 +195,12 @@ export class DuelNetworkEngine {
         this.saveRoom(data.room);
         this.broadcast(data.room);
         return { success: true, room: data.room };
+      }
+      if (res.status === 401 || res.status === 403) {
+        return {
+          success: false,
+          error: data.error || 'Không có quyền tham gia phòng đấu này.',
+        };
       }
       if (data.error) {
         // Also try local same-browser room as graceful fallback if server didn't have it
@@ -344,7 +357,7 @@ export class DuelNetworkEngine {
     if (room.hostUserId === guestUserId) {
       return {
         success: false,
-        error: 'Bạn đang là Chủ phòng này. Hãy mở tab hoặc thiết bị khác để thách đấu!',
+        error: 'Bạn đang là chủ phòng này. Hãy dùng tài khoản khác để tham gia thách đấu.',
       };
     }
 
@@ -423,9 +436,12 @@ export class DuelNetworkEngine {
     if (typeof window === 'undefined' || typeof window.WebSocket === 'undefined') return;
     this.closeWebSocket();
 
+    const token = getActiveSessionToken();
+    if (!token) return;
+
     try {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/ws/duel?pin=${encodeURIComponent(pin)}`;
+      const wsUrl = `${proto}//${window.location.host}/ws/duel?pin=${encodeURIComponent(pin)}&token=${encodeURIComponent(token)}`;
       const sock = new WebSocket(wsUrl);
       this.ws = sock;
 

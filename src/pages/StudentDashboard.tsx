@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { getStudentClassrooms, getStudentSubmission, getSubmissionLabel } from './studentAssignments';
+import './student.css';
 import { useApp, type AppRoute } from '../context/AppContext';
 import {
   UiverseMagicButton,
@@ -19,6 +21,7 @@ import {
   gradeQuestionInstance,
   HONOR_BADGES,
   evaluateUnlockedBadges,
+  isStudentRankingEligible,
 } from '../utils/fairnessEngine';
 import { KienMascot, AchievementBadgeSvg } from '../components/mascot/KienMascot';
 import { FptBrandBadge } from '../components/branding/FptBrandMark';
@@ -78,21 +81,21 @@ export const StudentDashboard: React.FC = () => {
               KHÔNG GIAN HỌC TẬP CÁ NHÂN · DEEP LEARNING
             </span>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-              Đăng Nhập Để Mở Hồ Sơ Năng Lực Cấp 3 (THPT) Của Bạn
+              Không gian học tập của bạn
             </h1>
             <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA] max-w-xl mx-auto leading-relaxed">
-              Tạo tài khoản học sinh miễn phí để lưu tiến độ 8 môn học, theo dõi Biểu đồ Nhiệt Chuyên cần, Sổ tay Sửa sai Đẳng cấu và tích lũy điểm xếp hạng ELO công bằng.
+              Đăng nhập để lưu tiến độ, ôn lại câu sai và theo dõi quá trình học tập. Bạn vẫn có thể khám phá nội dung trước khi tạo tài khoản.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
               <UiverseMagicButton size="lg" onClick={() => setRoute('auth')}>
-                🚀 Đăng Nhập / Đăng Ký Tài Khoản
+                Đăng nhập hoặc tạo tài khoản
               </UiverseMagicButton>
               <UiverseNeoBrutalButton
                 accent="cyan"
                 size="lg"
                 onClick={() => setRoute('learn')}
               >
-                📖 Khám Phá Chuyên Đề & 3D Flashcard
+                Khám phá bài học
               </UiverseNeoBrutalButton>
             </div>
           </div>
@@ -102,9 +105,11 @@ export const StudentDashboard: React.FC = () => {
   }
 
   const activeProfile = currentUser;
+  const myClassrooms = getStudentClassrooms(classrooms, activeProfile);
+  const assignedCount = myClassrooms.reduce((count, classroom) => count + classroom.assignments.length, 0);
 
   const rankedStudents = users
-    .filter((u) => u.isRankedEligible && !u.isImmutableRoot)
+    .filter(isStudentRankingEligible)
     .sort((a, b) => b.eloRating - a.eloRating);
 
   const myRankIndex = rankedStudents.findIndex((u) => u.id === activeProfile.id);
@@ -133,7 +138,7 @@ export const StudentDashboard: React.FC = () => {
       setRedoInstance(null);
     } else {
       setRedoFeedback(
-        `Chưa chính xác (${res.detail}). Hãy kiểm tra lại công thức hoặc thử biến thể số mới!`
+        `Chưa chính xác (${res.detail}). Hãy kiểm tra lại công thức và từng bước làm rồi thử lại!`
       );
       addToast(
         'warning',
@@ -155,7 +160,7 @@ export const StudentDashboard: React.FC = () => {
   const rankInfo = getKienRankInfo(activeProfile.xpPoints, activeProfile.role);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-8 space-y-8">
+    <div className="student-workspace max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5">
       {/* Top Student Profile DeepTrack Welcome Banner */}
       <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
@@ -163,7 +168,7 @@ export const StudentDashboard: React.FC = () => {
             <div className="hidden sm:flex shrink-0 p-2 rounded-2xl bg-[#FFFDF9] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
               <KienMascot
                 expression={activeProfile.streakDays >= 7 ? 'celebrate' : 'wave'}
-                size={84}
+                size={48}
                 interactive
               />
             </div>
@@ -215,18 +220,105 @@ export const StudentDashboard: React.FC = () => {
               </UiverseMagicButton>
             )}
             <UiverseMagicButton onClick={() => setRoute('exam')}>
-              📝 Vào Phòng Thi Đẳng Cấu
+              Luyện thi
             </UiverseMagicButton>
             <UiverseNeoBrutalButton accent="emerald" onClick={() => setRoute('exam_hub')}>
-              📚 Kho Đề Tham Khảo
+              Kho đề
             </UiverseNeoBrutalButton>
             <UiverseNeoBrutalButton accent="cyan" onClick={() => setRoute('arena')}>
-              ⚔️ Đấu trí Học thuật 1-1
+              Đấu trí 1–1
             </UiverseNeoBrutalButton>
           </div>
         </div>
       </UiverseSpotlightBentoCard>
 
+      {/* ============================================================================
+          MY CLASSROOMS & TEACHER HOMEWORK SECTION (TWO-WAY LMS SYNC)
+          ============================================================================ */}
+      <section className="student-assignments" aria-labelledby="student-assignments-title">
+        <div className="student-section-heading">
+          <div>
+            <h2 id="student-assignments-title">Bài tập giáo viên giao</h2>
+            <p>{assignedCount} bài · {myClassrooms.length} lớp đang tham gia</p>
+          </div>
+          <details className="student-join">
+            <summary>Tham gia lớp</summary>
+            <div className="student-join-form">
+              <label htmlFor="student-class-code">Mã mời từ giáo viên</label>
+              <input id="student-class-code" value={joinCodeInput} onChange={(event) => setJoinCodeInput(event.target.value)} placeholder="Mã lớp" />
+              <button type="button" onClick={() => {
+                setJoinError('');
+                if (!joinCodeInput.trim()) { setJoinError('Nhập mã mời lớp.'); return; }
+                const result = studentJoinClassroom(joinCodeInput);
+                if (!result.success) setJoinError(result.error || 'Chưa thể tham gia lớp.');
+                else setJoinCodeInput('');
+              }}>Tham gia</button>
+              {joinError && <p role="alert">{joinError}</p>}
+            </div>
+          </details>
+        </div>
+        {myClassrooms.length === 0 ? (
+          <p className="student-empty">Bạn chưa tham gia lớp. Nhập mã mời giáo viên để nhận bài tập.</p>
+        ) : myClassrooms.map((cls) => (
+          <div key={cls.id} className="student-classroom">
+            <div className="student-class-heading">
+              <h3>{cls.className}</h3>
+              <span>{cls.teacherFullName}</span>
+            </div>
+            <details className="student-class-info">
+              <summary>Thông tin lớp</summary>
+              <p>{cls.schoolName} · Mã lớp: {cls.inviteCode}</p>
+              {cls.announcementBanner && <p>{cls.announcementBanner}</p>}
+            </details>
+            {cls.assignments.length === 0 && <p className="student-empty">Giáo viên chưa giao bài nào trong lớp này.</p>}
+            {cls.assignments.map((asg) => {
+              const mySub = getStudentSubmission(asg.submissions || [], activeProfile);
+              return (
+                <article key={asg.id} className="student-assignment">
+                  <div className="student-assignment-main">
+                    <h4>{asg.title}</h4>
+                    <div className="student-assignment-meta">
+                      <span>{subjects.find((subject) => subject.id === asg.subjectId)?.name || asg.subjectId}</span>
+                      <span>Hạn: {asg.dueDate || 'Chưa đặt hạn'}</span>
+                      <span className="student-status">{getSubmissionLabel(mySub)}</span>
+                    </div>
+                    <details className="student-task-details">
+                      <summary>Chi tiết{mySub ? ' & kết quả' : ''}</summary>
+                      <p>{asg.description || 'Không có mô tả thêm.'}</p>
+                      {asg.durationMinutes > 0 && <p>Thời gian: {asg.durationMinutes} phút</p>}
+                      {mySub && <>
+                        <p>Đã nộp: {mySub.submittedAt}{mySub.isLate ? ' · Nộp muộn' : ''} · Mã đề: {mySub.seedSignatureUsed}</p>
+                        {(mySub.gradingStatus === 'GRADED_BY_TEACHER' || mySub.gradingStatus === 'AUTO_GRADED') && <p>Điểm: {mySub.finalScoreScale10}/10</p>}
+                        {mySub.teacherFeedbackComment && <p>Nhận xét: {mySub.teacherFeedbackComment}</p>}
+                      </>}
+                      {asg.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' && <p>Phòng thi tự luyện hiện chưa liên kết kết quả với bài giao này.</p>}
+                    </details>
+                  </div>
+                  {!mySub && (asg.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' ? (
+                    <button type="button" className="student-task-action" onClick={() => { setActiveSubjectId(asg.subjectId); setRoute('exam'); }}>Mở phòng thi</button>
+                  ) : (
+                    <button type="button" className="student-task-action" onClick={() => {
+                      setHomeworkWrittenText('');
+                      setHomeworkPythonCode('');
+                      setActiveHomeworkModal({ classroomId: cls.id, assignmentId: asg.id, title: asg.title, description: asg.description, deliveryMode: asg.deliveryMode, attachmentPreview: asg.attachments[0]?.previewContentOrDataUrl });
+                    }}>Xem đề & nộp bài</button>
+                  ))}
+                </article>
+              );
+            })}
+          </div>
+        ))}
+      </section>
+
+      <section className="student-self-study" aria-labelledby="student-self-study-title">
+        <h2 id="student-self-study-title">Tự học</h2>
+        <div className="student-subject-links">
+          {subjects.map((subject) => <button key={subject.id} type="button" onClick={() => { setActiveSubjectId(subject.id); setRoute('learn'); }}>{subject.shortName}</button>)}
+        </div>
+      </section>
+
+      <details className="student-more">
+        <summary>Tự luyện, tiến độ & thành tích</summary>
       {/* Main 12-Column Ivory Command Center Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left 8 Columns: National Exam Hub Strip + Daily Quests + Heatmap + Mistake Notebook + 8 Subjects */}
@@ -240,7 +332,7 @@ export const StudentDashboard: React.FC = () => {
                     KHO ĐỀ THAM KHẢO QUỐC GIA GDPT 2018
                   </span>
                   <span className="font-mono text-[11px] font-bold text-[#57534E] dark:text-[#A1A1AA]">
-                    1.642 Đề Gốc · 33.694 Câu · 415 Dạng Bài
+                    Đề tham khảo · Dạng bài · Luyện tập
                   </span>
                 </div>
                 <h2 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -286,10 +378,10 @@ export const StudentDashboard: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                    Nhiệm Vụ Học Tập Công Bằng Hôm Nay (Daily Fair Quests)
+                    Hôm nay học gì?
                   </h2>
                   <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                    Tích lũy điểm chăm chỉ (XP) và giữ vững chuỗi Streak mỗi ngày
+                    Mỗi hoạt động nhỏ đều giúp bạn duy trì thói quen học tập.
                   </p>
                 </div>
                 <span className="text-xs font-mono font-semibold text-[#059669] dark:text-[#34D399]">
@@ -362,7 +454,7 @@ export const StudentDashboard: React.FC = () => {
                   </h2>
                 </div>
                 <span className="px-3 py-1 rounded-xl bg-[#FFF7ED] dark:bg-orange-950/50 border border-[#FED7AA] dark:border-orange-800 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
-                  Dự báo TB Học kỳ: {predictedGpa10} / 10.0
+                  Ước tính tham khảo: {predictedGpa10} / 10.0
                 </span>
               </div>
               <UiverseActivityHeatmap days={studyHeatmap} />
@@ -378,7 +470,7 @@ export const StudentDashboard: React.FC = () => {
                     PHƯƠNG PHÁP TỰ SỬA SAI ĐỒNG CẤU 3 BƯỚC · CHỐNG HỌC VẸT ĐÁP ÁN CŨ
                   </span>
                   <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                    Quy Trình Khắc Phục Lỗ Hổng Kiến Thức 3 Lần (Sổ Tay Sửa Sai)
+                    Sổ tay sửa sai
                   </h2>
                 </div>
                 <span className="font-mono text-xs text-[#57534E] dark:text-[#A1A1AA]">
@@ -458,7 +550,7 @@ export const StudentDashboard: React.FC = () => {
                   <UiverseEmptyState
                     compact
                     emoji="🎯"
-                    title="Chưa có câu sai nào cần phục hồi"
+                    title="Chưa có câu sai nào cần ôn lại"
                     description="Sổ tay sửa sai đang sạch bóng! Hãy thử sức ở Phòng Thi Chuẩn Hóa để kiểm tra năng lực thực tế."
                     actionLabel="🛡️ Vào Phòng Thi Chuẩn Hóa"
                     onAction={() => setRoute('exam')}
@@ -472,7 +564,7 @@ export const StudentDashboard: React.FC = () => {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                Lộ Trình Các Môn Học Cấp 3 - THPT (Chương Trình GDPT 2018)
+                Chọn môn để bắt đầu
               </h2>
               <span className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
                 Chọn môn học để mở Sổ tay Công thức, Flashcard 3D hoặc Thi chuẩn hóa
@@ -875,171 +967,7 @@ export const StudentDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* ============================================================================
-          MY CLASSROOMS & TEACHER HOMEWORK SECTION (TWO-WAY LMS SYNC)
-          ============================================================================ */}
-      <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.10)">
-        <div className="space-y-5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-                CLASSROOM & HOMEWORK LMS SYNC · LỚP HỌC CỦA TÔI
-              </span>
-              <h2 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
-                Lớp Học Đang Tham Gia & Bài Tập Giáo Viên Giao
-              </h2>
-              <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                Nhập mã mời từ Giáo viên bộ môn (VD: <code className="font-mono font-bold text-[#F97316] dark:text-[#FB923C]">FPT-10A5</code> hoặc{' '}
-                <code className="font-mono font-bold text-[#F97316] dark:text-[#FB923C]">AMS-10A1</code>) để nhận bài
-                tập phiếu tự luận và đề kiểm tra đẳng cấu.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="w-56">
-                <UiverseFloatingInput
-                  label="Nhập Mã Mời Lớp (VD: FPT-10A5)"
-                  value={joinCodeInput}
-                  onChange={(e) => setJoinCodeInput(e.target.value)}
-                />
-              </div>
-              <UiverseMagicButton
-                variant="emerald"
-                size="sm"
-                onClick={() => {
-                  setJoinError('');
-                  if (!joinCodeInput.trim()) return;
-                  const res = studentJoinClassroom(joinCodeInput);
-                  if (!res.success && res.error) {
-                    setJoinError(res.error);
-                  } else {
-                    setJoinCodeInput('');
-                  }
-                }}
-              >
-                🎟️ Tham Gia Lớp Học
-              </UiverseMagicButton>
-            </div>
-          </div>
-
-          {joinError && (
-            <div className="p-3 rounded-xl bg-[#FFF1F2] dark:bg-rose-950/40 border border-[#FECDD3] dark:border-rose-800 text-xs font-bold text-[#BE123C] dark:text-[#FDA4AF]">
-              ⚠️ {joinError}
-            </div>
-          )}
-
-          {/* Classroom Cards & Assigned Homework */}
-          {classrooms.length === 0 ? (
-            <UiverseEmptyState
-              compact
-              emoji="🏫"
-              title="Bạn chưa tham gia lớp học nào"
-              description="Nhập mã mời lớp từ giáo viên (VD: FPT-10A5 hoặc AMS-10A1) ở góc trên để nhận bài tập và phiếu tự luận."
-            />
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {classrooms.map((cls) => (
-              <div
-                key={cls.id}
-                className="p-5 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono text-xs font-extrabold text-[#F97316] dark:text-[#FB923C]">
-                      MÃ LỚP: {cls.inviteCode} · GV: {cls.teacherFullName}
-                    </span>
-                    <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                      {cls.className}
-                    </h3>
-                    <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">{cls.schoolName}</p>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#3F3B36] dark:text-[#D4D4D8]">
-                  {cls.announcementBanner}
-                </div>
-
-                <div className="space-y-2.5">
-                  <div className="font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                    BÀI TẬP & ĐỀ KIỂM TRA TRONG LỚP ({(cls.assignments || []).length} bài):
-                  </div>
-                  {(cls.assignments || []).map((asg) => {
-                    const mySub = (asg.submissions || []).find(
-                      (s) =>
-                        s.studentUserId === activeProfile.id ||
-                        (s.studentEmail || '').toLowerCase() === (activeProfile.email || '').toLowerCase()
-                    );
-                    return (
-                      <div
-                        key={asg.id}
-                        className="p-3.5 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] space-y-2"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                            {asg.title}
-                          </span>
-                          <span className="font-mono text-[11px] font-bold text-[#B45309] dark:text-[#FBBF24]">
-                            Hạn: {asg.dueDate}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">{asg.description}</p>
-
-                        {mySub ? (
-                          <div className="p-2.5 rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-700/50 text-xs space-y-1">
-                            <div className="flex items-center justify-between font-mono font-bold text-[#047857] dark:text-[#34D399]">
-                              <span>
-                                ✓ ĐÃ NỘP ({mySub.gradingStatus}) · Mã đề:{' '}
-                                {mySub.seedSignatureUsed}
-                              </span>
-                              <span>Điểm: {mySub.finalScoreScale10}/10</span>
-                            </div>
-                            {mySub.teacherFeedbackComment && (
-                              <div className="text-[#065F46] dark:text-[#A7F3D0]">
-                                <strong>Nhận xét của GV:</strong>{' '}
-                                {mySub.teacherFeedbackComment}
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-end gap-2 pt-1">
-                            {asg.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' ? (
-                              <UiverseMagicButton
-                                size="sm"
-                                onClick={() => setRoute('exam')}
-                              >
-                                🛡️ Vào Phòng Thi Đẳng Cấu 15 Phút
-                              </UiverseMagicButton>
-                            ) : (
-                              <UiverseNeoBrutalButton
-                                accent="cyan"
-                                size="sm"
-                                onClick={() =>
-                                  setActiveHomeworkModal({
-                                    classroomId: cls.id,
-                                    assignmentId: asg.id,
-                                    title: asg.title,
-                                    description: asg.description,
-                                    deliveryMode: asg.deliveryMode,
-                                    attachmentPreview:
-                                      asg.attachments[0]?.previewContentOrDataUrl,
-                                  })
-                                }
-                              >
-                                ✍️ Xem Phiếu Đề & Nộp Bài Làm Tự Luận
-                              </UiverseNeoBrutalButton>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </UiverseSpotlightBentoCard>
+      </details>
 
       {/* Homework Submission Modal */}
       <UiverseGlassModal
@@ -1092,6 +1020,10 @@ export const StudentDashboard: React.FC = () => {
               <UiverseMagicButton
                 variant="emerald"
                 onClick={() => {
+                  if (!homeworkWrittenText.trim() && !(activeHomeworkModal.deliveryMode === 'CODING_LAB_PYTHON10' && homeworkPythonCode.trim())) {
+                    addToast('warning', 'Chưa có bài làm', 'Nhập lời giải hoặc mã Python trước khi nộp.');
+                    return;
+                  }
                   studentSubmitAssignment(
                     activeHomeworkModal.classroomId,
                     activeHomeworkModal.assignmentId,
@@ -1106,7 +1038,7 @@ export const StudentDashboard: React.FC = () => {
                   setActiveHomeworkModal(null);
                 }}
               >
-                🚀 Xác Nhận Nộp Bài Về Cho Giáo Viên Chấm Rubric
+                Nộp bài cho giáo viên
               </UiverseMagicButton>
             </div>
           </div>
@@ -1166,7 +1098,7 @@ export const StudentDashboard: React.FC = () => {
 
             <div className="flex justify-end gap-2 pt-2">
               <UiverseMagicButton size="sm" onClick={handleVerifyRedo}>
-                ✓ Chấm Biến Thể Này (+Tiến độ Sửa sai 3 Bước)
+                ✓ Kiểm Tra Đáp Án (Tăng Tiến Độ Khi Trả Lời Đúng)
               </UiverseMagicButton>
             </div>
           </div>

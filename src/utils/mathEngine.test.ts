@@ -7,8 +7,11 @@ import {
   generateAlgorithmicIsomorphicQuestion,
   generateFourExamPackets,
 } from './fairnessEngine';
-import { SEED_QUESTIONS } from '../data/seedData';
-import type { Question } from '../types';
+import {
+  mathEngineFixtures,
+  parabolFixture,
+  trueFalseParabolFixture,
+} from './mathEngine.testFixtures';
 
 describe('Pure Algorithmic Isomorphic Math Engine (Module 9 Verification)', () => {
   test('Safe Math Evaluator tính đúng biểu thức phức tạp chứa căn thức và lượng giác', () => {
@@ -41,8 +44,7 @@ describe('Pure Algorithmic Isomorphic Math Engine (Module 9 Verification)', () =
   });
 
   test('Sinh 50 biến thể Parabol không bao giờ bị mẫu số = 0', () => {
-    const parabolQuestion = SEED_QUESTIONS.find((q) => q.id === 'q_math10_01');
-    assert.ok(parabolQuestion, 'Must find q_math10_01 Parabol template');
+    const parabolQuestion = parabolFixture;
 
     for (let seedIdx = 1; seedIdx <= 50; seedIdx++) {
       const instance = generateAlgorithmicIsomorphicQuestion(
@@ -97,9 +99,8 @@ describe('Pure Algorithmic Isomorphic Math Engine (Module 9 Verification)', () =
     assert.equal(evaluateSafeCondition('delta > 0', { a: 1, b: -5, c: 4 }), true); // 25 - 16 = 9 > 0
     assert.equal(evaluateSafeCondition('delta > 0', { a: 2, b: 2, c: 5 }), false); // 4 - 40 = -36 < 0
 
-    // Test dynamic 4-statement Parabol question q_math10_07 across multiple seeds
-    const tfParabol = SEED_QUESTIONS.find((q) => q.id === 'q_math10_07') as Question;
-    assert.ok(tfParabol, 'Must find q_math10_07 dynamic True/False Parabol question');
+    // Test a dynamic 4-statement Parabol template across multiple seeds
+    const tfParabol = trueFalseParabolFixture;
 
     let sawPositiveA = false;
     let sawNegativeA = false;
@@ -127,7 +128,7 @@ describe('Pure Algorithmic Isomorphic Math Engine (Module 9 Verification)', () =
   });
 
   test('Bộ 4 mã đề (101, 102, 103, 104) sinh ra tức thì (< 50ms)', () => {
-    const selected = SEED_QUESTIONS.filter((q) => q.isParameterized).slice(0, 10);
+    const selected = mathEngineFixtures;
     assert.ok(selected.length >= 8, 'Should have at least 8 parameterized questions');
 
     // Warm up JIT before measuring execution latency

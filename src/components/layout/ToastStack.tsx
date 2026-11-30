@@ -1,17 +1,19 @@
 import React from 'react';
-import { useApp } from '../../context/AppContext';
+import { X } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
+import { groupToasts } from './toastHelpers';
+import './shell.css';
 
 export const UiverseToastStack: React.FC = () => {
-  const { toasts, removeToast } = useApp();
+  const { toasts, removeToast } = useToast();
+  const groups = groupToasts(toasts);
 
-  if (toasts.length === 0) return null;
+  if (groups.length === 0) return null;
 
   return (
-    <div
-      aria-live="polite"
-      className="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"
-    >
-      {toasts.map((t) => {
+    <section aria-label="Thông báo" className="shell-toast-stack">
+      {groups.slice(0, 2).map(({ toast, ids }) => {
+        const critical = toast.type === 'anti-cheat-alert' || toast.type === 'error';
         const toneStyles = {
           success:
             'border-[#059669]/60 bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 text-[#065F46] dark:text-[#34D399]',
@@ -20,33 +22,38 @@ export const UiverseToastStack: React.FC = () => {
           error:
             'border-[#E11D48]/60 bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 text-[#9F1239] dark:text-[#FDA4AF]',
           'anti-cheat-alert':
-            'border-[#E11D48] bg-[#FFF1F2]/95 dark:bg-[#4C0519]/95 text-[#9F1239] dark:text-[#FDA4AF] shadow-[0_10px_30px_rgba(225,29,72,0.22)]',
-        }[t.type];
+            'border-[#E11D48] bg-[#FFF1F2]/95 dark:bg-[#4C0519]/95 text-[#9F1239] dark:text-[#FDA4AF]',
+        }[toast.type];
 
         return (
           <div
-            key={t.id}
-            className={`pointer-events-auto relative overflow-hidden rounded-xl border p-4 backdrop-blur-xl shadow-xl ${toneStyles}`}
+            key={toast.id}
+            role={critical ? 'alert' : 'status'}
+            aria-atomic="true"
+            className={`shell-toast-card relative rounded-2xl border shadow-lg ${toneStyles}`}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-xs font-bold tracking-wide">{t.title}</div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="shell-toast-copy">
+                <div className="text-xs font-bold tracking-wide">
+                  {toast.title}{ids.length > 1 && <span className="ml-1 opacity-75">×{ids.length}</span>}
+                </div>
                 <div className="text-xs text-[#3F3B36] dark:text-[#D4D4D8] mt-1 leading-relaxed">
-                  {t.message}
+                  {toast.message}
                 </div>
               </div>
               <button
                 type="button"
-                aria-label="Đóng thông báo"
-                onClick={() => removeToast(t.id)}
-                className="text-xs text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] cursor-pointer"
+                aria-label={`Đóng thông báo: ${toast.title}`}
+                onClick={() => ids.forEach(removeToast)}
+                className="shell-toast-close text-[#57534E] dark:text-[#A1A1AA] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
               >
-                ✕
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
           </div>
         );
       })}
-    </div>
+      {groups.length > 2 && <p className="shell-toast-overflow">+{groups.length - 2} thông báo khác</p>}
+    </section>
   );
 };

@@ -710,3 +710,81 @@ h1, h2, h3, h4, .font-display {
   background: rgba(217, 119, 6, 0.24);
 }
 
+/* Warm cream-and-orange styling for native dropdowns across the app. */
+select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  forced-color-adjust: none;
+  color-scheme: light;
+  accent-color: #F97316;
+  border-color: #D8C5AD;
+  background-color: #FFFDF9;
+  color: #292524;
+  padding-inline-end: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23EA580C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+
+select::picker-icon {
+  display: none !important;
+}
+
+select::-ms-expand {
+  display: none !important;
+}
+
+select:focus {
+  border-color: #F97316;
+  outline: 2px solid rgba(249, 115, 22, 0.2);
+  outline-offset: 1px;
+}
+
+select option {
+  background-color: #FFFDF9;
+  color: #292524;
+}
+
+select option:checked {
+  background-color: #FFEDD5;
+  color: #C2410C;
+}
+
+.dark select {
+  color-scheme: dark;
+  border-color: #3F3F46;
+  background-color: #202024;
+  color: #F4F4F5;
+}
+
+.dark select option {
+  background-color: #202024;
+  color: #F4F4F5;
+}
+
+.dark select option:checked {
+  background-color: #7C2D12;
+  color: #FED7AA;
+}
+
+/* Slim warm-orange custom scrollbar for floating CustomDropdown menus. */
+.uiverse-orange-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(249, 115, 22, 0.35) transparent;
+}
+.uiverse-orange-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.uiverse-orange-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.uiverse-orange-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(249, 115, 22, 0.3);
+  border-radius: 9999px;
+}
+.uiverse-orange-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(249, 115, 22, 0.55);
+}
+

@@ -18,7 +18,7 @@ import {
   UiverseSpotlightBentoCard,
   UiverseQuantumLoader,
 } from '../uiverse';
-import { MathFormula } from '../uiverse/MathFormula';
+import { MathFormula, RichMathText } from '../uiverse/MathFormula';
 import { getClientAuthHeaders } from '../../utils/securityCrypto';
 import {
   K12_COMPARISON_MATRIX,
@@ -241,7 +241,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#F97316] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
             >
               <Layers className="w-3.5 h-3.5 text-[#F97316] dark:text-[#FB923C]" />
-              <span>Ma trận Cấp 2 vs Cấp 3</span>
+              <span>So sánh Cấp 2 và Cấp 3</span>
               {showMatrixComparison ? (
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
@@ -606,7 +606,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                       </div>
 
                       <div className="text-sm font-semibold text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                        {q.prompt}
+                        <RichMathText text={q.prompt} />
                       </div>
 
                       {q.formulaLatex && (
@@ -636,7 +636,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                                 }`}
                               >
                                 <span className="font-mono font-extrabold shrink-0">{opt.label}.</span>
-                                <span>{opt.text}</span>
+                                <span><RichMathText text={opt.text} /></span>
                               </button>
                             );
                           })}
@@ -654,7 +654,7 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                                 <strong className="font-mono text-[#F97316] dark:text-[#FB923C]">
                                   {st.key})
                                 </strong>{' '}
-                                {st.statement}
+                                <RichMathText text={st.statement} />
                               </div>
                               {showSolutions && (
                                 <span
@@ -692,11 +692,11 @@ export const K12WorksheetStudio: React.FC<K12WorksheetStudioProps> = ({
                             ✓ Đáp án chuẩn: {q.correctAnswer}
                           </div>
                           <div className="text-[#3F3B36] dark:text-[#D4D4D8] whitespace-pre-line leading-relaxed">
-                            {q.stepByStepSolution}
+                            <RichMathText text={q.stepByStepSolution} />
                           </div>
                           <div className="flex items-start gap-1.5 text-[11px] font-semibold text-[#57534E] dark:text-[#A1A1AA] pt-1">
                             <Lightbulb className="w-3.5 h-3.5 text-[#F97316] dark:text-[#FB923C] shrink-0 mt-0.5" />
-                            <span>{q.trapAndTip}</span>
+                            <span><RichMathText text={q.trapAndTip} /></span>
                           </div>
                         </div>
                       )}

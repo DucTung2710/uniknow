@@ -11,6 +11,7 @@ import type {
   ClientUser,
   ClassSquad,
   DistractorMathRule,
+  SystemSettings,
 } from '../types';
 import {
   SecurityViolationError,
@@ -23,9 +24,27 @@ import {
 } from './securityCrypto';
 import {
   PYTHON_BUILTIN_NAMES,
+  PYTHON_WORKER_BUILTINS_SOURCE,
   createPythonBuiltinsMap,
   transformPythonExpressionToJs,
 } from './pythonRuntimeHelpers';
+
+export type NodePythonSandboxRunner = (input: {
+  paramNames: string[];
+  jsBody: string;
+  rawArgsInput: string;
+  timeoutMs?: number;
+}) => string;
+
+let registeredNodePythonSandboxRunner: NodePythonSandboxRunner | null = null;
+
+/**
+ * Registers the server-side `node:vm` sandbox runner so shared grading functions
+ * never execute untrusted code with `new Function` on Node.js.
+ */
+export function registerNodePythonSandboxRunner(runner: NodePythonSandboxRunner | null): void {
+  registeredNodePythonSandboxRunner = runner;
+}
 
 /**
  * Deterministic string hash (FNV-1a 32-bit) for isomorphic exam seeding
@@ -740,13 +759,51 @@ export function generateFourExamPackets(
 }
 
 /**
+ * Compute desired tier sequence across `count` items using largest-remainder quotas
+ * when a custom difficulty matrix is configured; preserves default balance when omitted.
+ */
+function buildTierSequenceFromMatrix(
+  count: number,
+  matrixConfig?: SystemSettings['matrixConfig']
+): (1 | 2 | 3 | 4)[] {
+  if (!matrixConfig) {
+    return [1, 2, 3, 4, 2, 3, 1, 4, 2, 3];
+  }
+  const weights = [
+    { tier: 1 as const, pct: Math.max(0, Number(matrixConfig.tier1Percent || 0)) },
+    { tier: 2 as const, pct: Math.max(0, Number(matrixConfig.tier2Percent || 0)) },
+    { tier: 3 as const, pct: Math.max(0, Number(matrixConfig.tier3Percent || 0)) },
+    { tier: 4 as const, pct: Math.max(0, Number(matrixConfig.tier4Percent || 0)) },
+  ];
+  const sum = weights.reduce((acc, w) => acc + w.pct, 0);
+  if (sum <= 0) return [1, 2, 3, 4, 2, 3, 1, 4, 2, 3];
+
+  const exact = weights.map((w) => {
+    const raw = (w.pct / sum) * count;
+    return { tier: w.tier, base: Math.floor(raw), rem: raw - Math.floor(raw) };
+  });
+  let remaining = count - exact.reduce((acc, e) => acc + e.base, 0);
+  for (const item of [...exact].sort((a, b) => b.rem - a.rem)) {
+    if (remaining <= 0) break;
+    item.base += 1;
+    remaining -= 1;
+  }
+  const seq: (1 | 2 | 3 | 4)[] = [];
+  for (const item of exact) {
+    for (let i = 0; i < item.base; i++) seq.push(item.tier);
+  }
+  return seq.length > 0 ? seq : [1, 2, 3, 4, 2, 3, 1, 4, 2, 3];
+}
+
+/**
  * Generates a balanced isomorphic exam packet matching difficulty matrix
  */
 export function buildIsomorphicExamPacket(
   allQuestions: Question[],
   subjectId: string,
   userSeedKey: string,
-  count: number = 5
+  count: number = 5,
+  matrixConfig?: SystemSettings['matrixConfig']
 ): {
   seedSignature: string;
   questions: GeneratedQuestionInstance[];
@@ -787,17 +844,30 @@ export function buildIsomorphicExamPacket(
   const selected: Question[] = [];
   const usedIds = new Set<string>();
 
-  // Pick in balanced tier order: 1, 2, 3, 4, 2, 3...
-  const tierSequence: (1 | 2 | 3 | 4)[] = [1, 2, 3, 4, 2, 3, 1, 4, 2, 3];
+  // Pick according to configured difficulty matrix (or default 1, 2, 3, 4 sequence)
+  const tierSequence = buildTierSequenceFromMatrix(count, matrixConfig);
+  const allowedTiers = new Set(tierSequence);
   for (let i = 0; i < count; i++) {
     const targetTier = tierSequence[i % tierSequence.length];
-    const candidates = byTier[targetTier].filter((q) => !usedIds.has(q.id));
-    if (candidates.length > 0) {
-      const chosen = candidates[Math.floor(rng() * candidates.length)];
+    const unusedInTier = byTier[targetTier].filter((q) => !usedIds.has(q.id));
+    if (unusedInTier.length > 0) {
+      const chosen = unusedInTier[Math.floor(rng() * unusedInTier.length)];
       selected.push(chosen);
       usedIds.add(chosen.id);
+    } else if (byTier[targetTier].length > 0) {
+      // Reuse question template from targetTier with a distinct isomorphic seed rather than breaking tier quota
+      const chosen = byTier[targetTier][Math.floor(rng() * byTier[targetTier].length)];
+      selected.push(chosen);
     } else {
-      const fallback = sourcePool.filter((q) => !usedIds.has(q.id));
+      const allowedFallback = sourcePool.filter(
+        (q) => allowedTiers.has(q.difficultyTier) && !usedIds.has(q.id)
+      );
+      const anyAllowed =
+        allowedFallback.length > 0
+          ? allowedFallback
+          : sourcePool.filter((q) => allowedTiers.has(q.difficultyTier));
+      const fallback =
+        anyAllowed.length > 0 ? anyAllowed : sourcePool.filter((q) => !usedIds.has(q.id));
       if (fallback.length > 0) {
         const chosen = fallback[Math.floor(rng() * fallback.length)];
         selected.push(chosen);
@@ -1181,6 +1251,99 @@ export function transpilePythonFunctionToJs(
   return { paramNames, jsBody };
 }
 
+const MAX_PYTHON_CODE_LENGTH = 20_000;
+const SERVER_PYTHON_TIMEOUT_MS = 200;
+
+function runTranspiledPythonWithNodeVmBuiltin(input: {
+  paramNames: string[];
+  jsBody: string;
+  rawArgsInput: string;
+  timeoutMs: number;
+}): string | null {
+  const globalProc = (
+    globalThis as {
+      process?: {
+        versions?: { node?: string };
+        getBuiltinModule?: (id: string) => unknown;
+      };
+    }
+  ).process;
+  if (!globalProc?.versions?.node) {
+    return null;
+  }
+  const vmMod =
+    typeof globalProc.getBuiltinModule === 'function'
+      ? (globalProc.getBuiltinModule('node:vm') as {
+          createContext: (
+            sandbox: Record<string, unknown>,
+            options?: { codeGeneration?: { strings?: boolean; wasm?: boolean } }
+          ) => unknown;
+          Script: new (
+            code: string,
+            options?: { filename?: string }
+          ) => { runInContext: (ctx: unknown, options?: { timeout?: number }) => unknown };
+        } | undefined)
+      : undefined;
+
+  if (!vmMod) {
+    throw new Error('SecurityError: Không thể khởi tạo node:vm sandbox trên máy chủ.');
+  }
+
+  for (const paramName of input.paramNames) {
+    if (!/^[a-zA-Z_]\w*$/.test(paramName)) {
+      throw new Error(`SyntaxError: Tên tham số không hợp lệ '${paramName}'`);
+    }
+  }
+
+  const parsedArgs = JSON.parse(`[${input.rawArgsInput}]`);
+  const sandbox = Object.create(null) as Record<string, unknown>;
+  sandbox.__argsJson = JSON.stringify(parsedArgs);
+
+  const context = vmMod.createContext(sandbox, {
+    codeGeneration: { strings: false, wasm: false },
+  });
+
+  const scriptSource = `'use strict';
+${PYTHON_WORKER_BUILTINS_SOURCE}
+const __parsedArgs = JSON.parse(__argsJson);
+const __studentFn = function(${input.paramNames.join(', ')}) {
+${input.jsBody}
+};
+(() => {
+  try {
+    const __res = __studentFn(...__parsedArgs);
+    if (typeof __res === 'number' && !Number.isFinite(__res)) {
+      return JSON.stringify({ ok: false, error: 'ZeroDivisionError: Phép chia cho 0 trong quá trình thực thi' });
+    }
+    if (typeof __res === 'boolean') {
+      return JSON.stringify({ ok: true, output: __res ? 'True' : 'False' });
+    }
+    if (Array.isArray(__res)) {
+      return JSON.stringify({ ok: true, output: JSON.stringify(__res).replace(/,/g, ', ') });
+    }
+    return JSON.stringify({ ok: true, output: String(__res) });
+  } catch (err) {
+    return JSON.stringify({
+      ok: false,
+      error: err && typeof err === 'object' && 'message' in err ? String(err.message) : String(err),
+    });
+  }
+})();`;
+
+  const script = new vmMod.Script(scriptSource, {
+    filename: 'python-grading-sandbox.vm.js',
+  });
+  const rawOutcome = script.runInContext(context, { timeout: input.timeoutMs });
+  if (typeof rawOutcome !== 'string') {
+    throw new Error('RuntimeError: Sandbox trả về dữ liệu không hợp lệ');
+  }
+  const outcome = JSON.parse(rawOutcome) as { ok?: boolean; output?: string; error?: string };
+  if (!outcome.ok) {
+    throw new Error(outcome.error || 'RuntimeError: Lỗi thực thi trong sandbox');
+  }
+  return outcome.output ?? '';
+}
+
 /**
  * Transpiles THPT Python 10 function syntax to JS for deterministic test case verification
  * with full Python 10 built-ins (range, pow, round, sorted, reversed, str, int, float, bool, list, all, any, chr, ord, etc.)
@@ -1190,13 +1353,33 @@ function simulatePythonFunctionExecution(
   functionName: string,
   rawArgsInput: string
 ): string {
+  if (pythonCode.length > MAX_PYTHON_CODE_LENGTH) {
+    throw new Error('Mã nguồn vượt quá giới hạn 20.000 ký tự.');
+  }
   sanitizeCodeAndFormulaFirewall(pythonCode);
   const { paramNames, jsBody } = transpilePythonFunctionToJs(pythonCode, functionName);
 
-  // Parse input JSON array of arguments
-  const parsedArgs = JSON.parse(`[${rawArgsInput}]`);
+  if (registeredNodePythonSandboxRunner) {
+    return registeredNodePythonSandboxRunner({
+      paramNames,
+      jsBody,
+      rawArgsInput,
+      timeoutMs: SERVER_PYTHON_TIMEOUT_MS,
+    });
+  }
 
-  // Built-in Python 10 helpers exposed to transpiled snippet
+  const vmOutput = runTranspiledPythonWithNodeVmBuiltin({
+    paramNames,
+    jsBody,
+    rawArgsInput,
+    timeoutMs: SERVER_PYTHON_TIMEOUT_MS,
+  });
+  if (vmOutput !== null) {
+    return vmOutput;
+  }
+
+  // Browser-only fallback (never reached on Node.js)
+  const parsedArgs = JSON.parse(`[${rawArgsInput}]`);
   const builtinsMap = createPythonBuiltinsMap();
   const builtinNames = Array.from(PYTHON_BUILTIN_NAMES);
   const builtinValues = builtinNames.map((name) => builtinsMap[name]);
@@ -1274,16 +1457,8 @@ function transpilePythonBlocksToJs(bodyLines: string[]): string {
     } else if (line.startsWith('return ')) {
       jsLines.push(`${line};`);
     } else {
-      const assignMatch = line.match(/^([a-zA-Z_]\w*)\s*=\s*(.+)$/);
-      if (
-        assignMatch &&
-        !line.includes('==') &&
-        !line.includes('!=') &&
-        !line.includes('<=') &&
-        !line.includes('>=') &&
-        !line.includes('+=') &&
-        !line.includes('-=')
-      ) {
+      const assignMatch = line.match(/^([a-zA-Z_]\w*)\s*=(?!=)\s*(.+)$/);
+      if (assignMatch) {
         const varName = assignMatch[1];
         if (!declaredVars.has(varName)) {
           declaredVars.add(varName);
@@ -1409,6 +1584,28 @@ export function calculateFairEloDelta(params: {
 }
 
 /**
+ * Shared cumulative Trust Score penalty calculation honoring admin tab-switch thresholds.
+ */
+export function calculateTabSwitchTrustPenalty(
+  tabSwitchCount: number,
+  tabSwitchConfig?: SystemSettings['tabSwitchConfig']
+): number {
+  const first = Math.max(0, Number(tabSwitchConfig?.firstPenalty ?? 2));
+  const second = Math.max(0, Number(tabSwitchConfig?.secondPenalty ?? 5));
+  const third = Math.max(0, Number(tabSwitchConfig?.thirdPenalty ?? 15));
+  const autoThreshold = Math.max(1, Number(tabSwitchConfig?.autoSubmitThreshold ?? 3));
+
+  if (tabSwitchCount <= 0) return 0;
+  if (tabSwitchCount === 1 && autoThreshold > 1) return first;
+  if (tabSwitchCount === 2 && autoThreshold > 2) return first + second;
+  if (tabSwitchCount < autoThreshold) {
+    const extraSteps = Math.max(0, tabSwitchCount - 2);
+    return first + second + extraSteps * second;
+  }
+  return first + second + third;
+}
+
+/**
  * Evaluates Anti-Cheat Trust Score penalties & Response Time Telemetry (Spec 5.2 & 5.3)
  */
 export function evaluateAntiCheatTelemetry(params: {
@@ -1417,6 +1614,7 @@ export function evaluateAntiCheatTelemetry(params: {
   questions: GeneratedQuestionInstance[];
   timeSpentMsByQuestion: Record<string, number>;
   correctByQuestion: Record<string, boolean>;
+  tabSwitchConfig?: SystemSettings['tabSwitchConfig'];
 }): {
   newTrustScore: number;
   suspiciousSpeedCount: number;
@@ -1429,13 +1627,11 @@ export function evaluateAntiCheatTelemetry(params: {
     questions,
     timeSpentMsByQuestion,
     correctByQuestion,
+    tabSwitchConfig,
   } = params;
 
-  // Spec 5.2.2: 1st violation: -2%, 2nd violation: -5%, 3rd violation: -15% & Auto-submit
-  let trustPenalty = 0;
-  if (tabSwitchCount === 1) trustPenalty = 2;
-  else if (tabSwitchCount === 2) trustPenalty = 7; // 2 + 5
-  else if (tabSwitchCount >= 3) trustPenalty = 22; // 2 + 5 + 15
+  const autoThreshold = Math.max(1, Number(tabSwitchConfig?.autoSubmitThreshold ?? 3));
+  const trustPenalty = calculateTabSwitchTrustPenalty(tabSwitchCount, tabSwitchConfig);
 
   // Spec 5.3: Response Time Telemetry for Tier 3/4 questions (estimatedSeconds >= 45s) solved < 3000ms
   let suspiciousSpeedCount = 0;
@@ -1454,7 +1650,7 @@ export function evaluateAntiCheatTelemetry(params: {
   }
 
   let integrityStatus: 'CLEAN' | 'WARNING' | 'FLAGGED' | 'INVALIDATED' = 'CLEAN';
-  if (tabSwitchCount >= 3) {
+  if (tabSwitchCount >= autoThreshold) {
     integrityStatus = 'INVALIDATED';
   } else if (suspiciousSpeedCount >= 3) {
     integrityStatus = 'FLAGGED';
@@ -1466,7 +1662,7 @@ export function evaluateAntiCheatTelemetry(params: {
     newTrustScore: Math.max(0, Math.min(100, currentTrustScore - trustPenalty)),
     suspiciousSpeedCount,
     integrityStatus,
-    autoSubmittedByViolation: tabSwitchCount >= 3,
+    autoSubmittedByViolation: tabSwitchCount >= autoThreshold,
   };
 }
 
@@ -1722,8 +1918,12 @@ export function generateSocraticTutorResponse(params: {
  * Prevents large classes from beating small classes by sheer headcount.
  * ClassScore = (Sum(ELO_i) / N) * FairPlayMultiplier
  */
+export function isStudentRankingEligible(user: ClientUser): boolean {
+  return user.role === 'STUDENT' && user.isRankedEligible && !user.isImmutableRoot;
+}
+
 export function calculateNormalizedClassClanStandings(users: ClientUser[]): ClassSquad[] {
-  const eligible = users.filter((u) => u.isRankedEligible && !u.isImmutableRoot && u.role === 'STUDENT');
+  const eligible = users.filter(isStudentRankingEligible);
   const grouped: Record<string, ClientUser[]> = {};
 
   for (const u of eligible) {
@@ -1869,7 +2069,7 @@ export function recoverSessionUserFromStoragePayload(
     };
     let resolvedUserId = parsedSession.userId;
 
-    if (parsedSession.token) {
+    if (parsedSession.token && !parsedSession.token.startsWith('dl_srv_')) {
       const tokenCheck = verifySessionToken(parsedSession.token);
       if (!tokenCheck.valid || !tokenCheck.payload) {
         return null;
@@ -1909,11 +2109,15 @@ export function recoverSessionUserFromStoragePayload(
   return null;
 }
 
+export function isTeacherVerifiedStatus(status?: string | null): boolean {
+  return status === 'VERIFIED_EDUCATOR' || status === 'VERIFIED';
+}
+
 /**
  * 8. Pure RBAC Guard for Teacher LMS Actions (Module 4 & Module 10)
  */
 export function canExecuteTeacherLmsAction(
-  actor: Pick<User, 'role' | 'isBanned'> | null | undefined
+  actor: Pick<User, 'role' | 'isBanned' | 'teacherStatus'> | null | undefined
 ): { allowed: boolean; reason?: string } {
   if (!actor) {
     return {
@@ -1931,6 +2135,12 @@ export function canExecuteTeacherLmsAction(
     return {
       allowed: false,
       reason: 'RBAC_DENIED: Chỉ tài khoản Giáo viên (TEACHER) hoặc Quản trị viên (SUPER_ADMIN) mới có quyền chỉnh sửa lớp học.',
+    };
+  }
+  if (actor.role === 'TEACHER' && !isTeacherVerifiedStatus(actor.teacherStatus)) {
+    return {
+      allowed: false,
+      reason: 'PENDING_TEACHER_APPROVAL: Hồ sơ Giáo viên chưa được Quản trị viên xét duyệt.',
     };
   }
   return { allowed: true };

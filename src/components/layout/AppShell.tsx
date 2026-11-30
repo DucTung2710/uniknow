@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
+import './shell.css';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   LayoutDashboard,
@@ -31,8 +33,16 @@ import {
   Lock,
   LibraryBig,
   Heart,
+  Users,
+  BarChart3,
+  MessageCircle,
 } from 'lucide-react';
 import { useApp, type AppRoute } from '../../context/AppContext';
+import {
+  buildChatWebSocketUrl,
+  chatApi,
+  CHAT_UNREAD_EVENT,
+} from '../../features/chat/chatApi';
 import {
   UiverseMagicButton,
   UiverseEloBadge,
@@ -44,14 +54,18 @@ import {
 import { PWAInstallButton } from '../uiverse/PWAComponents';
 import { QuickAuthModal } from '../auth/QuickAuthModal';
 import { DonateModal } from '../donate/DonateModal';
+import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { FptSchoolLogo } from '../branding/FptBrandMark';
 import { KienMascot } from '../mascot/KienMascot';
 import { getKienRankInfo, ANT_RANKS } from '../../utils/kienRanks';
 import { playMechanicalClick } from '../../utils/soundEffects';
 import type { GradeLevel, ThemeMode } from '../../types';
+import type { TeacherTab } from '../../pages/TeacherPortal';
 
 interface NavItemConfig {
   id: AppRoute;
+  activeRoutes?: AppRoute[];
+  teacherTab?: TeacherTab;
   label: string;
   compactLabel: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -63,19 +77,28 @@ interface NavItemConfig {
 const ROUTE_META: Record<AppRoute, { title: string; parent: string }> = {
   landing: { title: 'Trang Chủ', parent: 'Deep Learning' },
   auth: { title: 'Cổng Xác Thực', parent: 'Deep Learning' },
-  dashboard: { title: 'Bàn Học Cá Nhân', parent: 'Học tập' },
-  learn: { title: 'Chuyên Đề & 3D Card', parent: 'Học tập' },
-  exam_hub: { title: 'Kho Đề Tham Khảo', parent: 'Kiểm tra' },
-  exam: { title: 'Phòng Thi Đẳng Cấu', parent: 'Kiểm tra' },
-  arena: { title: 'Đấu trí Học thuật Đối kháng 1-1', parent: 'Thi đấu' },
-  leaderboard: { title: 'Bảng Vàng Vinh Danh', parent: 'Cộng đồng' },
-  feedback: { title: 'Góp Ý & Kiến Nghị', parent: 'Cộng đồng' },
+  dashboard: { title: 'Bàn học', parent: 'Học tập' },
+  learn: { title: 'Chuyên đề & công thức', parent: 'Học tập' },
+  exam_hub: { title: 'Kho đề tham khảo', parent: 'Kiểm tra' },
+  exam: { title: 'Phòng thi', parent: 'Kiểm tra' },
+  arena: { title: 'Đấu trí 1–1', parent: 'Thi đấu' },
+  chat: { title: 'Tin nhắn', parent: 'Cộng đồng' },
+  leaderboard: { title: 'Bảng xếp hạng', parent: 'Cộng đồng' },
+  feedback: { title: 'Góp ý & hỗ trợ', parent: 'Cộng đồng' },
   teacher: { title: 'Cổng Giáo Viên (LMS)', parent: 'Quản lý' },
   admin: { title: 'Trung Tâm Quản Trị', parent: 'Hệ thống' },
 };
 
+function cleanProdName(name?: string): string {
+  const raw = (name || '').trim();
+  const isDemoMode =
+    (import.meta.env?.VITE_APP_MODE || 'production').toLowerCase() === 'demo';
+  if (isDemoMode) return raw;
+  return raw.replace(/\s*\(Demo\)/gi, '').trim();
+}
+
 function formatCompactUserName(fullName?: string, username?: string): string {
-  const raw = (fullName || username || 'Học Sinh').trim();
+  const raw = (cleanProdName(fullName) || username || 'Học Sinh').trim();
   if (/^Quản Trị Viên/i.test(raw)) {
     return 'Quản Trị Viên';
   }
@@ -91,7 +114,11 @@ function formatCompactUserName(fullName?: string, username?: string): string {
   return cleanName;
 }
 
-export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AppShell: React.FC<{
+  children: React.ReactNode;
+  teacherTab: TeacherTab;
+  onTeacherTabChange: (tab: TeacherTab) => void;
+}> = ({ children, teacherTab, onTeacherTabChange }) => {
   const {
     route,
     setRoute,
@@ -112,6 +139,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     addToast,
     formulaHandbookOpen,
     setFormulaHandbookOpen,
+    systemSettings,
   } = useApp();
 
   const shouldReduceMotion = useReducedMotion();
@@ -143,7 +171,73 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [quickAuthOpen, setQuickAuthOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [donateOpen, setDonateOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
+  useEffect(() => {
+    if (!currentUser || typeof window === 'undefined' || typeof fetch === 'undefined') {
+      setChatUnreadCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    chatApi
+      .fetchUnreadCount()
+      .then((count) => {
+        if (!cancelled) setChatUnreadCount(count);
+      })
+      .catch(() => {});
+
+    const onUnreadEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ totalUnread?: number }>).detail;
+      if (typeof detail?.totalUnread === 'number') {
+        setChatUnreadCount(detail.totalUnread);
+      }
+    };
+    window.addEventListener(CHAT_UNREAD_EVENT, onUnreadEvent);
+
+    let ws: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    if (route !== 'chat' && typeof WebSocket !== 'undefined') {
+      const connect = () => {
+        if (cancelled) return;
+        const url = buildChatWebSocketUrl();
+        if (!url) return;
+        ws = new WebSocket(url);
+        ws.onmessage = (msgEvent) => {
+          try {
+            const payload = JSON.parse(String(msgEvent.data)) as {
+              type?: string;
+              totalUnread?: number;
+            };
+            if (
+              (payload.type === 'connected' || payload.type === 'unread_sync') &&
+              typeof payload.totalUnread === 'number'
+            ) {
+              setChatUnreadCount(payload.totalUnread);
+            }
+          } catch {
+            // ignore
+          }
+        };
+        ws.onclose = () => {
+          if (!cancelled) reconnectTimer = setTimeout(connect, 4000);
+        };
+      };
+      connect();
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener(CHAT_UNREAD_EVENT, onUnreadEvent);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      ws?.close();
+    };
+  }, [currentUser?.id, route]);
+
+  const shellRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const pendingDrawerHandbookRef = useRef(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const xpPopoverRef = useRef<HTMLDivElement>(null);
 
@@ -155,6 +249,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setMobileMenuOpen(false);
         setSearchOpen((prev) => !prev);
       } else if (e.key === 'Escape') {
         setProfileDropdownOpen(false);
@@ -185,6 +280,60 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setMobileMenuOpen(false);
     setXpPopoverOpen(false);
   }, [route]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    if (searchOpen || quickAuthOpen || donateOpen || privacyOpen || formulaHandbookOpen) {
+      setMobileMenuOpen(false);
+      return;
+    }
+    const drawer = drawerRef.current;
+    const shell = shellRef.current;
+    if (!drawer || !shell) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    const previousInert = shell.inert;
+    // Lock our own root property; other modals retain ownership of body scroll locks.
+    root.style.overflow = 'hidden';
+    shell.inert = true;
+    drawer.querySelector<HTMLElement>('button')?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setMobileMenuOpen(false);
+      }
+      if (event.key !== 'Tab') return;
+      const items = [...drawer.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select, [tabindex="0"]')]
+        .filter((item) => item.getClientRects().length > 0);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        drawer.focus();
+      } else if (event.shiftKey && (document.activeElement === first || !drawer.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !drawer.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const breakpoint = window.matchMedia(route === 'landing' || route === 'auth' ? '(min-width: 1280px)' : '(min-width: 1024px)');
+    const onResize = () => { if (breakpoint.matches) setMobileMenuOpen(false); };
+    onResize();
+    document.addEventListener('keydown', onKeyDown, true);
+    breakpoint.addEventListener('change', onResize);
+    return () => {
+      shell.inert = previousInert;
+      if (root.style.overflow === 'hidden') root.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown, true);
+      breakpoint.removeEventListener('change', onResize);
+      // Do not steal focus from a modal opened by a drawer action.
+      if (opener?.isConnected && (drawer.contains(document.activeElement) || document.activeElement === document.body)) opener.focus();
+    };
+  }, [mobileMenuOpen, searchOpen, quickAuthOpen, donateOpen, privacyOpen, formulaHandbookOpen, route]);
 
   const paletteSubjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -247,7 +396,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       .slice(0, 5);
   }, [questions, paletteGradeFilter, searchQuery]);
 
-  const handleNavClick = (targetRoute: AppRoute) => {
+  const openHandbookFromDrawer = () => {
+    pendingDrawerHandbookRef.current = true;
+    setMobileMenuOpen(false);
+  };
+
+  const handleDrawerExitComplete = () => {
+    if (!pendingDrawerHandbookRef.current) return;
+    pendingDrawerHandbookRef.current = false;
+    // The exiting drawer sits above the handbook until its animation completes.
+    setFormulaHandbookOpen(true);
+  };
+
+  const handleNavClick = (targetRoute: AppRoute, tab?: TeacherTab) => {
+    if (tab) onTeacherTabChange(tab);
     playMechanicalClick();
     setProfileDropdownOpen(false);
     setMobileMenuOpen(false);
@@ -311,21 +473,21 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     },
     {
       id: 'learn',
-      label: 'Chuyên Đề & 3D Card',
+      label: 'Chuyên đề & công thức',
       compactLabel: 'Chuyên Đề',
       icon: BookOpenCheck,
       section: 'study',
     },
     {
       id: 'exam_hub',
-      label: 'Kho Đề Tham Khảo',
+      label: 'Kho đề tham khảo',
       compactLabel: 'Kho Đề',
       icon: LibraryBig,
       section: 'study',
     },
     {
       id: 'exam',
-      label: 'Phòng Thi Chuẩn Hóa',
+      label: 'Phòng thi',
       compactLabel: 'Phòng Thi',
       icon: ShieldCheck,
       section: 'study',
@@ -334,7 +496,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     },
     {
       id: 'arena',
-      label: 'Đấu trí Học thuật 1-1',
+      label: 'Đấu trí 1–1',
       compactLabel: 'Đối kháng 1-1',
       icon: Swords,
       section: 'compete',
@@ -342,15 +504,24 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       badgeTone: 'purple',
     },
     {
+      id: 'chat',
+      label: 'Tin nhắn',
+      compactLabel: 'Tin nhắn',
+      icon: MessageCircle,
+      section: 'compete',
+      badge: chatUnreadCount > 0 ? (chatUnreadCount > 99 ? '99+' : String(chatUnreadCount)) : undefined,
+      badgeTone: 'blue',
+    },
+    {
       id: 'leaderboard',
-      label: 'Bảng Vàng Vinh Danh',
+      label: 'Bảng xếp hạng',
       compactLabel: 'Bảng Vàng',
       icon: Trophy,
       section: 'compete',
     },
     {
       id: 'feedback',
-      label: 'Góp Ý & Kiến Nghị',
+      label: 'Góp ý & hỗ trợ',
       compactLabel: 'Góp Ý',
       icon: MessageSquareHeart,
       section: 'compete',
@@ -365,6 +536,78 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       badgeTone: currentUser?.role === 'TEACHER' ? 'emerald' : 'amber',
     },
   ];
+
+  const teacherNavItems: NavItemConfig[] = [
+    { id: 'teacher', teacherTab: 'classrooms', label: 'Quản lý lớp', compactLabel: 'Lớp học', icon: GraduationCap, section: 'manage' },
+    { id: 'teacher', teacherTab: 'roster', label: 'Quản lý học sinh', compactLabel: 'Học sinh', icon: Users, section: 'manage' },
+    { id: 'teacher', teacherTab: 'assignments', label: 'Quản lý bài tập', compactLabel: 'Bài tập', icon: BookOpenCheck, section: 'manage' },
+    { id: 'teacher', teacherTab: 'gradebook', label: 'Chấm bài', compactLabel: 'Chấm bài', icon: ShieldCheck, section: 'manage' },
+    { id: 'teacher', teacherTab: 'analytics', label: 'Điểm số', compactLabel: 'Điểm số', icon: BarChart3, section: 'manage' },
+    { id: 'learn', label: 'Chuyên đề & công thức', compactLabel: 'Công thức', icon: BookMarked, section: 'study' },
+    { id: 'exam_hub', label: 'Kho đề tham khảo', compactLabel: 'Kho đề', icon: LibraryBig, section: 'study' },
+    {
+      id: 'chat',
+      label: 'Tin nhắn',
+      compactLabel: 'Tin nhắn',
+      icon: MessageCircle,
+      section: 'study',
+      badge: chatUnreadCount > 0 ? (chatUnreadCount > 99 ? '99+' : String(chatUnreadCount)) : undefined,
+      badgeTone: 'blue',
+    },
+    { id: 'feedback', label: 'Góp ý & hỗ trợ', compactLabel: 'Góp ý', icon: MessageSquareHeart, section: 'study' },
+  ];
+  const studentNavItems: NavItemConfig[] = [
+    {
+      id: 'dashboard',
+      activeRoutes: ['dashboard', 'feedback'],
+      label: 'Bàn học',
+      compactLabel: 'Bàn học',
+      icon: LayoutDashboard,
+      section: 'study',
+    },
+    {
+      id: 'learn',
+      activeRoutes: ['learn', 'exam_hub'],
+      label: 'Ôn tập',
+      compactLabel: 'Ôn tập',
+      icon: BookOpenCheck,
+      section: 'study',
+    },
+    {
+      id: 'exam',
+      label: 'Phòng thi',
+      compactLabel: 'Phòng thi',
+      icon: ShieldCheck,
+      section: 'study',
+      badge: 'Chuẩn hóa',
+      badgeTone: 'blue',
+    },
+    {
+      id: 'arena',
+      activeRoutes: ['arena', 'leaderboard'],
+      label: 'Đấu 1v1',
+      compactLabel: 'Đấu 1v1',
+      icon: Swords,
+      section: 'compete',
+      badge: 'LIVE',
+      badgeTone: 'purple',
+    },
+    {
+      id: 'chat',
+      label: 'Tin nhắn',
+      compactLabel: 'Tin nhắn',
+      icon: MessageCircle,
+      section: 'compete',
+      badge: chatUnreadCount > 0 ? (chatUnreadCount > 99 ? '99+' : String(chatUnreadCount)) : undefined,
+      badgeTone: 'blue',
+    },
+  ];
+
+  const visibleNavItems = currentUser?.role === 'TEACHER'
+    ? teacherNavItems
+    : currentUser?.role === 'SUPER_ADMIN'
+    ? navItems
+    : studentNavItems;
 
   const badgeToneClasses: Record<NonNullable<NavItemConfig['badgeTone']>, string> = {
     blue: 'bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] border-[#FED7AA] dark:border-[#F97316]/35',
@@ -384,7 +627,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
           exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }}
           transition={{ duration: 0.16 }}
-          className="absolute right-0 top-[calc(100%+12px)] w-[400px] max-w-[calc(100vw-24px)] z-50 effort-card-mint rounded-[24px] p-5 space-y-4 text-left"
+          className="shell-xp-popover absolute right-0 top-[calc(100%+12px)] w-[400px] max-w-[calc(100vw-24px)] z-50 effort-card-mint rounded-[24px] p-5 space-y-4 text-left"
         >
           <div className="flex items-start gap-3">
             <div className="w-11 h-11 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#FED7AA] dark:border-[#FB923C]/40 flex items-center justify-center text-[#F97316] dark:text-[#FB923C] shrink-0 shadow-xs">
@@ -478,23 +721,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     </AnimatePresence>
   );
 
-  // Shared Theme, Sound & Small Donate Button
+  // Shared Theme & Sound Utility Buttons
   const renderUtilityButtons = () => (
-    <div className="flex items-center gap-1 shrink-0">
-      <button
-        type="button"
-        onClick={() => {
-          playMechanicalClick();
-          setDonateOpen(true);
-        }}
-        aria-label="Mở mã QR Donate ủng hộ web"
-        title="Donate ủng hộ ngân sách làm web"
-        className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#FED7AA] dark:border-[#F97316]/40 text-[#C2410C] dark:text-[#FDBA74] hover:bg-[#FFEDD5] dark:hover:bg-[#F97316]/25 hover:border-[#F97316] text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap"
-      >
-        <Heart className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#F97316] text-[#F97316] shrink-0" />
-        <span>Donate</span>
-      </button>
-
+    <div className="shell-utilities flex items-center gap-1 shrink-0">
       <button
         type="button"
         onClick={toggleSoundMuted}
@@ -578,7 +807,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.95 }}
               transition={{ duration: 0.15 }}
-              className="absolute right-0 mt-2 w-80 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-2xl p-4 z-50 space-y-3.5 text-xs text-[#1C1917] dark:text-[#F4F4F5]"
+              className="shell-profile-popover absolute right-0 mt-2 w-80 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-2xl p-4 z-50 space-y-3.5 text-xs text-[#1C1917] dark:text-[#F4F4F5]"
             >
               <div className="border-b border-[#E6E0D4] dark:border-[#27272A] pb-3 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
@@ -595,7 +824,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   </div>
                 </div>
                 <div className="font-bold text-sm text-[#1C1917] dark:text-[#F4F4F5]">
-                  {currentUser.fullName}
+                  {cleanProdName(currentUser.fullName)}
                 </div>
                 <div className="text-[11px] text-[#78716C] dark:text-[#A1A1AA] truncate">
                   {currentUser.email}
@@ -626,12 +855,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     {isSoundMuted ? (
                       <>
                         <VolumeX className="w-3 h-3 text-[#BE123C] dark:text-[#FDA4AF]" />
-                        <span>Tắt âm</span>
+                        <span>Bật âm</span>
                       </>
                     ) : (
                       <>
                         <Volume2 className="w-3 h-3 text-[#059669] dark:text-[#34D399]" />
-                        <span>Bật âm</span>
+                        <span>Tắt âm</span>
                       </>
                     )}
                   </button>
@@ -684,6 +913,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   <span>Sổ Tay Công Thức & 3D Card</span>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('feedback')}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-[#F5F1E8] dark:hover:bg-[#27272A] text-[#57534E] dark:text-[#D4D4D8] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] font-medium transition-colors cursor-pointer text-left"
+                >
+                  <MessageSquareHeart className="w-4 h-4 text-[#F97316] dark:text-[#FB923C]" />
+                  <span>Góp ý &amp; hỗ trợ</span>
+                </button>
+
                 {currentUser.role === 'SUPER_ADMIN' && (
                   <button
                     type="button"
@@ -724,7 +962,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             playMechanicalClick();
             setQuickAuthOpen(true);
           }}
-          className="sm:hidden shrink-0 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white text-[11px] font-bold shadow-xs hover:brightness-105 transition-all cursor-pointer whitespace-nowrap"
+          className="shell-login sm:hidden shrink-0 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white text-[11px] font-bold shadow-xs hover:brightness-105 transition-all cursor-pointer whitespace-nowrap"
         >
           Đăng Nhập
         </button>
@@ -742,16 +980,16 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     );
 
   return (
-    <div id="top" className="min-h-screen flex flex-col overflow-x-hidden max-w-full bg-[#FAF7F2] dark:bg-[#121214] text-[#1C1917] dark:text-[#F4F4F5] transition-colors">
+    <div ref={shellRef} id="top" className="app-shell min-h-screen flex flex-col overflow-x-hidden max-w-full bg-[#FAF7F2] dark:bg-[#121214] text-[#1C1917] dark:text-[#F4F4F5] transition-colors">
       {isPublicLayout ? (
         <>
           {/* ============================================================== */}
           {/* PUBLIC HEADER (LANDING & AUTH)                                 */}
           {/* ============================================================== */}
-          <header className="sticky top-0 z-40 w-full border-b border-[#E6E0D4]/90 dark:border-[#27272A] bg-[#FFFDF9]/90 dark:bg-[#18181B]/90 backdrop-blur-xl">
-            <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 h-[64px] sm:h-[68px] flex items-center justify-between gap-1.5 sm:gap-3">
+          <header className="shell-header shell-public-header sticky top-0 z-40 w-full border-b border-[#E6E0D4]/90 dark:border-[#27272A] bg-[#FFFDF9]/90 dark:bg-[#18181B]/90 backdrop-blur-xl">
+            <div className="shell-public-header-inner max-w-[1440px] mx-auto px-2.5 sm:px-6 h-[64px] sm:h-[68px] flex items-center justify-between gap-1.5 sm:gap-3">
               {/* Brand Cluster: Deep Learning + Divider + FPT School Logo (Never crushed) */}
-              <div className="flex items-center gap-1 sm:gap-3 shrink-0 relative z-10 min-w-0">
+              <div className="shell-public-brand flex items-center gap-1 sm:gap-3 shrink-0 relative z-10 min-w-0">
                 <button
                   type="button"
                   onClick={() => handleNavClick('landing')}
@@ -774,7 +1012,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   <img
                     src="/assets/aistudio/fpt-school_0b0beca2.png"
                     alt="Trường Phổ Thông FPT"
-                    className="h-5 sm:h-7 2xl:h-8 w-auto object-contain rounded-lg px-0.5 sm:px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-2 transition-colors shrink-0"
+                    className="h-5 sm:h-7 2xl:h-8 w-auto object-contain rounded-lg px-0.5 sm:px-1 py-0 sm:py-0.5 bg-transparent dark:bg-[#F5F1E8]/95 dark:border dark:border-[#3F3F46] dark:px-2 transition-colors shrink-0"
                   />
                 </button>
               </div>
@@ -797,7 +1035,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   onClick={() => scrollToLandingSection('tinh-nang')}
                   className="px-2 2xl:px-3 py-1.5 rounded-full text-[#3F3B36] dark:text-[#E4E4E7] hover:text-[#1C1917] dark:hover:text-white hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  Đề Đẳng Cấu
+                  Đề Thi
                 </button>
                 <button
                   type="button"
@@ -813,7 +1051,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   className="px-2 2xl:px-3 py-1.5 rounded-full text-[#1C1917] dark:text-[#F4F4F5] hover:text-[#C2410C] dark:hover:text-[#FDBA74] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span className="2xl:hidden">Kho Đề</span>
-                  <span className="hidden 2xl:inline">Kho Đề Tham Khảo</span>
+                  <span className="hidden 2xl:inline">Kho đề tham khảo</span>
                 </button>
                 <button
                   type="button"
@@ -848,7 +1086,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       } catch {}
                       handleNavClick('auth');
                     }}
-                    className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#27272A] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] transition-colors cursor-pointer whitespace-nowrap"
+                    className="shell-register hidden sm:inline-flex items-center px-3.5 py-2 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#27272A] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Đăng Ký
                   </button>
@@ -862,6 +1100,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   }}
                   className="xl:hidden p-1.5 sm:p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer shrink-0"
                   aria-label="Mở menu điều hướng"
+                  aria-expanded={mobileMenuOpen}
+                  aria-controls="shell-mobile-navigation"
                 >
                   <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
@@ -879,7 +1119,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           {/* Desktop Persistent Collapsible Left Sidebar */}
           <aside
             aria-label="Thanh điều hướng không gian học"
-            className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen border-r border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9] dark:bg-[#18181B] transition-[width] duration-200 z-30 ${
+            className={`shell-sidebar hidden lg:flex flex-col shrink-0 sticky top-0 h-screen border-r border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9] dark:bg-[#18181B] transition-[width] duration-200 z-30 ${
               isCollapsed ? 'w-[78px]' : 'w-[292px]'
             }`}
           >
@@ -908,7 +1148,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     <img
                       src="/assets/aistudio/fpt-school_0b0beca2.png"
                       alt="Trường Phổ Thông FPT"
-                      className="h-7 w-auto object-contain rounded-lg px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-1.5 shrink-0"
+                      className="h-7 w-auto object-contain rounded-lg px-1 py-0.5 bg-transparent dark:bg-[#F5F1E8]/95 dark:border dark:border-[#3F3F46] dark:px-1.5 shrink-0"
                     />
                   </>
                 )}
@@ -952,12 +1192,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
               {(
                 [
-                  { key: 'study', title: 'Học tập & Kiểm tra' },
+                  {
+                    key: 'study',
+                    title:
+                      currentUser?.role === 'TEACHER'
+                        ? 'Học liệu & Hỗ trợ'
+                        : 'Học tập & Kiểm tra',
+                  },
                   { key: 'compete', title: 'Thi đấu & Cộng đồng' },
                   { key: 'manage', title: 'Giáo viên & Quản lý' },
                 ] as const
               ).map((group) => {
-                const items = navItems.filter((item) => item.section === group.key);
+                const items = visibleNavItems.filter((item) => item.section === group.key);
+                if (items.length === 0) return null;
                 return (
                   <div key={group.key} className="space-y-1">
                     {!isCollapsed && (
@@ -966,15 +1213,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       </div>
                     )}
                     {items.map((item) => {
-                      const isActive = route === item.id;
+                      const isActive =
+                        (item.activeRoutes ? item.activeRoutes.includes(route) : route === item.id) &&
+                        (!item.teacherTab || teacherTab === item.teacherTab);
                       const IconComp = item.icon;
                       return (
                         <button
-                          key={item.id}
+                          key={item.teacherTab ?? item.id}
                           type="button"
-                          onClick={() => handleNavClick(item.id)}
+                          onClick={() => handleNavClick(item.id, item.teacherTab)}
                           title={isCollapsed ? item.label : undefined}
                           aria-label={item.label}
+                          aria-current={isActive ? 'page' : undefined}
                           className={`w-full flex items-center ${
                             isCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5'
                           } rounded-xl text-[13px] font-semibold transition-all cursor-pointer group ${
@@ -983,7 +1233,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                               : 'text-[#57534E] dark:text-[#D4D4D8] hover:bg-[#F5F1E8] dark:hover:bg-[#27272A] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 relative">
                             <IconComp
                               className={`w-[18px] h-[18px] shrink-0 ${
                                 isActive
@@ -991,6 +1241,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                                   : 'text-[#78716C] dark:text-[#A1A1AA] group-hover:text-[#F97316] dark:group-hover:text-[#FB923C]'
                               }`}
                             />
+                            {isCollapsed && item.id === 'chat' && chatUnreadCount > 0 && (
+                              <span
+                                aria-label={`${chatUnreadCount} tin nhắn chưa đọc`}
+                                className="absolute -top-1 -right-1.5 min-w-[14px] h-[14px] px-1 rounded-full bg-[#F97316] text-white text-[9px] font-mono font-bold flex items-center justify-center ring-2 ring-[#FFFDF9] dark:ring-[#18181B]"
+                              >
+                                {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
+                              </span>
+                            )}
                             {!isCollapsed && <span className="truncate">{item.label}</span>}
                           </div>
                           {!isCollapsed && item.badge && (
@@ -1016,7 +1274,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   <button
                     type="button"
                     onClick={() => handleNavClick('admin')}
-                    title="Admin Suite"
+                    title="Quản trị hệ thống"
                     className={`w-full flex items-center ${
                       isCollapsed ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2.5'
                     } rounded-xl text-[13px] font-bold transition-all cursor-pointer ${
@@ -1026,7 +1284,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     }`}
                   >
                     <Sparkles className="w-[18px] h-[18px] shrink-0" />
-                    {!isCollapsed && <span>Admin Suite</span>}
+                    {!isCollapsed && <span>Quản trị hệ thống</span>}
                   </button>
                 </div>
               )}
@@ -1091,7 +1349,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
           {/* Right Workspace Column: Slim Sticky Topbar HUD + Content */}
           <div className="flex-1 flex flex-col min-w-0">
-            <header className="sticky top-0 z-30 h-[64px] border-b border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9]/90 dark:bg-[#18181B]/90 backdrop-blur-xl px-3 sm:px-5 flex items-center justify-between gap-2">
+            <header className="shell-header shell-workspace-header sticky top-0 z-30 h-[64px] border-b border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9]/90 dark:bg-[#18181B]/90 backdrop-blur-xl px-3 sm:px-5 flex items-center justify-between gap-2">
               {/* Left: Mobile Menu + Breadcrumb */}
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <button
@@ -1102,6 +1360,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   }}
                   className="lg:hidden shrink-0 p-2 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#DFD7C8] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
                   aria-label="Mở menu điều hướng"
+                  aria-expanded={mobileMenuOpen}
+                  aria-controls="shell-mobile-navigation"
                 >
                   <Menu className="w-5 h-5" />
                 </button>
@@ -1120,7 +1380,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   <img
                     src="/assets/aistudio/fpt-school_0b0beca2.png"
                     alt="Trường Phổ Thông FPT"
-                    className="h-6 w-auto object-contain rounded-md px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-1.5 shrink-0"
+                    className="h-6 w-auto object-contain rounded-md px-1 bg-transparent dark:bg-[#F5F1E8]/95 dark:border dark:border-[#3F3F46] dark:px-1.5 shrink-0"
                   />
                   <span className="w-px h-4 bg-[#DFD7C8] dark:bg-[#3F3F46]" />
                 </div>
@@ -1203,7 +1463,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     }}
                     aria-expanded={xpPopoverOpen}
                     aria-label="Mở bảng nhịp học XP và Streak"
-                    className="topbar-xp-trigger cursor-pointer"
+                    className="shell-xp-trigger topbar-xp-trigger cursor-pointer"
                   >
                     <span className="w-5 h-5 rounded-[7px] bg-[#FFFFFF] dark:bg-[#18181B] border border-[#FED7AA] dark:border-[#FB923C]/50 text-[#F97316] dark:text-[#FB923C] flex items-center justify-center shrink-0">
                       <Check className="w-3 h-3 stroke-[2.5]" />
@@ -1223,14 +1483,32 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </div>
             </header>
 
-            <main className="flex-1 min-w-0 max-w-full overflow-x-hidden">{children}</main>
+            <main className="flex-1 min-w-0 max-w-full overflow-x-hidden">
+              {systemSettings.maintenanceMode && (
+                <div className="mx-4 sm:mx-6 mt-4 p-3.5 rounded-2xl bg-[#FFF1F2] dark:bg-rose-950/60 border border-[#FECDD3] dark:border-rose-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 font-semibold text-[#BE123C] dark:text-[#FDA4AF]">
+                    <span>🛠️ CHẾ ĐỘ BẢO TRÌ HỆ THỐNG:</span>
+                    <span className="font-normal text-[#1C1917] dark:text-[#F4F4F5]">
+                      {systemSettings.maintenanceMessage}
+                    </span>
+                  </div>
+                  {currentUser?.role === 'SUPER_ADMIN' && (
+                    <span className="px-2 py-0.5 rounded-md bg-[#1C1917] text-white font-mono text-[10px]">
+                      Admin vẫn thao tác bình thường
+                    </span>
+                  )}
+                </div>
+              )}
+              {children}
+            </main>
           </div>
         </div>
       )}
 
       {/* ================================================================== */}
-      {/* GLOBAL FOOTER (VISIBLE ACROSS ALL SCREENS INCLUDING LANDING)       */}
+      {/* GLOBAL FOOTER (VISIBLE ACROSS ALL SCREENS EXCEPT FULL-HEIGHT CHAT) */}
       {/* ================================================================== */}
+      {route !== 'chat' && (
       <footer className="border-t border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9] dark:bg-[#18181B] pt-8 pb-6 px-4 sm:px-6 text-[#57534E] dark:text-[#A1A1AA] transition-colors">
         <div className="max-w-[1440px] mx-auto space-y-6">
           {/* Top Architectural Row */}
@@ -1254,7 +1532,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
 
             {/* Clean Unboxed Navigation Links */}
-            <div className="md:col-span-4 space-y-2.5">
+            <div className="md:col-span-7 space-y-2.5">
               <div className="text-[11px] font-semibold tracking-wide text-[#78716C] dark:text-[#A1A1AA]">
                 Hệ sinh thái
               </div>
@@ -1264,46 +1542,34 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   onClick={() => handleNavClick('leaderboard')}
                   className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#F97316] dark:hover:text-[#FB923C] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
                 >
-                  Bảng vàng minh bạch
+                  Bảng xếp hạng
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavClick('feedback')}
+                  className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#F97316] dark:hover:text-[#FB923C] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
+                >
+                  Góp ý &amp; hỗ trợ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playMechanicalClick();
+                    setPrivacyOpen(true);
+                  }}
                   className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#059669] dark:hover:text-[#34D399] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
                 >
-                  Góp ý &amp; lộ trình
+                  🛡️ Bảo mật dữ liệu (NĐ 13/2023)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavClick('admin')}
+                  hidden={currentUser?.role !== 'SUPER_ADMIN'}
                   className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#B45309] dark:hover:text-[#FBBF24] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
                 >
-                  Trung tâm quản trị
+                  Quản trị hệ thống
                 </button>
               </div>
-            </div>
-
-            {/* Focused Accent Support Action */}
-            <div className="md:col-span-3 md:flex md:flex-col md:items-end justify-between space-y-2.5 md:text-right">
-              <div className="space-y-1">
-                <div className="text-[11px] font-semibold tracking-wide text-[#78716C] dark:text-[#A1A1AA]">
-                  Ủng hộ dự án
-                </div>
-                <p className="text-[12.5px] text-[#57534E] dark:text-[#A1A1AA]">
-                  Phi thương mại · Học thuật thực chất
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  playMechanicalClick();
-                  setDonateOpen(true);
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#FED7AA] dark:border-[#F97316]/40 text-[#C2410C] dark:text-[#FDBA74] hover:bg-[#FFEDD5] dark:hover:bg-[#F97316]/25 hover:border-[#F97316] text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer"
-              >
-                <Heart className="w-3.5 h-3.5 fill-[#F97316] text-[#F97316] shrink-0" />
-                <span>Donate ủng hộ web</span>
-              </button>
             </div>
           </div>
 
@@ -1345,6 +1611,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </div>
       </footer>
+      )}
 
       {/* ================================================================== */}
       {/* QUICK AUTH MODAL (IN-PLACE PRODUCTION LOGIN)                       */}
@@ -1364,7 +1631,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* ================================================================== */}
       {/* MOBILE SLIDE-OVER DRAWER MENU (PHONE / TABLET < lg)                */}
       {/* ================================================================== */}
-      <AnimatePresence>
+      {createPortal(<AnimatePresence onExitComplete={handleDrawerExitComplete}>
         {mobileMenuOpen && (
           <motion.div
             key="mobile-drawer-overlay"
@@ -1372,13 +1639,16 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
-            className={`fixed inset-0 z-50 ${isPublicLayout ? 'xl:hidden' : 'lg:hidden'}`}
+            className={`shell-drawer-overlay fixed inset-0 z-50 ${isPublicLayout ? 'xl:hidden' : 'lg:hidden'}`}
           >
             <div
               onClick={() => setMobileMenuOpen(false)}
               className="absolute inset-0 bg-black/40 backdrop-blur-xs"
             />
             <motion.div
+              ref={drawerRef}
+              id="shell-mobile-navigation"
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label="Menu điều hướng di động"
@@ -1390,7 +1660,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   ? { duration: 0 }
                   : { type: 'spring', damping: 28, stiffness: 340 }
               }
-              className="absolute left-0 top-0 bottom-0 w-80 max-w-[85vw] bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-2xl border-r border-[#E6E0D4] dark:border-[#27272A] shadow-2xl p-5 flex flex-col justify-between overflow-y-auto"
+              className="shell-drawer absolute left-0 top-0 bottom-0 w-80 max-w-[85vw] bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-2xl border-r border-[#E6E0D4] dark:border-[#27272A] shadow-2xl p-5 flex flex-col justify-between overflow-y-auto"
             >
               <div className="space-y-5">
                 <div className="flex items-center justify-between border-b border-[#E6E0D4] dark:border-[#27272A] pb-4 gap-2">
@@ -1399,12 +1669,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     <span className="whitespace-nowrap">
                       Deep<span className="text-[#F97316] dark:text-[#FB923C]">Learning</span>
                     </span>
-                    <span className="w-px h-5 bg-[#DFD7C8] dark:bg-[#3F3F46] shrink-0" />
-                    <img
-                      src="/assets/aistudio/fpt-school_0b0beca2.png"
-                      alt="Trường Phổ Thông FPT"
-                      className="h-6 w-auto object-contain rounded-md px-1 py-0.5 bg-transparent dark:bg-white/95 dark:px-1.5 shrink-0"
-                    />
+
                   </div>
                   <button
                     type="button"
@@ -1429,23 +1694,24 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   <span>Tìm nhanh chuyên đề & công thức...</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    playMechanicalClick();
-                    setMobileMenuOpen(false);
-                    setDonateOpen(true);
-                  }}
-                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#FFFDF9] dark:bg-[#27272A] border border-[#FED7AA] dark:border-[#F97316]/40 text-xs font-bold text-[#C2410C] dark:text-[#FDBA74] hover:border-[#F97316] cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <Heart className="w-4 h-4 fill-[#F97316] text-[#F97316]" />
-                    <span>💝 Donate ủng hộ web</span>
-                  </span>
-                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#18181B]">
-                    QR
-                  </span>
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={openHandbookFromDrawer}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] px-2 text-xs font-semibold"
+                  >
+                    <BookMarked className="h-4 w-4" /> Sổ tay 1–12
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleSoundMuted}
+                    aria-pressed={!isSoundMuted}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] px-2 text-xs font-semibold"
+                  >
+                    {isSoundMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                    {isSoundMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+                  </button>
+                </div>
 
                 {/* Mobile Grade Switcher */}
                 <div className="space-y-2">
@@ -1475,14 +1741,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
                 {/* Mobile Navigation Links */}
                 <div className="space-y-1.5">
-                  {navItems.map((item) => {
-                    const isActive = route === item.id;
+                  {visibleNavItems.map((item) => {
+                    const isActive =
+                      (item.activeRoutes ? item.activeRoutes.includes(route) : route === item.id) &&
+                      (!item.teacherTab || teacherTab === item.teacherTab);
                     const IconComp = item.icon;
                     return (
                       <button
-                        key={item.id}
+                        key={item.teacherTab ?? item.id}
                         type="button"
-                        onClick={() => handleNavClick(item.id)}
+                        onClick={() => handleNavClick(item.id, item.teacherTab)}
+                        aria-current={isActive ? 'page' : undefined}
                         className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                           isActive
                             ? 'bg-[#F97316] text-white shadow-sm font-bold'
@@ -1524,7 +1793,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     >
                       <div className="flex items-center gap-3">
                         <Sparkles className="w-5 h-5" />
-                        <span>Admin Suite</span>
+                        <span>Quản trị hệ thống</span>
                       </div>
                     </button>
                   )}
@@ -1568,7 +1837,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-bold text-[#1C1917] dark:text-[#F4F4F5] truncate">
-                        {currentUser.fullName}
+                        {cleanProdName(currentUser.fullName)}
                       </span>
                       <span className="font-mono text-[#F97316] dark:text-[#FB923C] font-bold tabular-nums">
                         {compactRoleOrElo}
@@ -1612,7 +1881,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
 
       {/* ================================================================== */}
       {/* COMMAND PALETTE SEARCH MODAL (CTRL + K)                            */}
@@ -1764,6 +2033,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <DonateModal
         isOpen={donateOpen}
         onClose={() => setDonateOpen(false)}
+      />
+
+      {/* Decree 13/2023/NĐ-CP Student Data Privacy Policy Modal */}
+      <PrivacyPolicyModal
+        isOpen={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
       />
     </div>
   );

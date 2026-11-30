@@ -1,0 +1,33 @@
+.focus-session { margin: 20px auto 0; width: calc(100% - 32px); max-width: 1376px; border: 1px solid #d9e2d9; border-radius: 20px; padding: 16px 20px; background: #fffdf7; color: #183344; box-shadow: 0 3px 12px #18334404; }
+.focus-session-toolbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.focus-session-label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 190px; }
+.focus-session-label > svg { color: #17685f; }
+.focus-session-label strong { display: block; font-size: 14px; }
+.focus-session-label span { display: block; color: #596e74; font-size: 11px; margin-top: 2px; }
+.focus-session button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 12px; font-size: 12px; font-weight: 650; border: 1px solid #d9e2d9; border-radius: 10px; cursor: pointer; background: transparent; }
+.focus-session button:hover { background: #edf4ee; }
+.focus-session button:focus-visible, .focus-session summary:focus-visible, .focus-session input:focus-visible, .focus-session textarea:focus-visible { outline: 3px solid #3b9e91; outline-offset: 3px; }
+.focus-session-durations { display: flex; gap: 4px; }
+.focus-session-durations button[aria-pressed="true"] { background: #e9f2eb; border-color: #5b9b8a; color: #17685f; }
+.focus-session-durations:disabled button { cursor: default; opacity: .6; }
+.focus-session-clock { font-variant-numeric: tabular-nums; font-weight: 750; letter-spacing: -.04em; font-size: 24px; min-width: 70px; }
+.focus-session-actions { display: flex; gap: 6px; }
+.focus-session .focus-session-primary { background: #17685f; color: white; border-color: #17685f; min-width: 98px; }
+.focus-session .focus-session-primary:hover { background: #10554e; }
+.focus-session-details { border-top: 1px solid #e4e7df; margin-top: 12px; padding-top: 10px; }
+.focus-session-details summary { font-size: 12px; font-weight: 650; cursor: pointer; padding-block: 4px; }
+.focus-session-details summary span { margin-left: 8px; font-weight: 400; color: #596e74; overflow-wrap: anywhere; }
+.focus-session-fields { display: grid; gap: 12px; padding-top: 14px; }
+.focus-session-fields label { display: grid; gap: 6px; font-size: 12px; font-weight: 650; }
+.focus-session-fields input, .focus-session-fields textarea { padding: 10px 12px; width: 100%; border: 1px solid #d9e2d9; border-radius: 10px; font-size: 13px; background: transparent; font-weight: 400; }
+.focus-session-fields textarea { resize: vertical; }
+.focus-session-note-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.focus-session-note-footer p { font-size: 11px; color: #596e74; max-width: 65ch; }
+.focus-session-storage-warning { font-size: 12px; color: #935c14; padding-top: 8px; }
+.dark .focus-session { background: #17282d; color: #e1ece9; border-color: #324449; }
+.dark .focus-session button, .dark .focus-session input, .dark .focus-session textarea, .dark .focus-session-details { border-color: #3b5055; }
+.dark .focus-session-label span, .dark .focus-session-details summary span, .dark .focus-session-note-footer p { color: #b1c3c5; }
+.dark .focus-session button:hover, .dark .focus-session-durations button[aria-pressed="true"] { background: #203b3d; color: #a4ded0; }
+.dark .focus-session .focus-session-primary { background: #9ed8c9; color: #173832; }
+.dark .focus-session-storage-warning { color: #f4cb8b; }
+@media (max-width: 639px) { .focus-session { padding: 14px; margin-top: 12px; } .focus-session-toolbar { gap: 10px; } .focus-session-label { flex-basis: 100%; } .focus-session-clock { margin-left: auto; } .focus-session-actions { width: 100%; } .focus-session-actions .focus-session-primary { flex: 1; } .focus-session button { min-height: 44px; } .focus-session-details summary span { display: block; margin-left: 0; margin-top: 4px; } }

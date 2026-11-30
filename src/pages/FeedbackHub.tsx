@@ -55,7 +55,7 @@ export const FeedbackHub: React.FC = () => {
         ? (
             feedbackItems.reduce((sum, item) => sum + item.rating, 0) / totalCount
           ).toFixed(1)
-        : '4.9';
+        : '—';
     const implementedCount = feedbackItems.filter(
       (f) => f.status === 'IMPLEMENTED'
     ).length;
@@ -138,124 +138,99 @@ export const FeedbackHub: React.FC = () => {
   const voterId = currentUser?.id || 'guest_browser_voter';
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-8 space-y-8">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5">
       {/* Top Hero Banner */}
-      <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex items-start gap-4 max-w-3xl">
-            <div className="hidden sm:block shrink-0 pt-1">
-              <KienMascot expression="wave" size={76} interactive />
+      <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)" className="!p-4 sm:!p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 max-w-2xl">
+            <div className="hidden sm:block shrink-0">
+              <KienMascot expression="wave" size={52} interactive />
             </div>
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#FFF7ED] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/40 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
-                <span>💬 TRANSPARENT COMMUNITY VOICE HUB · GDPT 2018</span>
-              </div>
-              <h1 className="font-display text-2xl sm:text-4xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] tracking-tight">
-                Đánh Giá, Góp Ý & Lộ Trình Nâng Cấp Minh Bạch Cấp 3 (THPT)
+            <div className="space-y-1">
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] tracking-tight">
+                Góp ý để học tốt hơn
               </h1>
-              <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
-                Mọi đóng góp về câu hỏi đẳng cấu, công thức KaTeX, bộ chấm Python AST hay ý tưởng
-                đều được thẩm định công khai bởi Quản trị viên Hệ thống (
-                <span className="font-mono font-bold text-[#B45309] dark:text-[#FBBF24]">quantri.deeplearning@thpt-fpt.edu.vn</span>).
-                Đề xuất được triển khai sẽ nhận ngay{' '}
-                <strong className="text-[#059669] dark:text-[#34D399]">+50 XP Chăm chỉ & +2% Trust Score</strong>!
+              <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                Báo lỗi câu hỏi, KaTeX, Python hoặc đề xuất tính năng · Nhận{' '}
+                <strong className="text-[#059669] dark:text-[#34D399]">+50 XP & +2% Trust Score</strong> khi được triển khai.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             {!currentUser ? (
-              <UiverseMagicButton size="md" onClick={() => setRoute('auth')}>
-                🔐 Đăng Nhập Để Gửi Góp Ý Nhận +50 XP
+              <UiverseMagicButton size="sm" onClick={() => setRoute('auth')}>
+                🔐 Đăng nhập để gửi góp ý
               </UiverseMagicButton>
             ) : (
-              <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46] text-xs space-y-1">
-                <div className="font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                  Học sinh xác thực: {currentUser.fullName} ({currentUser.className})
-                </div>
-                <div className="font-mono text-[#059669] dark:text-[#34D399] font-semibold">
-                  ✓ Đủ điều kiện bình chọn & nhận thưởng +50 XP
-                </div>
+              <div className="px-3 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46] text-xs flex items-center gap-2">
+                <span className="font-mono text-[#059669] dark:text-[#34D399] font-bold">✓</span>
+                <span className="font-bold text-[#1C1917] dark:text-[#F4F4F5]">
+                  {currentUser.fullName} ({currentUser.className})
+                </span>
               </div>
             )}
           </div>
         </div>
       </UiverseSpotlightBentoCard>
 
-      {/* 1. Top 4 Bento Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <UiverseSpotlightBentoCard spotlightColor="rgba(217, 119, 6, 0.14)">
+      {/* 1. Compact 4 Bento Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <UiverseSpotlightBentoCard spotlightColor="rgba(217, 119, 6, 0.14)" className="!p-3.5">
           <div className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
-            1. Điểm Hài Lòng Học Sinh (CSAT)
+            Hài lòng (CSAT)
           </div>
-          <div className="font-mono text-3xl font-extrabold text-[#B45309] dark:text-[#FBBF24] mt-2 tabular-nums">
+          <div className="font-mono text-xl sm:text-2xl font-extrabold text-[#B45309] dark:text-[#FBBF24] mt-1 tabular-nums">
             {stats.avgRating} / 5.0 ★
           </div>
-          <div className="text-xs text-[#059669] dark:text-[#34D399] font-semibold mt-1">
-            100% Đánh giá từ Học sinh Cấp 3 (THPT) thực tế
+        </UiverseSpotlightBentoCard>
+
+        <UiverseSpotlightBentoCard spotlightColor="rgba(5, 150, 105, 0.14)" className="!p-3.5">
+          <div className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
+            Tin cậy học thuật
+          </div>
+          <div className="font-mono text-xl sm:text-2xl font-extrabold text-[#059669] dark:text-[#34D399] mt-1 tabular-nums">
+            —
           </div>
         </UiverseSpotlightBentoCard>
 
-        <UiverseSpotlightBentoCard spotlightColor="rgba(5, 150, 105, 0.14)">
+        <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)" className="!p-3.5">
           <div className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
-            2. Chỉ Số Tin Cậy Liêm Chính Học Thuật (Integrity Confidence)
+            Đã triển khai
           </div>
-          <div className="font-mono text-3xl font-extrabold text-[#059669] dark:text-[#34D399] mt-2 tabular-nums">
-            99.4%
-          </div>
-          <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
-            Đồng thuận chống học vẹt · Hệ thống khảo thí đồng cấu triệt tiêu sao chép kết quả
+          <div className="font-mono text-xl sm:text-2xl font-extrabold text-[#F97316] dark:text-[#FB923C] mt-1 tabular-nums">
+            {stats.implementedCount} đề xuất
           </div>
         </UiverseSpotlightBentoCard>
 
-        <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
+        <UiverseSpotlightBentoCard spotlightColor="rgba(79, 70, 229, 0.14)" className="!p-3.5">
           <div className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
-            3. Đề Xuất Đã Triển Khai (Implemented)
+            Tổng thưởng XP
           </div>
-          <div className="font-mono text-3xl font-extrabold text-[#F97316] dark:text-[#FB923C] mt-2 tabular-nums">
-            {stats.implementedCount} Đề xuất
-          </div>
-          <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
-            Đã cập nhật trực tiếp vào Ngân hàng đề Cấp THPT
-          </div>
-        </UiverseSpotlightBentoCard>
-
-        <UiverseSpotlightBentoCard spotlightColor="rgba(79, 70, 229, 0.14)">
-          <div className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
-            4. Tổng Thưởng XP Đóng Góp Cộng Đồng
-          </div>
-          <div className="font-mono text-3xl font-extrabold text-[#4F46E5] dark:text-[#818CF8] mt-2 tabular-nums">
+          <div className="font-mono text-xl sm:text-2xl font-extrabold text-[#4F46E5] dark:text-[#818CF8] mt-1 tabular-nums">
             +{stats.rewardedXpTotal} XP
-          </div>
-          <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
-            Cộng XP Chăm chỉ · Giữ nguyên 100% chuẩn ELO
           </div>
         </UiverseSpotlightBentoCard>
       </div>
 
       {/* Main 12-Column Split: Left 5 Cols Submit Panel + Right 7 Cols Community Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left 5 Columns: Detailed Feedback Submission Form */}
-        <UiverseSpotlightBentoCard className="lg:col-span-5 space-y-5">
-          <div className="space-y-1">
-            <span className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C] uppercase tracking-wider">
-              VERIFIED STUDENT VOICE FORM
-            </span>
-            <h2 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-              Gửi Đánh Giá, Báo Lỗi Đề Hoặc Đề Xuất Tính Năng Mới
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left 5 Columns: Compact Feedback Submission Form */}
+        <UiverseSpotlightBentoCard className="lg:col-span-5 space-y-4 !p-4 sm:!p-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+              Gửi góp ý mới
             </h2>
-            <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-              Chống Spam: Tối đa 3 góp ý/ngày. Góp ý được duyệt{' '}
-              <code className="font-mono font-bold text-[#059669] dark:text-[#34D399]">IMPLEMENTED</code> sẽ tự động
-              nhận +50 XP.
-            </p>
+            <span className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+              Tối đa 3/ngày · +50 XP
+            </span>
           </div>
 
-          <form onSubmit={handleSubmitForm} className="space-y-4">
+          <form onSubmit={handleSubmitForm} className="space-y-3.5">
             {/* Step 1: 3D Mood & Star Rating Selector */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block">
-                1. Mức độ hài lòng & Cảm xúc trải nghiệm của bạn:
+                Mức độ hài lòng
               </label>
               <UiverseMoodSelector
                 rating={formRating}
@@ -270,44 +245,44 @@ export const FeedbackHub: React.FC = () => {
             {/* Step 2: Category & Subject Selectors */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1.5">
-                  2. Danh mục Góp ý
+                <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1">
+                  Danh mục
                 </label>
                 <select
                   aria-label="Chọn danh mục góp ý"
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value as FeedbackCategory)}
-                  className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
+                  className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
                 >
                   <option value="CURRICULUM_CONTENT">
-                    📚 Nội dung SGK & Câu hỏi Cấp THPT
+                    📚 Nội dung SGK & Câu hỏi
                   </option>
                   <option value="FAIRPLAY_ANTICHEAT">
-                    🛡️ Liêm chính &amp; Thẩm định Bất thường
+                    🛡️ Liêm chính &amp; Thẩm định
                   </option>
                   <option value="UI_UX_UIVERSE">
-                    ✨ Giao diện Trắng Ngà & 3D Card
+                    ✨ Giao diện Trắng Ngà & 3D
                   </option>
                   <option value="FEATURE_REQUEST">
-                    💡 Đề xuất Tính năng Mới
+                    💡 Đề xuất Tính năng
                   </option>
                   <option value="BUG_REPORT">
-                    🐞 Báo lỗi Kỹ thuật (KaTeX / Python)
+                    🐞 Báo lỗi (KaTeX / Python)
                   </option>
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1.5">
-                  3. Môn học liên quan
+                <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1">
+                  Môn học
                 </label>
                 <select
                   aria-label="Chọn môn học liên quan"
                   value={formSubjectId}
                   onChange={(e) => setFormSubjectId(e.target.value)}
-                  className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
+                  className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
                 >
-                  <option value="all">Toàn hệ thống (Tất cả 8 môn)</option>
+                  <option value="all">Toàn hệ thống (8 môn)</option>
                   {subjects.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -319,34 +294,34 @@ export const FeedbackHub: React.FC = () => {
 
             {/* Step 3: Title & Detailed Content */}
             <UiverseFloatingInput
-              label="Tiêu đề tóm tắt (VD: Bổ sung thêm bài tập Định lý Cosin Toán THPT...)"
+              label="Tiêu đề tóm tắt"
               value={formTitle}
               onChange={(e) => setFormTitle(e.target.value)}
             />
 
             <div>
-              <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1.5">
-                Nội dung phân tích chi tiết (Tối thiểu 15 ký tự)
+              <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1">
+                Nội dung chi tiết (tối thiểu 15 ký tự)
               </label>
               <textarea
-                rows={4}
+                rows={3}
                 value={formContent}
                 onChange={(e) => setFormContent(e.target.value)}
-                placeholder="Mô tả rõ chương bài SGK Cấp THPT, ý tưởng nâng cấp hoặc mã đề cần kiểm tra..."
-                className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] p-3.5 text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] outline-none focus:border-[#F97316] focus:bg-[#FFFDF9] dark:focus:bg-[#18181B] transition-colors"
+                placeholder="Mô tả rõ vấn đề, câu hỏi hoặc ý tưởng nâng cấp..."
+                className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] p-3 text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] outline-none focus:border-[#F97316] focus:bg-[#FFFDF9] dark:focus:bg-[#18181B] transition-colors"
               />
             </div>
 
             {/* Step 4: Context Attachment Toggle */}
-            <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46] space-y-3">
+            <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2.5">
               <UiverseArmorToggle
                 checked={attachContext}
                 onChange={setAttachContext}
-                label="Đính kèm ngữ cảnh kỹ thuật (Màn hình hiện tại & Mã đề Seed)"
+                label="Đính kèm ngữ cảnh & mã đề Seed"
               />
               {attachContext && (
                 <UiverseFloatingInput
-                  label="Mã đề Seed hoặc ID câu hỏi (Tùy chọn, VD: SEED-8F9A21C0)"
+                  label="Mã đề Seed / ID câu hỏi (tùy chọn)"
                   value={seedCodeInput}
                   onChange={(e) => setSeedCodeInput(e.target.value)}
                 />
@@ -354,24 +329,24 @@ export const FeedbackHub: React.FC = () => {
             </div>
 
             {formError && (
-              <div className="p-3 rounded-xl bg-[#FFF1F2] dark:bg-[#E11D48]/15 border border-[#FECDD3] dark:border-[#E11D48]/40 text-xs font-semibold text-[#BE123C] dark:text-[#FB7185]">
+              <div className="p-2.5 rounded-xl bg-[#FFF1F2] dark:bg-[#E11D48]/15 border border-[#FECDD3] dark:border-[#E11D48]/40 text-xs font-semibold text-[#BE123C] dark:text-[#FB7185]">
                 ⚠️ {formError}
               </div>
             )}
 
             <UiverseMagicButton type="submit" variant="emerald" className="w-full">
-              🚀 Đăng Góp Ý Lên Bảng Cộng Đồng (+50 XP Khi Duyệt)
+              🚀 Gửi góp ý
             </UiverseMagicButton>
           </form>
         </UiverseSpotlightBentoCard>
 
         {/* Right 7 Columns: Filterable & Sortable Community Feedback Feed */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7 space-y-4">
           {/* Filter & Sort Controls Bar */}
-          <UiverseSpotlightBentoCard className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <UiverseSpotlightBentoCard className="space-y-3 !p-4 sm:!p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <h2 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                Tiếng Nói Học Sinh Cấp 3 - THPT ({displayedFeedbacks.length} bài đăng)
+                Góp ý cộng đồng ({displayedFeedbacks.length})
               </h2>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -379,9 +354,9 @@ export const FeedbackHub: React.FC = () => {
                   aria-label="Lọc góp ý theo môn học"
                   value={subjectFilter}
                   onChange={(e) => setSubjectFilter(e.target.value)}
-                  className="rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-1.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
+                  className="rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
                 >
-                  <option value="all">Tất cả môn học</option>
+                  <option value="all">Tất cả môn</option>
                   {subjects.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.shortName}
@@ -393,11 +368,11 @@ export const FeedbackHub: React.FC = () => {
                   aria-label="Sắp xếp danh sách góp ý"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-1.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
+                  className="rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
                 >
-                  <option value="MOST_UPVOTED">🔥 Được bình chọn nhiều nhất</option>
+                  <option value="MOST_UPVOTED">🔥 Bình chọn nhiều</option>
                   <option value="NEWEST">🕒 Mới nhất</option>
-                  <option value="ADMIN_REPLIED">👑 Đã có phản hồi từ Admin</option>
+                  <option value="ADMIN_REPLIED">👑 Admin đã trả lời</option>
                 </select>
               </div>
             </div>
@@ -405,12 +380,12 @@ export const FeedbackHub: React.FC = () => {
             <UiverseSegmentedTabs
               tabs={[
                 { id: 'ALL', label: 'Tất cả', count: feedbackItems.length },
-                { id: 'CURRICULUM_CONTENT', label: 'Nội dung Môn học' },
-                { id: 'FAIRPLAY_ANTICHEAT', label: 'Liêm chính & Thẩm định Bất thường' },
-                { id: 'FEATURE_REQUEST', label: 'Đề xuất Tính năng' },
+                { id: 'CURRICULUM_CONTENT', label: 'Môn học' },
+                { id: 'FAIRPLAY_ANTICHEAT', label: 'Liêm chính' },
+                { id: 'FEATURE_REQUEST', label: 'Tính năng' },
                 {
                   id: 'IMPLEMENTED',
-                  label: '✓ Đã Triển Khai',
+                  label: '✓ Đã triển khai',
                   count: stats.implementedCount,
                 },
               ]}
@@ -420,7 +395,7 @@ export const FeedbackHub: React.FC = () => {
           </UiverseSpotlightBentoCard>
 
           {/* Cards List */}
-          <div className="space-y-4">
+          <div className="space-y-3">
             {displayedFeedbacks.map((fb) => {
               const subj = subjects.find((s) => s.id === fb.subjectId);
               return (
@@ -454,11 +429,11 @@ export const FeedbackHub: React.FC = () => {
             {displayedFeedbacks.length === 0 && (
               <UiverseEmptyState
                 emoji="💬"
-                title="Chưa có góp ý nào trong danh mục lọc này"
-                description="Hãy gửi đề xuất cải tiến ở khung bên trái để nhận +50 XP khi được duyệt, hoặc xem tất cả góp ý cộng đồng!"
+                title="Chưa có góp ý nào trong mục này"
+                description="Hãy gửi góp ý đầu tiên ở biểu mẫu bên cạnh."
                 actionLabel={
                   activeCategoryTab !== 'ALL' || subjectFilter !== 'all'
-                    ? 'Xem tất cả danh mục'
+                    ? 'Xem tất cả'
                     : undefined
                 }
                 onAction={
@@ -537,7 +512,7 @@ export const UiverseFloatingFeedbackWidget: React.FC = () => {
               Góp ý & Báo lỗi Đề
             </div>
             <div className="font-mono text-[10px] text-[#059669] dark:text-[#34D399] font-bold mt-0.5">
-              +50 XP khi được duyệt
+              +50 XP khi triển khai
             </div>
           </div>
         </button>

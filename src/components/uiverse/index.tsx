@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useId } from 'react';
 import { playMechanicalClick } from '../../utils/soundEffects';
-import { MathFormula } from './MathFormula';
+import { MathFormula, RichMathText } from './MathFormula';
 export { UiverseEmptyState, type UiverseEmptyStateProps } from './EmptyState';
 export {
   UiverseSocraticChatDrawer,
@@ -8,6 +8,11 @@ export {
 } from './SocraticChatDrawer';
 export { UiverseActivityHeatmap } from './ActivityHeatmap';
 export { UiverseFormulaSheetDrawer } from './FormulaSheetDrawer';
+export {
+  UiverseCustomDropdown,
+  type UiverseCustomDropdownProps,
+  type CustomDropdownOption,
+} from './CustomDropdown';
 import {
   evaluatePythonCodeSubmission,
   inspectPythonCodeQuality,
@@ -225,7 +230,7 @@ export const UiverseFloatingInput: React.FC<FloatingInputProps> = ({
             ? 'bg-[#FFF1F2] dark:bg-[#E11D48]/15 border-[#E11D48]'
             : focused
             ? 'bg-[#FFFDF9] dark:bg-[#18181B] border-[#F97316] shadow-[0_0_0_3px_rgba(249,115,22,0.14)]'
-            : 'bg-[#F5F1E8] dark:bg-[#27272A] border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#C7B99E] dark:hover:border-[#52525B] shadow-[inset_0_2px_4px_rgba(120,105,80,0.08)] dark:shadow-none'
+            : 'bg-[#F5F1E8] dark:bg-[#202024] border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#C7B99E] dark:hover:border-[#52525B] shadow-[inset_0_2px_4px_rgba(120,105,80,0.08)] dark:shadow-none'
         }`}
       >
         <input
@@ -252,7 +257,7 @@ export const UiverseFloatingInput: React.FC<FloatingInputProps> = ({
           } truncate leading-tight transition-all duration-200 ${
             isFloating
               ? 'top-1.5 text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]'
-              : 'top-3.5 text-sm text-[#57534E] dark:text-[#A1A1AA]'
+              : 'top-3.5 text-sm text-[#57534E] dark:text-[#D4D4D8]'
           }`}
         >
           {label}
@@ -293,7 +298,7 @@ export const UiversePasswordMeter: React.FC<{ password: string }> = ({ password 
     { text: 'Yếu', color: 'bg-[#E11D48]', textCol: 'text-[#E11D48] dark:text-[#FDA4AF]' },
     { text: 'Trung bình', color: 'bg-[#D97706]', textCol: 'text-[#B45309] dark:text-[#FBBF24]' },
     { text: 'Mạnh', color: 'bg-[#F97316]', textCol: 'text-[#F97316] dark:text-[#FB923C]' },
-    { text: 'Tuyệt đối', color: 'bg-[#7C3AED]', textCol: 'text-[#7C3AED] dark:text-[#C4B5FD]' },
+    { text: 'Rất mạnh', color: 'bg-[#7C3AED]', textCol: 'text-[#7C3AED] dark:text-[#C4B5FD]' },
   ][score];
 
   return (
@@ -505,7 +510,7 @@ export const UiverseHexagonRadio: React.FC<HexagonRadioProps> = ({
       </div>
 
       <div className="flex-1 text-sm sm:text-base text-[#1C1917] dark:text-[#F4F4F5] font-medium leading-relaxed">
-        <span>{text}</span>
+        <RichMathText text={text} />
         {latex && (
           <div className="mt-1">
             <MathFormula latex={latex} />
@@ -592,7 +597,7 @@ export const UiverseFlipFlashcard: React.FC<FlipFlashcardProps> = ({
           </div>
           <div className="my-auto space-y-3 text-center">
             <p className="text-base sm:text-lg font-semibold text-[#1C1917] dark:text-[#F4F4F5] leading-snug">
-              {frontPrompt}
+              <RichMathText text={frontPrompt} />
             </p>
             {frontLatex && (
               <div className="py-2 px-3 rounded-lg bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] inline-block text-[#1C1917] dark:text-[#F4F4F5]">
@@ -615,7 +620,9 @@ export const UiverseFlipFlashcard: React.FC<FlipFlashcardProps> = ({
             <span className="font-mono font-semibold">ĐÁP ÁN & CÔNG THỨC ↺</span>
           </div>
           <div className="my-auto space-y-3 text-center">
-            <p className="text-sm text-[#3F3B36] dark:text-[#E4E4E7] leading-relaxed">{backExplanation}</p>
+            <p className="text-sm text-[#3F3B36] dark:text-[#E4E4E7] leading-relaxed">
+              <RichMathText text={backExplanation} />
+            </p>
             {backLatex && (
               <div className="py-2.5 px-4 rounded-xl bg-[#FFFDF9] dark:bg-[#1E293B] border border-[#F97316]/40 dark:border-[#FB923C]/40 inline-block text-[#C2410C] dark:text-[#FDBA74] shadow-sm">
                 <MathFormula latex={backLatex} />
@@ -635,7 +642,7 @@ export const UiverseFlipFlashcard: React.FC<FlipFlashcardProps> = ({
 // 10. UiverseQuantumLoader — Hiệu ứng tải dữ liệu 3 vòng quỹ đạo 3D
 // ============================================================================
 export const UiverseQuantumLoader: React.FC<{ label?: string }> = ({
-  label = 'Đang khởi tạo ma trận đề đẳng cấu...',
+  label = 'Đang tạo đề thi...',
 }) => {
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-6">
@@ -725,19 +732,19 @@ export const UiverseEloBadge: React.FC<{ elo: number; isSandbox?: boolean }> = (
     );
   }
 
-  let tierName = 'Tân Binh THPT';
+  let tierName = 'Mới bắt đầu';
   let colorClass = 'text-[#57534E] dark:text-[#A1A1AA]';
   if (elo >= 1500) {
-    tierName = 'Thách Đấu Tri Thức';
+    tierName = 'Xuất sắc';
     colorClass = 'text-[#F97316] dark:text-[#FB923C]';
   } else if (elo >= 1400) {
-    tierName = 'Cao Thủ Toàn Cấp THPT';
+    tierName = 'Giỏi';
     colorClass = 'text-[#7C3AED] dark:text-[#C4B5FD]';
   } else if (elo >= 1300) {
-    tierName = 'Tinh Anh Cấp 3';
+    tierName = 'Khá giỏi';
     colorClass = 'text-[#059669] dark:text-[#34D399]';
   } else if (elo >= 1200) {
-    tierName = 'Học Giả Chuẩn Hóa';
+    tierName = 'Khá';
     colorClass = 'text-[#D97706] dark:text-[#FBBF24]';
   }
 
@@ -1752,11 +1759,7 @@ export const UiverseFeedbackCard: React.FC<UiverseFeedbackCardProps> = ({
             <span className="text-xs font-medium text-[#57534E] dark:text-[#A1A1AA]">
               {/^lớp\b/i.test(authorClass) ? authorClass : `Lớp ${authorClass}`} · {authorSchool}
             </span>
-            {isVerifiedLearner && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-[#059669]/20 border border-[#A7F3D0] dark:border-[#059669]/40 font-mono text-[11px] font-bold text-[#047857] dark:text-[#34D399]">
-                ✓ Verified Learner
-              </span>
-            )}
+
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1951,7 +1954,7 @@ export const UiverseCanvaEmailAndProofCard: React.FC<
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setUploadError('Kích thước ảnh vượt quá giới hạn bảo mật 10MB.');
+      setUploadError('Ảnh vượt giới hạn 10MB. Hãy chọn ảnh nhỏ hơn.');
       e.target.value = '';
       return;
     }
@@ -1960,7 +1963,7 @@ export const UiverseCanvaEmailAndProofCard: React.FC<
     const reader = new FileReader();
     reader.onerror = () => {
       setIsSanitizing(false);
-      setUploadError('Không thể đọc tệp ảnh đã chọn.');
+      setUploadError('Không đọc được ảnh. Chọn ảnh khác.');
     };
     reader.onload = () => {
       if (typeof reader.result !== 'string') {

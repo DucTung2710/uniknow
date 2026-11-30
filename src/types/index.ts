@@ -49,6 +49,9 @@ export interface User {
   teacherStatus?: TeacherVerificationStatus;
   teacherApplicationId?: string;
   joinedClassroomCodes?: string[];
+  isAlumni?: boolean;
+  graduationYear?: number;
+  mustChangePassword?: boolean;
 }
 
 export type ClientUser = Omit<User, 'password'>;
@@ -216,6 +219,8 @@ export interface Question {
   explanationLatex?: string;
   explanationLatexTemplate?: string;
   isVerified: boolean;
+  createdByTeacherId?: string;
+  isSystemLocked?: boolean;
   lastSanityCheck?: {
     checkedAt: string;
     passed: boolean;
@@ -630,6 +635,8 @@ export interface StudentHomeworkSubmission {
 export interface ClassroomAssignment {
   id: string;
   classroomId: string;
+  /** Mã vào phòng thi ngắn gọn do giáo viên cấp hoặc tự sinh (VD: KT-8F2A) */
+  examCode?: string;
   title: string;
   description: string;
   subjectId: string;
@@ -651,6 +658,7 @@ export interface ClassroomAssignment {
   rubricCriteria: GradingRubricCriterion[];
   submissions: StudentHomeworkSubmission[];
   isPublished: boolean;
+  lastReminderSentAt?: string;
   createdAt: string;
 }
 
@@ -671,6 +679,8 @@ export interface ClassroomGrade10 {
   pendingJoinStudentIds: string[];
   students: ClassroomStudentMember[];
   assignments: ClassroomAssignment[];
+  isArchived?: boolean;
+  archivedAt?: string;
   createdAt: string;
 }
 
@@ -787,4 +797,49 @@ export interface MaDangGapDiagnosis {
   earnedPoints: number;
   maxPoints: number;
 }
+
+// ============================================================================
+// 13. GLOBAL ADMIN SYSTEM SETTINGS & FULL BACKUP SCHEMA
+// ============================================================================
+export interface SystemSettings {
+  matrixConfig: {
+    tier1Percent: number;
+    tier2Percent: number;
+    tier3Percent: number;
+    tier4Percent: number;
+  };
+  defaultExamDurationMinutes: 15 | 45 | 50 | 90;
+  defaultExamQuestionCount: number;
+  tabSwitchConfig: {
+    firstPenalty: number;
+    secondPenalty: number;
+    thirdPenalty: number;
+    autoSubmitThreshold: number;
+  };
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
+  matrixConfig: {
+    tier1Percent: 30,
+    tier2Percent: 30,
+    tier3Percent: 25,
+    tier4Percent: 15,
+  },
+  defaultExamDurationMinutes: 15,
+  defaultExamQuestionCount: 5,
+  tabSwitchConfig: {
+    firstPenalty: 2,
+    secondPenalty: 5,
+    thirdPenalty: 15,
+    autoSubmitThreshold: 3,
+  },
+  maintenanceMode: false,
+  maintenanceMessage:
+    'Hệ thống đang bảo trì nâng cấp ngân hàng đề GDPT 2018. Vui lòng quay lại sau ít phút.',
+};
+
 

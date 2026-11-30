@@ -1,4 +1,23 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Eye,
+  FileText,
+  KeyRound,
+  Layers,
+  Lock,
+  Pencil,
+  Play,
+  ShieldCheck,
+  Sparkles,
+  Users,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
   UiverseMagicButton,
@@ -15,7 +34,7 @@ import {
   UiverseSocraticChatDrawer,
   UiverseEmptyState,
 } from '../components/uiverse';
-import { MathFormula } from '../components/uiverse/MathFormula';
+import { MathFormula, RichMathText } from '../components/uiverse/MathFormula';
 import { InteractiveScratchpad } from '../components/uiverse/InteractiveScratchpad';
 import {
   buildIsomorphicExamPacket,
@@ -36,6 +55,7 @@ import { accumulateQuestionElapsedMs } from '../utils/uiHelpers';
 import { playWarningBuzzer } from '../utils/soundEffects';
 import { KienMascot } from '../components/mascot/KienMascot';
 import { FptBrandBadge } from '../components/branding/FptBrandMark';
+import { KHO_DE_PDF_CATALOG, type KhoDePdfEntry } from '../data/khoDeCatalog';
 import type {
   AntiCheatTimelineEvent,
   ExamAttempt,
@@ -57,18 +77,75 @@ export const ExamRoom: React.FC = () => {
     recordExamAttempt,
     recordMistakeEntry,
     submitFairnessAppeal,
+    systemSettings,
     setRoute,
     addToast,
   } = useApp();
 
   const [examPhase, setExamPhase] = useState<'setup' | 'active' | 'result'>('setup');
   const [selectedSubject, setSelectedSubject] = useState<string>(activeSubjectId || 'math10');
-  const [durationMinutes, setDurationMinutes] = useState<15 | 45 | 50 | 90>(15);
+  const [setupGradeTab, setSetupGradeTab] = useState<10 | 11 | 12>(() => {
+    const subId = activeSubjectId || 'math10';
+    if (subId.endsWith('12')) return 12;
+    if (subId.endsWith('11')) return 11;
+    return 10;
+  });
+  const [setupExamPreset, setSetupExamPreset] = useState<'QUICK_15' | 'STANDARD_45' | 'GDPT_22'>(() =>
+    systemSettings.defaultExamDurationMinutes === 45 ? 'STANDARD_45' : 'QUICK_15'
+  );
+  const [durationMinutes, setDurationMinutes] = useState<15 | 45 | 50 | 90>(
+    ([15, 45, 50, 90].includes(systemSettings.defaultExamDurationMinutes)
+      ? systemSettings.defaultExamDurationMinutes
+      : 15) as 15 | 45 | 50 | 90
+  );
   const [activeTournamentTitle, setActiveTournamentTitle] = useState<string | null>(null);
   const [activeNoctoriumReq, setActiveNoctoriumReq] =
     useState<NoctoriumExamSessionRequest | null>(null);
   const [gdptReport, setGdptReport] = useState<NoctoriumGdptGradingReport | null>(null);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [lobbyPdfPreview, setLobbyPdfPreview] = useState<KhoDePdfEntry | null>(null);
+  const [lobbyPdfCategory, setLobbyPdfCategory] = useState<'ALL' | 'Sưu tầm' | 'Biên soạn'>('ALL');
+
+  const pdfCountBySubject = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const item of KHO_DE_PDF_CATALOG) {
+      map[item.subjectId] = (map[item.subjectId] || 0) + 1;
+    }
+    return map;
+  }, []);
+
+  // Teacher Exam Code Entry State
+  type TeacherCodeAssignmentPreview = {
+    assignmentId: string;
+    classroomId: string;
+    classroomName: string;
+    teacherFullName: string;
+    examCode: string;
+    title: string;
+    description: string;
+    subjectId: string;
+    subjectName: string;
+    deliveryMode: string;
+    durationMinutes: number;
+    questionCount: number;
+    strictAntiCheat: boolean;
+    allowFormulaSheet: boolean;
+    dueDate: string;
+  };
+  const [teacherCodeInput, setTeacherCodeInput] = useState('');
+  const [isResolvingTeacherCode, setIsResolvingTeacherCode] = useState(false);
+  const [isEnteringTeacherExam, setIsEnteringTeacherExam] = useState(false);
+  const [teacherCodeError, setTeacherCodeError] = useState<string | null>(null);
+  const [resolvedTeacherCode, setResolvedTeacherCode] = useState<{
+    kind: 'assignment' | 'classroom';
+    code: string;
+    classroomId: string;
+    classroomName: string;
+    teacherFullName: string;
+    selectedAssignment: TeacherCodeAssignmentPreview | null;
+    assignments: TeacherCodeAssignmentPreview[];
+  } | null>(null);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
 
   // Active Exam State
   const [seedSignature, setSeedSignature] = useState('');
@@ -116,13 +193,138 @@ export const ExamRoom: React.FC = () => {
   const handleSubmitRef = useRef<(overrideTabCount?: number) => void>(() => {});
   const autoSubmittedRef = useRef(false);
   const serverSessionIdRef = useRef<string | null>(null);
+  const [isTeacherCodeSession, setIsTeacherCodeSession] = useState(false);
+  const isTeacherCodeSessionRef = useRef(false);
+  isTeacherCodeSessionRef.current = isTeacherCodeSession;
   const [serverAuthoritativeMode, setServerAuthoritativeMode] = useState(false);
   const [isSubmittingExam, setIsSubmittingExam] = useState(false);
 
   // Final Result & Appeal Modal State
   const [completedAttempt, setCompletedAttempt] = useState<ExamAttempt | null>(null);
+  const [completedServerSessionId, setCompletedServerSessionId] = useState<string | null>(null);
+  const [answerPdfModalOpen, setAnswerPdfModalOpen] = useState(false);
+  const [answerPdfBlobUrl, setAnswerPdfBlobUrl] = useState<string | null>(null);
+  const [isLoadingAnswerPdf, setIsLoadingAnswerPdf] = useState(false);
+  const [answerPdfError, setAnswerPdfError] = useState<string | null>(null);
   const [appealQuestionId, setAppealQuestionId] = useState<string | null>(null);
   const [appealText, setAppealText] = useState('');
+  const [mistakeExplanations, setMistakeExplanations] = useState<
+    Record<string, { text: string; cached: boolean; loading: boolean }>
+  >({});
+
+  useEffect(() => {
+    return () => {
+      if (answerPdfBlobUrl) {
+        URL.revokeObjectURL(answerPdfBlobUrl);
+      }
+    };
+  }, [answerPdfBlobUrl]);
+
+  const resetAnswerPdfViewer = () => {
+    setAnswerPdfModalOpen(false);
+    setAnswerPdfError(null);
+    setIsLoadingAnswerPdf(false);
+    setCompletedServerSessionId(null);
+    setAnswerPdfBlobUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  };
+
+  const requestMistakeExplanation = async (
+    q: GeneratedQuestionInstance,
+    studentWrongAns: string,
+    correctAnsDisplay: string
+  ) => {
+    setMistakeExplanations((prev) => ({
+      ...prev,
+      [q.instanceId]: {
+        text: prev[q.instanceId]?.text || '',
+        cached: prev[q.instanceId]?.cached || false,
+        loading: true,
+      },
+    }));
+
+    try {
+      const res = await fetch('/api/gemini/explain-mistake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({
+          questionId: q.questionId,
+          selectedOption: studentWrongAns || 'Bỏ trống',
+          questionContent: q.renderedContent,
+          correctAnswer: correctAnsDisplay,
+          staticExplanation: q.explanationText,
+          subjectName: completedAttempt?.examTitle || 'THPT',
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        explanation?: string;
+        cached?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.explanation) {
+        throw new Error(data.error || 'Không thể tải giải thích AI lúc này.');
+      }
+      setMistakeExplanations((prev) => ({
+        ...prev,
+        [q.instanceId]: {
+          text: data.explanation!,
+          cached: Boolean(data.cached),
+          loading: false,
+        },
+      }));
+    } catch (err) {
+      setMistakeExplanations((prev) => {
+        const next = { ...prev };
+        delete next[q.instanceId];
+        return next;
+      });
+      addToast(
+        'warning',
+        'Chưa thể giải thích lỗi sai',
+        err instanceof Error ? err.message : 'Vui lòng thử lại sau.'
+      );
+    }
+  };
+
+  const handleOpenAuthorizedAnswerPdf = async () => {
+    if (!completedServerSessionId) return;
+    setAnswerPdfModalOpen(true);
+    if (answerPdfBlobUrl) return;
+    setIsLoadingAnswerPdf(true);
+    setAnswerPdfError(null);
+    try {
+      const res = await fetch(
+        `/api/exam/sessions/${encodeURIComponent(completedServerSessionId)}/answer-pdf`,
+        {
+          headers: { ...getClientAuthHeaders() },
+        }
+      );
+      if (!res.ok) {
+        let msg = 'Không thể mở khóa PDF đáp án lúc này.';
+        try {
+          const data = (await res.json()) as { error?: string };
+          if (data?.error) msg = data.error;
+        } catch {}
+        setAnswerPdfError(msg);
+        addToast('warning', 'Chưa mở khóa được PDF đáp án', msg);
+        return;
+      }
+      const blob = await res.blob();
+      const nextUrl = URL.createObjectURL(blob);
+      setAnswerPdfBlobUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
+    } catch {
+      const msg = 'Lỗi kết nối máy chủ khi tải PDF đáp án chi tiết.';
+      setAnswerPdfError(msg);
+      addToast('warning', 'Lỗi tải PDF đáp án', msg);
+    } finally {
+      setIsLoadingAnswerPdf(false);
+    }
+  };
 
   const actor = currentUser || {
     id: 'usr_guest_session',
@@ -137,6 +339,7 @@ export const ExamRoom: React.FC = () => {
   };
 
   const startNoctoriumRequest = async (req: NoctoriumExamSessionRequest) => {
+    resetAnswerPdfViewer();
     let resolvedSeed = '';
     let resolvedQuestions: GeneratedQuestionInstance[] = [];
     let serverSessionId: string | null = null;
@@ -175,16 +378,27 @@ export const ExamRoom: React.FC = () => {
     }
 
     if (!serverSessionId) {
-      const packet = generateNoctoriumIsomorphicPacket(
-        req,
-        questions,
-        `${actor.id}_${Date.now()}`
-      );
-      resolvedSeed = packet.seedSignature;
-      resolvedQuestions = sealExamPacketAnswers(packet.questions);
+      try {
+        const packet = generateNoctoriumIsomorphicPacket(
+          req,
+          questions,
+          `${actor.id}_${Date.now()}`
+        );
+        resolvedSeed = packet.seedSignature;
+        resolvedQuestions = sealExamPacketAnswers(packet.questions);
+      } catch {
+        addToast(
+          'warning',
+          'Chưa thể tạo đề thi',
+          'Dữ liệu hiện tại chưa đủ để tạo đề đúng cấu trúc và khối lớp đã chọn. Hãy chọn bộ đề khác hoặc thử lại khi học liệu được bổ sung.'
+        );
+        return;
+      }
     }
 
     serverSessionIdRef.current = serverSessionId;
+    isTeacherCodeSessionRef.current = false;
+    setIsTeacherCodeSession(false);
     setServerAuthoritativeMode(Boolean(serverSessionId));
     setActiveNoctoriumReq(req);
     setActiveTournamentTitle(req.title);
@@ -194,6 +408,7 @@ export const ExamRoom: React.FC = () => {
     setExamQuestions(resolvedQuestions);
     setCurrentIndex(0);
     setAnswers({});
+    setMistakeExplanations({});
     setFlaggedIds([]);
     const secs = req.durationMinutes * 60;
     setRemainingSeconds(secs);
@@ -228,6 +443,16 @@ export const ExamRoom: React.FC = () => {
   }, [noctoriumExamRequest?.requestId]);
 
   const handleStartExam = async (customTournamentTitle?: string) => {
+    if (systemSettings.maintenanceMode && actor.role !== 'SUPER_ADMIN') {
+      addToast(
+        'warning',
+        'Hệ thống đang bảo trì kỳ thi',
+        systemSettings.maintenanceMessage || 'Quản trị viên đang tạm khóa phòng thi để nâng cấp dữ liệu.'
+      );
+      return;
+    }
+    resetAnswerPdfViewer();
+    const targetQuestionCount = Math.max(1, Number(systemSettings.defaultExamQuestionCount || 5));
     let resolvedSeed = '';
     let resolvedQuestions: GeneratedQuestionInstance[] = [];
     let serverSessionId: string | null = null;
@@ -247,10 +472,21 @@ export const ExamRoom: React.FC = () => {
           userCalibrationMatches: actor.calibrationMatchesPlayed,
           subjectId: selectedSubject,
           durationMinutes,
-          questionCount: 5,
+          questionCount: targetQuestionCount,
           tournamentTitle: customTournamentTitle || null,
+          matrixConfig: systemSettings.matrixConfig,
+          tabSwitchConfig: systemSettings.tabSwitchConfig,
         }),
       });
+      if (res.status === 503) {
+        const errPayload = (await res.json().catch(() => ({}))) as { error?: string };
+        addToast(
+          'warning',
+          'Hệ thống đang bảo trì',
+          errPayload.error || systemSettings.maintenanceMessage
+        );
+        return;
+      }
       if (res.ok) {
         const data = (await res.json()) as {
           sessionId: string;
@@ -270,13 +506,25 @@ export const ExamRoom: React.FC = () => {
         questions,
         selectedSubject,
         `${actor.id}_${Date.now()}`,
-        5
+        targetQuestionCount,
+        systemSettings.matrixConfig
       );
       resolvedSeed = packet.seedSignature;
       resolvedQuestions = sealExamPacketAnswers(packet.questions);
     }
 
+    if (resolvedQuestions.length === 0) {
+      addToast(
+        'warning',
+        'Môn học chưa có đủ câu hỏi',
+        'Ngân hàng câu hỏi cho môn này đang được cập nhật. Hãy chọn môn khác (như Toán 10–12) hoặc nhập mã đề từ giáo viên.'
+      );
+      return;
+    }
+
     serverSessionIdRef.current = serverSessionId;
+    isTeacherCodeSessionRef.current = false;
+    setIsTeacherCodeSession(false);
     setServerAuthoritativeMode(Boolean(serverSessionId));
     setActiveNoctoriumReq(null);
     setGdptReport(null);
@@ -285,6 +533,7 @@ export const ExamRoom: React.FC = () => {
     setExamQuestions(resolvedQuestions);
     setCurrentIndex(0);
     setAnswers({});
+    setMistakeExplanations({});
     setFlaggedIds([]);
     const secs = durationMinutes * 60;
     setRemainingSeconds(secs);
@@ -316,6 +565,215 @@ export const ExamRoom: React.FC = () => {
     setExamPhase('active');
   };
 
+  const questionCountBySubject = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const q of questions) {
+      counts[q.subjectId] = (counts[q.subjectId] || 0) + 1;
+    }
+    return counts;
+  }, [questions]);
+
+  const getSubjectGrade = (subjectId: string, explicitGrade?: number): 10 | 11 | 12 => {
+    if (explicitGrade === 11 || explicitGrade === 12 || explicitGrade === 10) return explicitGrade;
+    if (subjectId.endsWith('12')) return 12;
+    if (subjectId.endsWith('11')) return 11;
+    return 10;
+  };
+
+  const subjectsInActiveGrade = useMemo(
+    () => subjects.filter((s) => getSubjectGrade(s.id, s.grade) === setupGradeTab),
+    [subjects, setupGradeTab]
+  );
+
+  const selectedSubjectCount = questionCountBySubject[selectedSubject] || 0;
+
+  const handleSelectGradeTab = (grade: 10 | 11 | 12) => {
+    setSetupGradeTab(grade);
+    const group = subjects.filter((s) => getSubjectGrade(s.id, s.grade) === grade);
+    const alreadyInGrade = group.some((s) => s.id === selectedSubject);
+    if (!alreadyInGrade && group.length > 0) {
+      const preferred =
+        group.find((s) => (questionCountBySubject[s.id] || 0) > 0) || group[0];
+      setSelectedSubject(preferred.id);
+      setActiveSubjectId(preferred.id);
+    }
+  };
+
+  const handleLookupTeacherCode = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = teacherCodeInput.trim().toUpperCase();
+    if (!trimmed) {
+      setTeacherCodeError('Vui lòng nhập mã đề kiểm tra hoặc mã lớp do giáo viên cung cấp.');
+      setResolvedTeacherCode(null);
+      return;
+    }
+    setTeacherCodeInput(trimmed);
+    setIsResolvingTeacherCode(true);
+    setTeacherCodeError(null);
+
+    try {
+      const res = await fetch('/api/exam/resolve-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({ code: trimmed }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setResolvedTeacherCode(null);
+        setTeacherCodeError(
+          typeof data?.error === 'string'
+            ? data.error
+            : 'Không tìm thấy mã hợp lệ. Hãy kiểm tra lại với giáo viên.'
+        );
+        return;
+      }
+      setResolvedTeacherCode(data);
+    } catch {
+      setResolvedTeacherCode(null);
+      setTeacherCodeError('Không thể kết nối máy chủ để xác thực mã phòng thi.');
+    } finally {
+      setIsResolvingTeacherCode(false);
+    }
+  };
+
+  const handleStartExamByCode = async (assignmentId?: string) => {
+    const trimmed = (resolvedTeacherCode?.code || teacherCodeInput).trim().toUpperCase();
+    if (!trimmed) {
+      setTeacherCodeError('Vui lòng nhập mã đề kiểm tra hoặc mã lớp trước khi vào thi.');
+      return;
+    }
+    if (systemSettings.maintenanceMode && actor.role !== 'SUPER_ADMIN') {
+      addToast(
+        'warning',
+        'Hệ thống đang bảo trì kỳ thi',
+        systemSettings.maintenanceMessage || 'Quản trị viên đang tạm khóa phòng thi để nâng cấp dữ liệu.'
+      );
+      return;
+    }
+
+    setIsEnteringTeacherExam(true);
+    setTeacherCodeError(null);
+    resetAnswerPdfViewer();
+
+    try {
+      const res = await fetch('/api/exam/enter-by-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({ code: trimmed, assignmentId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setTeacherCodeError(
+          typeof data?.error === 'string'
+            ? data.error
+            : 'Không thể khởi tạo phòng thi từ mã đã nhập.'
+        );
+        return;
+      }
+
+      const meta = data.examMeta as TeacherCodeAssignmentPreview | undefined;
+      const mins = Math.max(1, Number(data.durationMinutes || meta?.durationMinutes || 45));
+      const secs = mins * 60;
+
+      serverSessionIdRef.current = data.sessionId;
+      isTeacherCodeSessionRef.current = true;
+      setIsTeacherCodeSession(true);
+      setServerAuthoritativeMode(true);
+      if (meta?.subjectId) {
+        setSelectedSubject(meta.subjectId);
+        setActiveSubjectId(meta.subjectId);
+      }
+      setDurationMinutes(
+        ([15, 45, 50, 90].includes(mins) ? mins : 45) as 15 | 45 | 50 | 90
+      );
+      setActiveNoctoriumReq(null);
+      setGdptReport(null);
+      setActiveTournamentTitle(data.examTitle || meta?.title || `Đề Giáo Viên (${trimmed})`);
+      setSeedSignature(data.seedSignature);
+      setExamQuestions(data.questions || []);
+      setCurrentIndex(0);
+      let restoredAnswers: Record<string, any> = {};
+      let restoredFlaggedIds: string[] = [];
+      if (data.sessionId) {
+        try {
+          const rawDraft = localStorage.getItem(`uniknow_exam_draft_${data.sessionId}`);
+          if (rawDraft) {
+            const parsed = JSON.parse(rawDraft) as {
+              answers?: Record<string, any>;
+              flaggedIds?: string[];
+            };
+            if (parsed?.answers && typeof parsed.answers === 'object') {
+              restoredAnswers = parsed.answers;
+            }
+            if (Array.isArray(parsed?.flaggedIds)) {
+              restoredFlaggedIds = parsed.flaggedIds;
+            }
+          }
+        } catch {
+          // Ignore malformed local draft
+        }
+      }
+      setAnswers(restoredAnswers);
+      setMistakeExplanations({});
+      setFlaggedIds(restoredFlaggedIds);
+      setRemainingSeconds(secs);
+      setTotalSeconds(secs);
+      setTabSwitchCount(0);
+      setBlurPenaltySeconds(0);
+      setTimeSpentMsByQuestion({});
+      setMobilePaletteOpen(false);
+      autoSubmittedRef.current = false;
+      setIsSubmittingExam(false);
+      examStartRef.current = Date.now();
+      questionStartRef.current = Date.now();
+      setTimelineEvents([
+        {
+          timestamp: new Date().toLocaleTimeString('vi-VN'),
+          secondOffset: 0,
+          eventType: 'EXAM_STARTED',
+          questionIndex: 1,
+          detail: `Vào phòng thi bằng mã giáo viên ${trimmed} · Server-Authoritative ${data.seedSignature}`,
+          trustPenalty: 0,
+        },
+      ]);
+      try {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } catch {}
+      setExamPhase('active');
+    } catch {
+      setTeacherCodeError('Mất kết nối máy chủ khi vào phòng thi. Vui lòng thử lại.');
+    } finally {
+      setIsEnteringTeacherExam(false);
+    }
+  };
+
+  const handleLaunchSetupExam = () => {
+    if (selectedSubjectCount === 0) {
+      addToast(
+        'warning',
+        'Môn học chưa có ngân hàng câu hỏi',
+        'Ngân hàng câu hỏi của môn này đang được cập nhật. Hãy chọn môn có sẵn câu hỏi (ví dụ Toán 10–12) hoặc nhập mã giáo viên ở trên.'
+      );
+      return;
+    }
+    if (setupExamPreset === 'GDPT_22') {
+      const targetSubject = subjects.find((s) => s.id === selectedSubject);
+      const gradeLevel = getSubjectGrade(selectedSubject, targetSubject?.grade);
+      void startNoctoriumRequest({
+        requestId: `gdpt22_${Date.now()}`,
+        title: `Đề Chuẩn Hóa 22 Câu GDPT 2018 · ${targetSubject?.name || `Toán ${gradeLevel}`}`,
+        gradeCode: gradeLevel === 12 ? 'XFM' : gradeLevel === 11 ? '81V' : 'K68',
+        mode: 'FULL_GDPT2018',
+        durationMinutes: 90,
+        part1Count: 12,
+        part2Count: 4,
+        part3Count: 6,
+      });
+      return;
+    }
+    void handleStartExam();
+  };
+
   const recordCurrentQuestionTime = () => {
     const activeInstance = examQuestionsRef.current[currentIndexRef.current];
     if (examPhase !== 'active' || !activeInstance) return;
@@ -329,9 +787,38 @@ export const ExamRoom: React.FC = () => {
     if (examPhase !== 'active') return;
     playWarningBuzzer();
 
+    const cfg = systemSettings.tabSwitchConfig;
+    const threshold = Math.max(2, cfg.autoSubmitThreshold || 3);
+
     setTabSwitchCount((prev) => {
       const nextCount = prev + 1;
       const offsetSec = Math.round((Date.now() - examStartRef.current) / 1000);
+
+      if (isTeacherCodeSessionRef.current) {
+        const penalty =
+          nextCount === 1
+            ? cfg.firstPenalty
+            : nextCount === 2
+              ? cfg.secondPenalty
+              : cfg.thirdPenalty;
+        setTimelineEvents((ev) => [
+          ...ev,
+          {
+            timestamp: new Date().toLocaleTimeString('vi-VN'),
+            secondOffset: offsetSec,
+            eventType: 'TAB_SWITCH',
+            questionIndex: currentIndex + 1,
+            detail: `Ghi nhận rời màn hình lần ${nextCount} tại câu số ${currentIndex + 1} (${reasonLabel}) -> Đã gửi về Sổ điểm Giáo viên`,
+            trustPenalty: penalty,
+          },
+        ]);
+        setViolationModal({
+          open: true,
+          count: nextCount,
+          message: `Cảnh báo (lần ${nextCount}): Hành vi rời màn hình bài thi đã được ghi nhận và gửi về Sổ điểm Giáo viên. Em tiếp tục làm bài nghiêm túc nhé!`,
+        });
+        return nextCount;
+      }
 
       if (nextCount === 1) {
         setTimelineEvents((ev) => [
@@ -341,18 +828,19 @@ export const ExamRoom: React.FC = () => {
             secondOffset: offsetSec,
             eventType: 'TAB_SWITCH',
             questionIndex: currentIndex + 1,
-            detail: `Cảnh báo (1/3): ${reasonLabel} tại câu số ${currentIndex + 1}`,
-            trustPenalty: 2,
+            detail: `Cảnh báo (1/${threshold}): ${reasonLabel} tại câu số ${currentIndex + 1}`,
+            trustPenalty: cfg.firstPenalty,
           },
         ]);
         setViolationModal({
           open: true,
           count: 1,
           message:
-            'Cảnh báo (1/3): Hệ thống phát hiện bạn vừa rời khỏi màn hình bài thi. Vui lòng giữ tập trung để đảm bảo công bằng! (-2% Trust Score)',
+            `Cảnh báo (1/${threshold}): Hệ thống phát hiện bạn vừa rời khỏi màn hình bài thi. Vui lòng giữ tập trung để đảm bảo công bằng! (-${cfg.firstPenalty}% Trust Score)`,
         });
-      } else if (nextCount === 2) {
+      } else if (nextCount < threshold) {
         setBlurPenaltySeconds(5);
+        const penalty = nextCount === 2 ? cfg.secondPenalty : cfg.thirdPenalty;
         setTimelineEvents((ev) => [
           ...ev,
           {
@@ -360,17 +848,17 @@ export const ExamRoom: React.FC = () => {
             secondOffset: offsetSec,
             eventType: 'TAB_SWITCH',
             questionIndex: currentIndex + 1,
-            detail: `Cảnh báo đỏ (2/3): Rời màn hình lần 2 tại câu ${currentIndex + 1} -> Làm mờ đề 5s & gửi log về Trung tâm Kiểm duyệt`,
-            trustPenalty: 5,
+            detail: `Cảnh báo đỏ (${nextCount}/${threshold}): Rời màn hình lần ${nextCount} tại câu ${currentIndex + 1} -> Làm mờ đề 5s & gửi log về Trung tâm Kiểm duyệt`,
+            trustPenalty: penalty,
           },
         ]);
         setViolationModal({
           open: true,
-          count: 2,
+          count: nextCount,
           message:
-            'Cảnh báo đỏ (2/3): Đề thi bị làm mờ 5 giây và nhật ký đã được gửi về Trung tâm Kiểm duyệt của Ban Quản trị! (-5% Trust Score)',
+            `Cảnh báo đỏ (${nextCount}/${threshold}): Đề thi bị làm mờ 5 giây và nhật ký đã được gửi về Trung tâm Kiểm duyệt của Ban Quản trị! (-${penalty}% Trust Score)`,
         });
-      } else if (nextCount >= 3) {
+      } else if (nextCount >= threshold) {
         setTimelineEvents((ev) => [
           ...ev,
           {
@@ -378,8 +866,8 @@ export const ExamRoom: React.FC = () => {
             secondOffset: offsetSec,
             eventType: 'TAB_SWITCH',
             questionIndex: currentIndex + 1,
-            detail: `Vi phạm (3/3): Chuyển tab lần 3 -> Tự động thu bài ngay lập tức (Auto-Submit with Violation Flag)`,
-            trustPenalty: 15,
+            detail: `Vi phạm (${threshold}/${threshold}): Chuyển tab lần ${threshold} -> Tự động thu bài ngay lập tức (Auto-Submit with Violation Flag)`,
+            trustPenalty: cfg.thirdPenalty,
           },
         ]);
       }
@@ -389,15 +877,58 @@ export const ExamRoom: React.FC = () => {
   };
 
   useEffect(() => {
-    if (examPhase === 'active' && tabSwitchCount >= 3 && !autoSubmittedRef.current) {
+    window.scrollTo(0, 0);
+  }, [examPhase]);
+
+  useEffect(() => {
+    const threshold = Math.max(2, systemSettings.tabSwitchConfig.autoSubmitThreshold || 3);
+    if (
+      !isTeacherCodeSession &&
+      examPhase === 'active' &&
+      tabSwitchCount >= threshold &&
+      !autoSubmittedRef.current
+    ) {
       addToast(
         'anti-cheat-alert',
-        'Tự động thu bài do vi phạm (3/3)!',
-        'Bạn đã chuyển tab quá 3 lần. Kết quả cộng ELO của bài thi này bị hủy.'
+        `Tự động thu bài do vi phạm (${threshold}/${threshold})!`,
+        `Bạn đã chuyển tab ${threshold} lần. Kết quả cộng ELO của bài thi này bị hủy.`
       );
-      handleSubmitRef.current(3);
+      handleSubmitRef.current(tabSwitchCount);
     }
-  }, [tabSwitchCount, examPhase, addToast]);
+  }, [
+    tabSwitchCount,
+    examPhase,
+    isTeacherCodeSession,
+    addToast,
+    systemSettings.tabSwitchConfig.autoSubmitThreshold,
+  ]);
+
+  useEffect(() => {
+    if (examPhase !== 'active') return;
+    const sid = serverSessionIdRef.current;
+    if (!sid) return;
+
+    try {
+      localStorage.setItem(
+        `uniknow_exam_draft_${sid}`,
+        JSON.stringify({ answers, flaggedIds, updatedAt: Date.now() })
+      );
+    } catch {
+      // Ignore storage quota/access errors
+    }
+
+    const timer = window.setTimeout(() => {
+      fetch(`/api/exam/sessions/${sid}/draft`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        body: JSON.stringify({ answers }),
+      }).catch(() => {});
+    }, 12000);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [examPhase, answers, flaggedIds]);
 
   useEffect(() => {
     if (examPhase !== 'active') return;
@@ -519,69 +1050,111 @@ export const ExamRoom: React.FC = () => {
     // 1. Primary path: Server-Authoritative Grading (/api/exam/grade-authoritative)
     const activeSessionId = serverSessionIdRef.current;
     if (activeSessionId) {
-      try {
-        const res = await fetch('/api/exam/grade-authoritative', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
-          body: JSON.stringify({
-            sessionId: activeSessionId,
-            answers: latestAnswers,
-            timeSpentMsByQuestion: finalTimeSpent,
-            flaggedQuestions: latestFlagged,
-            tabSwitchCount: finalTabSwitches,
-            timelineEvents: latestTimeline,
-          }),
-        });
-
-        if (res.ok) {
-          const data = (await res.json()) as {
-            attempt: ExamAttempt;
-            gdptReport: NoctoriumGdptGradingReport;
-            gradedQuestions: GeneratedQuestionInstance[];
-            perQuestionResults: {
-              instanceId: string;
-              questionId: string;
-              isFullyCorrect: boolean;
-              correctAnswerDisplay: string;
-            }[];
-          };
-
-          const resultByInst = new Map(
-            data.perQuestionResults.map((r) => [r.instanceId, r])
-          );
-          for (const q of data.gradedQuestions) {
-            const r = resultByInst.get(q.instanceId);
-            if (r && !r.isFullyCorrect) {
-              const userAns = latestAnswers[q.instanceId];
-              recordMistakeEntry({
-                questionId: q.questionId,
-                subjectId: q.subjectId,
-                topicName: q.topicName,
-                studentWrongAnswer:
-                  userAns !== undefined && userAns !== '' ? String(userAns) : 'Bỏ trống',
-                correctAnswer: r.correctAnswerDisplay,
-              });
-            }
+      const retryDelays = [
+        600 + Math.random() * 400,
+        1500 + Math.random() * 600,
+        3000 + Math.random() * 900,
+      ];
+      let res: Response | null = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const attemptRes = await fetch('/api/exam/grade-authoritative', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+            body: JSON.stringify({
+              sessionId: activeSessionId,
+              answers: latestAnswers,
+              timeSpentMsByQuestion: finalTimeSpent,
+              flaggedQuestions: latestFlagged,
+              tabSwitchCount: finalTabSwitches,
+              timelineEvents: latestTimeline,
+            }),
+          });
+          res = attemptRes;
+          if (attemptRes.ok || attemptRes.status < 500) {
+            break;
           }
-
-          setExamQuestions(data.gradedQuestions);
-          setGdptReport(data.gdptReport);
-          recordExamAttempt(data.attempt);
-          setCompletedAttempt(data.attempt);
-          setViolationModal({ open: false, count: 0, message: '' });
-          setIsSubmittingExam(false);
-          serverSessionIdRef.current = null;
-          try {
-            if (document.fullscreenElement) {
-              document.exitFullscreen?.().catch(() => {});
-            }
-          } catch {}
-          setExamPhase('result');
-          return;
+        } catch {
+          res = null;
         }
-      } catch {
-        // Fall through to local offline grading if server momentarily unreachable
+        if (attempt < retryDelays.length) {
+          await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
+        }
       }
+
+      if (res && res.ok) {
+        const data = (await res.json()) as {
+          attempt: ExamAttempt;
+          gdptReport: NoctoriumGdptGradingReport;
+          gradedQuestions: GeneratedQuestionInstance[];
+          perQuestionResults: {
+            instanceId: string;
+            questionId: string;
+            isFullyCorrect: boolean;
+            correctAnswerDisplay: string;
+          }[];
+        };
+
+        const resultByInst = new Map(
+          data.perQuestionResults.map((r) => [r.instanceId, r])
+        );
+        for (const q of data.gradedQuestions) {
+          const r = resultByInst.get(q.instanceId);
+          if (r && !r.isFullyCorrect) {
+            const userAns = latestAnswers[q.instanceId];
+            recordMistakeEntry({
+              questionId: q.questionId,
+              subjectId: q.subjectId,
+              topicName: q.topicName,
+              studentWrongAnswer:
+                userAns !== undefined && userAns !== '' ? String(userAns) : 'Bỏ trống',
+              correctAnswer: r.correctAnswerDisplay,
+            });
+          }
+        }
+
+        setExamQuestions(data.gradedQuestions);
+        setGdptReport(data.gdptReport);
+        recordExamAttempt(data.attempt);
+        setCompletedAttempt(data.attempt);
+        setCompletedServerSessionId(activeSessionId);
+        setViolationModal({ open: false, count: 0, message: '' });
+        setIsSubmittingExam(false);
+        serverSessionIdRef.current = null;
+        try {
+          localStorage.removeItem(`uniknow_exam_draft_${activeSessionId}`);
+        } catch {}
+        try {
+          if (document.fullscreenElement) {
+            document.exitFullscreen?.().catch(() => {});
+          }
+        } catch {}
+        setExamPhase('result');
+        return;
+      }
+    }
+
+    if (isTeacherCodeSessionRef.current) {
+      if (activeSessionId) {
+        try {
+          localStorage.setItem(
+            `uniknow_exam_draft_${activeSessionId}`,
+            JSON.stringify({
+              answers: latestAnswers,
+              flaggedIds: latestFlagged,
+              updatedAt: Date.now(),
+            })
+          );
+        } catch {}
+      }
+      autoSubmittedRef.current = false;
+      setIsSubmittingExam(false);
+      addToast(
+        'warning',
+        'Mạng trường đang chập chờn — Đã lưu bài an toàn',
+        'Đáp án của em đã được lưu nháp trên thiết bị. Hãy kiểm tra Wi-Fi và bấm Nộp Bài lại trong thời gian ân hạn!'
+      );
+      return;
     }
 
     // 2. Offline fallback path (only when server session was not active)
@@ -625,6 +1198,7 @@ export const ExamRoom: React.FC = () => {
       questions: unsealedQuestions,
       timeSpentMsByQuestion: finalTimeSpent,
       correctByQuestion: correctMap,
+      tabSwitchConfig: systemSettings.tabSwitchConfig,
     });
 
     const isSandbox = actor.role === 'SUPER_ADMIN';
@@ -680,8 +1254,15 @@ export const ExamRoom: React.FC = () => {
 
     recordExamAttempt(attempt);
     setCompletedAttempt(attempt);
+    setCompletedServerSessionId(null);
     setViolationModal({ open: false, count: 0, message: '' });
     setIsSubmittingExam(false);
+    if (activeSessionId) {
+      serverSessionIdRef.current = null;
+      try {
+        localStorage.removeItem(`uniknow_exam_draft_${activeSessionId}`);
+      } catch {}
+    }
     try {
       if (document.fullscreenElement) {
         document.exitFullscreen?.().catch(() => {});
@@ -694,223 +1275,631 @@ export const ExamRoom: React.FC = () => {
   };
 
   // ============================================================================
-  // PHASE 1: EXAM SETUP LOBBY + v2.0 LIVE SYNCHRONIZED TOURNAMENTS
+  // PHASE 1: EXAM SETUP LOBBY + TEACHER CODE ENTRY (/ui-ux-pro-max)
   // ============================================================================
   if (examPhase === 'setup') {
     const liveTour = liveTournaments.find((t) => t.status === 'LIVE') || liveTournaments[0];
+    const selectedSubjectObj = subjects.find((s) => s.id === selectedSubject);
+    const activeTeacherAssignment =
+      resolvedTeacherCode?.selectedAssignment ||
+      resolvedTeacherCode?.assignments?.[0] ||
+      null;
 
     return (
-      <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {/* Top Utility Navigation (Single clear Back link + Mode indicator) */}
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setRoute('dashboard')}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#F97316] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] hover:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer"
           >
-            <span>← Quay lại Bàn Học</span>
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Quay lại Bàn Học</span>
           </button>
-          <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-            CHẾ ĐỘ PHÒNG THI ĐỘC LẬP · ZERO-DISTRACTION STUDIO
+
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF7ED] dark:bg-orange-950/50 border border-[#FDBA74] dark:border-orange-800/60 font-mono text-[11px] font-bold text-[#C2410C] dark:text-[#FB923C]">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            PHÒNG THI ĐỘC LẬP · SERVER TIMER
           </span>
-        </div>
+        </header>
 
-        {/* v2.0 Module 4: Live Synchronized Tournament Banner */}
-        {liveTour && (
-          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
+        {systemSettings.maintenanceMode && (
+          <div className="p-3.5 rounded-xl bg-[#FFF1F2] dark:bg-rose-950/50 border border-[#FECDD3] dark:border-rose-800 text-xs text-[#BE123C] dark:text-[#FDA4AF] font-semibold">
+            🛠️ Chế độ Bảo trì đang bật: {systemSettings.maintenanceMessage}
+          </div>
+        )}
+
+        {/* CARD 1: ENTER TEACHER EXAM CODE / CLASSROOM INVITE CODE */}
+        <section aria-labelledby="teacher-code-heading">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#F97316] animate-ping" />
-                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-                    PHÒNG THI CHUNG TOÀN CẤP THPT ĐỒNG BỘ THỜI GIAN THỰC ({liveTour.status})
-                  </span>
-                </div>
-                <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-                  👥 {liveTour.registeredCount} Học sinh Cấp 3 (THPT) đang tham gia
-                </span>
-              </div>
-
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">{liveTour.title}</h2>
-                  <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
-                    Cấu trúc ma trận chuẩn GDPT 2018: Nhận biết {liveTour.matrixConfig.tier1Percent}% ·
-                    Thông hiểu {liveTour.matrixConfig.tier2Percent}% · Vận dụng{' '}
-                    {liveTour.matrixConfig.tier3Percent}% · VDC {liveTour.matrixConfig.tier4Percent}%
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1.5 max-w-2xl">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF7ED] dark:bg-orange-950/60 border border-[#FDBA74] dark:border-orange-800/60 font-mono text-[11px] font-bold text-[#C2410C] dark:text-[#FDBA74]">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    NHẬP MÃ TỪ GIÁO VIÊN
+                  </div>
+                  <h2
+                    id="teacher-code-heading"
+                    className="font-display text-lg sm:text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]"
+                  >
+                    Vào Phòng Thi Kiểm Tra Của Giáo Viên
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA]">
+                    Nhập <strong className="text-[#1C1917] dark:text-[#F4F4F5]">Mã đề kiểm tra</strong> (VD:{' '}
+                    <code className="font-mono font-bold text-[#C2410C] dark:text-[#FDBA74]">KT-8F2A</code>) hoặc{' '}
+                    <strong className="text-[#1C1917] dark:text-[#F4F4F5]">Mã lớp học</strong> (VD:{' '}
+                    <code className="font-mono font-bold text-[#C2410C] dark:text-[#FDBA74]">FPT-10A1</code>) để mở đúng đề bài giáo viên đã giao.
                   </p>
                 </div>
 
-                <UiverseMagicButton
-                  variant="emerald"
-                  onClick={() => handleStartExam(liveTour.title)}
-                >
-                  ⚡ Tham Gia Kỳ Thi Khảo Sát THPT Ngay
-                </UiverseMagicButton>
+                <UiverseTrustShield score={actor.trustScore} />
               </div>
 
-              {liveTour.liveLeaderboard.length > 0 && (
-                <div className="pt-3 border-t border-[#E6E0D4] dark:border-[#27272A] grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                  {liveTour.liveLeaderboard.slice(0, 4).map((row, idx) => (
-                    <div
-                      key={row.userId}
-                      className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex items-center justify-between text-xs"
+              <form
+                onSubmit={(e) => void handleLookupTeacherCode(e)}
+                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+              >
+                <div className="relative flex-1">
+                  <label htmlFor="teacher-exam-code-input" className="sr-only">
+                    Mã đề kiểm tra hoặc mã lớp học từ giáo viên
+                  </label>
+                  <KeyRound className="w-4 h-4 text-[#78716C] dark:text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="teacher-exam-code-input"
+                    type="text"
+                    value={teacherCodeInput}
+                    onChange={(e) => {
+                      setTeacherCodeInput(e.target.value.toUpperCase());
+                      if (teacherCodeError) setTeacherCodeError(null);
+                    }}
+                    placeholder="Nhập mã giáo viên (VD: KT-8F2A hoặc FPT-10A1)..."
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="w-full h-12 pl-10 pr-16 rounded-xl bg-[#FAF7F2] dark:bg-[#121214] border-2 border-[#E6E0D4] dark:border-[#27272A] focus:border-[#F97316] dark:focus:border-[#FB923C] focus:outline-none font-mono text-sm sm:text-base font-bold tracking-wider uppercase text-[#1C1917] dark:text-[#F4F4F5] placeholder:normal-case placeholder:tracking-normal placeholder:font-normal placeholder:text-[#78716C] dark:placeholder:text-[#71717A] transition-colors"
+                  />
+                  {teacherCodeInput && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTeacherCodeInput('');
+                        setTeacherCodeError(null);
+                        setResolvedTeacherCode(null);
+                      }}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-1 rounded-md text-[11px] font-bold text-[#78716C] hover:text-[#1C1917] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5] cursor-pointer"
                     >
-                      <div className="truncate pr-2">
-                        <span className="font-mono text-[#D97706] dark:text-[#FBBF24] font-bold mr-1.5">
-                          #{idx + 1}
-                        </span>
-                        <span className="font-semibold text-[#1C1917] dark:text-[#F4F4F5]">{row.fullName}</span>
-                        <div className="text-[10px] text-[#57534E] dark:text-[#A1A1AA]">Lớp {row.className}</div>
-                      </div>
-                      <span className="font-mono font-bold text-[#F97316] dark:text-[#FB923C] shrink-0">
-                        {row.currentScore}đ
-                      </span>
+                      Xóa
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="submit"
+                    disabled={isResolvingTeacherCode}
+                    className="h-12 px-5 rounded-xl bg-[#1C1917] dark:bg-[#27272A] hover:bg-[#3F3B36] dark:hover:bg-[#3F3F46] text-white font-bold text-xs sm:text-sm border border-[#1C1917] dark:border-[#3F3F46] transition-colors disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  >
+                    {isResolvingTeacherCode ? 'Đang kiểm tra...' : 'Kiểm Tra Mã'}
+                  </button>
+                  <UiverseMagicButton
+                    type="button"
+                    size="md"
+                    disabled={isEnteringTeacherExam || isResolvingTeacherCode}
+                    onClick={() =>
+                      void handleStartExamByCode(activeTeacherAssignment?.assignmentId)
+                    }
+                  >
+                    {isEnteringTeacherExam ? 'Đang mở đề...' : 'Vào Thi Ngay →'}
+                  </UiverseMagicButton>
+                </div>
+              </form>
+
+              {teacherCodeError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#FFF1F2] dark:bg-rose-950/50 border border-[#FECDD3] dark:border-rose-800/70 text-xs sm:text-sm text-[#BE123C] dark:text-[#FDA4AF]"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{teacherCodeError}</span>
+                </div>
+              )}
+
+              {resolvedTeacherCode && (
+                <div className="p-4 rounded-xl bg-[#ECFDF5]/70 dark:bg-emerald-950/30 border border-[#A7F3D0] dark:border-emerald-800/60 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#047857] dark:text-[#34D399]">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>
+                      Đã xác thực mã <span className="font-mono">{resolvedTeacherCode.code}</span> ·{' '}
+                      {resolvedTeacherCode.classroomName} (GV: {resolvedTeacherCode.teacherFullName})
+                    </span>
+                  </div>
+
+                  {resolvedTeacherCode.assignments.length === 0 ? (
+                    <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                      Lớp học này hiện chưa có đề kiểm tra nào đang mở. Hãy liên hệ giáo viên để bật phát hành đề.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-2.5">
+                      {resolvedTeacherCode.assignments.map((asg) => (
+                        <div
+                          key={asg.assignmentId}
+                          className="p-3.5 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-sm text-[#1C1917] dark:text-[#F4F4F5] truncate">
+                                {asg.title}
+                              </span>
+                              {asg.examCode && (
+                                <span className="px-2 py-0.5 rounded-md bg-[#FFF7ED] dark:bg-orange-950/50 border border-[#FDBA74] dark:border-orange-800/60 font-mono text-[11px] font-bold text-[#C2410C] dark:text-[#FDBA74]">
+                                  {asg.examCode}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                              <span>{asg.subjectName}</span>
+                              <span>· {asg.questionCount} câu</span>
+                              <span>· {asg.durationMinutes} phút</span>
+                              <span>· {asg.strictAntiCheat ? 'Giám sát chống chuyển tab' : 'Luyện tập mở'}</span>
+                            </div>
+                          </div>
+
+                          <UiverseMagicButton
+                            variant="emerald"
+                            size="sm"
+                            disabled={isEnteringTeacherExam}
+                            onClick={() => void handleStartExamByCode(asg.assignmentId)}
+                          >
+                            {isEnteringTeacherExam ? 'Đang mở...' : 'Bắt Đầu Thi Bài Này →'}
+                          </UiverseMagicButton>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </div>
           </UiverseSpotlightBentoCard>
-        )}
+        </section>
 
-        <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E0D4] dark:border-[#27272A] pb-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <FptBrandBadge label="KHẢO THÍ FPT SCHOOL · FSCHOOL" compact />
-                  <span className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
-                    ISOMORPHIC EXAM ENGINE · SERVER TIMER
+        {/* CARD 2: STANDARDIZED PRACTICE & RANKED EXAM STUDIO */}
+        <section aria-labelledby="standard-exam-heading">
+          <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.10)">
+            <div className="space-y-6">
+              {/* Studio Header */}
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6E0D4] dark:border-[#27272A] pb-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FptBrandBadge label="KHẢO THÍ FPT SCHOOL · FSCHOOL" compact />
+                    <span className="text-[11px] font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
+                      ISOMORPHIC EXAM ENGINE
+                    </span>
+                  </div>
+                  <h1
+                    id="standard-exam-heading"
+                    className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]"
+                  >
+                    Tự Luyện &amp; Thi Xếp Hạng Chuẩn Hóa
+                  </h1>
+                </div>
+
+                {selectedSubjectObj && (
+                  <div className="px-3.5 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-right">
+                    <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">Đang chọn</div>
+                    <div className="text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+                      {selectedSubjectObj.name} ·{' '}
+                      <span className="text-[#F97316] dark:text-[#FB923C]">
+                        {selectedSubjectCount} câu sẵn sàng
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Step 1: Grade Tabs + 8 Subjects Grid */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="text-xs sm:text-sm font-bold text-[#3F3B36] dark:text-[#D4D4D8] flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#F97316]" />
+                    <span>1. Chọn Khối &amp; Môn Thi (THPT):</span>
+                  </label>
+
+                  <div
+                    role="tablist"
+                    aria-label="Chọn khối lớp THPT"
+                    className="inline-flex p-1 rounded-xl bg-[#FAF7F2] dark:bg-[#121214] border border-[#E6E0D4] dark:border-[#27272A]"
+                  >
+                    {([10, 11, 12] as const).map((grade) => {
+                      const active = setupGradeTab === grade;
+                      return (
+                        <button
+                          key={grade}
+                          role="tab"
+                          aria-selected={active}
+                          type="button"
+                          onClick={() => handleSelectGradeTab(grade)}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#F97316] text-white shadow-sm'
+                              : 'text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
+                          }`}
+                        >
+                          Khối {grade}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {subjectsInActiveGrade.map((s) => {
+                    const count = questionCountBySubject[s.id] || 0;
+                    const pdfCount = pdfCountBySubject[s.id] || 0;
+                    const isSelected = selectedSubject === s.id;
+                    const isReady = count > 0 || pdfCount > 0;
+                    const badgeLabel =
+                      count > 0 && pdfCount > 0
+                        ? `${count} câu · ${pdfCount} PDF`
+                        : count > 0
+                        ? `${count} câu`
+                        : pdfCount > 0
+                        ? `${pdfCount} PDF`
+                        : 'Đang cập nhật';
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSubject(s.id);
+                          setActiveSubjectId(s.id);
+                        }}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-[#F97316] ${
+                          isSelected
+                            ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#C2410C] dark:text-[#FDBA74] shadow-[0_2px_0_#F97316]'
+                            : isReady
+                            ? 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316]/60'
+                            : 'border-[#E6E0D4]/70 dark:border-[#27272A]/70 bg-[#FAF7F2]/60 dark:bg-[#1A1A1D] text-[#78716C] dark:text-[#71717A] hover:border-[#D8D0C5] dark:hover:border-[#3F3F46]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-extrabold">{s.shortName}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                              isReady
+                                ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#047857] dark:text-[#34D399]'
+                                : 'bg-[#EFECE4] dark:bg-[#27272A] text-[#78716C] dark:text-[#A1A1AA]'
+                            }`}
+                          >
+                            {badgeLabel}
+                          </span>
+                        </div>
+                        <div className="text-[11px] opacity-80 truncate">{s.name}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 2: Unified Exam Preset Cards (15m / 45m / 22-Q GDPT 2018) */}
+              <div className="space-y-3">
+                <label className="text-xs sm:text-sm font-bold text-[#3F3B36] dark:text-[#D4D4D8] flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#F97316]" />
+                  <span>2. Chọn Hình Thức &amp; Thời Lượng Thi:</span>
+                </label>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {[
+                    {
+                      preset: 'QUICK_15' as const,
+                      mins: 15 as const,
+                      badge: '15 PHÚT',
+                      title: 'Kiểm Tra Nhanh (5 Câu)',
+                      desc: 'Luyện phản xạ nhanh sau mỗi chương · Hệ số ELO K=24.',
+                    },
+                    {
+                      preset: 'STANDARD_45' as const,
+                      mins: 45 as const,
+                      badge: '45 PHÚT',
+                      title: 'Kiểm Tra 1 Tiết / Giữa Kỳ',
+                      desc: 'Ma trận 4 mức độ chuẩn hóa · Bảo vệ chống gian lận nghiêm ngặt.',
+                    },
+                    {
+                      preset: 'GDPT_22' as const,
+                      mins: 90 as const,
+                      badge: 'GDPT 2018',
+                      title: 'Đề Chuẩn 22 Câu (90 Phút)',
+                      desc: '12 Trắc nghiệm + 4 Đúng/Sai + 6 Trả lời ngắn chuẩn Bộ GD&ĐT.',
+                    },
+                  ].map((opt) => {
+                    const active = setupExamPreset === opt.preset;
+                    return (
+                      <button
+                        key={opt.preset}
+                        type="button"
+                        onClick={() => {
+                          setSetupExamPreset(opt.preset);
+                          setDurationMinutes(opt.mins);
+                        }}
+                        className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-[#F97316] ${
+                          active
+                            ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 shadow-[0_2px_0_#F97316]'
+                            : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] hover:border-[#F97316]/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold ${
+                              active
+                                ? 'bg-[#F97316] text-white'
+                                : 'bg-[#EFECE4] dark:bg-[#27272A] text-[#57534E] dark:text-[#A1A1AA]'
+                            }`}
+                          >
+                            {opt.badge}
+                          </span>
+                          {active && <CheckCircle2 className="w-4 h-4 text-[#F97316] dark:text-[#FB923C]" />}
+                        </div>
+                        <div>
+                          <div className="text-sm font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+                            {opt.title}
+                          </div>
+                          <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1 leading-relaxed">
+                            {opt.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Compact 3-Pillar Integrity Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#3F3B36] dark:text-[#D4D4D8]">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#F97316] shrink-0" />
+                  <span>Đề đẳng cấu riêng cho <strong className="text-[#1C1917] dark:text-[#F4F4F5]">{actor.fullName}</strong></span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#059669] dark:text-[#34D399] shrink-0" />
+                  <span>Sẵn <strong className="text-[#1C1917] dark:text-[#F4F4F5]">Sổ tay Công thức 1–12</strong> ngay trong phòng</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-[#E11D48] dark:text-[#FB7185] shrink-0" />
+                  <span>Khóa AI Socratic &amp; giám sát rời tab (tối đa 3 lần)</span>
+                </div>
+              </div>
+
+              {/* Focused Action Footer: 1 Secondary Link + 1 Primary CTA */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRoute('exam_hub')}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] hover:border-[#F97316] border border-[#D8D0C5] dark:border-[#3F3F46] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4 text-[#0891B2] dark:text-[#22D3EE]" />
+                  <span>Mở Kho Đề Thi (1.882 Đề)</span>
+                  <ArrowRight className="w-3.5 h-3.5 opacity-70" />
+                </button>
+
+                <UiverseMagicButton
+                  size="lg"
+                  disabled={selectedSubjectCount === 0}
+                  onClick={handleLaunchSetupExam}
+                >
+                  {selectedSubjectCount === 0
+                    ? 'Môn học đang cập nhật câu hỏi'
+                    : '🔒 Bật Chế Độ Tập Trung & Bắt Đầu Làm Bài'}
+                </UiverseMagicButton>
+              </div>
+            </div>
+          </UiverseSpotlightBentoCard>
+        </section>
+
+        {/* CARD 2B: KHO ĐỀ THI PDF 8 MÔN THEO KHỐI & MÔN ĐANG CHỌN */}
+        {(() => {
+          const subjectPdfs = KHO_DE_PDF_CATALOG.filter(
+            (item) =>
+              item.subjectId === selectedSubject &&
+              (lobbyPdfCategory === 'ALL' || item.category === lobbyPdfCategory)
+          );
+          return (
+            <section aria-label="Kho đề thi PDF theo môn và khối đang chọn">
+              <UiverseSpotlightBentoCard className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#C2410C] dark:text-[#FB923C]">
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Kho Đề PDF 8 Môn THPT · Khối {setupGradeTab}</span>
+                    </div>
+                    <h2 className="font-display text-base sm:text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+                      Đề Thi Tham Khảo {selectedSubjectObj?.name || `Khối ${setupGradeTab}`} ({subjectPdfs.length} đề PDF)
+                    </h2>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex p-1 rounded-xl bg-[#FAF7F2] dark:bg-[#121214] border border-[#E6E0D4] dark:border-[#27272A]">
+                      {(['ALL', 'Sưu tầm', 'Biên soạn'] as const).map((cat) => {
+                        const active = lobbyPdfCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setLobbyPdfCategory(cat)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                              active
+                                ? 'bg-[#F97316] text-white'
+                                : 'text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
+                            }`}
+                          >
+                            {cat === 'ALL' ? 'Tất cả' : cat}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setRoute('exam_hub')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 border border-[#FDBA74] dark:border-[#F97316]/35 text-xs font-bold text-[#C2410C] dark:text-[#FB923C] hover:border-[#F97316] cursor-pointer"
+                    >
+                      <span>Kho 1.882 đề</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {subjectPdfs.length === 0 ? (
+                  <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                    Chưa có đề PDF phù hợp bộ lọc cho môn này.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {subjectPdfs.map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex items-center justify-between gap-3 hover:border-[#F97316]/60 transition-colors"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-1.5 text-[10px] font-mono">
+                            <span
+                              className={`px-1.5 py-0.5 rounded font-bold ${
+                                item.category === 'Biên soạn'
+                                  ? 'bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#047857] dark:text-[#34D399]'
+                                  : 'bg-[#EFECE4] dark:bg-[#27272A] text-[#57534E] dark:text-[#A1A1AA]'
+                              }`}
+                            >
+                              {item.category}
+                            </span>
+                            <span className="text-[#78716C] dark:text-[#A1A1AA]">{item.fileSizeKb} KB</span>
+                          </div>
+                          <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] truncate">
+                            {item.title}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setLobbyPdfPreview(item)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Xem</span>
+                          </button>
+                          <a
+                            href={item.pdfUrl}
+                            download={item.fileName}
+                            aria-label={`Tải ${item.title}`}
+                            className="p-1.5 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] hover:border-[#F97316] text-[#1C1917] dark:text-[#F4F4F5]"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </UiverseSpotlightBentoCard>
+            </section>
+          );
+        })()}
+
+        {/* CARD 3: COMPACT LIVE SYNCHRONIZED TOURNAMENT (IF ACTIVE) */}
+        {liveTour && (
+          <section aria-label="Kỳ thi khảo sát đồng bộ">
+            <UiverseSpotlightBentoCard spotlightColor="rgba(5, 150, 105, 0.10)">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#059669] animate-pulse" />
+                    <span className="font-mono text-xs font-bold text-[#047857] dark:text-[#34D399]">
+                      KỲ THI ĐỒNG BỘ THỜI GIAN THỰC ({liveTour.status})
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#57534E] dark:text-[#A1A1AA]">
+                    <Users className="w-3.5 h-3.5 text-[#F97316]" />
+                    {liveTour.registeredCount} thí sinh đang tham gia
                   </span>
                 </div>
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                  Phòng Thi Chuẩn Hóa & Giám Sát Chống Gian Lận
-                </h1>
-              </div>
-              <UiverseTrustShield score={actor.trustScore} />
-            </div>
 
-            <div className="space-y-3">
-              <label className="text-xs font-bold text-[#3F3B36] dark:text-[#D4D4D8]">
-                1. Chọn Môn Thi Chuẩn Chương Trình Cấp 3 (THPT):
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {subjects.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedSubject(s.id);
-                      setActiveSubjectId(s.id);
-                    }}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      selectedSubject === s.id
-                        ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#C2410C] dark:text-[#FDBA74] font-bold shadow-[0_2px_0_#F97316]'
-                        : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
-                    }`}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">{liveTour.title}</h3>
+                    <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">
+                      Ma trận GDPT 2018: Nhận biết {liveTour.matrixConfig.tier1Percent}% · Thông hiểu{' '}
+                      {liveTour.matrixConfig.tier2Percent}% · Vận dụng {liveTour.matrixConfig.tier3Percent}% · VDC{' '}
+                      {liveTour.matrixConfig.tier4Percent}%
+                    </p>
+                  </div>
+
+                  <UiverseMagicButton
+                    variant="emerald"
+                    size="sm"
+                    onClick={() => handleStartExam(liveTour.title)}
                   >
-                    <div className="text-xs">{s.shortName}</div>
-                    <div className="text-[11px] opacity-75 truncate mt-0.5">{s.name}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
+                    <Play className="w-3.5 h-3.5 inline mr-1" />
+                    Tham Gia Kỳ Thi Khảo Sát
+                  </UiverseMagicButton>
+                </div>
 
+                {liveTour.liveLeaderboard.length > 0 && (
+                  <div className="pt-3 border-t border-[#E6E0D4] dark:border-[#27272A] grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+                    {liveTour.liveLeaderboard.slice(0, 4).map((row, idx) => (
+                      <div
+                        key={row.userId}
+                        className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] flex items-center justify-between text-xs"
+                      >
+                        <div className="truncate pr-2">
+                          <span className="font-mono text-[#D97706] dark:text-[#FBBF24] font-bold mr-1.5">
+                            #{idx + 1}
+                          </span>
+                          <span className="font-semibold text-[#1C1917] dark:text-[#F4F4F5]">{row.fullName}</span>
+                          <div className="text-[10px] text-[#57534E] dark:text-[#A1A1AA]">Lớp {row.className}</div>
+                        </div>
+                        <span className="font-mono font-bold text-[#F97316] dark:text-[#FB923C] shrink-0">
+                          {row.currentScore}đ
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </UiverseSpotlightBentoCard>
+          </section>
+        )}
+        <UiverseGlassModal
+          isOpen={Boolean(lobbyPdfPreview)}
+          onClose={() => setLobbyPdfPreview(null)}
+          title={lobbyPdfPreview ? `${lobbyPdfPreview.title} · Lớp ${lobbyPdfPreview.grade}` : 'Xem Đề PDF'}
+          maxWidthClass="max-w-5xl"
+        >
+          {lobbyPdfPreview && (
             <div className="space-y-3">
-              <label className="text-xs font-bold text-[#3F3B36] dark:text-[#D4D4D8]">
-                2. Chọn Thời Lượng Kỳ Thi Xếp Hạng:
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  {
-                    mins: 15 as const,
-                    title: 'Kiểm Tra 15 Phút Chuẩn Hóa (5 Câu Đẳng Cấu)',
-                    desc: 'Phù hợp luyện phản xạ nhanh sau mỗi chương học · Hệ số ELO K=24',
-                  },
-                  {
-                    mins: 45 as const,
-                    title: 'Kiểm Tra 1 Tiết / Giữa Kỳ 45 Phút',
-                    desc: 'Đầy đủ 4 mức độ Nhận biết → Vận dụng cao · Bảo vệ chống gian lận nghiêm ngặt',
-                  },
-                ].map((opt) => (
-                  <button
-                    key={opt.mins}
-                    type="button"
-                    onClick={() => setDurationMinutes(opt.mins)}
-                    className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
-                      durationMinutes === opt.mins
-                        ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#1C1917] dark:text-[#F4F4F5] shadow-[0_2px_0_#F97316]'
-                        : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA]'
-                    }`}
-                  >
-                    <div className="text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5]">{opt.title}</div>
-                    <div className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1">{opt.desc}</div>
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                <span>
+                  Môn: <strong className="text-[#1C1917] dark:text-[#F4F4F5]">{lobbyPdfPreview.subjectLabel}</strong> ·{' '}
+                  {lobbyPdfPreview.category} · {lobbyPdfPreview.fileSizeKb} KB
+                </span>
+                <a
+                  href={lobbyPdfPreview.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold"
+                >
+                  <span>Mở PDF ở tab mới</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+              <div className="w-full h-[68vh] min-h-[420px] rounded-2xl overflow-hidden border border-[#E6E0D4] dark:border-[#27272A]">
+                <iframe
+                  title={lobbyPdfPreview.title}
+                  src={lobbyPdfPreview.pdfUrl}
+                  className="w-full h-full border-0"
+                />
               </div>
             </div>
-
-            {/* Academic Integrity Shield Briefing */}
-            <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#F97316]/40 dark:border-[#FB923C]/40 space-y-2 text-xs text-[#3F3B36] dark:text-[#D4D4D8]">
-              <div className="font-bold text-[#F97316] dark:text-[#FB923C]">
-                🛡️ Hệ Thống Giám Sát Liêm Chính Học Thuật (Academic Integrity Shield) — Tự động kích hoạt:
-              </div>
-              <p>
-                • Đề thi được sinh biến số động và đảo vị trí A, B, C, D theo mã băm riêng của{' '}
-                <strong className="text-[#1C1917] dark:text-[#F4F4F5]">{actor.fullName}</strong>.
-              </p>
-              <p>
-                • Tích hợp sẵn <strong>Sổ tay Công thức &amp; Hằng số Khoa học Toàn diện Lớp 1–12</strong>{' '}
-                ngay trong phòng thi để học sinh tra cứu mà không cần rời tab trình duyệt.
-              </p>
-              <p>
-                • Trợ lý Socratic tự động chuyển sang <strong>Chế độ Khóa Bảo mật Phòng thi</strong> trong suốt thời
-                gian làm bài và chỉ mở lại sau khi học sinh đã nộp bài.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <UiverseNeoBrutalButton
-                  accent="indigo"
-                  onClick={() => setRoute('dashboard')}
-                >
-                  ← Quay lại Dashboard
-                </UiverseNeoBrutalButton>
-                <UiverseNeoBrutalButton
-                  accent="cyan"
-                  onClick={() => setRoute('exam_hub')}
-                >
-                  📚 Chọn Từ Kho Đề Tham Khảo
-                </UiverseNeoBrutalButton>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <UiverseMagicButton
-                  variant="emerald"
-                  size="md"
-                  onClick={() =>
-                    startNoctoriumRequest({
-                      requestId: `gdpt22_${Date.now()}`,
-                      title: 'Đề Thi Thử Toán Chuẩn GDPT 2018 (22 Câu · 3 Phần)',
-                      gradeCode: selectedSubject === 'math12' ? 'XFM' : selectedSubject === 'math11' ? '81V' : 'K68',
-                      durationMinutes: 90,
-                      mode: 'FULL_GDPT2018',
-                      part1Count: 12,
-                      part2Count: 4,
-                      part3Count: 6,
-                    })
-                  }
-                >
-                  🧬 Thi Đề 22 Câu GDPT 2018
-                </UiverseMagicButton>
-                <UiverseMagicButton size="lg" onClick={() => handleStartExam()}>
-                  🔒 Bật Chế Độ Tập Trung & Bắt Đầu Làm Bài
-                </UiverseMagicButton>
-              </div>
-            </div>
-          </div>
-        </UiverseSpotlightBentoCard>
+          )}
+        </UiverseGlassModal>
       </div>
     );
   }
@@ -959,49 +1948,68 @@ export const ExamRoom: React.FC = () => {
           </div>
         </div>
 
-        {/* Zero-Distraction Top Exam Bar */}
-        <div className="sticky top-0 z-40 bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-xl border-b border-[#E6E0D4] dark:border-[#27272A] shadow-[0_4px_20px_-4px_rgba(28,25,23,0.06)] dark:shadow-none px-6 py-3">
-          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="px-2.5 py-1 rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/50 border border-[#059669]/40 dark:border-emerald-700/50 font-mono text-xs font-bold text-[#047857] dark:text-[#34D399]">
-                {serverAuthoritativeMode
-                  ? '🛡️ SERVER-AUTHORITATIVE SHIELD: ZERO-LEAK'
-                  : '🛡️ ACADEMIC INTEGRITY SHIELD: ACTIVE'}
+        {/* Zero-Distraction Top Exam Bar (Responsive for PC & Mobile) */}
+        <div className="sticky top-0 z-40 bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-xl border-b border-[#E6E0D4] dark:border-[#27272A] shadow-[0_4px_20px_-4px_rgba(28,25,23,0.06)] dark:shadow-none px-4 sm:px-6 py-2.5 sm:py-3">
+          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/50 border border-[#059669]/40 dark:border-emerald-700/50 font-mono text-[11px] font-bold text-[#047857] dark:text-[#34D399]">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">
+                  {serverAuthoritativeMode ? 'ZERO-LEAK SERVER' : 'INTEGRITY SHIELD'}
+                </span>
+                <span className="sm:hidden">SHIELD</span>
               </span>
-              <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-                Seed {seedSignature}
+              <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C] truncate">
+                {seedSignature}
               </span>
+              {activeTournamentTitle && (
+                <span className="hidden md:inline-block max-w-[260px] truncate text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
+                  · {activeTournamentTitle}
+                </span>
+              )}
               <span className="hidden xl:inline text-xs text-[#57534E] dark:text-[#A1A1AA]">
                 · Ping {pingMs}ms
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* v2.0 In-Room Interactive Scratchpad */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMobilePaletteOpen((p) => !p)}
+                className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-[11px] font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5 text-[#F97316]" />
+                <span>
+                  {Object.keys(answers).length}/{examQuestions.length}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setScratchpadOpen((prev) => !prev)}
-                className="px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] hover:border-[#F97316] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] hover:border-[#F97316] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
               >
-                ✏️ Bảng Nháp Điện Tử
+                <Pencil className="w-3.5 h-3.5 text-[#F97316]" />
+                <span className="hidden sm:inline">Bảng Nháp</span>
               </button>
 
-              {/* K-12 Comprehensive Formula & Periodic Table Sheet */}
               <button
                 type="button"
                 onClick={() => setFormulaDrawerOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/60 border border-[#F97316]/50 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FDBA74] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/60 border border-[#F97316]/50 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FDBA74] cursor-pointer"
               >
-                📐 Sổ Tay Công Thức (Lớp 1–12)
+                <BookOpen className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Công Thức 1–12</span>
               </button>
 
-              {/* Socratic AI Button showing Exam Lock during ranked exam */}
               <button
                 type="button"
                 onClick={() => setSocraticDrawerOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#FFF1F2] dark:bg-rose-950/50 hover:bg-[#FFE4E6] dark:hover:bg-rose-900/60 border border-[#E11D48]/50 dark:border-rose-700/60 font-mono text-xs font-bold text-[#BE123C] dark:text-[#FDA4AF] cursor-pointer"
+                aria-label="Trạng thái khóa Socratic AI"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFF1F2] dark:bg-rose-950/50 hover:bg-[#FFE4E6] dark:hover:bg-rose-900/60 border border-[#E11D48]/50 dark:border-rose-700/60 font-mono text-xs font-bold text-[#BE123C] dark:text-[#FDA4AF] cursor-pointer"
               >
-                🔒 Chế độ Khóa Bảo mật Phòng thi
+                <Lock className="w-3.5 h-3.5" />
+                <span>Khóa AI</span>
               </button>
 
               <UiverseServerTimer
@@ -1015,14 +2023,46 @@ export const ExamRoom: React.FC = () => {
                 disabled={isSubmittingExam}
                 onClick={() => void handleSubmitExam()}
               >
-                {isSubmittingExam ? '⏳ Đang chấm Server...' : '✓ Nộp Bài Sớm'}
+                {isSubmittingExam ? 'Đang nộp...' : '✓ Nộp Bài'}
               </UiverseMagicButton>
             </div>
           </div>
+
+          {mobilePaletteOpen && (
+            <div className="lg:hidden mt-2.5 pt-2.5 border-t border-[#E6E0D4] dark:border-[#27272A]">
+              <div className="grid grid-cols-6 sm:grid-cols-10 gap-1.5 max-h-40 overflow-y-auto">
+                {examQuestions.map((q, idx) => {
+                  const isCurrent = idx === currentIndex;
+                  const isAnswered =
+                    answers[q.instanceId] !== undefined && answers[q.instanceId] !== '';
+                  return (
+                    <button
+                      key={q.instanceId}
+                      type="button"
+                      onClick={() => {
+                        recordCurrentQuestionTime();
+                        setCurrentIndex(idx);
+                        setMobilePaletteOpen(false);
+                      }}
+                      className={`h-8 rounded-lg font-mono text-xs font-bold border cursor-pointer ${
+                        isCurrent
+                          ? 'border-[#F97316] bg-[#FFEDD5] dark:bg-[#F97316]/25 text-[#C2410C] dark:text-[#FDBA74]'
+                          : isAnswered
+                          ? 'border-[#F97316] bg-[#F97316] text-white'
+                          : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA]'
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Main 2-Column Exam Layout (75% Left Question, 25% Right Palette) */}
-        <div className="max-w-[1440px] mx-auto px-6 pt-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
           {/* Left Column (9 cols ~ 75%): Current Question */}
           <div className="lg:col-span-9 min-w-0">
             <div
@@ -1081,11 +2121,11 @@ export const ExamRoom: React.FC = () => {
 
                 {/* Question Prompt */}
                 <div className="text-base sm:text-lg font-medium text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed break-words">
-                  {activeQ.renderedContent}
+                  <RichMathText text={activeQ.renderedContent} />
                 </div>
 
                 {activeQ.formulaLatex && (
-                  <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#1E1E22] border border-[#E6E0D4] dark:border-[#27272A] inline-block text-[#1C1917] dark:text-[#F4F4F5]">
+                  <div className="mt-2 mb-3 p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#1E1E22] border border-[#E6E0D4] dark:border-[#27272A] inline-block text-[#1C1917] dark:text-[#F4F4F5]">
                     <MathFormula latex={activeQ.formulaLatex} />
                   </div>
                 )}
@@ -1129,7 +2169,7 @@ export const ExamRoom: React.FC = () => {
                               <strong className="font-mono text-[#F97316] dark:text-[#FB923C] mr-2">
                                 {stmt.id})
                               </strong>
-                              {stmt.text}
+                              <RichMathText text={stmt.text} />
                             </div>
                             {stmt.latex && (
                               <div className="pl-5">
@@ -1418,7 +2458,7 @@ export const ExamRoom: React.FC = () => {
                 size="sm"
                 onClick={() => setViolationModal({ open: false, count: 0, message: '' })}
               >
-                Tôi Đã Hiểu & Quay Lại Làm Bài Nghiêm Túc
+                Tôi đã hiểu cảnh báo & quay lại làm bài
               </UiverseMagicButton>
             </div>
           </div>
@@ -1439,13 +2479,13 @@ export const ExamRoom: React.FC = () => {
           isLockedDuringRankedExam={true}
         />
 
-        {/* Persistent Bottom-Right Floating Scratchpad Trigger (Module 4) */}
+        {/* Persistent Bottom-Right Floating Scratchpad Trigger (Desktop only — mobile uses Top Bar trigger) */}
         {!scratchpadOpen && (
           <button
             type="button"
             onClick={() => setScratchpadOpen(true)}
             data-testid="floating-scratchpad-btn"
-            className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#FFFDF9] dark:bg-[#27272A] hover:bg-[#FFF7ED] dark:hover:bg-[#3F3F46] border-2 border-[#1C1917] dark:border-[#FB923C]/60 shadow-[0_6px_0_0_#1C1917] dark:shadow-[0_6px_0_0_#09090B] active:translate-y-0.5 font-mono text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all"
+            className="hidden md:inline-flex fixed bottom-5 right-5 z-40 items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#FFFDF9] dark:bg-[#27272A] hover:bg-[#FFF7ED] dark:hover:bg-[#3F3F46] border-2 border-[#1C1917] dark:border-[#FB923C]/60 shadow-[0_6px_0_0_#1C1917] dark:shadow-[0_6px_0_0_#09090B] active:translate-y-0.5 font-mono text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer transition-all"
           >
             <span>✏️ Mở Bảng Nháp</span>
           </button>
@@ -1562,6 +2602,11 @@ export const ExamRoom: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
+                {completedServerSessionId && activeNoctoriumReq?.pdfUrl && (
+                  <UiverseMagicButton onClick={handleOpenAuthorizedAnswerPdf}>
+                    📄 Xem Đáp Án &amp; Lời Giải PDF Chi Tiết
+                  </UiverseMagicButton>
+                )}
                 <UiverseMagicButton
                   onClick={() => {
                     if (activeNoctoriumReq) {
@@ -1599,7 +2644,7 @@ export const ExamRoom: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E0D4] dark:border-[#27272A] pb-3">
                   <div>
                     <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-                      CHẨN ĐOÁN LỖ HỔNG KIẾN THỨC THEO MÃ DẠNG (`ma_dang`)
+                      CHẨN ĐOÁN LỖ HỔNG KIẾN THỨC THEO MÃ DẠNG (<code className="font-mono">ma_dang</code>)
                     </span>
                     <h2 className="text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
                       Phân Tích 3 Phần GDPT 2018 & Lộ Trình Khắc Phục Tức Thì
@@ -1640,7 +2685,7 @@ export const ExamRoom: React.FC = () => {
                 {gdptReport.maDangDiagnostics.length > 0 && (
                   <div className="space-y-2.5">
                     <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                      Bảng chẩn đoán từng dạng bài (`ma_dang`):
+                      Bảng chẩn đoán từng dạng bài (<code className="font-mono">ma_dang</code>):
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {gdptReport.maDangDiagnostics.map((diag) => (
@@ -1713,6 +2758,25 @@ export const ExamRoom: React.FC = () => {
             {completedAttempt.questions.map((q, idx) => {
               const userAns = completedAttempt.answers[q.instanceId];
               const grade = gradeQuestionInstance(q, userAns);
+              const isCorrect = grade.isFullyCorrect;
+              const mistakeState = mistakeExplanations[q.instanceId];
+              const resolvedQ = unsealQuestionInstanceAnswers(q);
+              const studentWrongAns =
+                userAns === undefined || userAns === null || userAns === ''
+                  ? 'Bỏ trống'
+                  : typeof userAns === 'object'
+                  ? Object.entries(userAns as Record<string, boolean>)
+                      .map(([k, v]) => `${k}:${v ? 'Đ' : 'S'}`)
+                      .join(', ') || 'Bỏ trống'
+                  : String(userAns);
+              const correctAnsDisplay =
+                resolvedQ.expectedNumericAnswer !== undefined
+                  ? String(resolvedQ.expectedNumericAnswer)
+                  : resolvedQ.correctOptionLabel ||
+                    (resolvedQ.statements
+                      ? resolvedQ.statements.map((s) => `${s.id}:${s.isTrue ? 'Đ' : 'S'}`).join(', ')
+                      : '') ||
+                    resolvedQ.explanationText;
 
               return (
                 <UiverseSpotlightBentoCard key={q.instanceId}>
@@ -1725,13 +2789,31 @@ export const ExamRoom: React.FC = () => {
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span
                           className={`font-mono text-xs font-bold ${
-                            grade.isFullyCorrect
+                            isCorrect
                               ? 'text-[#059669] dark:text-[#34D399]'
                               : 'text-[#E11D48] dark:text-[#FB7185]'
                           }`}
                         >
                           {grade.detail}
                         </span>
+                        {!isCorrect && (
+                          <button
+                            type="button"
+                            disabled={Boolean(mistakeState?.loading)}
+                            onClick={() =>
+                              void requestMistakeExplanation(
+                                q,
+                                studentWrongAns,
+                                correctAnsDisplay
+                              )
+                            }
+                            className="px-3 py-1 rounded-lg bg-gradient-to-r from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] disabled:opacity-60 disabled:cursor-not-allowed text-white shadow-sm text-xs font-bold transition-all cursor-pointer"
+                          >
+                            {mistakeState?.loading
+                              ? '⏳ Đang phân tích lỗi sai...'
+                              : '✨ Giải thích vì sao em chọn sai'}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setPostExamSocraticQ(q)}
@@ -1749,17 +2831,35 @@ export const ExamRoom: React.FC = () => {
                       </div>
                     </div>
 
-                    <p className="text-sm font-medium text-[#1C1917] dark:text-[#F4F4F5]">{q.renderedContent}</p>
+                    <p className="text-sm font-medium text-[#1C1917] dark:text-[#F4F4F5]"><RichMathText text={q.renderedContent} /></p>
 
                     <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#3F3B36] dark:text-[#D4D4D8] space-y-2">
                       <div className="font-bold text-[#F97316] dark:text-[#FB923C]">Lời giải chuẩn:</div>
-                      <div>{q.explanationText}</div>
+                      <div><RichMathText text={q.explanationText} /></div>
                       {q.explanationLatex && (
                         <div className="pt-1">
                           <MathFormula latex={q.explanationLatex} />
                         </div>
                       )}
                     </div>
+
+                    {mistakeState?.text && (
+                      <div className="p-3.5 rounded-xl bg-gradient-to-br from-[#FFF7ED] via-white to-[#FFFBEB] dark:from-orange-950/40 dark:via-[#18181B] dark:to-amber-950/30 border border-[#F97316]/40 dark:border-orange-700/50 text-xs text-[#3F3B36] dark:text-[#E4E4E7] space-y-2 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-[#C2410C] dark:text-[#FB923C]">
+                            ✨ AI Phân Tích Lỗi Sai Cá Nhân (Chọn: {studentWrongAns})
+                          </span>
+                          {mistakeState.cached && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 border border-amber-300 dark:border-amber-700 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                              ⚡ Phản hồi tức thì từ Cache trường
+                            </span>
+                          )}
+                        </div>
+                        <div className="leading-relaxed">
+                          <RichMathText text={mistakeState.text} />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </UiverseSpotlightBentoCard>
               );
@@ -1780,6 +2880,48 @@ export const ExamRoom: React.FC = () => {
         }
         isLockedDuringRankedExam={false}
       />
+
+      {/* Post-Exam Authorized Answer PDF Modal */}
+      <UiverseGlassModal
+        isOpen={answerPdfModalOpen}
+        onClose={() => setAnswerPdfModalOpen(false)}
+        title="📄 Đáp Án & Lời Giải PDF Chi Tiết (Đã Mở Khóa Sau Khi Nộp Bài)"
+        maxWidthClass="max-w-5xl"
+      >
+        <div className="space-y-3">
+          {isLoadingAnswerPdf && (
+            <div className="p-8 text-center text-sm font-semibold text-[#57534E] dark:text-[#A1A1AA]">
+              Đang xác thực phiên thi đã nộp và tải PDF đáp án chi tiết...
+            </div>
+          )}
+          {!isLoadingAnswerPdf && answerPdfError && (
+            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+              {answerPdfError}
+            </div>
+          )}
+          {!isLoadingAnswerPdf && !answerPdfError && answerPdfBlobUrl && (
+            <>
+              <div className="flex items-center justify-end">
+                <a
+                  href={answerPdfBlobUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs font-bold text-[#C2410C] dark:text-[#FB923C] hover:underline"
+                >
+                  Mở PDF đáp án ở tab mới ↗
+                </a>
+              </div>
+              <div className="w-full h-[65vh] min-h-[420px] rounded-2xl overflow-hidden border border-[#E6E0D4] dark:border-[#27272A] bg-white">
+                <iframe
+                  title="PDF Đáp Án & Lời Giải Chi Tiết"
+                  src={answerPdfBlobUrl}
+                  className="w-full h-full border-0"
+                />
+              </div>
+            </>
+          )}
+        </div>
+      </UiverseGlassModal>
 
       {/* Question Appeal Modal */}
       <UiverseGlassModal

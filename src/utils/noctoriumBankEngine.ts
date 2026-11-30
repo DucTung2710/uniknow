@@ -484,14 +484,19 @@ export function resolveSamplePdfForExam(
   );
 }
 
-export function normalizeNoctoriumExamEntry(raw: NoctoriumExamRawEntry): NoctoriumExamCatalogEntry {
+export function normalizeNoctoriumExamEntry(
+  raw: NoctoriumExamRawEntry,
+  index: number = 0
+): NoctoriumExamCatalogEntry {
   const nienKhoa = inferAcademicYearFromExam(raw);
   const sourceType = inferExamSourceType(raw);
   const matched = resolveSamplePdfForExam({ ...raw, nienKhoa });
   const gradeStage = raw.lop.startsWith('THCS') ? 'THCS' : 'THPT';
+  const maBoDe = String((Math.max(0, index) % 9999) + 1).padStart(4, '0');
 
   return {
     ...raw,
+    maBoDe,
     nienKhoa,
     gradeLabel: NOCTORIUM_GRADE_LABELS[raw.lop] || raw.lop,
     gradeStage,
@@ -544,33 +549,41 @@ export function filterNoctoriumExams(
   filters: ExamCatalogFilters
 ): NoctoriumExamCatalogEntry[] {
   const q = (filters.searchQuery || '').trim().toLowerCase();
-  return exams.filter((e) => {
-    if (filters.gradeFilter && filters.gradeFilter !== 'ALL') {
-      if (filters.gradeFilter === 'THCS_ALL') {
-        if (!e.lop.startsWith('THCS')) return false;
-      } else if (e.lop !== filters.gradeFilter) {
+  const indexed = exams.map((e, idx) => ({
+    ...e,
+    maBoDe: /^\d{4}$/.test(e.maBoDe) ? e.maBoDe : String((idx % 9999) + 1).padStart(4, '0'),
+  }));
+  return indexed
+    .filter((e) => {
+      if (filters.gradeFilter && filters.gradeFilter !== 'ALL') {
+        if (filters.gradeFilter === 'THCS_ALL') {
+          if (!e.lop.startsWith('THCS')) return false;
+        } else if (e.lop !== filters.gradeFilter) {
+          return false;
+        }
+      }
+      if (filters.yearFilter && filters.yearFilter !== 'ALL' && e.nienKhoa !== filters.yearFilter) {
         return false;
       }
-    }
-    if (filters.yearFilter && filters.yearFilter !== 'ALL' && e.nienKhoa !== filters.yearFilter) {
-      return false;
-    }
-    if (
-      filters.sourceFilter &&
-      filters.sourceFilter !== 'ALL' &&
-      e.sourceType !== filters.sourceFilter
-    ) {
-      return false;
-    }
-    if (filters.onlyMixable && !e.duDieuKienTronDe) {
-      return false;
-    }
-    if (q) {
-      const hay = `${e.ten} ${e.id} ${e.maBoDe} ${e.gradeLabel}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
+      if (
+        filters.sourceFilter &&
+        filters.sourceFilter !== 'ALL' &&
+        e.sourceType !== filters.sourceFilter
+      ) {
+        return false;
+      }
+      if (filters.onlyMixable && !e.duDieuKienTronDe) {
+        return false;
+      }
+      if (q) {
+        const numericCode = String(Number(e.maBoDe));
+        const threeDigitCode = e.maBoDe.slice(-3);
+        const hay = `${e.ten} ${e.maBoDe} ${threeDigitCode} ${numericCode} ${e.gradeLabel}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => a.maBoDe.localeCompare(b.maBoDe, undefined, { numeric: true }));
 }
 
 export interface PatternBankFilters {
@@ -674,6 +687,18 @@ export function generateNoctoriumIsomorphicPacket(
   seedSignature: string;
   questions: GeneratedQuestionInstance[];
 } {
+  const strictFullExam = req.mode === 'FULL_GDPT2018';
+  const unavailableMessage =
+    'Chưa đủ học liệu đúng lớp và cấu trúc để tạo đề FULL_GDPT2018. Vui lòng chọn luyện tập hoặc bổ sung học liệu đã kiểm duyệt.';
+  const fullExamGrade = {
+    XFM: 12, '81V': 11, K68: 10, THCS9: 9, THCS8: 8, THCS7: 7, THCS6: 6, ALL: 0,
+  }[req.gradeCode];
+  if (strictFullExam && (
+    !fullExamGrade || req.part1Count !== 12 || req.part2Count !== 4 || req.part3Count !== 6
+  )) {
+    throw new Error(unavailableMessage);
+  }
+
   const combinedSeed = hashSeed(`${req.requestId}::${seedKey}`);
   const rng = createSeededRandom(combinedSeed);
   const seedSignature = `#GDPT-${combinedSeed.toString(16).toUpperCase().slice(0, 6)}`;
@@ -717,9 +742,19 @@ export function generateNoctoriumIsomorphicPacket(
     }
   }
 
-  const part1Pool = pickSectionPool(gradePool, 'PHAN_I', 'MULTIPLE_CHOICE', allMathPool);
-  const part2Pool = pickSectionPool(gradePool, 'PHAN_II', 'TRUE_FALSE_CLUSTER', allMathPool);
-  const part3Pool = pickSectionPool(gradePool, 'PHAN_III', 'SHORT_ANSWER', allMathPool);
+  if (strictFullExam) {
+    // Full exams may never borrow another grade, even through topic targeting.
+    gradePool = allMathPool.filter((q) =>
+      q.grade === fullExamGrade && q.subjectId === `math${fullExamGrade}`
+    );
+  }
+  const fallbackPool = strictFullExam ? gradePool : allMathPool;
+  const part1Pool = pickSectionPool(gradePool, 'PHAN_I', 'MULTIPLE_CHOICE', fallbackPool);
+  const part2Pool = pickSectionPool(gradePool, 'PHAN_II', 'TRUE_FALSE_CLUSTER', fallbackPool);
+  const part3Pool = pickSectionPool(gradePool, 'PHAN_III', 'SHORT_ANSWER', fallbackPool);
+  if (strictFullExam && (!part1Pool.length || !part2Pool.length || !part3Pool.length)) {
+    throw new Error(unavailableMessage);
+  }
 
   const p1 = expandAndGenerate(
     part1Pool,
@@ -748,6 +783,21 @@ export function generateNoctoriumIsomorphicPacket(
     req.targetMaDang,
     req.targetBaiHoc
   );
+
+  if (strictFullExam) {
+    const sections = [
+      { questions: p1, count: req.part1Count, type: 'MULTIPLE_CHOICE', section: 'PHAN_I' },
+      { questions: p2, count: req.part2Count, type: 'TRUE_FALSE_CLUSTER', section: 'PHAN_II' },
+      { questions: p3, count: req.part3Count, type: 'SHORT_ANSWER', section: 'PHAN_III' },
+    ];
+    if (sections.some(({ questions, count, type, section }) =>
+      questions.length !== count || questions.some((q) =>
+        q.questionType !== type || q.examSection !== section || q.subjectId !== `math${fullExamGrade}`
+      )
+    )) {
+      throw new Error(unavailableMessage);
+    }
+  }
 
   return {
     seedSignature,

@@ -9,16 +9,16 @@ export interface KienRankTier {
 }
 
 export const ANT_RANKS: readonly KienRankTier[] = [
-  { level: 1, vi: 'Bậc Năng lực Khởi đầu (Cấp 1)', en: 'Foundational Level 1', cls: 'level_1', minXp: 0 },
-  { level: 2, vi: 'Bậc Năng lực Khởi đầu (Cấp 2)', en: 'Foundational Level 2', cls: 'level_2', minXp: 50 },
-  { level: 3, vi: 'Bậc Năng lực Khởi đầu (Cấp 3)', en: 'Foundational Level 3', cls: 'level_3', minXp: 200 },
-  { level: 4, vi: 'Bậc Năng lực Vững vàng (Cấp 4)', en: 'Proficient Level 4', cls: 'level_4', minXp: 450 },
-  { level: 5, vi: 'Bậc Năng lực Vững vàng (Cấp 5)', en: 'Proficient Level 5', cls: 'level_5', minXp: 800 },
-  { level: 6, vi: 'Bậc Năng lực Vững vàng (Cấp 6)', en: 'Proficient Level 6', cls: 'level_6', minXp: 1250 },
-  { level: 7, vi: 'Bậc Năng lực Chuyên sâu (Cấp 7)', en: 'Advanced Level 7', cls: 'level_7', minXp: 1800 },
-  { level: 8, vi: 'Bậc Năng lực Chuyên sâu (Cấp 8)', en: 'Advanced Level 8', cls: 'level_8', minXp: 2450 },
-  { level: 9, vi: 'Bậc Năng lực Xuất sắc (Cấp 9)', en: 'Distinguished Level 9', cls: 'level_9', minXp: 3200 },
-  { level: 10, vi: 'Bậc Năng lực Xuất sắc (Cấp 10)', en: 'Distinguished Level 10', cls: 'level_10', minXp: 4050 },
+  { level: 1, vi: 'Cấp 1 · Khởi đầu', en: 'Level 1', cls: 'level_1', minXp: 0 },
+  { level: 2, vi: 'Cấp 2 · Khởi đầu', en: 'Level 2', cls: 'level_2', minXp: 50 },
+  { level: 3, vi: 'Cấp 3 · Khởi đầu', en: 'Level 3', cls: 'level_3', minXp: 200 },
+  { level: 4, vi: 'Cấp 4 · Vững vàng', en: 'Level 4', cls: 'level_4', minXp: 450 },
+  { level: 5, vi: 'Cấp 5 · Vững vàng', en: 'Level 5', cls: 'level_5', minXp: 800 },
+  { level: 6, vi: 'Cấp 6 · Vững vàng', en: 'Level 6', cls: 'level_6', minXp: 1250 },
+  { level: 7, vi: 'Cấp 7 · Chuyên sâu', en: 'Level 7', cls: 'level_7', minXp: 1800 },
+  { level: 8, vi: 'Cấp 8 · Chuyên sâu', en: 'Level 8', cls: 'level_8', minXp: 2450 },
+  { level: 9, vi: 'Cấp 9 · Xuất sắc', en: 'Level 9', cls: 'level_9', minXp: 3200 },
+  { level: 10, vi: 'Cấp 10 · Xuất sắc', en: 'Level 10', cls: 'level_10', minXp: 4050 },
 ];
 
 export interface KienRankProgress {
@@ -45,7 +45,7 @@ export function getKienRankInfo(
   if (role === 'TEACHER') {
     return {
       level: 10,
-      title: 'Giáo Viên Xác Thực',
+      title: 'Giáo viên',
       cls: 'level_teacher',
       xp: safeXp,
       minXp: 0,

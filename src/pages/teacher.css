@@ -1,0 +1,109 @@
+.teacher-workspace .teacher-header,
+.teacher-workspace .teacher-roster-toolbar {
+  padding: 1rem;
+}
+
+.teacher-heading-row,
+.teacher-class-strip,
+.teacher-invite {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.teacher-heading-row {
+  justify-content: space-between;
+}
+
+.teacher-class-strip {
+  margin-top: 1rem;
+  flex-wrap: wrap;
+}
+
+.teacher-class-select {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.teacher-invite {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.teacher-copy {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.teacher-tabs {
+  margin-top: 0.875rem;
+}
+
+.teacher-tabs > div {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.teacher-tabs button {
+  min-height: 2.75rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.teacher-workspace button:focus-visible,
+.teacher-workspace select:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 3px;
+}
+
+.teacher-workspace button.uiverse-dropdown-trigger:focus-visible {
+  outline: none;
+}
+
+.teacher-roster button {
+  min-height: 2.75rem;
+}
+
+.teacher-student-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 64rem) {
+  .teacher-add-student {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(7rem, 0.5fr) auto;
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .teacher-class-strip > label {
+    display: none;
+  }
+
+  .teacher-invite {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .teacher-heading-row > button {
+    flex-shrink: 0;
+  }
+}
+
+.wayground-shell button:focus-visible,
+.wayground-shell input:focus-visible,
+.wayground-shell select:focus-visible,
+.wayground-shell textarea:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 2px;
+}
+
+.wayground-question-card {
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.wayground-question-card:hover {
+  border-color: rgba(249, 115, 22, 0.45);
+}

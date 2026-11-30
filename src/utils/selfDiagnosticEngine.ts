@@ -437,7 +437,7 @@ export function runSystemSelfDiagnosticsAndAutoFix(
     title: '8. Kiểm Định Độ Tương Phản Giao Diện Trắng Ngà (#FAF7F2) & Trắng Sữa (#FFFDF9)',
     status: 'PASSED',
     detailMessage:
-      'Hệ màu Warm Ivory (#FAF7F2), Frosted Pearl (#FFFDF9) và Editorial Ink (#1C1917) đạt chuẩn tương phản WCAG AAA (>14.5:1).',
+      'Hệ màu Warm Ivory (#FAF7F2), Frosted Pearl (#FFFDF9) và Editorial Ink (#1C1917) cần kiểm tra tương phản trên giao diện thực tế.',
     executionMs: Math.max(1, Date.now() - t8),
   });
 

@@ -1,38 +1,62 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
+import {
+  Atom,
+  BookMarked,
+  BookOpen,
+  Calculator,
+  Code2,
+  Dna,
+  Feather,
+  FlaskConical,
+  Landmark,
+  Languages,
+} from 'lucide-react';
+import './teacher.css';
 import { useApp } from '../context/AppContext';
 import {
   UiverseMagicButton,
   UiverseNeoBrutalButton,
   UiverseSpotlightBentoCard,
-  UiverseSegmentedTabs,
   UiverseFloatingInput,
   UiverseArmorToggle,
   UiverseTrustShield,
   UiverseEloBadge,
   UiverseGlassModal,
-  UiverseClassroomInviteTicket,
   UiverseEmptyState,
+  UiverseCustomDropdown,
 } from '../components/uiverse';
-import { MathFormula } from '../components/uiverse/MathFormula';
+import { MathFormula, RichMathText } from '../components/uiverse/MathFormula';
 import { FptBrandBadge } from '../components/branding/FptBrandMark';
+import {
+  WaygroundAssignmentStudio,
+  type WaygroundStudioStage,
+} from '../components/teacher/WaygroundAssignmentStudio';
+import { WaygroundAssignmentReport } from '../components/teacher/WaygroundAssignmentReport';
+import { PendingTeacherVerificationCard } from '../components/teacher/PendingTeacherVerificationCard';
 import {
   generateFourExamPackets,
   generateAlgorithmicIsomorphicQuestion,
+  isTeacherVerifiedStatus,
 } from '../utils/fairnessEngine';
 import {
   buildA4ExamPrintHtml,
   printExamPaperHtml,
 } from '../utils/examPrintEngine';
+import { getClientAuthHeaders } from '../utils/securityCrypto';
+import { formatCsvCell } from '../utils/adminHelpers';
+import { ensureUtf8Bom } from '../components/teacher/waygroundHelpers';
 import {
   quickSanityCheckQuestionWithGemini,
   type SanityCheckResult,
 } from '../services/geminiSanityChecker';
 import type {
   AssignmentDeliveryMode,
+  ClassroomAssignment,
   GeneratedQuestionInstance,
   GradingRubricCriterion,
   Question,
   StudentHomeworkSubmission,
+  StudentRosterStatus,
   TextbookSet,
   UploadedAttachmentFile,
 } from '../types';
@@ -42,46 +66,93 @@ function formatClassroomLabel(name?: string, fallback = 'THPT'): string {
   return /^lớp\b/i.test(trimmed) ? trimmed : `Lớp ${trimmed}`;
 }
 
-export const TeacherPortal: React.FC = () => {
+function getSubjectDropdownIcon(baseCode?: string): React.ReactNode {
+  const iconCls = 'w-4 h-4';
+  switch (baseCode) {
+    case 'math':
+      return <Calculator className={iconCls} />;
+    case 'phys':
+      return <Atom className={iconCls} />;
+    case 'chem':
+      return <FlaskConical className={iconCls} />;
+    case 'bio':
+      return <Dna className={iconCls} />;
+    case 'cs':
+      return <Code2 className={iconCls} />;
+    case 'lit':
+      return <Feather className={iconCls} />;
+    case 'eng':
+      return <Languages className={iconCls} />;
+    case 'hist':
+      return <Landmark className={iconCls} />;
+    default:
+      return <BookOpen className={iconCls} />;
+  }
+}
+
+export type TeacherTab = 'classrooms' | 'roster' | 'assignments' | 'gradebook' | 'analytics';
+
+export const TeacherPortal: React.FC<{
+  activeTab: TeacherTab;
+  setActiveTab: (tab: TeacherTab) => void;
+}> = ({ activeTab, setActiveTab }) => {
   const {
     currentUser,
+    users,
     subjects,
     questions,
     classrooms,
+    teacherApplications,
+    resubmitTeacherProofImage,
     teacherCreateClassroom,
+    teacherUpdateClassroom,
+    teacherDeleteClassroom,
     teacherAddStudentToClass,
+    teacherRemoveStudentFromClass,
+    teacherResolveJoinRequest,
     teacherUpdateStudentRoster,
     teacherCreateAssignment,
+    teacherUpdateAssignment,
+    teacherDuplicateAssignment,
+    teacherSendAssignmentReminder,
+    teacherDeleteAssignment,
+    teacherCreateQuestion,
+    teacherUpdateQuestion,
+    teacherDeleteQuestion,
     teacherGradeSubmission,
-    adminCreateQuestion,
     setRoute,
     addToast,
   } = useApp();
 
-  // Active LMS Tab when VERIFIED_EDUCATOR
-  const [activeTab, setActiveTab] = useState<
-    'classrooms' | 'roster' | 'assignments' | 'gradebook' | 'analytics'
-  >('classrooms');
-
-  // Selected Classroom
+  // Strictly scope classrooms to the signed-in teacher (only SUPER_ADMIN views all)
   const myClassrooms = useMemo(() => {
-    if (!currentUser) return classrooms;
+    if (!currentUser) return [];
     if (currentUser.role === 'SUPER_ADMIN') return classrooms;
-    const owned = classrooms.filter((c) => c.teacherId === currentUser.id);
-    return owned.length > 0 ? owned : classrooms;
+    return classrooms.filter((c) => c.teacherId === currentUser.id);
   }, [classrooms, currentUser]);
 
   const [selectedClassId, setSelectedClassId] = useState<string>(
-    myClassrooms[0]?.id || 'cls_fpt_10a5'
+    myClassrooms[0]?.id || ''
   );
 
   const activeClassroom = useMemo(
     () =>
       myClassrooms.find((c) => c.id === selectedClassId) ||
       myClassrooms[0] ||
-      classrooms[0],
-    [myClassrooms, classrooms, selectedClassId]
+      null,
+    [myClassrooms, selectedClassId]
   );
+
+  const handleCopyInviteCode = async () => {
+    if (!activeClassroom) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(activeClassroom.inviteCode);
+      addToast('success', 'Đã sao chép mã lớp', activeClassroom.inviteCode);
+    } catch {
+      addToast('warning', 'Chưa sao chép được', 'Vui lòng chọn và sao chép mã lớp hiển thị.');
+    }
+  };
 
   // Tab 1: Create New Classroom Form State
   const [newClassName, setNewClassName] = useState('THPT-A2 — Tổ hợp Toán - Hóa - Sinh');
@@ -94,6 +165,15 @@ export const TeacherPortal: React.FC = () => {
     '📢 Lịch kiểm tra định kỳ 15 phút đề Đẳng cấu vào tối Thứ Năm hàng tuần.'
   );
 
+  // Tab 1: Edit Existing Classroom Form State
+  const [editingClassId, setEditingClassId] = useState<string | null>(null);
+  const [editClassName, setEditClassName] = useState('');
+  const [editSchoolName, setEditSchoolName] = useState('');
+  const [editTextbook, setEditTextbook] = useState<TextbookSet>('KNTT');
+  const [editPrimarySubject, setEditPrimarySubject] = useState('math10');
+  const [editAnnouncement, setEditAnnouncement] = useState('');
+  const [editAutoApprove, setEditAutoApprove] = useState(true);
+
   // Tab 2: Student Roster CRM Filter & Add Student State
   const [rosterFilter, setRosterFilter] = useState<
     'ALL' | 'EXCELLENT' | 'AT_RISK' | 'UNSUBMITTED'
@@ -103,59 +183,99 @@ export const TeacherPortal: React.FC = () => {
   const [addStuEmail, setAddStuEmail] = useState('');
   const [addStuGroup, setAddStuGroup] = useState('Tổ 1');
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [reminderAssignmentId, setReminderAssignmentId] = useState<string>('');
+  const [resettingStudentId, setResettingStudentId] = useState<string | null>(null);
+  const [tempPassModalData, setTempPassModalData] = useState<{
+    studentFullName: string;
+    username: string;
+    temporaryPassword: string;
+  } | null>(null);
+  const [copiedTempPass, setCopiedTempPass] = useState(false);
 
-  // Tab 3: Homework & Isomorphic Assignment Publisher Modal State
-  const [createAsgModalOpen, setCreateAsgModalOpen] = useState(false);
-  const [asgBuilderTab, setAsgBuilderTab] = useState<'questions' | 'upload' | 'settings'>(
-    'questions'
-  );
-  const [asgTitle, setAsgTitle] = useState(
-    'Bài tập Chuyên đề: Hệ thức lượng trong tam giác & Định luật Newton'
-  );
-  const [asgDesc, setAsgDesc] = useState(
-    'Học sinh hoàn thành các câu hỏi biến số động đẳng cấu và trình bày lời giải tự luận.'
-  );
+  const handleResetStudentPassword = async (studentUserId: string, studentFullName: string) => {
+    if (!activeClassroom || resettingStudentId) return;
+    setResettingStudentId(studentUserId);
+    try {
+      const resp = await fetch(
+        `/api/db/classrooms/${encodeURIComponent(activeClassroom.id)}/students/${encodeURIComponent(studentUserId)}/reset-password`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getClientAuthHeaders(),
+          },
+        }
+      );
+      const data = (await resp.json().catch(() => ({}))) as {
+        success?: boolean;
+        username?: string;
+        temporaryPassword?: string;
+        error?: string;
+      };
+      if (!resp.ok || !data.temporaryPassword) {
+        addToast(
+          'error',
+          'Không thể cấp lại mật khẩu',
+          data.error || 'Vui lòng kiểm tra quyền phụ trách lớp hoặc kết nối máy chủ.'
+        );
+        return;
+      }
+      setCopiedTempPass(false);
+      setTempPassModalData({
+        studentFullName,
+        username: data.username || studentUserId,
+        temporaryPassword: data.temporaryPassword,
+      });
+      addToast(
+        'success',
+        'Đã cấp mật khẩu tạm thời mới',
+        `Tài khoản ${data.username || studentFullName} đã sẵn sàng bàn giao cho học sinh.`
+      );
+    } catch {
+      addToast(
+        'error',
+        'Lỗi kết nối máy chủ',
+        'Không thể kết nối tới máy chủ để cấp lại mật khẩu học sinh.'
+      );
+    } finally {
+      setResettingStudentId(null);
+    }
+  };
+
+  const handleCopyTempCredentials = async (textToCopy: string) => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(textToCopy);
+      setCopiedTempPass(true);
+      addToast('success', 'Đã sao chép vào bộ nhớ tạm', 'Thầy/Cô có thể gửi trực tiếp cho học sinh.');
+    } catch {
+      addToast('warning', 'Chưa sao chép tự động được', 'Vui lòng chọn và sao chép mật khẩu trên hộp thoại.');
+    }
+  };
+
+  // Tab 3: Wayground-style Homework & Isomorphic Assignment Studio State
+  const [creatorStage, setCreatorStage] = useState<WaygroundStudioStage | null>(null);
+  const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null);
+  const [showIsomorphicLab, setShowIsomorphicLab] = useState(false);
+
+  // Tab 4 & 5: Gradebook & Analytics Filters
+  const [gradebookFilter, setGradebookFilter] = useState<
+    'ALL' | 'PENDING' | 'GRADED' | 'FLAGGED'
+  >('ALL');
+  const [analyticsAssignmentFilter, setAnalyticsAssignmentFilter] = useState<string>('ALL');
+  const [asgTitle, setAsgTitle] = useState('');
+  const [asgDesc, setAsgDesc] = useState('');
   const [asgSubjectId, setAsgSubjectId] = useState('math10');
   const [asgMode, setAsgMode] = useState<AssignmentDeliveryMode>(
-    'HYBRID_WORKSHEET_UPLOAD'
+    'ISOMORPHIC_AUTO_EXAM'
   );
-  const [asgDuration, setAsgDuration] = useState(30);
+  const [asgDuration, setAsgDuration] = useState(45);
   const [asgDueDate, setAsgDueDate] = useState('2026-11-28 21:00 UTC');
   const [asgStrictAntiCheat, setAsgStrictAntiCheat] = useState(true);
   const [asgAllowFormula, setAsgAllowFormula] = useState(true);
-  const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([
-    'q_math_1',
-    'q_phys_1',
-  ]);
-  const [uploadedFiles, setUploadedFiles] = useState<UploadedAttachmentFile[]>([
-    {
-      id: 'att_init_1',
-      fileName: 'Phieu_Bai_Tap_He_Thuc_Luong_THPT.pdf',
-      fileType: 'PDF_WORKSHEET',
-      fileSizeKb: 380,
-      previewContentOrDataUrl:
-        'Câu 1 (5.0đ): Cho tam giác ABC có cạnh b, c và góc A biến thiên theo mã đề. Tính cạnh a và bán kính R.\nCâu 2 (5.0đ): Giải bài toán thực tế đo chiều cao tháp truyền hình.',
-      uploadedAt: 'Hôm nay',
-    },
-  ]);
-  const [rubricList, setRubricList] = useState<GradingRubricCriterion[]>([
-    {
-      id: 'rub_1',
-      criterionTitle: 'Áp dụng đúng công thức Định lý Cosin & Định lý Sin',
-      maxPoints: 5.0,
-    },
-    {
-      id: 'rub_2',
-      criterionTitle: 'Biến đổi số liệu chính xác & kết luận đầy đủ đơn vị',
-      maxPoints: 5.0,
-    },
-  ]);
-  const [newRubricTitle, setNewRubricTitle] = useState('');
-  const [newRubricMax, setNewRubricMax] = useState(2.5);
-
-  // Quick Inline Question Creation inside Assignment Modal
-  const [quickQPrompt, setQuickQPrompt] = useState('');
-  const [quickQLatex, setQuickQLatex] = useState('a^2 = b^2 + c^2 - 2bc\\cos A');
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedAttachmentFile[]>([]);
+  const [rubricList, setRubricList] = useState<GradingRubricCriterion[]>([]);
 
   // Tab 4: Rubric Grader Drawer State
   const [gradingContext, setGradingContext] = useState<{
@@ -166,6 +286,7 @@ export const TeacherPortal: React.FC = () => {
   const [graderRubricScores, setGraderRubricScores] = useState<Record<string, number>>(
     {}
   );
+  const [graderDirectScore, setGraderDirectScore] = useState<number>(8);
   const [graderComment, setGraderComment] = useState('');
   const [graderXpBonus, setGraderXpBonus] = useState(30);
 
@@ -193,10 +314,9 @@ export const TeacherPortal: React.FC = () => {
 
   const activeLabQuestion: Question | undefined = useMemo(
     () =>
-      questions.find((q) => q.id === labQuestionId) ||
-      parameterizedQuestions[0] ||
-      questions[0],
-    [questions, parameterizedQuestions, labQuestionId]
+      parameterizedQuestions.find((q) => q.id === labQuestionId) ||
+      parameterizedQuestions[0],
+    [parameterizedQuestions, labQuestionId]
   );
 
   const liveLabInstance: GeneratedQuestionInstance | null = useMemo(() => {
@@ -345,7 +465,7 @@ export const TeacherPortal: React.FC = () => {
               🛡️ HẠN CHẾ QUYỀN TRUY CẬP (ROLE-BASED ACCESS CONTROL)
             </span>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-              Khu Vực Dành Riêng Cho Giáo Viên Đã Xác Thực
+              Khu vực giáo viên
             </h1>
             <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A1A1AA] max-w-xl mx-auto leading-relaxed">
               Tài khoản của bạn đang định danh là{' '}
@@ -369,6 +489,24 @@ export const TeacherPortal: React.FC = () => {
           </div>
         </UiverseSpotlightBentoCard>
       </div>
+    );
+  }
+
+  // Strict Verification Guard: Unverified Teacher accounts cannot execute LMS controls
+  if (currentUser.role === 'TEACHER' && !isTeacherVerifiedStatus(currentUser.teacherStatus)) {
+    const myApplication = teacherApplications.find(
+      (a) =>
+        a.teacherUserId === currentUser.id ||
+        a.email.toLowerCase() === currentUser.email.toLowerCase()
+    );
+    return (
+      <PendingTeacherVerificationCard
+        currentUser={currentUser}
+        application={myApplication}
+        onResubmit={resubmitTeacherProofImage}
+        onNavigateLearn={() => setRoute('learn')}
+        onNavigateFeedback={() => setRoute('feedback')}
+      />
     );
   }
 
@@ -405,10 +543,47 @@ export const TeacherPortal: React.FC = () => {
     }
   };
 
-  const handlePublishAssignment = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeClassroom || !asgTitle.trim()) return;
-    teacherCreateAssignment(activeClassroom.id, {
+  const publishingRef = useRef(false);
+
+  const openWaygroundStudio = (initialStage: WaygroundStudioStage = 'start') => {
+    publishingRef.current = false;
+    setEditingAssignmentId(null);
+    setAsgTitle('');
+    setAsgDesc('');
+    setSelectedQuestionIds([]);
+    setUploadedFiles([]);
+    setRubricList([]);
+    setAsgDuration(45);
+    setActiveTab('assignments');
+    setCreatorStage(initialStage);
+  };
+
+  const openEditAssignmentInStudio = (asg: ClassroomAssignment) => {
+    publishingRef.current = false;
+    setEditingAssignmentId(asg.id);
+    setAsgTitle(asg.title);
+    setAsgDesc(asg.description);
+    setAsgSubjectId(asg.subjectId);
+    setAsgMode(asg.deliveryMode);
+    setAsgDuration(asg.durationMinutes);
+    setAsgDueDate(asg.dueDate);
+    setAsgStrictAntiCheat(asg.strictAntiCheat);
+    setAsgAllowFormula(asg.allowFormulaSheet);
+    setSelectedQuestionIds(asg.questionIds);
+    setUploadedFiles(asg.attachments);
+    setRubricList(asg.rubricCriteria);
+    setActiveTab('assignments');
+    setCreatorStage('editor');
+  };
+
+  const handlePublishAssignment = () => {
+    if (!activeClassroom || publishingRef.current) return;
+    if (!asgTitle.trim()) {
+      addToast('warning', 'Thiếu tên bài tập', 'Vui lòng nhập tiêu đề bài tập trước khi xuất bản.');
+      return;
+    }
+    publishingRef.current = true;
+    const payload = {
       title: asgTitle,
       description: asgDesc,
       subjectId: asgSubjectId,
@@ -421,29 +596,14 @@ export const TeacherPortal: React.FC = () => {
       questionIds: selectedQuestionIds,
       attachments: uploadedFiles,
       rubricCriteria: rubricList,
-    });
-    setCreateAsgModalOpen(false);
-  };
-
-  const handleAttachmentFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const newAtt: UploadedAttachmentFile = {
-      id: `att_${Date.now()}`,
-      fileName: file.name,
-      fileType: file.name.endsWith('.py')
-        ? 'PYTHON_STARTER'
-        : file.name.endsWith('.pdf')
-        ? 'PDF_WORKSHEET'
-        : 'IMAGE_PROBLEM',
-      fileSizeKb: Math.max(12, Math.round(file.size / 1024)),
-      previewContentOrDataUrl: `Đã đính kèm tệp bài tập "${file.name}" (${Math.max(
-        12,
-        Math.round(file.size / 1024)
-      )} KB).`,
-      uploadedAt: 'Vừa tải lên',
     };
-    setUploadedFiles((prev) => [...prev, newAtt]);
+    if (editingAssignmentId) {
+      teacherUpdateAssignment(activeClassroom.id, editingAssignmentId, payload);
+      setEditingAssignmentId(null);
+    } else {
+      teacherCreateAssignment(activeClassroom.id, payload);
+    }
+    setCreatorStage(null);
   };
 
   const openGraderDrawer = (
@@ -457,6 +617,11 @@ export const TeacherPortal: React.FC = () => {
         submission.rubricScores?.[r.id] ?? Number((r.maxPoints * 0.9).toFixed(1));
     });
     setGraderRubricScores(initialScores);
+    const fallbackDirect =
+      submission.finalScoreScale10 ?? submission.autoGradedScore10 ?? 9;
+    setGraderDirectScore(
+      Math.max(0, Math.min(10, Number(Number(fallbackDirect).toFixed(2))))
+    );
     setGraderComment(
       submission.teacherFeedbackComment ||
         'Lời giải trình bày rõ ràng, biến đổi công thức đúng chuẩn SGK Cấp THPT.'
@@ -467,107 +632,116 @@ export const TeacherPortal: React.FC = () => {
 
   const totalRubricCalculatedScore = useMemo(() => {
     if (!gradingContext) return 9.0;
+    if (gradingContext.rubricCriteria.length === 0) {
+      return Math.max(0, Math.min(10, Number(Number(graderDirectScore || 0).toFixed(2))));
+    }
     const sum = Object.values(graderRubricScores).reduce((a, b) => a + b, 0);
     return Math.min(10, Number(sum.toFixed(1)));
-  }, [gradingContext, graderRubricScores]);
+  }, [gradingContext, graderRubricScores, graderDirectScore]);
+
+  const isActiveClassroomArchived = Boolean(
+    (activeClassroom as { isArchived?: boolean } | null)?.isArchived
+  );
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 py-8 space-y-8">
+    <div className="teacher-workspace max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+      {isActiveClassroomArchived && (
+        <div
+          role="status"
+          className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFBEB] dark:bg-amber-950/45 border border-[#FDE68A] dark:border-amber-700/60 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[#B45309] dark:text-[#FBBF24] shadow-xs"
+        >
+          <span>📦 Lớp học này thuộc năm học cũ (Chế độ Lưu trữ Chỉ đọc).</span>
+          <span className="text-[11px] font-normal text-[#92400E] dark:text-[#FDE68A]">
+            Sổ điểm và lịch sử bài nộp vẫn được giữ nguyên để tra cứu &amp; xuất CSV.
+          </span>
+        </div>
+      )}
+
       {/* Top Educator Header */}
-      <UiverseSpotlightBentoCard spotlightColor="rgba(5, 150, 105, 0.14)">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-extrabold text-[#059669] dark:text-[#34D399]">
-              <FptBrandBadge label="FPT SCHOOL TEACHER LMS" compact />
-              <span>👩‍🏫 TEACHER LMS CLASSROOM & HOMEWORK SUITE</span>
-              <span>·</span>
-              <span>Giáo viên: {currentUser.fullName}</span>
-              <span>·</span>
-              <span>Trường: {currentUser.schoolName}</span>
+      <UiverseSpotlightBentoCard className="teacher-header" spotlightColor="rgba(5, 150, 105, 0.1)">
+        <div className="teacher-heading-row">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <FptBrandBadge label="GIÁO VIÊN" compact />
+              <span className="text-xs text-[#57534E] dark:text-[#A1A1AA]">{currentUser.fullName}</span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-              Không Gian Quản Lý Lớp Học, Giao Bài Tập Đẳng Cấu & Sổ Điểm Rubric
+            <h1 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+              {{
+                classrooms: 'Quản lý lớp học',
+                roster: 'Quản lý học sinh',
+                assignments: 'Quản lý bài tập',
+                gradebook: 'Chấm bài & Rubric',
+                analytics: 'Thống kê điểm số',
+              }[activeTab]}
             </h1>
           </div>
+          <UiverseMagicButton variant="emerald" size="sm" onClick={() => openWaygroundStudio('start')}>
+            + Giao bài
+          </UiverseMagicButton>
+        </div>
 
-          {/* Class Selector Strip */}
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="text-xs font-bold text-[#57534E] dark:text-[#A1A1AA]">Lớp đang chọn:</label>
-            <select
-              aria-label="Chọn lớp học đang phụ trách"
-              value={activeClassroom?.id || ''}
-              onChange={(e) => setSelectedClassId(e.target.value)}
-              className="rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border-2 border-[#F97316] dark:border-[#FB923C] px-3.5 py-2 text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] outline-none"
-            >
-              {myClassrooms.map((cls) => (
-                <option key={cls.id} value={cls.id}>
-                  {cls.className} (Mã: {cls.inviteCode})
-                </option>
-              ))}
-            </select>
+        {/* Class Selector Strip */}
+        <div className="teacher-class-strip">
+          <label htmlFor="teacher-class" className="text-xs font-bold text-[#57534E] dark:text-[#A1A1AA]">Lớp</label>
+          <select
+            id="teacher-class"
+            aria-label="Chọn lớp học đang phụ trách"
+            value={activeClassroom?.id || ''}
+            onChange={(e) => setSelectedClassId(e.target.value)}
+            className="teacher-class-select rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-sm font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
+          >
+            {myClassrooms.map((cls) => <option key={cls.id} value={cls.id}>{cls.className}</option>)}
+          </select>
+          {activeClassroom && (
+            <div className="teacher-invite text-xs text-[#57534E] dark:text-[#A1A1AA]">
+              <span>Mã mời <strong className="font-mono text-[#C2410C] dark:text-[#FDBA74] select-all">{activeClassroom.inviteCode}</strong></span>
+              <button type="button" onClick={handleCopyInviteCode} aria-label="Sao chép mã mời lớp" className="teacher-copy rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] font-semibold text-[#1C1917] dark:text-[#F4F4F5] hover:bg-[#FFEDD5] dark:hover:bg-[#3F3F46]">Sao chép</button>
+            </div>
+          )}
+        </div>
 
-            <UiverseMagicButton
-              variant="emerald"
-              size="sm"
-              onClick={() => setCreateAsgModalOpen(true)}
-            >
-              ➕ Upload Bài Tập / Tạo Đề Kiểm Tra Mới
-            </UiverseMagicButton>
+        {/* In-page sub-navigation for mobile/tablet teachers and Super Admin preview */}
+        <nav
+          aria-label="Khu vực làm việc giáo viên"
+          className={currentUser.role === 'SUPER_ADMIN' ? 'teacher-tabs' : 'teacher-tabs lg:hidden'}
+        >
+          <div className="flex items-center gap-2 pb-1">
+            {(
+              [
+                ['classrooms', 'Quản lý lớp học'],
+                ['roster', 'Quản lý học sinh'],
+                ['assignments', 'Quản lý bài tập'],
+                ['gradebook', 'Chấm bài & Rubric'],
+                ['analytics', 'Thống kê điểm số'],
+              ] as const
+            ).map(([tabKey, label]) => {
+              const isCurrent = activeTab === tabKey;
+              return (
+                <button
+                  key={tabKey}
+                  type="button"
+                  onClick={() => setActiveTab(tabKey)}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    isCurrent
+                      ? 'bg-[#059669] text-white border-[#059669] shadow-sm'
+                      : 'bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#D4D4D8] border-[#E6E0D4] dark:border-[#3F3F46] hover:bg-[#ECFDF5] dark:hover:bg-[#059669]/15'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
-        </div>
+        </nav>
 
-        {/* 5 LMS Navigation Tabs */}
-        <div className="pt-6 mt-6 border-t border-[#E6E0D4] dark:border-[#27272A]">
-          <UiverseSegmentedTabs
-            tabs={[
-              {
-                id: 'classrooms',
-                label: '1. Tổng Quan Lớp Học & Mã Mời',
-                count: myClassrooms.length,
-              },
-              {
-                id: 'roster',
-                label: '2. Quản Lý Học Sinh (Student Roster)',
-                count: activeClassroom?.students.length || 0,
-              },
-              {
-                id: 'assignments',
-                label: '3. Upload Bài Tập & Đề Đẳng Cấu',
-                count: activeClassroom?.assignments.length || 0,
-              },
-              {
-                id: 'gradebook',
-                label: '4. Chấm Bài Rubric & Thẩm Định Bất Thường',
-                count:
-                  activeClassroom?.assignments.reduce(
-                    (acc, a) => acc + a.submissions.length,
-                    0
-                  ) || 0,
-              },
-              {
-                id: 'analytics',
-                label: '5. Phổ Điểm Lớp & Xuất Sổ Điểm',
-              },
-            ]}
-            activeId={activeTab}
-            onChange={(id) => setActiveTab(id as any)}
-          />
-        </div>
       </UiverseSpotlightBentoCard>
 
       {/* Active Classroom Invite Ticket */}
       {activeClassroom && (
         <>
-          <UiverseClassroomInviteTicket
-            inviteCode={activeClassroom.inviteCode}
-            className={activeClassroom.className}
-            schoolName={activeClassroom.schoolName}
-            teacherFullName={activeClassroom.teacherFullName}
-            studentCount={activeClassroom.students.length}
-          />
-
           {/* Teacher Operations Summary Strip */}
-          {(() => {
+          {activeTab === 'classrooms' && (() => {
             const pendingReviewCount = activeClassroom.assignments.reduce(
               (acc, asg) =>
                 acc +
@@ -585,7 +759,7 @@ export const TeacherPortal: React.FC = () => {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h2 className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#57534E] dark:text-[#A1A1AA]">
-                    Việc cần xử lý hôm nay · {activeClassroom.className}
+                    Cần chú ý
                   </h2>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -669,58 +843,194 @@ export const TeacherPortal: React.FC = () => {
           {/* Left 7 Columns: List of Classrooms */}
           <div className="lg:col-span-7 space-y-4">
             <h2 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-              Danh Sách Các Lớp Học Cấp 3 (THPT) Đang Phụ Trách ({myClassrooms.length} lớp)
+              Lớp phụ trách ({myClassrooms.length})
             </h2>
-            {myClassrooms.map((cls) => {
-              const isSelected = cls.id === activeClassroom?.id;
-              return (
-                <div
-                  key={cls.id}
-                  className={`p-5 rounded-2xl border transition-all space-y-3 ${
-                    isSelected
-                      ? 'bg-[#FFFDF9] dark:bg-[#18181B] border-2 border-[#F97316] dark:border-[#FB923C] shadow-md'
-                      : 'bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A]'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <span className="font-mono text-xs font-extrabold text-[#F97316] dark:text-[#FB923C]">
-                        MÃ LỚP: {cls.inviteCode} · BỘ SÁCH: {cls.textbookSet}
-                      </span>
-                      <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                        {cls.className}
-                      </h3>
-                      <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">{cls.schoolName}</p>
+            {myClassrooms.length === 0 ? (
+              <UiverseEmptyState
+                compact
+                emoji="🏫"
+                title="Bạn chưa phụ trách lớp học nào"
+                description="Hãy dùng biểu mẫu Tạo Lớp Học Mới bên cạnh để khởi tạo lớp học và phát hành mã mời cho học sinh."
+              />
+            ) : (
+              myClassrooms.map((cls) => {
+                const isSelected = cls.id === activeClassroom?.id;
+                const isEditingCls = editingClassId === cls.id;
+                return (
+                  <div
+                    key={cls.id}
+                    className={`p-5 rounded-2xl border transition-all space-y-3 ${
+                      isSelected
+                        ? 'bg-[#FFFDF9] dark:bg-[#18181B] border-2 border-[#F97316] dark:border-[#FB923C] shadow-md'
+                        : 'bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <span className="font-mono text-xs font-extrabold text-[#F97316] dark:text-[#FB923C]">
+                          MÃ LỚP: {cls.inviteCode} · BỘ SÁCH: {cls.textbookSet} ·{' '}
+                          {cls.autoApproveJoinRequests ? 'Tự duyệt vào lớp' : 'Chờ giáo viên duyệt'}
+                        </span>
+                        <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+                          {cls.className}
+                        </h3>
+                        <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">{cls.schoolName}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <UiverseNeoBrutalButton
+                          accent="cyan"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedClassId(cls.id);
+                            setActiveTab('roster');
+                          }}
+                        >
+                          👥 Quản Lý {cls.students.length} Học Sinh
+                        </UiverseNeoBrutalButton>
+                        <UiverseMagicButton
+                          variant="emerald"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedClassId(cls.id);
+                            openWaygroundStudio('start');
+                          }}
+                        >
+                          📤 Giao Bài Tập
+                        </UiverseMagicButton>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <UiverseNeoBrutalButton
-                        accent="cyan"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedClassId(cls.id);
-                          setActiveTab('roster');
-                        }}
-                      >
-                        👥 Quản Lý {cls.students.length} Học Sinh
-                      </UiverseNeoBrutalButton>
-                      <UiverseMagicButton
-                        variant="emerald"
-                        size="sm"
-                        onClick={() => {
-                          setSelectedClassId(cls.id);
-                          setCreateAsgModalOpen(true);
-                        }}
-                      >
-                        📤 Giao Bài Tập
-                      </UiverseMagicButton>
+
+                    <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#3F3B36] dark:text-[#D4D4D8]">
+                      {cls.announcementBanner}
                     </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isEditingCls) {
+                            setEditingClassId(null);
+                            return;
+                          }
+                          setEditingClassId(cls.id);
+                          setEditClassName(cls.className);
+                          setEditSchoolName(cls.schoolName);
+                          setEditTextbook(cls.textbookSet);
+                          setEditPrimarySubject(cls.primarySubjectId);
+                          setEditAnnouncement(cls.announcementBanner);
+                          setEditAutoApprove(cls.autoApproveJoinRequests);
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
+                      >
+                        {isEditingCls ? 'Đóng form sửa' : '✏️ Sửa lớp'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          teacherUpdateClassroom(cls.id, { regenerateInviteCode: true })
+                        }
+                        className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
+                      >
+                        🔄 Đổi mã mời
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          teacherUpdateClassroom(cls.id, {
+                            autoApproveJoinRequests: !cls.autoApproveJoinRequests,
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
+                      >
+                        {cls.autoApproveJoinRequests ? '🔒 Chuyển sang duyệt tay' : '🔓 Bật tự duyệt'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => teacherDeleteClassroom(cls.id)}
+                        className="px-3 py-1.5 rounded-lg border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 text-xs font-bold text-[#BE123C] dark:text-[#FB7185] cursor-pointer"
+                      >
+                        🗑️ Xóa lớp
+                      </button>
+                    </div>
+
+                    {isEditingCls && (
+                      <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#F97316]/40 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <UiverseFloatingInput
+                            label="Tên lớp"
+                            value={editClassName}
+                            onChange={(e) => setEditClassName(e.target.value)}
+                          />
+                          <UiverseFloatingInput
+                            label="Tên trường"
+                            value={editSchoolName}
+                            onChange={(e) => setEditSchoolName(e.target.value)}
+                          />
+                          <select
+                            aria-label="Sửa bộ sách giáo khoa"
+                            value={editTextbook}
+                            onChange={(e) => setEditTextbook(e.target.value as TextbookSet)}
+                            className="rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold"
+                          >
+                            <option value="KNTT">Kết nối tri thức (KNTT)</option>
+                            <option value="CTST">Chân trời sáng tạo (CTST)</option>
+                            <option value="CD">Cánh diều (CD)</option>
+                          </select>
+                          <select
+                            aria-label="Sửa môn học trọng tâm"
+                            value={editPrimarySubject}
+                            onChange={(e) => setEditPrimarySubject(e.target.value)}
+                            className="rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold"
+                          >
+                            {subjects.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <UiverseFloatingInput
+                          label="Thông báo bảng tin lớp"
+                          value={editAnnouncement}
+                          onChange={(e) => setEditAnnouncement(e.target.value)}
+                        />
+                        <UiverseArmorToggle
+                          checked={editAutoApprove}
+                          onChange={setEditAutoApprove}
+                          label="Tự động duyệt học sinh nhập mã mời"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingClassId(null)}
+                            className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] text-xs font-semibold cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                          <UiverseMagicButton
+                            variant="emerald"
+                            size="sm"
+                            onClick={() => {
+                              teacherUpdateClassroom(cls.id, {
+                                className: editClassName,
+                                schoolName: editSchoolName,
+                                textbookSet: editTextbook,
+                                primarySubjectId: editPrimarySubject,
+                                announcementBanner: editAnnouncement,
+                                autoApproveJoinRequests: editAutoApprove,
+                              });
+                              setEditingClassId(null);
+                            }}
+                          >
+                            Lưu thay đổi lớp
+                          </UiverseMagicButton>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#3F3B36] dark:text-[#D4D4D8]">
-                    {cls.announcementBanner}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
 
           {/* Right 5 Columns: Create New Classroom Form */}
@@ -745,36 +1055,58 @@ export const TeacherPortal: React.FC = () => {
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="min-w-0">
-                  <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1">
+                  <label
+                    id="new-classroom-textbook-label"
+                    htmlFor="new-classroom-textbook"
+                    className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1.5"
+                  >
                     Bộ Sách Giáo Khoa
                   </label>
-                  <select
-                    aria-label="Chọn bộ sách giáo khoa cho lớp mới"
+                  <UiverseCustomDropdown
+                    id="new-classroom-textbook"
+                    ariaLabel="Chọn bộ sách giáo khoa cho lớp mới"
+                    ariaLabelledBy="new-classroom-textbook-label"
                     value={newTextbook}
-                    onChange={(e) => setNewTextbook(e.target.value as TextbookSet)}
-                    className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
-                  >
-                    <option value="KNTT">Kết nối tri thức (KNTT)</option>
-                    <option value="CTST">Chân trời sáng tạo (CTST)</option>
-                    <option value="CD">Cánh diều (CD)</option>
-                  </select>
+                    onChange={(val) => setNewTextbook(val as TextbookSet)}
+                    options={[
+                      {
+                        value: 'KNTT',
+                        label: 'Kết nối tri thức (KNTT)',
+                        icon: <BookMarked className="w-4 h-4" />,
+                      },
+                      {
+                        value: 'CTST',
+                        label: 'Chân trời sáng tạo (CTST)',
+                        icon: <BookOpen className="w-4 h-4" />,
+                      },
+                      {
+                        value: 'CD',
+                        label: 'Cánh diều (CD)',
+                        icon: <Feather className="w-4 h-4" />,
+                      },
+                    ]}
+                  />
                 </div>
                 <div className="min-w-0">
-                  <label className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1">
+                  <label
+                    id="new-classroom-subject-label"
+                    htmlFor="new-classroom-subject"
+                    className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block mb-1.5"
+                  >
                     Môn Học Trọng Tâm
                   </label>
-                  <select
-                    aria-label="Chọn môn học trọng tâm cho lớp mới"
+                  <UiverseCustomDropdown
+                    id="new-classroom-subject"
+                    ariaLabel="Chọn môn học trọng tâm cho lớp mới"
+                    ariaLabelledBy="new-classroom-subject-label"
                     value={newPrimarySubject}
-                    onChange={(e) => setNewPrimarySubject(e.target.value)}
-                    className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
-                  >
-                    {subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setNewPrimarySubject}
+                    options={subjects.map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                      icon: getSubjectDropdownIcon(s.baseCode),
+                    }))}
+                  />
                 </div>
               </div>
               <UiverseFloatingInput
@@ -790,22 +1122,81 @@ export const TeacherPortal: React.FC = () => {
         </div>
       )}
 
+      {activeTab !== 'classrooms' && !activeClassroom && (
+        <UiverseEmptyState
+          emoji="🏫"
+          title="Chưa có lớp học nào được chọn"
+          description="Thầy/Cô hãy tạo lớp học đầu tiên tại tab Quản lý lớp để quản lý học sinh, giao bài tập và chấm điểm."
+          actionLabel="➕ Về Tab Quản lý lớp"
+          onAction={() => setActiveTab('classrooms')}
+        />
+      )}
+
       {/* ============================================================================
           TAB 2: STUDENT ROSTER CRM & PEDAGOGICAL ACTIONS
           ============================================================================ */}
       {activeTab === 'roster' && activeClassroom && (
-        <div className="space-y-6">
+        <div className="teacher-roster space-y-4">
+          {/* Pending Join Requests Approval Card */}
+          {(activeClassroom.pendingJoinStudentIds?.length || 0) > 0 && (
+            <UiverseSpotlightBentoCard className="space-y-3" spotlightColor="rgba(217, 119, 6, 0.14)">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-extrabold text-[#B45309] dark:text-[#FBBF24]">
+                  ⏳ Học sinh đang chờ duyệt vào lớp ({activeClassroom.pendingJoinStudentIds.length})
+                </h3>
+              </div>
+              <div className="space-y-2">
+                {activeClassroom.pendingJoinStudentIds.map((studentId) => {
+                  const candidate = users.find((u) => u.id === studentId);
+                  return (
+                    <div
+                      key={studentId}
+                      className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#FDE68A] dark:border-amber-700/50"
+                    >
+                      <div className="text-xs">
+                        <strong className="text-[#1C1917] dark:text-[#F4F4F5]">
+                          {candidate?.fullName || studentId}
+                        </strong>{' '}
+                        <span className="font-mono text-[#57534E] dark:text-[#A1A1AA]">
+                          ({candidate?.email || 'Học sinh đã nhập mã mời'})
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <UiverseMagicButton
+                          variant="emerald"
+                          size="sm"
+                          onClick={() =>
+                            teacherResolveJoinRequest(activeClassroom.id, studentId, 'APPROVE')
+                          }
+                        >
+                          ✅ Duyệt vào lớp
+                        </UiverseMagicButton>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            teacherResolveJoinRequest(activeClassroom.id, studentId, 'REJECT')
+                          }
+                          className="px-3 py-1.5 rounded-lg border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 text-xs font-bold text-[#BE123C] dark:text-[#FB7185] cursor-pointer"
+                        >
+                          Từ chối
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </UiverseSpotlightBentoCard>
+          )}
+
           {/* Add Student + Filter Bar */}
-          <UiverseSpotlightBentoCard className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+          <UiverseSpotlightBentoCard className="teacher-roster-toolbar space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                  Danh Sách Học Sinh {formatClassroomLabel(activeClassroom.className)} (
-                  {filteredRoster.length} học sinh)
+                  Học sinh <span className="text-sm font-medium text-[#57534E] dark:text-[#A1A1AA]">({filteredRoster.length})</span>
                 </h2>
                 <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                  Theo dõi tiến độ làm bài tập, điểm trung bình, chỉ số công bằng Trust Score và
-                  cấp lượt thi lại đề đẳng cấu mới khi học sinh gặp sự cố mạng.
+                  Theo dõi tiến độ, điểm và hỗ trợ học sinh.
                 </p>
               </div>
 
@@ -824,32 +1215,32 @@ export const TeacherPortal: React.FC = () => {
                     {f === 'ALL'
                       ? 'Tất cả'
                       : f === 'EXCELLENT'
-                      ? '🌟 Xuất sắc'
+                      ? 'Xuất sắc'
                       : f === 'AT_RISK'
-                      ? '⚠️ Cần kèm cặp (At-Risk)'
-                      : '⏳ Chưa nộp đủ bài'}
+                      ? 'Cần hỗ trợ'
+                      : 'Chưa nộp đủ'}
                   </button>
                 ))}
               </div>
             </div>
 
             {/* Quick Add Student to Class */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-[#E6E0D4] dark:border-[#27272A] items-end">
-              <div className="md:col-span-4">
+            <div className="teacher-add-student grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#E6E0D4] dark:border-[#27272A] items-end">
+              <div className="min-w-0">
                 <UiverseFloatingInput
-                  label="Họ và tên Học sinh mới..."
+                  label="Họ và tên"
                   value={addStuName}
                   onChange={(e) => setAddStuName(e.target.value)}
                 />
               </div>
-              <div className="md:col-span-4">
+              <div className="min-w-0">
                 <UiverseFloatingInput
-                  label="Email Học sinh (VD: hocsinh10a5@gmail.com)"
+                  label="Email học sinh"
                   value={addStuEmail}
                   onChange={(e) => setAddStuEmail(e.target.value)}
                 />
               </div>
-              <div className="md:col-span-2">
+              <div className="min-w-0">
                 <select
                   aria-label="Chọn tổ nhóm cho học sinh mới"
                   value={addStuGroup}
@@ -862,10 +1253,10 @@ export const TeacherPortal: React.FC = () => {
                   <option value="Đội tuyển HSG">Đội tuyển HSG</option>
                 </select>
               </div>
-              <div className="md:col-span-2">
+              <div className="min-w-0">
                 <UiverseMagicButton
                   variant="emerald"
-                  className="w-full"
+                  className="w-full whitespace-nowrap"
                   onClick={() => {
                     if (!addStuName.trim() || !addStuEmail.trim()) return;
                     teacherAddStudentToClass(activeClassroom.id, {
@@ -877,9 +1268,48 @@ export const TeacherPortal: React.FC = () => {
                     setAddStuEmail('');
                   }}
                 >
-                  ➕ Thêm Vào Lớp
+                  + Thêm
                 </UiverseMagicButton>
               </div>
+            </div>
+
+            {/* Search & Unsubmitted Reminder Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E6E0D4] dark:border-[#27272A]">
+              <input
+                type="search"
+                aria-label="Tìm học sinh theo tên hoặc email"
+                value={rosterSearch}
+                onChange={(e) => setRosterSearch(e.target.value)}
+                placeholder="Tìm nhanh học sinh theo tên hoặc email..."
+                className="w-full sm:w-80 max-w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs text-[#1C1917] dark:text-[#F4F4F5]"
+              />
+              {activeClassroom.assignments.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Chọn bài tập để nhắc hạn nộp"
+                    value={reminderAssignmentId || activeClassroom.assignments[0]?.id || ''}
+                    onChange={(e) => setReminderAssignmentId(e.target.value)}
+                    className="rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold max-w-[240px]"
+                  >
+                    {activeClassroom.assignments.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetAsgId = reminderAssignmentId || activeClassroom.assignments[0]?.id;
+                      if (!targetAsgId) return;
+                      teacherSendAssignmentReminder(activeClassroom.id, targetAsgId);
+                    }}
+                    className="px-3 py-2 rounded-xl border border-[#FDBA74] dark:border-orange-700/60 bg-[#FFF7ED] dark:bg-orange-950/30 text-xs font-bold text-[#C2410C] dark:text-[#FB923C] cursor-pointer"
+                  >
+                    🔔 Nhắc học sinh chưa nộp
+                  </button>
+                </div>
+              )}
             </div>
           </UiverseSpotlightBentoCard>
 
@@ -891,22 +1321,22 @@ export const TeacherPortal: React.FC = () => {
                 emoji="👩‍🎓"
                 title={
                   rosterFilter !== 'ALL'
-                    ? 'Không có học sinh nào khớp bộ lọc trạng thái này'
-                    : 'Lớp học chưa có học sinh nào trong danh sách'
+                    ? 'Không có học sinh phù hợp'
+                    : 'Chưa có học sinh'
                 }
                 description={
                   rosterFilter !== 'ALL'
-                    ? 'Thử chuyển về "Tất cả" để xem toàn bộ sĩ số lớp học hiện tại.'
-                    : 'Chia sẻ mã mời lớp ở trên hoặc thêm nhanh học sinh vào lớp bằng biểu mẫu phía trên.'
+                    ? 'Chọn Tất cả để xem danh sách.'
+                    : 'Chia sẻ mã mời hoặc thêm học sinh ở trên.'
                 }
-                actionLabel={rosterFilter !== 'ALL' ? 'Hiển thị tất cả học sinh' : undefined}
+                actionLabel={rosterFilter !== 'ALL' ? 'Xem tất cả' : undefined}
                 onAction={rosterFilter !== 'ALL' ? () => setRosterFilter('ALL') : undefined}
               />
             ) : (
               filteredRoster.map((st) => (
               <div
                 key={st.userId}
-                className="p-5 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-sm space-y-4"
+                className="teacher-student-card p-4 rounded-2xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] shadow-sm space-y-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
@@ -929,7 +1359,7 @@ export const TeacherPortal: React.FC = () => {
                             : 'bg-[#FFF7ED] dark:bg-orange-950/50 text-[#C2410C] dark:text-[#FB923C]'
                         }`}
                       >
-                        {st.rosterStatus}
+                        {st.rosterStatus === 'EXCELLENT' ? 'Xuất sắc' : st.rosterStatus === 'AT_RISK' ? 'Cần hỗ trợ' : st.rosterStatus === 'RESTRICTED' ? 'Nhắc nhở quy chế' : 'Đang học'}
                       </span>
                     </div>
 
@@ -941,21 +1371,21 @@ export const TeacherPortal: React.FC = () => {
                       </span>
                       <span>·</span>
                       <span>
-                        Tiến độ bài tập:{' '}
+                        Đã nộp:{' '}
                         <strong className="text-[#1C1917] dark:text-[#F4F4F5]">
                           {st.assignmentsSubmitted}/{st.assignmentsTotal} bài
                         </strong>
                       </span>
                       <span>·</span>
                       <span>
-                        Điểm TB Lớp:{' '}
+                        Điểm TB:{' '}
                         <strong className="text-[#059669] dark:text-[#34D399]">
                           {st.averageClassScore10}/10
                         </strong>
                       </span>
                       <span>·</span>
                       <span>
-                        Lượt thi lại (Fair Retake):{' '}
+                        Thi lại:{' '}
                         <strong className="text-[#B45309] dark:text-[#FBBF24]">
                           {st.retakeTokensGranted} lượt
                         </strong>
@@ -965,6 +1395,38 @@ export const TeacherPortal: React.FC = () => {
 
                   {/* Quick Pedagogical Buttons */}
                   <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label={`Đổi tổ nhóm cho ${st.fullName}`}
+                      value={st.groupTeamName}
+                      onChange={(e) =>
+                        teacherUpdateStudentRoster(activeClassroom.id, st.userId, {
+                          groupTeamName: e.target.value,
+                        })
+                      }
+                      className="rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-1.5 text-xs font-bold"
+                    >
+                      <option value="Tổ 1">Tổ 1</option>
+                      <option value="Tổ 2">Tổ 2</option>
+                      <option value="Tổ 3">Tổ 3</option>
+                      <option value="Đội tuyển HSG">Đội tuyển HSG</option>
+                    </select>
+
+                    <select
+                      aria-label={`Đổi trạng thái học tập cho ${st.fullName}`}
+                      value={st.rosterStatus}
+                      onChange={(e) =>
+                        teacherUpdateStudentRoster(activeClassroom.id, st.userId, {
+                          rosterStatus: e.target.value as StudentRosterStatus,
+                        })
+                      }
+                      className="rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-1.5 text-xs font-bold"
+                    >
+                      <option value="ACTIVE">Đang học</option>
+                      <option value="EXCELLENT">Xuất sắc</option>
+                      <option value="AT_RISK">Cần hỗ trợ</option>
+                      <option value="RESTRICTED">Nhắc nhở quy chế</option>
+                    </select>
+
                     <UiverseMagicButton
                       variant="emerald"
                       size="sm"
@@ -974,7 +1436,7 @@ export const TeacherPortal: React.FC = () => {
                         })
                       }
                     >
-                      🎁 Thưởng +30 XP Động Viên
+                      +30 XP
                     </UiverseMagicButton>
 
                     <UiverseNeoBrutalButton
@@ -986,8 +1448,25 @@ export const TeacherPortal: React.FC = () => {
                         })
                       }
                     >
-                      🔄 Cấp Lượt Làm Lại Đề Mới (Fair Retake)
+                      Cấp lượt thi lại
                     </UiverseNeoBrutalButton>
+
+                    <button
+                      type="button"
+                      disabled={resettingStudentId === st.userId}
+                      onClick={() => handleResetStudentPassword(st.userId, st.fullName)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#FDE68A] dark:border-amber-700/60 bg-[#FFFBEB] dark:bg-amber-950/40 text-xs font-bold text-[#B45309] dark:text-[#FBBF24] hover:border-[#F97316] disabled:opacity-50 cursor-pointer"
+                    >
+                      {resettingStudentId === st.userId ? '⏳ Đang cấp...' : '🔑 Cấp lại MK'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => teacherRemoveStudentFromClass(activeClassroom.id, st.userId)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 text-xs font-bold text-[#BE123C] dark:text-[#FB7185] cursor-pointer"
+                    >
+                      Xóa khỏi lớp
+                    </button>
                   </div>
                 </div>
 
@@ -995,7 +1474,7 @@ export const TeacherPortal: React.FC = () => {
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2 border-t border-[#E6E0D4] dark:border-[#27272A]">
                   <div className="flex-1">
                     <UiverseFloatingInput
-                      label="Ghi chú sư phạm riêng của Giáo viên về học sinh này..."
+                      label="Ghi chú riêng"
                       value={noteDrafts[st.userId] ?? st.teacherPrivateNote}
                       onChange={(e) =>
                         setNoteDrafts((prev) => ({
@@ -1015,7 +1494,7 @@ export const TeacherPortal: React.FC = () => {
                       })
                     }
                   >
-                    💾 Lưu Ghi Chú
+                    Lưu ghi chú
                   </UiverseNeoBrutalButton>
                 </div>
               </div>
@@ -1029,6 +1508,50 @@ export const TeacherPortal: React.FC = () => {
           TAB 3: HOMEWORK UPLOAD & ISOMORPHIC EXAM PUBLISHER
           ============================================================================ */}
       {activeTab === 'assignments' && activeClassroom && (
+        creatorStage ? (
+          <WaygroundAssignmentStudio
+            classroomName={formatClassroomLabel(activeClassroom.className)}
+            subjects={subjects}
+            questions={questions}
+            asgTitle={asgTitle}
+            setAsgTitle={setAsgTitle}
+            asgDesc={asgDesc}
+            setAsgDesc={setAsgDesc}
+            asgSubjectId={asgSubjectId}
+            setAsgSubjectId={setAsgSubjectId}
+            asgMode={asgMode}
+            setAsgMode={setAsgMode}
+            asgDuration={asgDuration}
+            setAsgDuration={setAsgDuration}
+            asgDueDate={asgDueDate}
+            setAsgDueDate={setAsgDueDate}
+            asgStrictAntiCheat={asgStrictAntiCheat}
+            setAsgStrictAntiCheat={setAsgStrictAntiCheat}
+            asgAllowFormula={asgAllowFormula}
+            setAsgAllowFormula={setAsgAllowFormula}
+            selectedQuestionIds={selectedQuestionIds}
+            setSelectedQuestionIds={setSelectedQuestionIds}
+            uploadedFiles={uploadedFiles}
+            setUploadedFiles={setUploadedFiles}
+            rubricList={rubricList}
+            setRubricList={setRubricList}
+            stage={creatorStage}
+            setStage={setCreatorStage}
+            onCloseStudio={() => {
+              setEditingAssignmentId(null);
+              setCreatorStage(null);
+            }}
+            onPublish={handlePublishAssignment}
+            onCreateQuestion={teacherCreateQuestion}
+            onUpdateQuestion={teacherUpdateQuestion}
+            onDeleteQuestion={teacherDeleteQuestion}
+            onGenerateFourCodes={handleGenerateFourExamCodes}
+            currentUserId={currentUser.id}
+            isAdmin={currentUser.role === 'SUPER_ADMIN'}
+            isEditingAssignment={Boolean(editingAssignmentId)}
+            addToast={addToast}
+          />
+        ) : (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -1037,35 +1560,51 @@ export const TeacherPortal: React.FC = () => {
                 bài)
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                Hỗ trợ giao đề đẳng cấu tự sinh số liệu riêng cho từng học sinh hoặc đính kèm
-                phiếu bài tập PDF / LaTeX / Python kèm thang điểm Rubric.
+                Soạn bài kiểu Wayground hoặc giao đề đẳng cấu tự sinh số liệu riêng cho từng học sinh.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <UiverseNeoBrutalButton
-                accent="amber"
-                onClick={handleGenerateFourExamCodes}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowIsomorphicLab((v) => !v)}
+                className={`px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                  showIsomorphicLab
+                    ? 'bg-[#FFEDD5] dark:bg-[#F97316]/20 border-[#F97316] text-[#C2410C] dark:text-[#FB923C]'
+                    : 'bg-[#FFFDF9] dark:bg-[#202024] border-[#D8D0C5] dark:border-[#3F3F46] text-[#1C1917] dark:text-[#F4F4F5]'
+                }`}
               >
-                ⚡ Tạo Bộ 4 Mã Đề Kiểm Tra (Mã 101, 102, 103, 104)
-              </UiverseNeoBrutalButton>
+                {showIsomorphicLab ? 'Ẩn phòng thử nghiệm 4 mã đề' : '⚡ Bộ 4 mã đề & Lab'}
+              </button>
               <UiverseNeoBrutalButton
                 accent="cyan"
+                size="sm"
                 onClick={() => handleOpenA4Preview(activePacketCode)}
               >
-                🖨️ Xuất Đề In Giấy A4 (GD&ĐT)
+                🖨️ In A4
               </UiverseNeoBrutalButton>
               <UiverseMagicButton
                 variant="emerald"
-                onClick={() => setCreateAsgModalOpen(true)}
+                size="sm"
+                onClick={() => openWaygroundStudio('start')}
               >
-                ➕ Upload Bài Tập / Tạo Đề Kiểm Tra Mới
+                + Tạo bài tập mới
               </UiverseMagicButton>
             </div>
           </div>
 
-          {/* MODULE 6 & MODULE 8: PHÒNG THÍ NGHIỆM ĐỀ TOÁN & TRÌNH XUẤT 4 MÃ ĐỀ TỨC THÌ (0MS) */}
+          {/* Compact Toggleable Algorithmic Lab & 4 Exam Code Generator */}
+          {showIsomorphicLab && (
           <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.14)">
             <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <UiverseNeoBrutalButton
+                  accent="amber"
+                  size="sm"
+                  onClick={handleGenerateFourExamCodes}
+                >
+                  ⚡ Tạo Bộ 4 Mã Đề Kiểm Tra (Mã 101, 102, 103, 104)
+                </UiverseNeoBrutalButton>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
@@ -1079,30 +1618,41 @@ export const TeacherPortal: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
                   <select
                     aria-label="Chọn câu hỏi mẫu trong phòng thí nghiệm giáo viên"
-                    value={labQuestionId}
+                    value={activeLabQuestion?.id || ''}
+                    disabled={parameterizedQuestions.length === 0}
                     onChange={(e) => {
                       setLabQuestionId(e.target.value);
                       setSanityResult(null);
                     }}
-                    className="max-w-full sm:max-w-[340px] rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]"
+                    className="max-w-full sm:max-w-[340px] rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] disabled:opacity-60"
                   >
-                    {parameterizedQuestions.map((q) => (
-                      <option key={q.id} value={q.id}>
-                        [{q.subjectId.toUpperCase()}] {q.topicName}
-                      </option>
-                    ))}
+                    {parameterizedQuestions.length === 0 ? (
+                      <option value="">Chưa có câu hỏi tham số hóa {'{{a}}, {{b}}'}</option>
+                    ) : (
+                      parameterizedQuestions.map((q) => (
+                        <option key={q.id} value={q.id}>
+                          [{q.subjectId.toUpperCase()}] {q.topicName}
+                        </option>
+                      ))
+                    )}
                   </select>
 
                   <button
                     type="button"
                     onClick={handleTeacherSanityCheck}
-                    disabled={sanityBusy}
-                    className="px-3 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 border border-[#F97316]/40 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C] cursor-pointer whitespace-nowrap shrink-0"
+                    disabled={sanityBusy || !liveLabInstance}
+                    className="px-3 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 border border-[#F97316]/40 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                   >
                     {sanityBusy ? '⏳ Đang soi...' : '🔍 Soi Nhanh Bằng Gemini'}
                   </button>
                 </div>
               </div>
+
+              {!liveLabInstance && (
+                <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-dashed border-[#D8D0C5] dark:border-[#3F3F46] text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                  Hiện chưa có câu hỏi chứa biến số động <code className="font-mono font-bold text-[#F97316]">{'{{a}}, {{b}}'}</code> trong kho. Khi giáo viên soạn câu hỏi có biến số động ở trình tạo bài, phần thử Seed #1–#50 sẽ tự động hiển thị tại đây.
+                </div>
+              )}
 
               {liveLabInstance && (
                 <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-3">
@@ -1141,7 +1691,7 @@ export const TeacherPortal: React.FC = () => {
                   </div>
 
                   <div className="text-xs sm:text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                    {liveLabInstance.renderedContent}
+                    <RichMathText text={liveLabInstance.renderedContent} />
                   </div>
 
                   {liveLabInstance.formulaLatex && (
@@ -1161,7 +1711,7 @@ export const TeacherPortal: React.FC = () => {
                               : 'bg-[#FFFDF9] dark:bg-[#18181B] border-[#E6E0D4] dark:border-[#27272A] text-[#3F3B36] dark:text-[#D4D4D8]'
                           }`}
                         >
-                          {opt.label}. {opt.text}{' '}
+                          {opt.label}. <RichMathText text={opt.text} />{' '}
                           {opt.label === liveLabInstance.correctOptionLabel ? '✓' : ''}
                         </div>
                       ))}
@@ -1247,85 +1797,30 @@ export const TeacherPortal: React.FC = () => {
               )}
             </div>
           </UiverseSpotlightBentoCard>
+          )}
 
-          <div className="space-y-4">
-            {activeClassroom.assignments.length === 0 ? (
-              <UiverseEmptyState
-                emoji="📝"
-                title="Lớp học chưa có bài tập hoặc đề kiểm tra nào"
-                description="Tạo đề đẳng cấu tự sinh tham số riêng cho từng học sinh hoặc tải lên phiếu bài tập PDF / Python kèm Rubric."
-                actionLabel="➕ Tạo Bài Tập / Đề Kiểm Tra Mới"
-                onAction={() => setCreateAsgModalOpen(true)}
-              />
-            ) : (
-              activeClassroom.assignments.map((asg) => (
-              <UiverseSpotlightBentoCard key={asg.id} className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-bold">
-                      <span className="px-2.5 py-0.5 rounded bg-[#FFEDD5] dark:bg-orange-950/60 text-[#C2410C] dark:text-[#FB923C]">
-                        {asg.deliveryMode}
-                      </span>
-                      <span className="text-[#059669] dark:text-[#34D399]">
-                        ⏱️ {asg.durationMinutes} phút
-                      </span>
-                      <span className="text-[#B45309] dark:text-[#FBBF24]">📅 Hạn nộp: {asg.dueDate}</span>
-                      {asg.strictAntiCheat && (
-                        <span className="px-2 py-0.5 rounded bg-[#FFF1F2] dark:bg-rose-950/60 text-[#BE123C] dark:text-[#FB7185]">
-                          🛡️ Giám Sát Liêm Chính Bật
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                      {asg.title}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#3F3B36] dark:text-[#D4D4D8]">{asg.description}</p>
-                  </div>
-
-                  <UiverseNeoBrutalButton
-                    accent="indigo"
-                    size="sm"
-                    onClick={() => setActiveTab('gradebook')}
-                  >
-                    📝 Xem & Chấm {asg.submissions.length} Bài Nộp →
-                  </UiverseNeoBrutalButton>
-                </div>
-
-                {/* Attachments & Rubric Preview */}
-                {asg.attachments.length > 0 && (
-                  <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-2">
-                    <div className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-                      📎 TỆP PHIẾU BÀI TẬP ĐÍNH KÈM ({asg.attachments.length} tệp):
-                    </div>
-                    {asg.attachments.map((att) => (
-                      <div key={att.id} className="space-y-1">
-                        <div className="text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                          📄 {att.fileName} ({att.fileSizeKb} KB · {att.fileType})
-                        </div>
-                        <pre className="text-xs font-mono text-[#3F3B36] dark:text-[#D4D4D8] whitespace-pre-wrap bg-[#FFFDF9] dark:bg-[#18181B] p-2.5 rounded-lg border border-[#E6E0D4] dark:border-[#27272A]">
-                          {att.previewContentOrDataUrl}
-                        </pre>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-bold text-[#57534E] dark:text-[#A1A1AA]">Thang điểm Rubric:</span>
-                  {asg.rubricCriteria.map((rc) => (
-                    <span
-                      key={rc.id}
-                      className="px-2.5 py-1 rounded-lg bg-[#FFFBEB] dark:bg-amber-950/40 border border-[#FDE68A] dark:border-amber-700/50 font-mono text-[11px] font-bold text-[#B45309] dark:text-[#FBBF24]"
-                    >
-                      {rc.criterionTitle} ({rc.maxPoints}đ)
-                    </span>
-                  ))}
-                </div>
-              </UiverseSpotlightBentoCard>
-              ))
-            )}
-          </div>
+          <WaygroundAssignmentReport
+            classroomId={activeClassroom.id}
+            classroomName={formatClassroomLabel(activeClassroom.className)}
+            assignments={activeClassroom.assignments}
+            students={activeClassroom.students}
+            questions={questions}
+            onCreateNew={() => openWaygroundStudio('start')}
+            onEditAssignment={openEditAssignmentInStudio}
+            onDeleteAssignment={teacherDeleteAssignment}
+            onDuplicateAssignment={teacherDuplicateAssignment}
+            onTogglePublishAssignment={(cid, aid, isPublished) =>
+              teacherUpdateAssignment(cid, aid, { isPublished })
+            }
+            onExtendDueDate={(cid, aid, dueDate) =>
+              teacherUpdateAssignment(cid, aid, { dueDate })
+            }
+            onSendReminder={teacherSendAssignmentReminder}
+            onPrintA4={() => handleOpenA4Preview(activePacketCode)}
+            onOpenGrader={openGraderDrawer}
+          />
         </div>
+        )
       )}
 
       {/* ============================================================================
@@ -1333,16 +1828,59 @@ export const TeacherPortal: React.FC = () => {
           ============================================================================ */}
       {activeTab === 'gradebook' && activeClassroom && (
         <div className="space-y-6">
+          {activeClassroom.assignments.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: 'ALL', label: 'Tất cả bài nộp' },
+                  { id: 'PENDING', label: 'Chờ chấm' },
+                  { id: 'GRADED', label: 'Đã chấm' },
+                  { id: 'FLAGGED', label: 'Cảnh báo gian lận' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setGradebookFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-xl font-mono text-xs font-bold border cursor-pointer ${
+                    gradebookFilter === f.id
+                      ? 'bg-[#F97316] text-white border-[#F97316]'
+                      : 'bg-[#FFFDF9] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] border-[#D8D0C5] dark:border-[#3F3F46]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {activeClassroom.assignments.length === 0 ? (
             <UiverseEmptyState
               emoji="📊"
               title="Chưa có bài tập nào để chấm điểm trong sổ điểm"
               description="Hãy giao ít nhất một bài tập hoặc đề kiểm tra đẳng cấu ở tab Kho Bài Tập trước khi theo dõi bài nộp."
               actionLabel="➕ Tạo Bài Tập / Đề Kiểm Tra Mới"
-              onAction={() => setCreateAsgModalOpen(true)}
+              onAction={() => openWaygroundStudio('start')}
             />
           ) : (
-            activeClassroom.assignments.map((asg) => (
+            activeClassroom.assignments.map((asg) => {
+              const visibleSubmissions = asg.submissions.filter((sub) => {
+                if (gradebookFilter === 'PENDING') {
+                  return sub.gradingStatus === 'PENDING_TEACHER_REVIEW';
+                }
+                if (gradebookFilter === 'GRADED') {
+                  return (
+                    sub.gradingStatus === 'GRADED_BY_TEACHER' ||
+                    sub.gradingStatus === 'AUTO_GRADED'
+                  );
+                }
+                if (gradebookFilter === 'FLAGGED') {
+                  return sub.integrityStatus !== 'CLEAN' || sub.tabSwitchCount > 0;
+                }
+                return true;
+              });
+
+              return (
             <UiverseSpotlightBentoCard key={asg.id} className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -1350,21 +1888,25 @@ export const TeacherPortal: React.FC = () => {
                     BÀI TẬP: {asg.deliveryMode} · HẠN NỘP: {asg.dueDate}
                   </span>
                   <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                    {asg.title} ({asg.submissions.length} bài nộp)
+                    {asg.title} ({visibleSubmissions.length}/{asg.submissions.length} bài nộp)
                   </h3>
                 </div>
               </div>
 
-              {asg.submissions.length === 0 ? (
+              {visibleSubmissions.length === 0 ? (
                 <UiverseEmptyState
                   compact
                   emoji="⏳"
-                  title="Chưa có học sinh nào nộp bài cho nhiệm vụ này"
+                  title={
+                    asg.submissions.length === 0
+                      ? 'Chưa có học sinh nào nộp bài cho nhiệm vụ này'
+                      : 'Không có bài nộp khớp bộ lọc hiện tại'
+                  }
                   description="Khi học sinh hoàn thành bài làm trong lớp, hệ thống sẽ tự động đồng bộ bài nộp và chỉ số chống gian lận về đây."
                 />
               ) : (
                 <div className="space-y-3">
-                  {asg.submissions.map((sub) => (
+                  {visibleSubmissions.map((sub) => (
                     <div
                       key={sub.id}
                       className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-3"
@@ -1380,7 +1922,9 @@ export const TeacherPortal: React.FC = () => {
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded font-mono text-[11px] font-bold ${
-                                sub.gradingStatus === 'PENDING_TEACHER_REVIEW'
+                                sub.integrityStatus === 'INVALIDATED'
+                                  ? 'bg-[#FFF1F2] dark:bg-rose-950/60 text-[#BE123C] dark:text-[#FB7185] border border-[#FECDD3] dark:border-rose-800'
+                                  : sub.gradingStatus === 'PENDING_TEACHER_REVIEW'
                                   ? 'bg-[#FFFBEB] dark:bg-amber-950/50 text-[#B45309] dark:text-[#FBBF24] border border-[#FDE68A] dark:border-amber-700/50'
                                   : 'bg-[#ECFDF5] dark:bg-emerald-950/50 text-[#047857] dark:text-[#34D399]'
                               }`}
@@ -1403,8 +1947,8 @@ export const TeacherPortal: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3">
-                          <div className="text-right">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="text-right mr-1">
                             <div className="text-[10px] font-mono text-[#57534E] dark:text-[#A1A1AA]">
                               ĐIỂM SỐ (THANG 10)
                             </div>
@@ -1420,8 +1964,48 @@ export const TeacherPortal: React.FC = () => {
                               openGraderDrawer(asg.id, sub, asg.rubricCriteria)
                             }
                           >
-                            ✍️ Chấm Rubric & Sửa Bài
+                            {sub.gradingStatus === 'PENDING_TEACHER_REVIEW'
+                              ? '✍️ Chấm Rubric & Sửa Bài'
+                              : '✏️ Sửa / Chấm lại điểm'}
                           </UiverseMagicButton>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              teacherGradeSubmission(activeClassroom.id, asg.id, sub.id, {
+                                finalScoreScale10: sub.finalScoreScale10,
+                                rubricScores: sub.rubricScores,
+                                teacherFeedbackComment:
+                                  sub.teacherFeedbackComment || 'Giáo viên đã mở lại quyền làm bài.',
+                                xpBonusAwarded: 0,
+                                gradingStatus: 'RETAKE_GRANTED',
+                              })
+                            }
+                            className="px-2.5 py-1.5 rounded-xl border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#18181B] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
+                          >
+                            🔄 Mở lại làm bài
+                          </button>
+
+                          {(sub.integrityStatus !== 'CLEAN' || sub.tabSwitchCount > 0) &&
+                            sub.integrityStatus !== 'INVALIDATED' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  teacherGradeSubmission(activeClassroom.id, asg.id, sub.id, {
+                                    finalScoreScale10: 0,
+                                    rubricScores: {},
+                                    teacherFeedbackComment:
+                                      'Hủy kết quả bài nộp trong lớp do vi phạm quy chế làm bài.',
+                                    xpBonusAwarded: 0,
+                                    gradingStatus: 'GRADED_BY_TEACHER',
+                                    integrityStatus: 'INVALIDATED',
+                                  })
+                                }
+                                className="px-2.5 py-1.5 rounded-xl border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 text-xs font-bold text-[#BE123C] dark:text-[#FB7185] cursor-pointer"
+                              >
+                                🚫 Hủy bài vi phạm
+                              </button>
+                            )}
                         </div>
                       </div>
 
@@ -1436,6 +2020,41 @@ export const TeacherPortal: React.FC = () => {
                         </div>
                       )}
 
+                      {sub.pythonCodeSubmitted && (
+                        <div className="p-3 rounded-xl bg-[#18181B] border border-[#3F3F46] space-y-1">
+                          <div className="font-mono text-[11px] font-bold text-[#34D399]">
+                            MÃ NGUỒN PYTHON HỌC SINH NỘP:
+                          </div>
+                          <pre className="text-xs font-mono text-[#E4E4E7] whitespace-pre-wrap overflow-x-auto">
+                            {sub.pythonCodeSubmitted}
+                          </pre>
+                        </div>
+                      )}
+
+                      {sub.uploadedWorkImageUrl && (
+                        <div className="p-3 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] space-y-2">
+                          <div className="font-mono text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                            TỆP / ẢNH BÀI LÀM ĐÍNH KÈM:
+                          </div>
+                          {sub.uploadedWorkImageUrl.startsWith('data:image') ? (
+                            <img
+                              src={sub.uploadedWorkImageUrl}
+                              alt={`Bài làm của ${sub.studentFullName}`}
+                              className="max-h-56 rounded-lg border border-[#E6E0D4] dark:border-[#27272A]"
+                            />
+                          ) : (
+                            <a
+                              href={sub.uploadedWorkImageUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-xs font-mono underline text-[#F97316]"
+                            >
+                              {sub.uploadedWorkImageUrl}
+                            </a>
+                          )}
+                        </div>
+                      )}
+
                       {sub.teacherFeedbackComment && (
                         <div className="p-3 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/50 border border-[#A7F3D0] dark:border-emerald-700/50 text-xs text-[#065F46] dark:text-[#A7F3D0]">
                           <strong>Lời phê của Giáo viên:</strong>{' '}
@@ -1447,7 +2066,8 @@ export const TeacherPortal: React.FC = () => {
                 </div>
               )}
             </UiverseSpotlightBentoCard>
-            ))
+              );
+            })
           )}
         </div>
       )}
@@ -1455,42 +2075,98 @@ export const TeacherPortal: React.FC = () => {
       {/* ============================================================================
           TAB 5: CLASS ANALYTICS & EXPORT CSV / JSON GRADEBOOK
           ============================================================================ */}
-      {activeTab === 'analytics' && activeClassroom && (
+      {activeTab === 'analytics' && activeClassroom && (() => {
+        const selectedAnalyticsAsg =
+          analyticsAssignmentFilter === 'ALL'
+            ? null
+            : activeClassroom.assignments.find((a) => a.id === analyticsAssignmentFilter) || null;
+        return (
         <UiverseSpotlightBentoCard className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                Thống Kê Sổ Điểm & Xuất Báo Cáo {formatClassroomLabel(activeClassroom.className)}
+                Thống Kê Sổ Điểm &amp; Xuất Báo Cáo {formatClassroomLabel(activeClassroom.className)}
               </h2>
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                Tổng hợp điểm trung bình thang 10, tiến độ bài tập và chỉ số công bằng của toàn
-                bộ học sinh trong lớp.
+                {selectedAnalyticsAsg
+                  ? `Đang lọc theo bài tập: ${selectedAnalyticsAsg.title} (Hạn: ${selectedAnalyticsAsg.dueDate})`
+                  : 'Tổng hợp điểm trung bình thang 10 và tiến độ học tập trong phạm vi lớp học.'}
               </p>
             </div>
-            <UiverseNeoBrutalButton
-              accent="amber"
-              size="sm"
-              onClick={() => {
-                const csvHeader =
-                  'HoTen,Email,ToNhom,SoBaiDaNop,DiemTBThang10,ELO,TrustScore\n';
-                const csvRows = activeClassroom.students
-                  .map(
-                    (s) =>
-                      `"${s.fullName}",${s.email},"${s.groupTeamName}",${s.assignmentsSubmitted}/${s.assignmentsTotal},${s.averageClassScore10},${s.eloRating},${s.trustScore}%`
-                  )
-                  .join('\n');
-                try {
-                  navigator.clipboard?.writeText(csvHeader + csvRows);
-                } catch {}
-                addToast(
-                  'success',
-                  'Đã sao chép Bảng điểm CSV vào bộ nhớ tạm!',
-                  'Thầy/Cô có thể dán trực tiếp vào Excel hoặc Google Sheets.'
-                );
-              }}
-            >
-              📥 Xuất & Sao Chép Bảng Điểm Cả Lớp (CSV / Excel)
-            </UiverseNeoBrutalButton>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Lọc bảng điểm theo bài tập"
+                value={selectedAnalyticsAsg ? selectedAnalyticsAsg.id : 'ALL'}
+                onChange={(e) => setAnalyticsAssignmentFilter(e.target.value)}
+                className="rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]"
+              >
+                <option value="ALL">Toàn bộ bài tập trong lớp</option>
+                {activeClassroom.assignments.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title}
+                  </option>
+                ))}
+              </select>
+              <UiverseNeoBrutalButton
+                accent="amber"
+                size="sm"
+                onClick={() => {
+                  const csvHeaders = selectedAnalyticsAsg
+                    ? ['Họ và tên', 'Email', 'Tổ nhóm', 'Trạng thái bài nộp', 'Điểm thang 10', 'Trạng thái liêm chính']
+                    : ['Họ và tên', 'Email', 'Tổ nhóm', 'Số bài đã nộp', 'Điểm TB thang 10', 'XP trong lớp'];
+                  const csvLines = [
+                    csvHeaders.map(formatCsvCell).join(','),
+                    ...activeClassroom.students.map((s) => {
+                      if (selectedAnalyticsAsg) {
+                        const sub = selectedAnalyticsAsg.submissions.find(
+                          (sb) => sb.studentUserId === s.userId
+                        );
+                        return [
+                          s.fullName,
+                          s.email,
+                          s.groupTeamName,
+                          sub ? sub.gradingStatus : 'CHƯA NỘP',
+                          sub ? sub.finalScoreScale10 : '',
+                          sub ? sub.integrityStatus : '',
+                        ]
+                          .map(formatCsvCell)
+                          .join(',');
+                      }
+                      return [
+                        s.fullName,
+                        s.email,
+                        s.groupTeamName,
+                        `${s.assignmentsSubmitted}/${s.assignmentsTotal}`,
+                        s.averageClassScore10,
+                        s.xpPoints,
+                      ]
+                        .map(formatCsvCell)
+                        .join(',');
+                    }),
+                  ];
+                  const bomCsv = ensureUtf8Bom(csvLines.join('\r\n'));
+                  try {
+                    navigator.clipboard?.writeText(csvLines.join('\n'));
+                  } catch {}
+                  try {
+                    const blob = new Blob([bomCsv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${activeClassroom.className.replace(/[^\w\-]+/g, '_')}_bangdiem.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  } catch {}
+                  addToast(
+                    'success',
+                    'Đã tải xuống & sao chép Bảng điểm CSV (chuẩn UTF-8 Excel)!',
+                    'Thầy/Cô có thể mở trực tiếp bằng Microsoft Excel hoặc Google Sheets không lỗi dấu.'
+                  );
+                }}
+              >
+                📥 Xuất &amp; Sao Chép Bảng Điểm (CSV / Excel)
+              </UiverseNeoBrutalButton>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -1499,295 +2175,56 @@ export const TeacherPortal: React.FC = () => {
                 <tr className="border-b border-[#E6E0D4] dark:border-[#27272A] bg-[#F3EFE6]/60 dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] font-bold">
                   <th className="py-3 px-3">HỌ VÀ TÊN</th>
                   <th className="py-3 px-3">TỔ / NHÓM</th>
-                  <th className="py-3 px-3">TIẾN ĐỘ BÀI TẬP</th>
-                  <th className="py-3 px-3">ĐIỂM TB LỚP (10)</th>
-                  <th className="py-3 px-3">ELO / XP</th>
-                  <th className="py-3 px-3">TRUST SCORE</th>
+                  <th className="py-3 px-3">
+                    {selectedAnalyticsAsg ? 'TRẠNG THÁI NỘP' : 'TIẾN ĐỘ BÀI TẬP'}
+                  </th>
+                  <th className="py-3 px-3">
+                    {selectedAnalyticsAsg ? 'ĐIỂM BÀI NÀY (10)' : 'ĐIỂM TB LỚP (10)'}
+                  </th>
+                  <th className="py-3 px-3">XP HỌC TẬP</th>
+                  <th className="py-3 px-3">CHỈ SỐ LIÊM CHÍNH</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E6E0D4] dark:divide-[#27272A]">
-                {activeClassroom.students.map((st) => (
+                {activeClassroom.students.map((st) => {
+                  const sub = selectedAnalyticsAsg
+                    ? selectedAnalyticsAsg.submissions.find((sb) => sb.studentUserId === st.userId)
+                    : undefined;
+                  return (
                   <tr key={st.userId} className="hover:bg-[#FAF7F2] dark:hover:bg-[#202024]/70">
                     <td className="py-3 px-3 font-sans font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                       {st.fullName}
                     </td>
                     <td className="py-3 px-3 text-[#57534E] dark:text-[#A1A1AA]">{st.groupTeamName}</td>
                     <td className="py-3 px-3 font-bold text-[#F97316] dark:text-[#FB923C]">
-                      {st.assignmentsSubmitted}/{st.assignmentsTotal} bài
+                      {selectedAnalyticsAsg
+                        ? sub
+                          ? sub.gradingStatus
+                          : 'Chưa nộp'
+                        : `${st.assignmentsSubmitted}/${st.assignmentsTotal} bài`}
                     </td>
                     <td className="py-3 px-3 font-extrabold text-[#059669] dark:text-[#34D399]">
-                      {st.averageClassScore10} / 10
+                      {selectedAnalyticsAsg
+                        ? sub
+                          ? `${sub.finalScoreScale10} / 10`
+                          : '—'
+                        : `${st.averageClassScore10} / 10`}
                     </td>
                     <td className="py-3 px-3 text-[#B45309] dark:text-[#FBBF24]">
-                      {st.eloRating} ELO · {st.xpPoints} XP
+                      {st.xpPoints} XP
                     </td>
                     <td className="py-3 px-3 font-bold text-[#059669] dark:text-[#34D399]">
-                      {st.trustScore}%
+                      {selectedAnalyticsAsg ? (sub ? sub.integrityStatus : '—') : `${st.trustScore}%`}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </UiverseSpotlightBentoCard>
-      )}
-
-      {/* ============================================================================
-          MODAL 1: HOMEWORK UPLOAD & ISOMORPHIC ASSIGNMENT BUILDER
-          ============================================================================ */}
-      <UiverseGlassModal
-        isOpen={createAsgModalOpen}
-        onClose={() => setCreateAsgModalOpen(false)}
-        title="📤 Upload Bài Tập & Tạo Đề Kiểm Tra Đẳng Cấu Cho Lớp"
-        maxWidthClass="max-w-2xl"
-      >
-        <form onSubmit={handlePublishAssignment} className="space-y-4 min-w-0">
-          <UiverseSegmentedTabs
-            tabs={[
-              { id: 'questions', label: '1. Câu Hỏi Đẳng Cấu' },
-              { id: 'upload', label: '2. File Đề & Rubric' },
-              { id: 'settings', label: '3. Giám Sát & Hạn Nộp' },
-            ]}
-            activeId={asgBuilderTab}
-            onChange={(id) => setAsgBuilderTab(id as any)}
-          />
-
-          <UiverseFloatingInput
-            label="Tiêu đề Bài tập / Đề kiểm tra"
-            value={asgTitle}
-            onChange={(e) => setAsgTitle(e.target.value)}
-          />
-
-          {asgBuilderTab === 'questions' && (
-            <div className="space-y-3 min-w-0">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <select
-                  aria-label="Chọn môn học cho bài tập"
-                  value={asgSubjectId}
-                  onChange={(e) => setAsgSubjectId(e.target.value)}
-                  className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]"
-                >
-                  {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Chọn chế độ giao bài"
-                  value={asgMode}
-                  onChange={(e) => setAsgMode(e.target.value as AssignmentDeliveryMode)}
-                  className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2.5 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]"
-                >
-                  <option value="ISOMORPHIC_AUTO_EXAM">
-                    🎲 Đề Đẳng Cấu Tự Chấm 100%
-                  </option>
-                  <option value="HYBRID_WORKSHEET_UPLOAD">
-                    📄 Upload Phiếu Bài Tập + Chấm Rubric
-                  </option>
-                  <option value="CODING_LAB_PYTHON10">
-                    🐍 Thực Hành Code Python THPT
-                  </option>
-                </select>
-              </div>
-
-              <div className="max-h-40 overflow-y-auto space-y-1.5 p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A]">
-                <div className="text-[11px] font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
-                  TÍCH CHỌN CÂU HỎI TỪ NGÂN HÀNG ĐỀ CẤP THPT ({selectedQuestionIds.length}{' '}
-                  câu đã chọn):
-                </div>
-                {questions.slice(0, 12).map((q) => {
-                  const checked = selectedQuestionIds.includes(q.id);
-                  return (
-                    <label
-                      key={q.id}
-                      className="flex items-start gap-2 p-2 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setSelectedQuestionIds((prev) =>
-                            checked
-                              ? prev.filter((id) => id !== q.id)
-                              : [...prev, q.id]
-                          )
-                        }
-                        className="mt-0.5 shrink-0 accent-[#F97316]"
-                      />
-                      <span className="min-w-0 break-words leading-snug">
-                        <strong>[{q.subjectId.toUpperCase()}]</strong> {q.topicName} —{' '}
-                        {q.contentTemplate.slice(0, 75)}...
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-
-              {/* Quick Inline Question Add */}
-              <div className="p-3 rounded-xl bg-[#FFF7ED] dark:bg-orange-950/40 border border-[#FED7AA] dark:border-orange-700/50 space-y-2.5 min-w-0">
-                <label
-                  htmlFor="quick-question-prompt"
-                  className="block text-[11px] font-mono font-bold text-[#C2410C] dark:text-[#FB923C] leading-snug"
-                >
-                  ➕ SOẠN NHANH CÂU HỎI MỚI CÓ BIẾN SỐ ĐỘNG {'{{a}}, {{b}}'}:
-                </label>
-                <textarea
-                  id="quick-question-prompt"
-                  rows={2}
-                  value={quickQPrompt}
-                  onChange={(e) => setQuickQPrompt(e.target.value)}
-                  placeholder="Nhập nội dung câu hỏi mới (VD: Cho hàm số y = {{a}}x + {{b}}...)"
-                  className="w-full min-w-0 rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs sm:text-sm text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] outline-none focus:border-[#F97316] resize-y"
-                />
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
-                  <input
-                    type="text"
-                    aria-label="Công thức LaTeX câu hỏi nhanh"
-                    value={quickQLatex}
-                    onChange={(e) => setQuickQLatex(e.target.value)}
-                    placeholder="Công thức LaTeX (VD: a^2 = b^2 + c^2 - 2bc\cos A)"
-                    className="w-full min-w-0 sm:flex-1 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
-                  />
-                  <UiverseNeoBrutalButton
-                    accent="cyan"
-                    size="sm"
-                    className="w-full sm:w-auto shrink-0"
-                    onClick={() => {
-                      if (!quickQPrompt.trim()) return;
-                      adminCreateQuestion({
-                        subjectId: asgSubjectId,
-                        chapterNumber: 1,
-                        topicName: 'Câu hỏi Giáo viên tạo cho lớp',
-                        questionType: 'SHORT_ANSWER',
-                        difficultyTier: 3,
-                        estimatedSeconds: 60,
-                        textbookSet: 'ALL',
-                        isParameterized: true,
-                        contentTemplate: quickQPrompt.trim(),
-                        formulaLatex: quickQLatex.trim(),
-                        parameterRules: [
-                          { varName: 'a', min: 2, max: 9, step: 1 },
-                          { varName: 'b', min: 3, max: 12, step: 1 },
-                        ],
-                        answerFormula: 'a + b',
-                        explanationText: 'Giải theo công thức chuẩn của giáo viên.',
-                      });
-                      setQuickQPrompt('');
-                    }}
-                  >
-                    + Lưu Vào Kho Đề
-                  </UiverseNeoBrutalButton>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {asgBuilderTab === 'upload' && (
-            <div className="space-y-3 min-w-0">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <label className="inline-flex items-center gap-2 max-w-full px-3.5 py-2 rounded-xl bg-[#FFFDF9] dark:bg-[#202024] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs hover:border-[#F97316] dark:hover:border-[#FB923C] text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5] transition-colors cursor-pointer">
-                  <span className="break-words leading-snug">📎 Chọn File Đề Bài (PDF / Ảnh / .py / LaTeX)</span>
-                  <input
-                    type="file"
-                    onChange={handleAttachmentFileSelect}
-                    className="hidden"
-                  />
-                </label>
-                <span className="font-mono text-xs text-[#059669] dark:text-[#34D399] font-bold shrink-0 whitespace-nowrap">
-                  Đã đính kèm: {uploadedFiles.length} tệp
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                  Thiết lập Thang điểm Rubric chấm bài:
-                </div>
-                {rubricList.map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex items-start sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] text-xs text-[#1C1917] dark:text-[#F4F4F5]"
-                  >
-                    <span className="min-w-0 flex-1 break-words leading-snug">{r.criterionTitle}</span>
-                    <span className="font-mono font-bold text-[#B45309] dark:text-[#FBBF24] shrink-0 whitespace-nowrap">
-                      {r.maxPoints} điểm
-                    </span>
-                  </div>
-                ))}
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
-                  <input
-                    type="text"
-                    value={newRubricTitle}
-                    onChange={(e) => setNewRubricTitle(e.target.value)}
-                    placeholder="Tên tiêu chí Rubric mới..."
-                    className="min-w-0 flex-1 basis-40 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
-                  />
-                  <input
-                    type="number"
-                    aria-label="Điểm tối đa của tiêu chí Rubric"
-                    step="0.5"
-                    value={newRubricMax}
-                    onChange={(e) => setNewRubricMax(Number(e.target.value))}
-                    className="w-20 shrink-0 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-2 text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!newRubricTitle.trim()) return;
-                      setRubricList((prev) => [
-                        ...prev,
-                        {
-                          id: `rub_${Date.now()}`,
-                          criterionTitle: newRubricTitle.trim(),
-                          maxPoints: newRubricMax,
-                        },
-                      ]);
-                      setNewRubricTitle('');
-                    }}
-                    className="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold cursor-pointer transition-colors"
-                  >
-                    + Thêm
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {asgBuilderTab === 'settings' && (
-            <div className="space-y-3 min-w-0">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <UiverseFloatingInput
-                  label="Thời gian làm bài (Phút)"
-                  type="number"
-                  value={String(asgDuration)}
-                  onChange={(e) => setAsgDuration(Number(e.target.value) || 15)}
-                />
-                <UiverseFloatingInput
-                  label="Hạn chót nộp bài (Due Date)"
-                  value={asgDueDate}
-                  onChange={(e) => setAsgDueDate(e.target.value)}
-                />
-              </div>
-              <UiverseArmorToggle
-                checked={asgStrictAntiCheat}
-                onChange={setAsgStrictAntiCheat}
-                label="Kích hoạt Hệ thống Giám sát Liêm chính Học thuật (Cảnh báo chuyển tab 3 lần)"
-              />
-              <UiverseArmorToggle
-                checked={asgAllowFormula}
-                onChange={setAsgAllowFormula}
-                label="Cho phép học sinh mở Bảng Công Thức & Bảng Tuần Hoàn Hóa THPT"
-              />
-            </div>
-          )}
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-[#E6E0D4] dark:border-[#27272A]">
-            <UiverseMagicButton type="submit" variant="emerald" className="w-full sm:w-auto">
-              🚀 Phát Hành Bài Tập ({formatClassroomLabel(activeClassroom?.className)})
-            </UiverseMagicButton>
-          </div>
-        </form>
-      </UiverseGlassModal>
+        );
+      })()}
 
       {/* ============================================================================
           MODAL 2: RUBRIC SUBMISSION GRADER DRAWER
@@ -1821,42 +2258,86 @@ export const TeacherPortal: React.FC = () => {
               </div>
             )}
 
-            {/* Rubric Sliders */}
-            <div className="space-y-3">
-              <div className="text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                Chấm điểm chi tiết theo từng tiêu chí Rubric:
-              </div>
-              {gradingContext.rubricCriteria.map((rc) => {
-                const val = graderRubricScores[rc.id] ?? rc.maxPoints;
-                return (
-                  <div
-                    key={rc.id}
-                    className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1.5"
+            {/* Rubric Sliders or Direct Numeric Score Input */}
+            {gradingContext.rubricCriteria.length === 0 ? (
+              <div className="p-3.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="teacher-direct-score-input"
+                    className="text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5]"
                   >
-                    <div className="flex justify-between text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                      <span>{rc.criterionTitle}</span>
-                      <span className="font-mono text-[#F97316] dark:text-[#FB923C]">
-                        {val} / {rc.maxPoints} điểm
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={rc.maxPoints}
-                      step={0.25}
-                      value={val}
-                      onChange={(e) =>
-                        setGraderRubricScores((prev) => ({
-                          ...prev,
-                          [rc.id]: Number(e.target.value),
-                        }))
+                    Bài tập chưa có tiêu chí Rubric — Nhập điểm trực tiếp (0–10):
+                  </label>
+                  <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
+                    {totalRubricCalculatedScore} / 10
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={10}
+                    step={0.25}
+                    aria-label="Thanh trượt điểm trực tiếp"
+                    value={graderDirectScore}
+                    onChange={(e) => setGraderDirectScore(Number(e.target.value))}
+                    className="flex-1 min-w-0 accent-[#F97316] cursor-pointer"
+                  />
+                  <input
+                    id="teacher-direct-score-input"
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={0.25}
+                    aria-label="Điểm số trực tiếp thang 10"
+                    value={graderDirectScore}
+                    onChange={(e) => {
+                      const parsed = Number(e.target.value);
+                      if (Number.isFinite(parsed)) {
+                        setGraderDirectScore(Math.max(0, Math.min(10, parsed)));
                       }
-                      className="w-full accent-[#F97316] cursor-pointer"
-                    />
-                  </div>
-                );
-              })}
-            </div>
+                    }}
+                    className="w-24 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] px-2.5 py-1.5 text-sm font-mono font-bold text-[#1C1917] dark:text-[#F4F4F5] focus:border-[#F97316] outline-none"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="text-xs font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
+                  Chấm điểm chi tiết theo từng tiêu chí Rubric:
+                </div>
+                {gradingContext.rubricCriteria.map((rc) => {
+                  const val = graderRubricScores[rc.id] ?? rc.maxPoints;
+                  return (
+                    <div
+                      key={rc.id}
+                      className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1.5"
+                    >
+                      <div className="flex justify-between text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
+                        <span>{rc.criterionTitle}</span>
+                        <span className="font-mono text-[#F97316] dark:text-[#FB923C]">
+                          {val} / {rc.maxPoints} điểm
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={rc.maxPoints}
+                        step={0.25}
+                        value={val}
+                        onChange={(e) =>
+                          setGraderRubricScores((prev) => ({
+                            ...prev,
+                            [rc.id]: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-[#F97316] cursor-pointer"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label
@@ -1995,6 +2476,74 @@ export const TeacherPortal: React.FC = () => {
                 }
               >
                 🖨️ In / Lưu File PDF Ngay (A4)
+              </UiverseMagicButton>
+            </div>
+          </div>
+        )}
+      </UiverseGlassModal>
+
+      {/* ============================================================================
+          MODAL 4: STUDENT TEMPORARY PASSWORD CREDENTIALS HANDOFF
+          ============================================================================ */}
+      <UiverseGlassModal
+        isOpen={!!tempPassModalData}
+        onClose={() => setTempPassModalData(null)}
+        title="🔑 Cấp Lại Mật Khẩu Tạm Thời Cho Học Sinh Trong Lớp"
+        tone="warning"
+      >
+        {tempPassModalData && (
+          <div className="space-y-4 text-xs sm:text-sm text-[#3F3B36] dark:text-[#D4D4D8]">
+            <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+              Mật khẩu cũ và các phiên đăng nhập trước đó của học sinh{' '}
+              <strong className="text-[#1C1917] dark:text-[#F4F4F5]">
+                {tempPassModalData.studentFullName}
+              </strong>{' '}
+              đã được thu hồi an toàn. Thầy/Cô hãy trao thông tin đăng nhập tạm thời dưới đây trực tiếp cho học sinh tại lớp:
+            </p>
+
+            <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#FDE68A] dark:border-amber-700/60 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
+                  Tên đăng nhập (Username):
+                </span>
+                <code className="font-mono text-sm font-extrabold text-[#1C1917] dark:text-[#F4F4F5] select-all">
+                  {tempPassModalData.username}
+                </code>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#E6E0D4] dark:border-[#27272A]">
+                <span className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
+                  Mật khẩu tạm thời:
+                </span>
+                <div className="flex items-center gap-2">
+                  <code className="px-3 py-1.5 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/60 border border-[#F97316]/50 font-mono text-base font-black tracking-wider text-[#C2410C] dark:text-[#FDBA74] select-all">
+                    {tempPassModalData.temporaryPassword}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyTempCredentials(tempPassModalData.temporaryPassword)}
+                    className="px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-mono text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    {copiedTempPass ? '✓ Đã chép' : '📋 Sao chép'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() =>
+                  handleCopyTempCredentials(
+                    `Tài khoản Deep Learning THPT — Username: ${tempPassModalData.username} | Mật khẩu tạm: ${tempPassModalData.temporaryPassword}`
+                  )
+                }
+                className="text-xs font-bold text-[#059669] dark:text-[#34D399] hover:underline cursor-pointer"
+              >
+                📋 Sao chép cả Username &amp; Mật khẩu
+              </button>
+              <UiverseMagicButton size="sm" onClick={() => setTempPassModalData(null)}>
+                Đóng cửa sổ
               </UiverseMagicButton>
             </div>
           </div>

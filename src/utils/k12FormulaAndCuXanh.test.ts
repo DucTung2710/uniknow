@@ -38,10 +38,20 @@ describe('Sổ Tay Công Thức & Hằng Số Toàn Diện Lớp 1–12', () => 
     assert.ok(PERIODIC_ELEMENTS_K12.length >= 25);
   });
 
-  it('filters formulas accurately by keyword query', () => {
+  it('filters formulas accurately by keyword query and advanced/basic scope', () => {
     const heron = filterK12Formulas({ level: 'THPT', subject: 'math', query: 'Heron' });
     assert.equal(heron.length, 1);
     const dkc = filterK12Formulas({ level: 'ALL', subject: 'chemistry', query: '24.79' });
     assert.equal(dkc.length, 1);
+
+    const mathAdv = filterK12Formulas({ level: 'THPT', subject: 'math', query: '', scope: 'ADVANCED' });
+    const physAdv = filterK12Formulas({ level: 'THPT', subject: 'physics', query: '', scope: 'ADVANCED' });
+    const chemAdv = filterK12Formulas({ level: 'THPT', subject: 'chemistry', query: '', scope: 'ADVANCED' });
+    assert.ok(mathAdv.length >= 35, 'Should include expanded advanced Math formulas');
+    assert.ok(physAdv.length >= 35, 'Should include expanded advanced Physics formulas');
+    assert.ok(chemAdv.length >= 20, 'Should include expanded advanced Chemistry formulas');
+
+    const byGradeRangeQuery = filterK12Formulas({ level: 'ALL', subject: 'chemistry', query: 'nang cao' });
+    assert.equal(byGradeRangeQuery.length, chemAdv.length);
   });
 });

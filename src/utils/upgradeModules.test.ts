@@ -141,20 +141,16 @@ describe('Module 9: A4 GD&DT Exam Paper HTML Generator', () => {
   });
 });
 
-describe('Module 10: Subject Data Isolation & Rich Coverage', () => {
-  it('ensures every Subject has at least 2 flashcards and all Grade 10 subjects are enriched', () => {
-    const g10Ids = ['math10', 'phys10', 'chem10', 'cs10', 'eng10', 'bio10', 'lit10', 'hist10'];
-    for (const sid of g10Ids) {
-      const fcs = SEED_FLASHCARDS.filter((f) => f.subjectId === sid);
-      const qs = SEED_QUESTIONS.filter((q) => q.subjectId === sid);
-      assert.ok(fcs.length >= 2, `Expected >=2 flashcards for ${sid}, got ${fcs.length}`);
-      assert.ok(qs.length >= 3, `Expected >=3 questions for ${sid}, got ${qs.length}`);
-    }
-    for (const subj of SEED_SUBJECTS) {
-      const fcs = SEED_FLASHCARDS.filter((f) => f.subjectId === subj.id);
-      const qs = SEED_QUESTIONS.filter((q) => q.subjectId === subj.id);
-      assert.ok(fcs.length >= 1, `Missing flashcards for ${subj.id}`);
-      assert.ok(qs.length >= 1, `Missing questions for ${subj.id}`);
+describe('Module 10: Demo Subject Data Isolation', () => {
+  it('keeps the demo inventory minimal with valid subject references', () => {
+    const subjectIds = new Set(SEED_SUBJECTS.map((subject) => subject.id));
+    assert.equal(subjectIds.size, SEED_SUBJECTS.length);
+    assert.ok(subjectIds.has('math10'));
+    assert.equal(SEED_QUESTIONS.length, 1);
+    assert.equal(SEED_QUESTIONS[0].subjectId, 'math10');
+    assert.equal(SEED_FLASHCARDS.length, 0);
+    for (const question of SEED_QUESTIONS) {
+      assert.ok(subjectIds.has(question.subjectId));
     }
   });
 });
@@ -195,6 +191,7 @@ describe('DeepTrack Kiến Rank & Badge Mapper', () => {
 
   it('returns dedicated role badges for TEACHER and SUPER_ADMIN', () => {
     const teacherRank = getKienRankInfo(100, 'TEACHER');
+    assert.equal(teacherRank.title, 'Giáo viên');
     assert.equal(teacherRank.cls, 'level_teacher');
     assert.equal(teacherRank.nextXp, null);
 
@@ -230,6 +227,20 @@ describe('Module 9 Extension: KaTeX Rich Tokenizer & Demo/Vault Integrity', () =
     assert.ok(out.includes('class="katex-display"'));
     assert.ok(out.includes('y &gt; 0 &amp; z &lt; 1'));
     assert.ok(!out.includes('<script>'));
+
+    const legacy1 = renderRichLatexToHtml('Áp dụng công thức x = -b/(2a) = 8/(2*2) = 2.');
+    assert.ok(legacy1.includes('class="katex"'));
+    assert.ok(legacy1.includes('mfrac'));
+
+    const legacy2 = renderRichLatexToHtml('Hoành độ đỉnh I là x = -b / (2a) = 4 / 2 = 2.');
+    assert.ok(legacy2.includes('class="katex"'));
+    assert.ok(legacy2.includes('mfrac'));
+
+    const legacyPrompt = renderRichLatexToHtml('Cho hàm số y = 2x^2 - 8x + 5. (ví dụ x = 2)');
+    assert.ok(legacyPrompt.includes('class="katex"'));
+    assert.ok(legacyPrompt.endsWith(')'));
+
+    assert.equal(renderRichLatexToHtml('BƯỚC 1/3 · Trust=100%'), 'BƯỚC 1/3 · Trust=100%');
   });
 
   it('prioritizes opt.latex and st.latex in buildA4ExamPrintHtml', () => {
