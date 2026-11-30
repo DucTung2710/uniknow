@@ -1,57 +1,88 @@
 /* ============================================================================
-   UNIKNOW INTERNAL CHAT — STRICTLY SCOPED TO .uniknow-chat-root
-   Zero global overrides on body, :root, or existing uniknow shell classes.
+   UNIKNOW INTERNAL CHAT — ZALO-INSPIRED WORKSPACE TOKENS
+   Strictly scoped to .uniknow-chat-root (Light & Dark WCAG AA compliant).
    ============================================================================ */
 
 .uniknow-chat-root {
-  --chat-bg: #faf7f2;
-  --chat-surface: #fffdf9;
-  --chat-surface-elevated: #f5f1e8;
-  --chat-border: #e6e0d4;
-  --chat-border-strong: #d5cbb8;
-  --chat-ink: #1c1917;
-  --chat-sub: #57534e;
-  --chat-muted: #78716c;
-  --chat-accent: #f97316;
-  --chat-accent-strong: #ea580c;
-  --chat-accent-soft: rgba(249, 115, 22, 0.12);
+  --chat-rail-bg: #0068ff;
+  --chat-rail-border: rgba(255, 255, 255, 0.14);
+  --chat-rail-ink: #ffffff;
+  --chat-rail-muted: rgba(255, 255, 255, 0.72);
+  --chat-rail-active: rgba(255, 255, 255, 0.22);
+
+  --chat-bg: #ebeef2;
+  --chat-surface: #ffffff;
+  --chat-surface-elevated: #f3f5f8;
+  --chat-active-row: #e5efff;
+  --chat-active-border: #b8d4ff;
+  --chat-border: #e2e8f0;
+  --chat-border-strong: #cbd5e1;
+
+  --chat-ink: #0f172a;
+  --chat-sub: #475569;
+  --chat-muted: #64748b;
+
+  --chat-accent: #0068ff;
+  --chat-accent-strong: #0054d1;
+  --chat-accent-soft: rgba(0, 104, 255, 0.1);
   --chat-emerald: #059669;
   --chat-emerald-soft: rgba(5, 150, 105, 0.12);
-  --chat-bubble-in: #fffdf9;
-  --chat-bubble-out: #fff7ed;
-  --chat-bubble-out-border: #fed7aa;
-  --chat-code-bg: #f3efe6;
-  --chat-code-ink: #9a3412;
-  --chat-mention-bg: rgba(249, 115, 22, 0.08);
-  --chat-shadow: 0 12px 32px -10px rgba(28, 25, 23, 0.1);
+
+  --chat-bubble-in: #ffffff;
+  --chat-bubble-in-border: rgba(15, 23, 42, 0.08);
+  --chat-bubble-out: #e5efff;
+  --chat-bubble-out-border: #c5dcff;
+  --chat-bubble-out-ink: #0f172a;
+  --chat-bubble-out-meta: #475569;
+
+  --chat-code-bg: #f1f5f9;
+  --chat-code-ink: #0f4c81;
+  --chat-mention-bg: rgba(0, 104, 255, 0.08);
+  --chat-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.12);
 }
 
 .dark .uniknow-chat-root {
-  --chat-bg: #121214;
-  --chat-surface: #18181b;
-  --chat-surface-elevated: #27272a;
-  --chat-border: #27272a;
-  --chat-border-strong: #3f3f46;
-  --chat-ink: #f4f4f5;
-  --chat-sub: #d4d4d8;
-  --chat-muted: #a1a1aa;
-  --chat-accent: #fb923c;
-  --chat-accent-strong: #f97316;
-  --chat-accent-soft: rgba(249, 115, 22, 0.18);
+  --chat-rail-bg: #0b111e;
+  --chat-rail-border: #1e293b;
+  --chat-rail-ink: #f8fafc;
+  --chat-rail-muted: #94a3b8;
+  --chat-rail-active: rgba(0, 104, 255, 0.28);
+
+  --chat-bg: #0c1018;
+  --chat-surface: #141923;
+  --chat-surface-elevated: #1c2331;
+  --chat-active-row: rgba(0, 104, 255, 0.16);
+  --chat-active-border: rgba(59, 130, 246, 0.42);
+  --chat-border: #232c3d;
+  --chat-border-strong: #334155;
+
+  --chat-ink: #f1f5f9;
+  --chat-sub: #cbd5e1;
+  --chat-muted: #94a3b8;
+
+  --chat-accent: #3b82f6;
+  --chat-accent-strong: #0068ff;
+  --chat-accent-soft: rgba(59, 130, 246, 0.18);
   --chat-emerald: #34d399;
   --chat-emerald-soft: rgba(16, 185, 129, 0.16);
-  --chat-bubble-in: #1e1e23;
-  --chat-bubble-out: rgba(249, 115, 22, 0.16);
-  --chat-bubble-out-border: rgba(251, 146, 60, 0.35);
-  --chat-code-bg: #0f0f12;
-  --chat-code-ink: #fdba74;
-  --chat-mention-bg: rgba(249, 115, 22, 0.12);
-  --chat-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.55);
+
+  --chat-bubble-in: #1a2230;
+  --chat-bubble-in-border: #283347;
+  --chat-bubble-out: #0f3a75;
+  --chat-bubble-out-border: rgba(59, 130, 246, 0.48);
+  --chat-bubble-out-ink: #f8fafc;
+  --chat-bubble-out-meta: #bfdbfe;
+
+  --chat-code-bg: #090d14;
+  --chat-code-ink: #93c5fd;
+  --chat-mention-bg: rgba(59, 130, 246, 0.12);
+  --chat-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.65);
 }
 
 .uniknow-chat-root {
   background-color: var(--chat-bg);
   color: var(--chat-ink);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
 .uniknow-chat-root .chat-scroll {
@@ -82,7 +113,7 @@
 
 .uniknow-chat-root .chat-mention-highlight {
   background-color: var(--chat-mention-bg);
-  border-left: 3px solid var(--chat-accent);
+  box-shadow: inset 3px 0 0 var(--chat-accent);
 }
 
 @keyframes uniknow-chat-typing {
@@ -107,13 +138,13 @@
 }
 
 .uniknow-chat-root .chat-send-btn {
-  background: linear-gradient(135deg, var(--chat-accent) 0%, var(--chat-accent-strong) 100%);
-  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+  background: linear-gradient(135deg, #0068ff 0%, #0054d1 100%);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
 
 .uniknow-chat-root .chat-send-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 8px 18px -6px rgba(249, 115, 22, 0.55);
+  box-shadow: 0 8px 18px -6px rgba(0, 104, 255, 0.55);
 }
 
 .uniknow-chat-root .chat-send-btn:active:not(:disabled) {

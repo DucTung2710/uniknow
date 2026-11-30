@@ -1,27 +1,28 @@
 import React from 'react';
 import {
   ArrowLeft,
+  BookOpen,
+  Clock,
+  GraduationCap,
+  LayoutList,
+  Lock,
+  MessageCircle,
+  PanelRight,
+  Pin,
   Search,
   Volume2,
   VolumeX,
   X,
-  Users,
-  GraduationCap,
-  BookOpen,
-  LayoutList,
-  MessageCircle,
-  Pin,
-  Lock,
-  Clock,
 } from 'lucide-react';
-import type { ChatRoom, ChatTypingState } from './types';
-import { RoleBadge } from './RoleBadge';
 import { ChatAvatar } from './ChatAvatar';
+import { RoleBadge } from './RoleBadge';
+import type { ChatRoom, ChatTypingState } from './types';
 
 interface ChatHeaderProps {
   room: ChatRoom;
   typingUser: ChatTypingState | null;
   canPin: boolean;
+  isDetailsOpen: boolean;
   onOpenMobileSidebar: () => void;
   onToggleSearch: () => void;
   isSearchOpen: boolean;
@@ -40,6 +41,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
   room,
   typingUser,
   canPin,
+  isDetailsOpen,
   onOpenMobileSidebar,
   onToggleSearch,
   isSearchOpen,
@@ -61,14 +63,15 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 
   return (
     <header
-      className="sticky top-0 z-20 border-b px-3 sm:px-4 py-2.5 flex flex-col gap-2"
+      className="sticky top-0 z-20 border-b flex flex-col shrink-0"
       style={{
         backgroundColor: 'var(--chat-surface)',
         borderColor: 'var(--chat-border)',
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      {/* Top 64px Header Bar */}
+      <div className="h-16 px-3 sm:px-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <button
             type="button"
             onClick={onOpenMobileSidebar}
@@ -82,21 +85,21 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleDetails}
-            className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden text-left cursor-pointer"
+            className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden text-left cursor-pointer group"
           >
             {isClass ? (
-              <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                 <GraduationCap className="w-5 h-5" />
               </div>
             ) : isStudy ? (
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                 <BookOpen className="w-5 h-5" />
               </div>
             ) : (
               <ChatAvatar
                 name={room.name}
                 avatar={room.partnerAvatar}
-                sizeClass="w-9 h-9"
+                sizeClass="w-10 h-10"
                 textSizeClass="text-sm"
                 isOnline={room.partnerOnline}
               />
@@ -104,36 +107,36 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h2 className="font-display font-extrabold text-sm sm:text-[15px] truncate">
+                <h2 className="font-display font-bold text-sm sm:text-[15.5px] truncate group-hover:text-[var(--chat-accent)] transition-colors">
                   {room.name}
                 </h2>
                 {isDirect && room.partnerRole && <RoleBadge role={room.partnerRole} compact />}
                 {isClass && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/35 shrink-0">
+                  <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/12 text-blue-600 dark:text-blue-300 border border-blue-500/25 shrink-0">
                     Lớp học
                   </span>
                 )}
                 {isStudy && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/35 shrink-0">
-                    Nhóm học tập
+                  <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 border border-emerald-500/25 shrink-0">
+                    Nhóm học
                   </span>
                 )}
               </div>
 
               {typingUser && typingUser.isTyping ? (
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#F97316]">
-                  <span className="truncate">{typingUser.fullName} đang nhập</span>
+                <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--chat-accent)]">
+                  <span className="truncate">{typingUser.fullName} đang soạn tin</span>
                   <span className="flex items-center gap-0.5 pt-0.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#F97316] chat-typing-dot-1" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#F97316] chat-typing-dot-2" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#F97316] chat-typing-dot-3" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--chat-accent)] chat-typing-dot-1" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--chat-accent)] chat-typing-dot-2" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--chat-accent)] chat-typing-dot-3" />
                   </span>
                 </div>
               ) : (
-                <p className="text-[11px] truncate" style={{ color: 'var(--chat-muted)' }}>
+                <p className="text-[11.5px] truncate" style={{ color: 'var(--chat-muted)' }}>
                   {isDirect
                     ? room.partnerOnline
-                      ? 'Trò chuyện 1-1 · Đang trực tuyến'
+                      ? 'Vừa mới truy cập · Đang trực tuyến'
                       : 'Trò chuyện 1-1'
                     : `${room.memberIds.length} thành viên${
                         room.description ? ` · ${room.description}` : ''
@@ -144,46 +147,18 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           </button>
         </div>
 
-        {/* Right Controls */}
+        {/* Right Icon Controls (Zalo crisp utility cluster) */}
         <div className="flex items-center gap-1 shrink-0">
-          <div
-            className="hidden 2xl:flex items-center rounded-xl border px-2.5 py-1.5 w-44 focus-within:w-56 transition-all"
-            style={{
-              backgroundColor: 'var(--chat-bg)',
-              borderColor: 'var(--chat-border)',
-            }}
-          >
-            <input
-              type="text"
-              placeholder="Tìm tin nhắn..."
-              value={searchInChatText}
-              onChange={(e) => onSearchInChatChange(e.target.value)}
-              className="w-full bg-transparent text-xs focus:outline-none"
-            />
-            {searchInChatText ? (
-              <button
-                type="button"
-                onClick={() => onSearchInChatChange('')}
-                className="ml-1 cursor-pointer"
-                style={{ color: 'var(--chat-muted)' }}
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : (
-              <Search className="w-3.5 h-3.5 ml-1 shrink-0" style={{ color: 'var(--chat-muted)' }} />
-            )}
-          </div>
-
           <button
             type="button"
             onClick={onToggleSearch}
-            className="2xl:hidden p-2 rounded-xl border cursor-pointer"
+            className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
             style={{
-              backgroundColor: isSearchOpen ? 'var(--chat-accent-soft)' : 'var(--chat-bg)',
-              borderColor: isSearchOpen ? 'var(--chat-accent)' : 'var(--chat-border)',
+              backgroundColor: isSearchOpen ? 'var(--chat-accent-soft)' : undefined,
+              color: isSearchOpen ? 'var(--chat-accent)' : 'var(--chat-sub)',
             }}
-            title="Tìm trong hội thoại"
-            aria-label="Tìm trong hội thoại"
+            title="Tìm kiếm tin nhắn trong hội thoại"
+            aria-label="Tìm tin nhắn"
           >
             <Search className="w-4 h-4" />
           </button>
@@ -191,21 +166,18 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleMessageLayout}
-            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer"
-            style={{
-              backgroundColor: 'var(--chat-bg)',
-              borderColor: 'var(--chat-border)',
-            }}
-            title="Đổi kiểu hiển thị tin nhắn"
+            className="hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+            style={{ color: 'var(--chat-sub)' }}
+            title="Chuyển kiểu hiển thị Bong bóng / Danh sách"
           >
             {messageLayout === 'bubble' ? (
               <>
-                <MessageCircle className="w-3.5 h-3.5 text-[#F97316]" />
-                <span className="hidden 2xl:inline">Bong bóng</span>
+                <MessageCircle className="w-4 h-4 text-[var(--chat-accent)]" />
+                <span className="hidden 2xl:inline">Zalo</span>
               </>
             ) : (
               <>
-                <LayoutList className="w-3.5 h-3.5 text-[#F97316]" />
+                <LayoutList className="w-4 h-4 text-[var(--chat-accent)]" />
                 <span className="hidden 2xl:inline">Danh sách</span>
               </>
             )}
@@ -214,16 +186,12 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleSound}
-            className="p-2 rounded-xl border cursor-pointer"
-            style={{
-              backgroundColor: 'var(--chat-bg)',
-              borderColor: 'var(--chat-border)',
-            }}
+            className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
             title={soundEnabled ? 'Tắt âm thanh chat' : 'Bật âm thanh chat'}
             aria-label="Âm thanh chat"
           >
             {soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <Volume2 className="w-4 h-4 text-emerald-500" />
             ) : (
               <VolumeX className="w-4 h-4 text-rose-500" />
             )}
@@ -232,32 +200,32 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleDetails}
-            className="p-2 rounded-xl border cursor-pointer"
+            className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
             style={{
-              backgroundColor: 'var(--chat-bg)',
-              borderColor: 'var(--chat-border)',
+              backgroundColor: isDetailsOpen ? 'var(--chat-accent-soft)' : undefined,
+              color: isDetailsOpen ? 'var(--chat-accent)' : 'var(--chat-sub)',
             }}
-            title="Chi tiết phòng & thành viên"
-            aria-label="Chi tiết phòng"
+            title="Thông tin hội thoại"
+            aria-label="Thông tin hội thoại"
           >
-            <Users className="w-4 h-4" />
+            <PanelRight className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Compact Search Row */}
+      {/* Expandable Search Bar */}
       {isSearchOpen && (
         <div
-          className="2xl:hidden flex items-center gap-2 px-3 py-1.5 rounded-xl border"
+          className="px-4 py-2 border-t flex items-center gap-2"
           style={{
-            backgroundColor: 'var(--chat-bg)',
+            backgroundColor: 'var(--chat-surface-elevated)',
             borderColor: 'var(--chat-border)',
           }}
         >
-          <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--chat-muted)' }} />
+          <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--chat-muted)' }} />
           <input
             type="text"
-            placeholder="Tìm tin nhắn trong phòng..."
+            placeholder="Nhập từ khóa để lọc tin nhắn trong hội thoại..."
             value={searchInChatText}
             onChange={(e) => onSearchInChatChange(e.target.value)}
             className="w-full bg-transparent text-xs focus:outline-none"
@@ -267,56 +235,74 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
             <button
               type="button"
               onClick={() => onSearchInChatChange('')}
-              className="cursor-pointer"
+              className="text-xs font-semibold hover:underline cursor-pointer shrink-0"
               style={{ color: 'var(--chat-muted)' }}
             >
-              <X className="w-3.5 h-3.5" />
+              Xóa
             </button>
           )}
+          <button
+            type="button"
+            onClick={onToggleSearch}
+            className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
+            aria-label="Đóng tìm kiếm"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
-      {/* Class Governance Notice Strip (Announcement Mode / Quiet Hours) */}
+      {/* Class Governance Notice Strip */}
       {(announcementActive || quietActive) && (
-        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+        <div
+          className="px-4 py-1.5 border-t flex flex-wrap items-center gap-2 text-[11px] font-semibold"
+          style={{
+            backgroundColor: 'var(--chat-surface-elevated)',
+            borderColor: 'var(--chat-border)',
+          }}
+        >
           {announcementActive && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/12 border border-amber-500/30 text-amber-700 dark:text-amber-300">
-              <Lock className="w-3.5 h-3.5" />
-              <span>Chế độ Chỉ giáo viên được nhắn đang bật</span>
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/12 text-amber-600 dark:text-amber-300">
+              <Lock className="w-3 h-3" />
+              <span>Chỉ giáo viên được nhắn trong lớp này</span>
             </span>
           )}
           {quietActive && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/12 border border-rose-500/30 text-rose-700 dark:text-rose-300">
-              <Clock className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-500/12 text-rose-600 dark:text-rose-300">
+              <Clock className="w-3 h-3" />
               <span>
-                Đang trong giờ giới nghiêm ({room.quietHours?.start} – {room.quietHours?.end})
+                Giờ giới nghiêm ({room.quietHours?.start} – {room.quietHours?.end})
               </span>
             </span>
           )}
         </div>
       )}
 
-      {/* Pinned Message Banner */}
+      {/* Zalo-style Compact Pinned Message Strip */}
       {room.pinnedMessage && !room.pinnedMessage.removedAt && (
         <div
-          className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-xs"
+          className="px-4 py-2 border-t flex items-center justify-between gap-3 text-xs"
           style={{
-            backgroundColor: 'var(--chat-bg)',
+            backgroundColor: 'var(--chat-surface)',
             borderColor: 'var(--chat-border)',
           }}
         >
           <button
             type="button"
             onClick={() => onJumpToMessage(room.pinnedMessage!.id)}
-            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
           >
-            <Pin className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
-            <span className="font-bold text-[#F97316] shrink-0">Tin ghim:</span>
-            <span className="truncate" style={{ color: 'var(--chat-sub)' }}>
-              {room.pinnedMessage.text ||
-                room.pinnedMessage.attachment?.name ||
-                'Tin nhắn đã ghim'}
-            </span>
+            <div className="w-6 h-6 rounded-md bg-[var(--chat-accent-soft)] text-[var(--chat-accent)] flex items-center justify-center shrink-0">
+              <Pin className="w-3.5 h-3.5" />
+            </div>
+            <div className="min-w-0 flex items-center gap-1.5">
+              <span className="font-bold text-[var(--chat-accent)] shrink-0">Tin ghim:</span>
+              <span className="truncate group-hover:underline" style={{ color: 'var(--chat-sub)' }}>
+                {room.pinnedMessage.text ||
+                  room.pinnedMessage.attachment?.name ||
+                  'Tin nhắn đã ghim'}
+              </span>
+            </div>
           </button>
           {canPin && (
             <button
@@ -326,7 +312,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
               title="Bỏ ghim tin nhắn"
               aria-label="Bỏ ghim tin nhắn"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" style={{ color: 'var(--chat-muted)' }} />
             </button>
           )}
         </div>

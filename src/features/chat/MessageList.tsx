@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, MessageCircle } from 'lucide-react';
-import type { ChatMessage, ChatRoom, ChatUser } from './types';
 import { MessageBubble } from './MessageBubble';
+import type { ChatMessage, ChatRoom, ChatUser } from './types';
 
 interface MessageListProps {
   messages: ChatMessage[];
@@ -22,6 +22,8 @@ interface MessageListProps {
   jumpTargetId?: string | null;
   onJumpComplete?: () => void;
 }
+
+const GROUP_WINDOW_MS = 5 * 60 * 1000;
 
 export const MessageList: React.FC<MessageListProps> = ({
   messages,
@@ -75,9 +77,9 @@ export const MessageList: React.FC<MessageListProps> = ({
     const el = document.getElementById(`msg-${messageId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('ring-2', 'ring-[#F97316]');
+      el.classList.add('ring-2', 'ring-[#0068FF]');
       setTimeout(() => {
-        el.classList.remove('ring-2', 'ring-[#F97316]');
+        el.classList.remove('ring-2', 'ring-[#0068FF]');
       }, 1500);
     }
   };
@@ -125,7 +127,7 @@ export const MessageList: React.FC<MessageListProps> = ({
         {filteredMessages.length === 0 ? (
           <div className="my-auto text-center py-12">
             <div
-              className="w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto mb-3 text-[#F97316]"
+              className="w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto mb-3 text-[var(--chat-accent)] shadow-xs"
               style={{
                 backgroundColor: 'var(--chat-surface)',
                 borderColor: 'var(--chat-border)',
@@ -139,24 +141,45 @@ export const MessageList: React.FC<MessageListProps> = ({
             <p className="text-xs mt-1 max-w-xs mx-auto" style={{ color: 'var(--chat-muted)' }}>
               {searchFilter
                 ? 'Thử nhập từ khóa khác để tìm kiếm.'
-                : 'Hãy gửi tin nhắn đầu tiên hoặc đính kèm tài liệu học tập bên dưới!'}
+                : 'Hãy gửi lời chào đầu tiên hoặc chia sẻ tài liệu học tập bên dưới.'}
             </p>
           </div>
         ) : (
           <div className="flex flex-col min-h-full justify-end">
             {filteredMessages.map((msg, index) => {
               const prevMsg = filteredMessages[index - 1];
+              const nextMsg = filteredMessages[index + 1];
               const currentDateLabel = formatDateLabel(msg.createdAt);
               const prevDateLabel = prevMsg ? formatDateLabel(prevMsg.createdAt) : null;
+              const nextDateLabel = nextMsg ? formatDateLabel(nextMsg.createdAt) : null;
               const isNewDay = currentDateLabel !== prevDateLabel;
+
+              const currTs = new Date(msg.createdAt).getTime();
+              const prevTs = prevMsg ? new Date(prevMsg.createdAt).getTime() : 0;
+              const nextTs = nextMsg ? new Date(nextMsg.createdAt).getTime() : 0;
+
+              const sameAsPrev =
+                !isNewDay &&
+                Boolean(prevMsg) &&
+                !prevMsg.removedAt &&
+                !msg.removedAt &&
+                prevMsg.senderId === msg.senderId &&
+                currTs - prevTs <= GROUP_WINDOW_MS;
+
+              const sameAsNext =
+                currentDateLabel === nextDateLabel &&
+                Boolean(nextMsg) &&
+                !nextMsg.removedAt &&
+                !msg.removedAt &&
+                nextMsg.senderId === msg.senderId &&
+                nextTs - currTs <= GROUP_WINDOW_MS;
 
               return (
                 <React.Fragment key={msg.id}>
                   {isNewDay && (
-                    <div className="flex items-center gap-3 my-3.5 select-none">
-                      <div className="flex-1 h-px" style={{ backgroundColor: 'var(--chat-border)' }} />
+                    <div className="flex justify-center my-4 select-none">
                       <span
-                        className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border"
+                        className="text-[11px] font-semibold px-3 py-1 rounded-full border shadow-2xs backdrop-blur-xs"
                         style={{
                           backgroundColor: 'var(--chat-surface)',
                           borderColor: 'var(--chat-border)',
@@ -165,7 +188,6 @@ export const MessageList: React.FC<MessageListProps> = ({
                       >
                         {currentDateLabel}
                       </span>
-                      <div className="flex-1 h-px" style={{ backgroundColor: 'var(--chat-border)' }} />
                     </div>
                   )}
 
@@ -176,6 +198,8 @@ export const MessageList: React.FC<MessageListProps> = ({
                     canPin={canPin}
                     canModerateRemove={canModerateRemove && msg.senderRole === 'student'}
                     isInputLocked={isInputLocked}
+                    isFirstInGroup={!sameAsPrev}
+                    isLastInGroup={!sameAsNext}
                     onReply={onReply}
                     onEdit={onEdit}
                     onDelete={onDelete}
@@ -198,7 +222,7 @@ export const MessageList: React.FC<MessageListProps> = ({
         <button
           type="button"
           onClick={() => scrollToBottom('smooth')}
-          className="absolute right-4 bottom-4 z-20 w-10 h-10 rounded-full border shadow-lg flex items-center justify-center cursor-pointer"
+          className="absolute right-4 bottom-4 z-20 w-10 h-10 rounded-full border shadow-lg flex items-center justify-center cursor-pointer hover:scale-105 transition"
           style={{
             backgroundColor: 'var(--chat-surface)',
             borderColor: 'var(--chat-border-strong)',
@@ -206,7 +230,7 @@ export const MessageList: React.FC<MessageListProps> = ({
           title="Xuống tin nhắn mới nhất"
           aria-label="Xuống tin nhắn mới nhất"
         >
-          <ArrowDown className="w-4 h-4 text-[#F97316]" />
+          <ArrowDown className="w-4 h-4 text-[var(--chat-accent)]" />
         </button>
       )}
     </div>

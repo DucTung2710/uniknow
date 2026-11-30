@@ -1,25 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  CheckCheck,
-  Reply,
-  Edit2,
-  Trash2,
-  Copy,
   Check,
-  FileText,
-  Download,
-  Smile,
+  CheckCheck,
+  Copy,
   CornerDownRight,
-  Pin,
+  Download,
+  Edit2,
+  FileText,
   Flag,
-  ShieldAlert,
   MoreHorizontal,
+  Pin,
+  Reply,
+  ShieldAlert,
+  Smile,
+  Trash2,
 } from 'lucide-react';
-import type { ChatMessage, ChatRoom, ChatUser } from './types';
-import { RoleBadge } from './RoleBadge';
 import { AuthorizedImage } from './AuthorizedImage';
 import { ChatAvatar } from './ChatAvatar';
+import { RoleBadge } from './RoleBadge';
 import { downloadAuthorizedAttachment } from './chatApi';
+import type { ChatMessage, ChatRoom, ChatUser } from './types';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -28,6 +28,8 @@ interface MessageBubbleProps {
   canPin: boolean;
   canModerateRemove: boolean;
   isInputLocked: boolean;
+  isFirstInGroup?: boolean;
+  isLastInGroup?: boolean;
   onReply: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage) => void;
   onDelete: (messageId: string) => void;
@@ -39,7 +41,7 @@ interface MessageBubbleProps {
   messageLayout?: 'discord' | 'bubble';
 }
 
-const QUICK_EMOJIS = ['👍', '❤️', '🔥', '👏', '😂', '🎉', '💡', '✅'];
+const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '👏', '🎉'];
 
 /**
  * XSS-safe formatter: parses fenced ```code``` and inline `code` strictly into React JSX nodes.
@@ -93,6 +95,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   canPin,
   canModerateRemove,
   isInputLocked,
+  isFirstInGroup = true,
+  isLastInGroup = true,
   onReply,
   onEdit,
   onDelete,
@@ -278,9 +282,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             setActionsOpen(false);
           }}
           className={`p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer ${
-            isPinned ? 'text-[#F97316]' : ''
+            isPinned ? 'text-[var(--chat-accent)]' : ''
           }`}
-          title={isPinned ? 'Đang ghim' : 'Ghim tin nhắn'}
+          title={isPinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
         >
           <Pin className="w-3.5 h-3.5" />
         </button>
@@ -334,7 +338,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     if (!message.attachment) return null;
     if (message.attachment.kind === 'image') {
       return (
-        <div className="my-1.5">
+        <div className="my-1">
           <AuthorizedImage
             src={message.attachment.url}
             alt={message.attachment.name}
@@ -348,13 +352,14 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
     return (
       <div
-        className="my-1.5 p-2.5 max-w-sm rounded-xl border flex items-center gap-3"
+        className="my-1 p-2.5 max-w-sm rounded-xl border flex items-center gap-3"
         style={{
-          backgroundColor: 'var(--chat-bg)',
+          backgroundColor: 'var(--chat-surface-elevated)',
           borderColor: 'var(--chat-border)',
+          color: 'var(--chat-ink)',
         }}
       >
-        <div className="w-9 h-9 rounded-lg bg-[#F97316]/15 text-[#F97316] flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 rounded-lg bg-[var(--chat-accent-soft)] text-[var(--chat-accent)] flex items-center justify-center shrink-0">
           <FileText className="w-5 h-5" />
         </div>
         <div className="flex-1 min-w-0">
@@ -381,7 +386,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   const renderReactions = () => {
     if (reactionEntries.length === 0) return null;
     return (
-      <div className="flex flex-wrap gap-1 mt-1.5">
+      <div className={`flex flex-wrap gap-1 mt-1 ${isOutgoing ? 'justify-end' : 'justify-start'}`}>
         {reactionEntries.map(([emoji, userIds]) => {
           const reacted = userIds.includes(currentUser.id);
           return (
@@ -389,14 +394,14 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               key={emoji}
               type="button"
               onClick={() => onReact(message.id, emoji)}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs border transition cursor-pointer ${
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border transition cursor-pointer shadow-2xs ${
                 reacted
-                  ? 'border-[#F97316] bg-[#F97316]/15 font-bold'
+                  ? 'border-[var(--chat-accent)] bg-[var(--chat-accent-soft)] font-bold'
                   : 'border-[var(--chat-border)] bg-[var(--chat-surface)] hover:border-[var(--chat-border-strong)]'
               }`}
             >
               <span>{emoji}</span>
-              <span className="text-[11px] font-mono">{userIds.length}</span>
+              <span className="text-[10.5px] font-mono">{userIds.length}</span>
             </button>
           );
         })}
@@ -424,8 +429,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             className="flex items-center gap-1.5 text-xs mb-1.5 pl-2 cursor-pointer text-left max-w-full"
             style={{ color: 'var(--chat-muted)' }}
           >
-            <CornerDownRight className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
-            <span className="font-bold text-[#F97316] shrink-0">
+            <CornerDownRight className="w-3.5 h-3.5 text-[var(--chat-accent)] shrink-0" />
+            <span className="font-bold text-[var(--chat-accent)] shrink-0">
               {message.replyTo.senderName}:
             </span>
             <span className="truncate italic">{message.replyTo.text}</span>
@@ -454,7 +459,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                   (đã sửa)
                 </span>
               )}
-              {isPinned && <Pin className="w-3 h-3 text-[#F97316]" />}
+              {isPinned && <Pin className="w-3 h-3 text-[var(--chat-accent)]" />}
               {isOutgoing && <CheckCheck className="w-3.5 h-3.5 text-emerald-500" />}
               <span className="ml-auto">{mobileActionsTrigger}</span>
             </div>
@@ -476,63 +481,75 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     );
   }
 
+  /* Zalo-style Grouped Message Card */
+  const bubbleRadius = isOutgoing
+    ? `${isFirstInGroup ? 'rounded-2xl' : 'rounded-2xl rounded-tr-md'} ${
+        isLastInGroup ? '' : 'rounded-br-md'
+      }`
+    : `${isFirstInGroup ? 'rounded-2xl' : 'rounded-2xl rounded-tl-md'} ${
+        isLastInGroup ? '' : 'rounded-bl-md'
+      }`;
+
   return (
     <div
       ref={bubbleRootRef}
       id={`msg-${message.id}`}
-      className={`group/bubble relative flex flex-col mb-2.5 ${
+      className={`group/bubble relative flex flex-col ${isLastInGroup ? 'mb-3' : 'mb-1'} ${
         isOutgoing ? 'items-end' : 'items-start'
       }`}
     >
       <div
-        className={`flex items-end gap-2 max-w-[88%] sm:max-w-[76%] md:max-w-[68%] ${
+        className={`flex items-start gap-2.5 max-w-[88%] sm:max-w-[76%] md:max-w-[66%] ${
           isOutgoing ? 'flex-row-reverse' : 'flex-row'
         }`}
       >
         {!isOutgoing && (
-          <div className="mb-1 shrink-0">
-            <ChatAvatar
-              name={message.senderName || 'U'}
-              avatar={message.senderAvatar}
-              sizeClass="w-8 h-8"
-              textSizeClass="text-xs"
-            />
+          <div className="w-8 shrink-0 flex justify-center">
+            {isFirstInGroup && (
+              <ChatAvatar
+                name={message.senderName || 'U'}
+                avatar={message.senderAvatar}
+                sizeClass="w-8 h-8"
+                textSizeClass="text-xs"
+              />
+            )}
           </div>
         )}
 
         <div className="relative flex flex-col min-w-0">
+          {!isOutgoing && isFirstInGroup && (
+            <div className="flex items-center gap-1.5 flex-wrap mb-1 px-0.5">
+              <span className="text-xs font-bold" style={{ color: 'var(--chat-sub)' }}>
+                {message.senderName || 'Thành viên'}
+              </span>
+              {message.senderRole && <RoleBadge role={message.senderRole} compact />}
+            </div>
+          )}
+
           <div
-            className={`relative px-3.5 py-2.5 rounded-2xl border shadow-xs text-sm break-words ${
-              isOutgoing ? 'rounded-br-xs' : 'rounded-bl-xs'
-            } ${mentionsCurrentUser ? 'chat-mention-highlight' : ''}`}
+            className={`relative px-3.5 py-2 border shadow-2xs text-sm break-words ${bubbleRadius} ${
+              mentionsCurrentUser ? 'chat-mention-highlight' : ''
+            }`}
             style={{
               backgroundColor: isOutgoing ? 'var(--chat-bubble-out)' : 'var(--chat-bubble-in)',
+              color: isOutgoing ? 'var(--chat-bubble-out-ink)' : 'var(--chat-ink)',
               borderColor: isPinned
                 ? 'var(--chat-accent)'
                 : isOutgoing
                 ? 'var(--chat-bubble-out-border)'
-                : 'var(--chat-border)',
+                : 'var(--chat-bubble-in-border)',
             }}
           >
-            {!isOutgoing && (
-              <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                <span className="text-xs font-extrabold">{message.senderName || 'Thành viên'}</span>
-                {message.senderRole && <RoleBadge role={message.senderRole} compact />}
-              </div>
-            )}
-
             {message.replyTo && (
               <button
                 type="button"
                 onClick={() => onJumpToMessage?.(message.replyTo!.id)}
-                className="w-full text-left mb-2 pl-2.5 py-1 pr-2 rounded-lg border-l-2 border-[#F97316] bg-black/5 dark:bg-white/5 text-xs cursor-pointer"
+                className="w-full text-left mb-2 pl-2.5 py-1.5 pr-2.5 rounded-lg border-l-2 border-[var(--chat-accent)] bg-black/5 dark:bg-white/10 text-xs cursor-pointer"
               >
-                <p className="font-bold text-[11px] text-[#F97316] truncate">
+                <p className="font-bold text-[11px] text-[var(--chat-accent)] truncate">
                   {message.replyTo.senderName}
                 </p>
-                <p className="text-[11px] truncate italic" style={{ color: 'var(--chat-muted)' }}>
-                  {message.replyTo.text}
-                </p>
+                <p className="text-[11px] truncate opacity-80">{message.replyTo.text}</p>
               </button>
             )}
 
@@ -544,16 +561,22 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               </div>
             )}
 
-            <div
-              className="flex items-center justify-end gap-1 text-[10px] font-mono mt-1 select-none"
-              style={{ color: 'var(--chat-muted)' }}
-            >
-              {isPinned && <Pin className="w-2.5 h-2.5 text-[#F97316]" />}
-              {message.isEdited && <span className="italic">đã sửa</span>}
-              <span>{timeString}</span>
-              {isOutgoing && <CheckCheck className="w-3.5 h-3.5 text-emerald-500" />}
-              {mobileActionsTrigger}
-            </div>
+            {(isLastInGroup || isPinned || message.isEdited) && (
+              <div
+                className="flex items-center justify-end gap-1 text-[10px] tabular-nums mt-1 select-none"
+                style={{
+                  color: isOutgoing ? 'var(--chat-bubble-out-meta)' : 'var(--chat-muted)',
+                }}
+              >
+                {isPinned && <Pin className="w-2.5 h-2.5 text-[var(--chat-accent)]" />}
+                {message.isEdited && <span className="italic">đã sửa ·</span>}
+                <span>{timeString}</span>
+                {isOutgoing && isLastInGroup && (
+                  <CheckCheck className="w-3.5 h-3.5 text-emerald-500" />
+                )}
+                {mobileActionsTrigger}
+              </div>
+            )}
           </div>
 
           {renderReactions()}

@@ -3,7 +3,10 @@ import { MessageSquare, Menu, Flag, X, Loader2 } from 'lucide-react';
 import './chat.css';
 import { useApp } from '../../context/AppContext';
 import { buildChatWebSocketUrl, chatApi, dispatchUnreadCount } from './chatApi';
+import { ZaloNavRail, type ZaloNavSection } from './ZaloNavRail';
 import { Sidebar } from './Sidebar';
+import { ContactsWorkspace, type ContactsCategory } from './ContactsWorkspace';
+import { AddFriendModal } from './AddFriendModal';
 import { ChatHeader } from './ChatHeader';
 import { MessageList } from './MessageList';
 import { ChatComposer } from './ChatComposer';
@@ -51,9 +54,12 @@ export const ChatPage: React.FC = () => {
   const [messagesByRoom, setMessagesByRoom] = useState<Record<string, ChatMessage[]>>({});
   const [typingByRoom, setTypingByRoom] = useState<Record<string, ChatTypingState | null>>({});
 
+  const [navSection, setNavSection] = useState<ZaloNavSection>('messages');
+  const [contactsCategory, setContactsCategory] = useState<ContactsCategory>('friends');
   const [filter, setFilter] = useState<SidebarFilter>('all');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [isAddFriendOpen, setIsAddFriendOpen] = useState(false);
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -279,6 +285,7 @@ export const ChatPage: React.FC = () => {
     try {
       const res = await chatApi.createDirectRoom(target.id);
       await loadBootstrap(true);
+      setNavSection('messages');
       setActiveRoomId(res.room.id);
     } catch (err) {
       addToast('error', 'Không thể mở hội thoại', err instanceof Error ? err.message : 'Lỗi kết nối.');
@@ -288,6 +295,7 @@ export const ChatPage: React.FC = () => {
   const handleCreateGroup = async (payload: Parameters<typeof chatApi.createGroupRoom>[0]) => {
     const res = await chatApi.createGroupRoom(payload);
     await loadBootstrap(true);
+    setNavSection('messages');
     setActiveRoomId(res.room.id);
     addToast('success', 'Đã tạo nhóm', `Nhóm "${res.room.name}" đã sẵn sàng.`);
   };
@@ -415,10 +423,23 @@ export const ChatPage: React.FC = () => {
     }
   };
 
+  const totalUnreadMessages = useMemo(
+    () => rooms.reduce((sum, r) => sum + (r.unreadCount || 0), 0),
+    [rooms]
+  );
+
+  const pendingFriendRequestsCount = useMemo(
+    () =>
+      chatUser
+        ? friendRequests.filter((r) => r.status === 'pending' && r.toUserId === chatUser.id).length
+        : 0,
+    [friendRequests, chatUser]
+  );
+
   if (!appUser) {
     return (
       <div className="uniknow-chat-root p-8 flex flex-col items-center justify-center min-h-[60vh] text-center gap-3">
-        <MessageSquare className="w-10 h-10 text-[#F97316]" />
+        <MessageSquare className="w-10 h-10 text-[var(--chat-accent)]" />
         <h2 className="font-display font-bold text-lg">Vui lòng đăng nhập để sử dụng Tin nhắn</h2>
         <button
           type="button"
@@ -435,7 +456,7 @@ export const ChatPage: React.FC = () => {
     return (
       <div className="uniknow-chat-root h-[calc(100dvh-64px)] min-h-[520px] flex items-center justify-center">
         <div className="flex items-center gap-2.5 text-sm font-semibold">
-          <Loader2 className="w-5 h-5 animate-spin text-[#F97316]" />
+          <Loader2 className="w-5 h-5 animate-spin text-[var(--chat-accent)]" />
           <span>Đang tải hệ thống tin nhắn nội bộ...</span>
         </div>
       </div>
@@ -444,22 +465,42 @@ export const ChatPage: React.FC = () => {
 
   return (
     <div className="uniknow-chat-root h-[calc(100dvh-64px)] min-h-[520px] flex overflow-hidden relative border-t border-[var(--chat-border)]">
+      <ZaloNavRail
+        currentUser={chatUser}
+        activeSection={navSection}
+        totalUnread={totalUnreadMessages}
+        pendingRequestsCount={pendingFriendRequestsCount}
+        soundEnabled={localSoundEnabled && !isSoundMuted}
+        onSelectSection={(section) => setNavSection(section)}
+        onOpenAvatarModal={() => setIsAvatarModalOpen(true)}
+        onOpenAddFriend={() => setIsAddFriendOpen(true)}
+        onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
+        onToggleSound={() => setLocalSoundEnabled((v) => !v)}
+      />
+
       <Sidebar
         currentUser={chatUser}
+        navSection={navSection}
+        contactsCategory={contactsCategory}
         rooms={rooms}
         users={users}
         friends={friends}
         friendRequests={friendRequests}
         activeRoomId={activeRoomId}
         filter={filter}
+        onSelectNavSection={(section) => setNavSection(section)}
+        onSelectContactsCategory={(cat) => setContactsCategory(cat)}
         onFilterChange={setFilter}
-        onSelectRoom={(id) => setActiveRoomId(id)}
+        onSelectRoom={(id) => {
+          setNavSection('messages');
+          setActiveRoomId(id);
+        }}
         onStartDirectMessage={(u) => void handleStartDirectMessage(u)}
         onSendFriendRequest={(u) => void handleSendFriendRequest(u)}
         onRespondFriendRequest={(requestId, action, partnerName) =>
           void handleRespondFriendRequest(requestId, action, partnerName)
         }
-        onRemoveFriend={(u) => void handleRemoveFriend(u)}
+        onOpenAddFriend={() => setIsAddFriendOpen(true)}
         onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
         onOpenAvatarModal={() => setIsAvatarModalOpen(true)}
         isOpenMobile={isMobileSidebarOpen}
@@ -467,12 +508,29 @@ export const ChatPage: React.FC = () => {
       />
 
       <section className="flex-1 flex flex-col h-full min-w-0 relative">
-        {activeRoom ? (
+        {navSection === 'contacts' ? (
+          <ContactsWorkspace
+            category={contactsCategory}
+            currentUser={chatUser}
+            users={users}
+            friends={friends}
+            friendRequests={friendRequests}
+            onCategoryChange={setContactsCategory}
+            onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+            onStartDirectMessage={(u) => void handleStartDirectMessage(u)}
+            onSendFriendRequest={(u) => void handleSendFriendRequest(u)}
+            onRespondFriendRequest={(requestId, action, partnerName) =>
+              void handleRespondFriendRequest(requestId, action, partnerName)
+            }
+            onRemoveFriend={(u) => void handleRemoveFriend(u)}
+          />
+        ) : activeRoom ? (
           <>
             <ChatHeader
               room={activeRoom}
               typingUser={activeTyping}
               canPin={canPinInActiveRoom}
+              isDetailsOpen={isDetailsOpen}
               onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
               onToggleSearch={() => setIsSearchOpen((v) => !v)}
               isSearchOpen={isSearchOpen}
@@ -528,6 +586,7 @@ export const ChatPage: React.FC = () => {
 
             <ChatComposer
               roomId={activeRoom.id}
+              roomName={activeRoom.name}
               lockReason={inputLockReason}
               onSendMessage={handleSendMessage}
               onEditMessage={handleEditMessage}
@@ -554,20 +613,20 @@ export const ChatPage: React.FC = () => {
               <Menu className="w-4 h-4" />
               <span>Mở danh sách tin nhắn</span>
             </button>
-            <div className="w-16 h-16 rounded-2xl bg-[#F97316]/15 text-[#F97316] flex items-center justify-center">
+            <div className="w-16 h-16 rounded-2xl bg-[var(--chat-accent-soft)] text-[var(--chat-accent)] flex items-center justify-center">
               <MessageSquare className="w-8 h-8" />
             </div>
             <h3 className="font-display font-extrabold text-base">
-              Chọn hoặc tạo cuộc trò chuyện mới
+              Chào mừng đến với Tin nhắn Uniknow
             </h3>
             <p className="text-xs max-w-sm" style={{ color: 'var(--chat-muted)' }}>
-              Nhắn tin 1-1 với bạn bè & giáo viên, tham gia nhóm Lớp học hoặc lập Nhóm học tập.
+              Chọn cuộc trò chuyện bên trái hoặc bấm Thêm bạn bằng Mã kết bạn / MSHS để bắt đầu.
             </p>
           </div>
         )}
       </section>
 
-      {activeRoom && (
+      {navSection === 'messages' && activeRoom && (
         <ChatDetailsDrawer
           room={activeRoom}
           messages={activeMessages}
@@ -576,6 +635,9 @@ export const ChatPage: React.FC = () => {
           isOpen={isDetailsOpen}
           canManageGroup={canManageActiveGroup}
           canManageClass={canManageActiveClass}
+          soundEnabled={localSoundEnabled && !isSoundMuted}
+          onToggleSound={() => setLocalSoundEnabled((v) => !v)}
+          onOpenSearch={() => setIsSearchOpen(true)}
           onClose={() => setIsDetailsOpen(false)}
           onOpenImage={(url, name) => setPreviewImage({ url, name })}
           onStartDirectMessage={(u) => void handleStartDirectMessage(u)}
@@ -601,6 +663,20 @@ export const ChatPage: React.FC = () => {
           }}
         />
       )}
+
+      <AddFriendModal
+        isOpen={isAddFriendOpen}
+        currentUser={chatUser}
+        users={users}
+        friends={friends}
+        friendRequests={friendRequests}
+        onClose={() => setIsAddFriendOpen(false)}
+        onStartDirectMessage={(u) => void handleStartDirectMessage(u)}
+        onSendFriendRequest={(u) => void handleSendFriendRequest(u)}
+        onRespondFriendRequest={(requestId, action, partnerName) =>
+          void handleRespondFriendRequest(requestId, action, partnerName)
+        }
+      />
 
       <CreateGroupModal
         isOpen={isCreateGroupOpen}
