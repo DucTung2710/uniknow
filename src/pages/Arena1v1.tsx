@@ -729,21 +729,6 @@ export const Arena1v1: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1.5 text-xs text-[#57534E] dark:text-[#A1A1AA]">
-              <div className="font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                ⚖️ Cơ chế Công bằng Đấu trí Học thuật Đối kháng 1-1:
-              </div>
-              <p>
-                • Công thức điểm tốc độ:{' '}
-                <code className="text-[#F97316] dark:text-[#FB923C] font-bold">
-                  Score = BasePoint * (1 + 0.5 * (T_max - T_used) / T_max)
-                </code>
-              </p>
-              <p>
-                • Chế tài Ngăn chặn Thao tác Chọn Ngẫu nhiên Thiếu Tư duy: Chọn sai trong 3 giây đầu bị tạm khóa 3 giây.
-              </p>
-            </div>
           </div>
         </UiverseSpotlightBentoCard>
       )}
