@@ -277,7 +277,7 @@ export function transformPythonExpressionToJs(rawLine: string): string {
     .replace(/\.endswith\s*\(/g, '.endsWith(')
     .replace(/\.find\s*\(/g, '.indexOf(')
     .replace(/sorted\s*\(([^,)]+),\s*reverse\s*=\s*(true|false)\s*\)/g, 'sorted($1, { reverse: $2 })')
-    .replace(/(\w+|\([^)]+\))\s*\/\/\s*(\w+|\([^)]+\))/g, 'Math.floor($1 / $2)');
+    .replace(/((?:\w+|\([^()]*\))(?:\s*[*\/%]\s*(?:\w+|\([^()]*\)))*)\s*\/\/\s*(\w+|\([^()]*\))/g, 'Math.floor(($1) / ($2))');
 
   return line;
 }

@@ -1,3 +1,4 @@
+import { MULTI_SUBJECT_QUESTIONS } from '../data/multiSubjectQuestions';
 import { IS_DEMO_MODE } from '../utils/appMode';
 import { clearLegacySessionStorage } from '../utils/securityCrypto';
 import React, {
@@ -136,6 +137,7 @@ import {
 } from '../utils/hashRouter';
 
 export type AppRoute =
+  | 'not-found'
   | 'landing'
   | 'auth'
   | 'join-class'
@@ -608,6 +610,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 const BASE_QUESTION_BANK: Question[] = [
   ...SEED_QUESTIONS,
+  ...MULTI_SUBJECT_QUESTIONS,
   ...NOCTORIUM_MATH_QUESTIONS,
   ...MATH_CORE_PDF_QUESTIONS,
 ];
@@ -1889,6 +1892,38 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     pendingHashRouteRef.current = null;
     if (typeof fetch !== 'undefined') {
       fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: getClientAuthHeaders() }).catch(() => {});
+    }
+    if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+      void caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys.map((key) =>
+              caches.open(key).then(async (cache) => {
+                const requests = await cache.keys();
+                await Promise.all(
+                  requests
+                    .filter((req) => {
+                      try {
+                        const pathname = new URL(req.url).pathname;
+                        return (
+                          pathname.startsWith('/answer-pdfs/') ||
+                          pathname.startsWith('/chat-uploads/')
+                        );
+                      } catch {
+                        return (
+                          req.url.includes('/answer-pdfs/') ||
+                          req.url.includes('/chat-uploads/')
+                        );
+                      }
+                    })
+                    .map((req) => cache.delete(req))
+                );
+              })
+            )
+          )
+        )
+        .catch(() => {});
     }
     try {
       localStorage.removeItem(SESSION_KEY);
@@ -4884,10 +4919,12 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
 
     const targetCls = classrooms.find((c) => c.id === classroomId);
     const targetAsg = targetCls?.assignments.find((a) => a.id === assignmentId);
-    const isHybrid =
-      targetAsg?.deliveryMode === 'HYBRID_WORKSHEET_UPLOAD' ||
-      Boolean(payload.writtenWorkLatexOrText?.trim());
-    const score10 = payload.autoGradedScore10 ?? 9.0;
+    const hasAuthoritativeAutoScore =
+      targetAsg?.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' &&
+      !payload.writtenWorkLatexOrText?.trim() &&
+      !payload.pythonCodeSubmitted?.trim() &&
+      typeof payload.autoGradedScore10 === 'number' &&
+      Number.isFinite(payload.autoGradedScore10);
 
     const newSub: StudentHomeworkSubmission = {
       id: `sub_${Date.now()}`,
@@ -4899,15 +4936,15 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       submittedAt: nowUtc,
       isLate: false,
       seedSignatureUsed: seedSig,
-      autoGradedScore10: score10,
+      ...(hasAuthoritativeAutoScore ? { autoGradedScore10: payload.autoGradedScore10 } : {}),
       writtenWorkLatexOrText: payload.writtenWorkLatexOrText,
       pythonCodeSubmitted: payload.pythonCodeSubmitted,
       tabSwitchCount: payload.tabSwitchCount ?? 0,
       timeSpentSeconds: payload.timeSpentSeconds ?? 420,
       integrityStatus: (payload.tabSwitchCount ?? 0) >= 3 ? 'FLAGGED' : 'CLEAN',
-      gradingStatus: isHybrid ? 'PENDING_TEACHER_REVIEW' : 'AUTO_GRADED',
-      finalScoreScale10: score10,
-      xpBonusAwarded: isHybrid ? 0 : 40,
+      gradingStatus: hasAuthoritativeAutoScore ? 'AUTO_GRADED' : 'PENDING_TEACHER_REVIEW',
+      finalScoreScale10: hasAuthoritativeAutoScore ? Number(payload.autoGradedScore10) : 0,
+      xpBonusAwarded: hasAuthoritativeAutoScore ? 40 : 0,
     };
 
     setClassrooms((prev) =>

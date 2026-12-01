@@ -66,8 +66,16 @@ export const FeedbackHub: React.FC = () => {
           (item.status === 'IMPLEMENTED' ? 50 : 0)),
       0
     );
+    const avgTrustScore =
+      totalCount > 0
+        ? Math.round(
+            feedbackItems.reduce((sum, item) => sum + (item.authorTrustScore ?? 100), 0) /
+              totalCount
+          )
+        : null;
     return {
       avgRating,
+      avgTrustScore,
       implementedCount,
       rewardedXpTotal,
     };
@@ -190,7 +198,11 @@ export const FeedbackHub: React.FC = () => {
             Tin cậy học thuật
           </div>
           <div className="font-mono text-xl sm:text-2xl font-extrabold text-[#059669] dark:text-[#34D399] mt-1 tabular-nums">
-            —
+            {stats.avgTrustScore !== null
+              ? `${stats.avgTrustScore}%`
+              : currentUser
+              ? `${currentUser.trustScore}%`
+              : 'Chưa có dữ liệu'}
           </div>
         </UiverseSpotlightBentoCard>
 
@@ -282,7 +294,7 @@ export const FeedbackHub: React.FC = () => {
                   onChange={(e) => setFormSubjectId(e.target.value)}
                   className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
                 >
-                  <option value="all">Toàn hệ thống (8 môn)</option>
+                  <option value="all">Toàn hệ thống ({subjects.length} môn)</option>
                   {subjects.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -572,7 +584,7 @@ export const UiverseFloatingFeedbackWidget: React.FC = () => {
               onChange={(e) => setSubjectId(e.target.value)}
               className="w-full min-w-0 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold text-[#1C1917] dark:text-[#F4F4F5]"
             >
-              <option value="all">Tất cả 8 môn</option>
+              <option value="all">Tất cả {subjects.length} môn</option>
               {subjects.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.shortName}

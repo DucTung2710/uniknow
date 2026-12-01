@@ -95,7 +95,7 @@ export function httpSecurity(bus: RuntimeCacheAndBus): RequestHandler {
       }
       if (/\/(?:api\/)?auth\/(?:google\/(start|callback|exchange)|callback|register|register-teacher)$/.test(path)) {
         const category = path.endsWith('/callback') ? 'callback' : path.split('/').pop();
-        const rate = await bus.checkRateLimit('security:auth:' + category + ':' + ip, 10, 600);
+        const rate = await bus.checkRateLimit('security:auth:' + category + ':' + ip, Math.max(1, Math.min(10000, Number.parseInt(process.env.RATE_LIMIT_AUTH_MAX || '10', 10) || 10)), 600);
         if (!rate.allowed) {
           res.setHeader('Retry-After', String(rate.retryAfterSeconds));
           res.status(429).json({ error: 'Quá nhiều yêu cầu xác thực. Vui lòng chờ.' });

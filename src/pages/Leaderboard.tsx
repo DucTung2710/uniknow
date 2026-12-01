@@ -1,3 +1,4 @@
+import { SHOWCASE_STUDENTS } from '../data/showcaseData';
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import {
@@ -12,7 +13,8 @@ import { KienMascot } from '../components/mascot/KienMascot';
 import { getKienRankInfo } from '../utils/kienRanks';
 
 export const Leaderboard: React.FC = () => {
-  const { users, currentUser } = useApp();
+  const { users: realUsers, currentUser } = useApp();
+  const users = currentUser ? realUsers : SHOWCASE_STUDENTS;
 
   const [boardMode, setBoardMode] = useState<'clans' | 'students'>('clans');
   const [selectedClass, setSelectedClass] = useState<string>('ALL');
@@ -106,7 +108,7 @@ export const Leaderboard: React.FC = () => {
                     <th className="py-2.5 px-3">TRƯỜNG</th>
                     <th className="py-2.5 px-3 text-right">SĨ SỐ</th>
                     <th className="py-2.5 px-3 text-right">ELO TRUNG BÌNH</th>
-                    <th className="py-2.5 px-3 text-right">XP TB / TUẦN</th>
+                    <th className="py-2.5 px-3 text-right">XP TB TÍCH LŨY</th>
                     <th className="py-2.5 px-3 text-right">ĐỘ TIN CẬY</th>
                   </tr>
                 </thead>

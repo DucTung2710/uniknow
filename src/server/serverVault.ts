@@ -1,3 +1,5 @@
+import { DEVELOPMENT_SEED_PASSWORDS } from './seedCredentials';
+import { MULTI_SUBJECT_QUESTIONS } from '../data/multiSubjectQuestions';
 import crypto from 'crypto';
 import { getClassAdmission } from './classAdmission';
 import fs from 'fs';
@@ -179,7 +181,7 @@ function createInitialVaultData(): ServerVaultData {
   return {
     version: 2,
     updatedAt: new Date().toISOString(),
-    users: structuredClone(SEED_USERS),
+    users: structuredClone(SEED_USERS).map(user => ({ ...user, password: hashPasswordWithSalt(process.env['SEED_PASSWORD_' + user.id.toUpperCase()] || (process.env.NODE_ENV !== 'production' ? DEVELOPMENT_SEED_PASSWORDS[user.id] : undefined) || crypto.randomUUID()) })),
     classrooms: structuredClone(SEED_CLASSROOMS),
     customQuestions: [],
     deletedQuestionIds: [],
@@ -194,6 +196,15 @@ function createInitialVaultData(): ServerVaultData {
     systemSettings: structuredClone(DEFAULT_SYSTEM_SETTINGS),
     authSessions: {},
   };
+}
+
+const MAX_TEACHER_PROOF_DATA_URL_LENGTH = 2_500_000;
+
+function isAllowedProofImageDataUrl(value: string): boolean {
+  return (
+    value.length <= MAX_TEACHER_PROOF_DATA_URL_LENGTH &&
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
+  );
 }
 
 /**
@@ -569,7 +580,7 @@ export class ServerVault {
 
   public getMergedQuestions(): Question[] {
     return mergeQuestionBank(
-      [...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS, ...MATH_CORE_PDF_QUESTIONS],
+      [...SEED_QUESTIONS, ...MULTI_SUBJECT_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS, ...MATH_CORE_PDF_QUESTIONS],
       this.data.customQuestions,
       this.data.deletedQuestionIds
     );
@@ -908,6 +919,9 @@ export class ServerVault {
     if (jwt.valid && jwt.payload && await this.runtimeBus.isJtiRevoked(jwt.payload.jti)) {
       return { valid: false, reason: 'INVALID_SESSION' };
     }
+    if (result.user && await this.runtimeBus.isUserBanned(result.user.id)) {
+      return { valid: false, user: result.user, reason: 'USER_BANNED' };
+    }
     return result;
   }
 
@@ -1137,6 +1151,15 @@ export class ServerVault {
     if (!payload.fullName?.trim() || !cleanEmail || !cleanUser || !payload.password || payload.password.length < 8) {
       return { ok: false, status: 400, error: 'Thiếu thông tin hoặc mật khẩu chưa đủ 8 ký tự.' };
     }
+    const rawProofImage =
+      typeof payload.proofImageDataUrl === 'string' ? payload.proofImageDataUrl.trim() : '';
+    if (rawProofImage && !isAllowedProofImageDataUrl(rawProofImage)) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Ảnh minh chứng chỉ hỗ trợ định dạng PNG, JPEG hoặc WebP (base64 hợp lệ, tối đa 1.5MB).',
+      };
+    }
     if (
       this.data.users.some(
         (u) => u.email.toLowerCase() === cleanEmail || u.username.toLowerCase() === cleanUser
@@ -1198,7 +1221,7 @@ export class ServerVault {
       assignedClassNames: classNames,
       yearsOfExperience: Number(payload.yearsOfExperience) || 1,
       proofDocType: payload.proofDocType || 'TEACHER_ID_CARD',
-      proofImageDataUrl: payload.proofImageDataUrl || '',
+      proofImageDataUrl: rawProofImage,
       portfolioOrNote: (payload.portfolioOrNote || '').trim(),
       canvaThreePointCheck: {
         fullNameMatched: false,
@@ -1236,9 +1259,18 @@ export class ServerVault {
     if (app.teacherUserId !== actorUserId) {
       return { ok: false, status: 403, error: 'Không có quyền cập nhật hồ sơ giáo viên khác.' };
     }
+    const rawProofImage =
+      typeof payload.proofImageDataUrl === 'string' ? payload.proofImageDataUrl.trim() : '';
+    if (!rawProofImage || !isAllowedProofImageDataUrl(rawProofImage)) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Ảnh minh chứng không hợp lệ. Vui lòng tải ảnh PNG, JPEG hoặc WebP hợp lệ (tối đa 1.5MB).',
+      };
+    }
     const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
     app.proofDocType = payload.proofDocType;
-    app.proofImageDataUrl = payload.proofImageDataUrl;
+    app.proofImageDataUrl = rawProofImage;
     if (payload.portfolioOrNote !== undefined) app.portfolioOrNote = payload.portfolioOrNote;
     app.status = 'PENDING_REVIEW';
     app.submittedAt = nowUtc;
@@ -1456,6 +1488,8 @@ export class ServerVault {
     this.data.users[idx] = updated;
     if (updated.isBanned || updates.role !== undefined) {
       this.revokeUserAuthSessions(updated.id);
+    } else if (updates.isBanned === false && this.runtimeBus) {
+      void this.runtimeBus.setUserBanned(updated.id, false);
     }
 
     const auditLog = this.appendAuditLog({
@@ -2063,13 +2097,17 @@ export class ServerVault {
     return { ...assignment, examCode: candidate };
   }
 
-  public upsertClassroom(classroom: ClassroomGrade10): ClassroomGrade10 {
+  public upsertClassroom(
+    classroom: ClassroomGrade10,
+    options?: { actorRole?: UserRole }
+  ): ClassroomGrade10 {
     const usedCodes = new Set<string>();
     for (const c of this.data.classrooms) {
       for (const a of c.assignments || []) {
         if (a.examCode) usedCodes.add(a.examCode.trim().toUpperCase());
       }
     }
+    const isTeacherSyncRestricted = options?.actorRole === 'TEACHER';
     const idx = this.data.classrooms.findIndex((c) => c.id === classroom.id);
     if (idx >= 0) {
       const existing = this.data.classrooms[idx];
@@ -2084,16 +2122,33 @@ export class ServerVault {
         }
         return this.ensureAssignmentExamCode(this.mergeAssignments([prev], [inc])[0], usedCodes);
       });
+      const existingStudentIds = new Set((existing.students || []).map((s) => s.userId));
+      const nextStudents = Array.isArray(classroom.students)
+        ? isTeacherSyncRestricted
+          ? classroom.students.filter((s) => s?.userId && existingStudentIds.has(s.userId))
+          : classroom.students
+        : existing.students;
       this.data.classrooms[idx] = {
         ...existing,
         ...classroom,
-        students: Array.isArray(classroom.students) ? classroom.students : existing.students,
+        students: nextStudents,
+        ...(isTeacherSyncRestricted
+          ? {
+              pendingJoinStudentIds: existing.pendingJoinStudentIds,
+              joinRequestSubmittedAt: existing.joinRequestSubmittedAt,
+            }
+          : {}),
         assignments: mergedAssignments,
       };
     } else {
       const normalizedClassroom: ClassroomGrade10 = {
         ...classroom,
-        students: Array.isArray(classroom.students) ? classroom.students : [],
+        students: isTeacherSyncRestricted
+          ? []
+          : Array.isArray(classroom.students)
+          ? classroom.students
+          : [],
+        ...(isTeacherSyncRestricted ? { pendingJoinStudentIds: [] } : {}),
         assignments: (Array.isArray(classroom.assignments) ? classroom.assignments : []).map((a) =>
           this.ensureAssignmentExamCode(
             { ...a, submissions: Array.isArray(a.submissions) ? a.submissions : [] },
@@ -2148,13 +2203,24 @@ export class ServerVault {
     return Array.from(byId.values());
   }
 
-  public syncClassrooms(incomingClassrooms: ClassroomGrade10[]): ClassroomGrade10[] {
+  public syncClassrooms(
+    incomingClassrooms: ClassroomGrade10[],
+    options?: { actorRole?: UserRole }
+  ): ClassroomGrade10[] {
+    const effectiveRole: UserRole = options?.actorRole === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'TEACHER';
     for (const cls of incomingClassrooms) {
       if (!cls || !cls.id) continue;
       const stored = this.data.classrooms.find(c => c.id === cls.id);
-      this.upsertClassroom(stored ? { ...cls,
-        pendingJoinStudentIds: stored.pendingJoinStudentIds,
-        joinRequestSubmittedAt: stored.joinRequestSubmittedAt } : cls);
+      this.upsertClassroom(
+        stored
+          ? {
+              ...cls,
+              pendingJoinStudentIds: stored.pendingJoinStudentIds,
+              joinRequestSubmittedAt: stored.joinRequestSubmittedAt,
+            }
+          : cls,
+        { actorRole: effectiveRole }
+      );
     }
     return this.getClassrooms();
   }
@@ -2278,7 +2344,7 @@ export class ServerVault {
   public deleteCustomQuestion(questionId: string): boolean {
     const before = this.data.customQuestions.length;
     this.data.customQuestions = this.data.customQuestions.filter((q) => q.id !== questionId);
-    const isSeeded = [...SEED_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS].some((q) => q.id === questionId);
+    const isSeeded = [...SEED_QUESTIONS, ...MULTI_SUBJECT_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS].some((q) => q.id === questionId);
     let tombstoned = false;
     if (isSeeded && !this.data.deletedQuestionIds.includes(questionId)) {
       this.data.deletedQuestionIds.push(questionId);
@@ -2501,6 +2567,9 @@ export class ServerVault {
       user.eloRating = Math.max(0, user.eloRating + eloRestored);
       user.trustScore = Math.max(0, Math.min(100, user.trustScore + trustDelta));
       user.isBanned = false;
+      if (this.runtimeBus) {
+        void this.runtimeBus.setUserBanned(user.id, false);
+      }
     }
 
     const auditLog = this.appendAuditLog({
@@ -2923,6 +2992,14 @@ export function authorizeClassroomSync(
     }
     if (inc.teacherId !== payload!.sub) {
       return { allowed: false, error: 'teacherId lớp học phải khớp tài khoản giáo viên.' };
+    }
+    const enrolledStudentIds = new Set((existing?.students || []).map((s) => s.userId));
+    const incomingStudents = Array.isArray(inc.students) ? inc.students : [];
+    if (incomingStudents.some((s) => !s?.userId || !enrolledStudentIds.has(s.userId))) {
+      return {
+        allowed: false,
+        error: 'Không được tự ý thêm học sinh qua đồng bộ lớp học; học sinh phải gửi yêu cầu và được duyệt vào lớp.',
+      };
     }
   }
   return { allowed: true };

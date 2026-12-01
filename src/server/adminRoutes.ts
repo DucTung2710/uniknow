@@ -29,6 +29,15 @@ function getClientIp(req: express.Request): string {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 const SESSION_COOKIE_NAME = 'uniknow_session';
 
 function extractRequestToken(req: express.Request): string | undefined {
@@ -286,7 +295,7 @@ export function mountAuthAndAdminRoutes(
         'Trân trọng,',
         'Hệ thống Học & Thi THPT UniKnow',
       ].join('\n'),
-      html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e6e0d4;border-radius:12px"><h2 style="color:#1c1917;margin-top:0">Khôi phục mật khẩu UniKnow THPT</h2><p>Xin chào <strong>${existingUser.fullName}</strong>,</p><p>Mã xác thực 6 số của bạn là:</p><div style="font-size:28px;font-weight:800;letter-spacing:6px;padding:14px 20px;background:#f5f2eb;border-radius:8px;text-align:center;color:#2563eb">${otp}</div><p style="color:#57534e;font-size:13px;margin-top:16px">Mã có hiệu lực trong 10 phút. Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p></div>`,
+      html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e6e0d4;border-radius:12px"><h2 style="color:#1c1917;margin-top:0">Khôi phục mật khẩu UniKnow THPT</h2><p>Xin chào <strong>${escapeHtml(existingUser.fullName)}</strong>,</p><p>Mã xác thực 6 số của bạn là:</p><div style="font-size:28px;font-weight:800;letter-spacing:6px;padding:14px 20px;background:#f5f2eb;border-radius:8px;text-align:center;color:#2563eb">${otp}</div><p style="color:#57534e;font-size:13px;margin-top:16px">Mã có hiệu lực trong 10 phút. Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.</p></div>`,
     });
 
     res.json({
@@ -312,6 +321,22 @@ export function mountAuthAndAdminRoutes(
     if (newPassword.length < 6) {
       res.status(400).json({ error: 'Mật khẩu mới phải có tối thiểu 6 ký tự.' });
       return;
+    }
+
+    const ip = getClientIp(req);
+    if (runtimeBus) {
+      const [rlIp, rlEmail] = await Promise.all([
+        runtimeBus.checkRateLimit(`rl:reset:ip:${ip}`, 30, 900),
+        runtimeBus.checkRateLimit(`rl:reset:email:${cleanEmail}`, 10, 900),
+      ]);
+      if (!rlIp.allowed || !rlEmail.allowed) {
+        const retryAfter = Math.max(rlIp.retryAfterSeconds, rlEmail.retryAfterSeconds);
+        res.status(429).json({
+          error: `Bạn đã thử đặt lại mật khẩu quá nhiều lần. Vui lòng thử lại sau ${retryAfter} giây.`,
+          retryAfterSeconds: retryAfter,
+        });
+        return;
+      }
     }
 
     const otpKey = `auth:otp:${cleanEmail}`;

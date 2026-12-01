@@ -382,7 +382,7 @@ describe('Pillar 5: URL Hash Router Helpers', () => {
     assert.equal(parseRouteFromHash('#/arena?pin=123456'), 'arena');
     assert.equal(parseRouteFromHash('#/leaderboard'), 'leaderboard');
     assert.equal(parseRouteFromHash('#/'), 'landing');
-    assert.equal(parseRouteFromHash('#/unknown-route'), null);
+    assert.equal(parseRouteFromHash('#/unknown-route'), 'not-found');
 
     assert.equal(formatRouteHash('dashboard'), '#/dashboard');
     assert.equal(formatRouteHash('arena'), '#/arena');

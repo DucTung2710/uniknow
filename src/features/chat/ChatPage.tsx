@@ -42,7 +42,7 @@ function checkQuietHoursClient(quietHours?: QuietHoursConfig): boolean {
 }
 
 export const ChatPage: React.FC = () => {
-  const { currentUser: appUser, addToast, isSoundMuted, setRoute } = useApp();
+  const { currentUser: appUser, addToast, isSoundMuted, setRoute, systemSettings } = useApp();
 
   const [loading, setLoading] = useState(true);
   const [chatUser, setChatUser] = useState<ChatUser | null>(null);
@@ -83,6 +83,35 @@ export const ChatPage: React.FC = () => {
   const wsRef = useRef<WebSocket | null>(null);
   const activeRoomRef = useRef<string | null>(null);
   const soundEnabledRef = useRef<boolean>(localSoundEnabled);
+  const chatRootRef = useRef<HTMLDivElement | null>(null);
+  const [topOffsetPx, setTopOffsetPx] = useState<number>(() =>
+    systemSettings?.maintenanceMode ? 140 : 64
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const measureOffset = () => {
+      const el = chatRootRef.current;
+      if (!el) return;
+      const docTop = Math.round(el.getBoundingClientRect().top + window.scrollY);
+      if (docTop >= 48 && docTop <= 280) {
+        setTopOffsetPx(docTop);
+      }
+    };
+    measureOffset();
+    const raf = window.requestAnimationFrame(measureOffset);
+    window.addEventListener('resize', measureOffset);
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined' && chatRootRef.current?.parentElement) {
+      observer = new ResizeObserver(measureOffset);
+      observer.observe(chatRootRef.current.parentElement);
+    }
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', measureOffset);
+      observer?.disconnect();
+    };
+  }, [systemSettings?.maintenanceMode, systemSettings?.maintenanceMessage, loading]);
 
   useEffect(() => {
     activeRoomRef.current = activeRoomId;
@@ -454,7 +483,11 @@ export const ChatPage: React.FC = () => {
 
   if (loading || !chatUser) {
     return (
-      <div className="uniknow-chat-root h-[calc(100dvh-64px)] min-h-[520px] flex items-center justify-center">
+      <div
+        ref={chatRootRef}
+        className="uniknow-chat-root min-h-[320px] flex items-center justify-center"
+        style={{ height: `calc(100dvh - ${topOffsetPx}px)` }}
+      >
         <div className="flex items-center gap-2.5 text-sm font-semibold">
           <Loader2 className="w-5 h-5 animate-spin text-[var(--chat-accent)]" />
           <span>Đang tải hệ thống tin nhắn nội bộ...</span>
@@ -464,7 +497,11 @@ export const ChatPage: React.FC = () => {
   }
 
   return (
-    <div className="uniknow-chat-root h-[calc(100dvh-64px)] min-h-[520px] flex overflow-hidden relative border-t border-[var(--chat-border)]">
+    <div
+      ref={chatRootRef}
+      className="uniknow-chat-root min-h-[320px] flex overflow-hidden relative border-t border-[var(--chat-border)]"
+      style={{ height: `calc(100dvh - ${topOffsetPx}px)` }}
+    >
       <ZaloNavRail
         currentUser={chatUser}
         activeSection={navSection}
@@ -617,7 +654,7 @@ export const ChatPage: React.FC = () => {
               <MessageSquare className="w-8 h-8" />
             </div>
             <h3 className="font-display font-extrabold text-base">
-              Chào mừng đến với Tin nhắn Uniknow
+              Chào mừng đến với Tin nhắn Deep Learning
             </h3>
             <p className="text-xs max-w-sm" style={{ color: 'var(--chat-muted)' }}>
               Chọn cuộc trò chuyện bên trái hoặc bấm Thêm bạn bằng Mã kết bạn / MSHS để bắt đầu.

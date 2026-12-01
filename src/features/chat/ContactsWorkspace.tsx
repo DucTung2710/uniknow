@@ -39,7 +39,7 @@ interface ContactsWorkspaceProps {
 const CATEGORY_META: Record<ContactsCategory, { title: string; subtitle: string }> = {
   friends: {
     title: 'Danh sách bạn bè',
-    subtitle: 'Kết nối nhanh với bạn học và giáo viên trong Uniknow',
+    subtitle: 'Kết nối nhanh với bạn học và giáo viên trong Deep Learning',
   },
   requests: {
     title: 'Lời mời kết bạn',
@@ -394,7 +394,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
           {category === 'discover' && (
             <section className="space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--chat-muted)' }}>
-                Thành viên trong Uniknow ({discoverUsers.length})
+                Thành viên trong Deep Learning ({discoverUsers.length})
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {discoverUsers.map((u) => (

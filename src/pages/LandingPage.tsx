@@ -17,11 +17,32 @@ export const LandingPage: React.FC = () => {
   const [companionExpression, setCompanionExpression] = useState<KienExpression>('wave');
   const [heroAnswer, setHeroAnswer] = useState<'A' | 'B' | 'C' | 'D' | null>(null);
   const [isomorphicSeedTick, setIsomorphicSeedTick] = useState(1);
-  const heroQuestion = questions[0];
+  const heroQuestion = questions.find(q => q.isParameterized && q.questionType === 'MULTIPLE_CHOICE') ?? questions[0];
   const heroInstance = useMemo(() => heroQuestion ? generateIsomorphicQuestion(heroQuestion, `hero_guest_${isomorphicSeedTick}`) : null, [heroQuestion, isomorphicSeedTick]);
-  const demoPairQuestion = questions[6] ?? questions[0];
+  const demoPairQuestion = questions.find(q => q.isParameterized && q.questionType === 'MULTIPLE_CHOICE') ?? questions[0];
   const pair = useMemo(() => demoPairQuestion ? ['A', 'B'].map((student) => generateIsomorphicQuestion(demoPairQuestion, `student_${student}_${isomorphicSeedTick}`)) : [], [demoPairQuestion, isomorphicSeedTick]);
   const pythonDemoQuestion = questions.find((question) => question.questionType === 'PYTHON_CODING');
+  const pythonPreview = pythonDemoQuestion ?? {
+    contentTemplate:
+      'Bài mẫu thực hành Python: Viết hàm `tong_so_chan(nums)` trả về tổng các số chẵn trong danh sách số nguyên `nums`.',
+    starterCode:
+      'def tong_so_chan(nums):\n    s = 0\n    for x in nums:\n        if x % 2 == 0:\n            s = s + x\n    return s',
+    functionName: 'tong_so_chan',
+    testCases: [
+      {
+        id: 'landing_py_sample_1',
+        input: '[1, 2, 3, 4, 6]',
+        expectedOutput: '12',
+        description: 'Tổng các số chẵn trong [1, 2, 3, 4, 6] = 12',
+      },
+      {
+        id: 'landing_py_sample_2',
+        input: '[1, 3, 5]',
+        expectedOutput: '0',
+        description: 'Danh sách toàn số lẻ trả về 0',
+      },
+    ],
+  };
   const grades = [...new Set(subjects.map((subject) => subject.grade ?? 10))].sort((a, b) => a - b);
   const visibleSubjects = useMemo(() => subjects.filter((subject) => (subject.grade ?? 10) === grade && normalize(`${subject.name} ${subject.shortName} ${subject.description} ${subject.chapters.map((chapter) => chapter.title).join(' ')}`).includes(normalize(search.trim()))), [subjects, grade, search]);
   const openSubject = (id: string) => {
@@ -40,8 +61,8 @@ export const LandingPage: React.FC = () => {
           <p className="study-intro">Một nơi để hiểu bài, luyện tập và tự tin hơn.<br className="study-desktop-break" /> Bắt đầu từ điều bạn muốn học hôm nay.</p>
           {/* Primary CTAs */}
           <div className="study-actions">
-            <button type="button" className="study-button study-button-primary" onClick={() => setRoute(currentUser ? 'dashboard' : 'auth')}>{currentUser ? 'Vào bàn học' : 'Bắt đầu học'}<ArrowRight size={18} /></button>
-            <a href="#mon-hoc" className="study-button study-button-quiet">Khám phá môn học <span>↗</span></a>
+            <button type="button" className="study-button study-button-primary" onClick={() => setRoute(currentUser ? 'dashboard' : 'learn')}>{currentUser ? 'Vào bàn học' : 'Tham quan Giám khảo'}<ArrowRight size={18} /></button>
+            <a href="#mon-hoc" onClick={(event) => { event.preventDefault(); document.getElementById('mon-hoc')?.scrollIntoView({ behavior: 'smooth' }); }} className="study-button study-button-quiet">Khám phá môn học <span>↗</span></a>
           </div>
           <p className="study-hero-note"><BookOpen size={15} /> Hiểu bản chất · Luyện từng bước · Học theo nhịp của bạn</p>
         </div>
@@ -77,7 +98,7 @@ export const LandingPage: React.FC = () => {
         <div className="study-community"><div><Swords size={22} /><span><strong>Học cùng nhau, tiến bộ cùng nhau.</strong><small>Thử đấu trí học thuật hoặc khám phá bảng xếp hạng.</small></span></div><div className="study-community-actions"><button type="button" onClick={() => setRoute('arena')}>Đấu trí 1–1 <ArrowRight size={15} /></button><button type="button" onClick={() => setRoute('leaderboard')}>Bảng xếp hạng <ArrowRight size={15} /></button></div></div>
       </div></section>
 
-      {currentUser && <section className="study-shell study-lab" id="tinh-nang"><details><summary><span><Code2 size={20} /><span><strong>Góc trải nghiệm</strong><small>Thử bài tập, thẻ ghi nhớ và thực hành Python</small></span></span><ChevronDown size={20} /></summary><div className="study-lab-content">
+      <section className="study-shell study-lab" id="tinh-nang"><details open><summary><span><Code2 size={20} /><span><strong>Góc trải nghiệm</strong><small>Thử bài tập, thẻ ghi nhớ và thực hành Python</small></span></span><ChevronDown size={20} /></summary><div className="study-lab-content">
           {/* ================================================================== */}
           {/* INTERACTIVE LIVE SANDBOX: ISOMORPHIC QUIZ + 3D FLIP FLASHCARD      */}
           {/* ================================================================== */}
@@ -86,8 +107,8 @@ export const LandingPage: React.FC = () => {
             <>
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                  <p className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C] uppercase tracking-wider">
-                    TRẢI NGHIỆM TRỰC TIẾP · ĐÃ MỞ KHÓA THÀNH VIÊN
+                  <p className="text-xs font-mono font-bold text-[#C2410C] dark:text-[#FB923C] uppercase tracking-wider">
+                    {currentUser ? 'TRẢI NGHIỆM TRỰC TIẾP · ĐÃ MỞ KHÓA THÀNH VIÊN' : 'TRẢI NGHIỆM TRỰC TIẾP · DÙNG THỬ KHÔNG CẦN ĐĂNG NHẬP'}
                   </p>
                   <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
                     Thử Nghiệm Đề Toán Đẳng Cấu & Thẻ Lật 3D SM-2
@@ -109,7 +130,7 @@ export const LandingPage: React.FC = () => {
                 >
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-mono font-semibold text-[#F97316] dark:text-[#FB923C]">
+                      <div className="text-xs font-mono font-semibold text-[#C2410C] dark:text-[#FB923C]">
                         TOÁN CẤP 3 (THPT) · ĐỘNG CƠ SINH SỐ LIỆU ĐỘC LẬP
                       </div>
                       <button
@@ -205,10 +226,29 @@ export const LandingPage: React.FC = () => {
 
           {/* Independent question variants remain available in the practice lab. */}
           <div className="study-pair"><div className="study-section-heading"><h3>Cùng kiến thức, biến số khác nhau</h3><button type="button" className="study-button study-button-quiet" onClick={() => setIsomorphicSeedTick((value) => value + 1)}>Đổi biến số</button></div><div className="study-pair-grid">{pair.map((instance, index) => <article key={index}><strong>Bài mẫu {index === 0 ? 'A' : 'B'}</strong><p><RichMathText text={instance.renderedContent} /></p>{instance.formulaLatex && <div className="my-2"><MathFormula latex={instance.formulaLatex} /></div>}{instance.shuffledOptions?.map((option) => <p key={option.label}>{option.label}. {option.latex ? <MathFormula latex={option.latex} /> : <RichMathText text={option.text} />}</p>)}</article>)}</div></div>
-          {/* Python practice reuses the existing terminal and question bank. */}
-          {pythonDemoQuestion && <div className="study-python"><h3>Thực hành Python</h3><p>{pythonDemoQuestion.contentTemplate}</p><UiverseCodeTerminal starterCode={pythonDemoQuestion.starterCode ?? ''} functionName={pythonDemoQuestion.functionName ?? 'solve'} testCases={pythonDemoQuestion.testCases ?? []} /><button type="button" className="study-button study-button-quiet" onClick={() => { const subject = subjects.find((item) => item.baseCode === 'cs' && (item.grade ?? 10) === grade); if (subject) openSubject(subject.id); else setRoute('learn'); }}>Mở chuyên đề Tin học <ArrowRight size={16} /></button></div>}
+          {/* Python practice reuses the existing terminal and question bank, with a clean sample fallback when absent. */}
+          <div className="study-python">
+            <h3>Thực hành Python{!pythonDemoQuestion ? ' (Bài mẫu minh họa)' : ''}</h3>
+            <p>{pythonPreview.contentTemplate}</p>
+            <UiverseCodeTerminal
+              starterCode={pythonPreview.starterCode ?? ''}
+              functionName={pythonPreview.functionName ?? 'solve'}
+              testCases={pythonPreview.testCases ?? []}
+            />
+            <button
+              type="button"
+              className="study-button study-button-quiet"
+              onClick={() => {
+                const subject = subjects.find((item) => item.baseCode === 'cs' && (item.grade ?? 10) === grade);
+                if (subject) openSubject(subject.id);
+                else setRoute('learn');
+              }}
+            >
+              Mở chuyên đề Tin học <ArrowRight size={16} />
+            </button>
+          </div>
           <p className="study-data-note">Đây là bài tập minh họa. Kết quả không được ghi vào thành tích của bạn.</p>
-        </div></details></section>}
+        </div></details></section>
     </div>
   );
 };

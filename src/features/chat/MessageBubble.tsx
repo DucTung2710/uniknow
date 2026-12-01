@@ -565,7 +565,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               </div>
             )}
 
-            {(isLastInGroup || isPinned || message.isEdited) && (
+            {isLastInGroup || isPinned || message.isEdited ? (
               <div
                 className="flex items-center justify-end gap-1 text-[10px] tabular-nums mt-1 select-none"
                 style={{
@@ -578,6 +578,15 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 {isOutgoing && isLastInGroup && (
                   <CheckCheck className="w-3.5 h-3.5 text-emerald-500" />
                 )}
+                {mobileActionsTrigger}
+              </div>
+            ) : (
+              <div
+                className="flex sm:hidden [@media(hover:none)]:flex items-center justify-end mt-0.5 select-none"
+                style={{
+                  color: isOutgoing ? 'var(--chat-bubble-out-meta)' : 'var(--chat-muted)',
+                }}
+              >
                 {mobileActionsTrigger}
               </div>
             )}

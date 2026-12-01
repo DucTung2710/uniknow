@@ -13,6 +13,8 @@ export interface DuelRoomData {
   guestElo?: number;
   subjectId: string;
   questionSeed: string;
+  hostFinished?: boolean;
+  guestFinished?: boolean;
   hostScore: number;
   guestScore: number;
   hostQuestionIndex: number;
@@ -422,7 +424,9 @@ export class DuelNetworkEngine {
       guestQuestionIndex: role === 'GUEST' ? payload.questionIndex : room.guestQuestionIndex,
       hostLockedRound: role === 'HOST' ? payload.lockedRound : room.hostLockedRound,
       guestLockedRound: role === 'GUEST' ? payload.lockedRound : room.guestLockedRound,
-      status: payload.finished ? 'FINISHED' : room.status,
+      hostFinished: room.hostFinished || (role === 'HOST' && !!payload.finished),
+      guestFinished: room.guestFinished || (role === 'GUEST' && !!payload.finished),
+      status: ((room.hostFinished || (role === 'HOST' && payload.finished)) && (room.guestFinished || (role === 'GUEST' && payload.finished))) || (room.startedAt && Date.now() >= room.startedAt + (room.matchDurationSeconds ?? 180) * 1000) ? 'FINISHED' : room.status,
       updatedAt: Date.now(),
       version: (room.version ?? 1) + 1,
     };

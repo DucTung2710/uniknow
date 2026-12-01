@@ -33,7 +33,7 @@ import {
   extractTemplateVariableNames,
 } from '../../utils/adminHelpers';
 import { getClientAuthHeaders } from '../../utils/securityCrypto';
-import { runLocalHeuristicSanityCheck } from '../../services/geminiSanityChecker';
+import { runLocalHeuristicSanityCheck, type SanityCheckWithMode } from '../../services/geminiSanityChecker';
 import {
   buildSampleStarterQuestions,
   buildWaygroundSampleCsv,
@@ -53,7 +53,7 @@ import type {
 interface DraftExtractedQuestion {
   tempId: string;
   draft: Omit<Question, 'id' | 'isVerified'>;
-  sanityCheck?: SanityCheckResult;
+  sanityCheck?: SanityCheckWithMode;
   isChecking?: boolean;
 }
 
@@ -104,18 +104,21 @@ function normalizeServerDraftItem(
 
   const rawSanity =
     item.sanityCheck && typeof item.sanityCheck === 'object'
-      ? (item.sanityCheck as Partial<SanityCheckResult>)
+      ? (item.sanityCheck as Partial<SanityCheckWithMode>)
       : undefined;
-  const sanityCheck: SanityCheckResult | undefined =
+  const sanityCheck: SanityCheckWithMode | undefined =
     rawSanity && typeof rawSanity.passed === 'boolean'
       ? {
           passed: rawSanity.passed,
-          scoreScale10: Number(rawSanity.scoreScale10 ?? (rawSanity.passed ? 9.5 : 5)),
+          mode: rawSanity.mode === 'live' ? 'live' : 'fallback',
+          scoreScale10: Number(rawSanity.scoreScale10 ?? (rawSanity.passed ? 7.5 : 4.5)),
           unrealisticDataWarning: rawSanity.unrealisticDataWarning || undefined,
           wordingSuggestion: rawSanity.wordingSuggestion || undefined,
           quickSummary:
             rawSanity.quickSummary ||
-            (rawSanity.passed ? 'Đạt chuẩn kiểm định.' : 'Cần rà soát lại nội dung.'),
+            (rawSanity.passed
+              ? 'Kiểm tra cấu trúc cục bộ (chưa kết nối Gemini AI)'
+              : 'Cần rà soát lại nội dung.'),
         }
       : undefined;
 
@@ -259,6 +262,7 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
   const [draftModalOpen, setDraftModalOpen] = useState(false);
   const [draftQuestions, setDraftQuestions] = useState<DraftExtractedQuestion[]>([]);
   const [draftSourceLabel, setDraftSourceLabel] = useState('');
+  const [draftExtractMode, setDraftExtractMode] = useState<'live' | 'fallback'>('fallback');
   const [isExtractingDrafts, setIsExtractingDrafts] = useState(false);
   const [isCheckingAllSanity, setIsCheckingAllSanity] = useState(false);
 
@@ -547,7 +551,8 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
   const extractDraftsAndOpenModal = async (
     rawText: string,
     sourceLabel: string,
-    preferLocalCsv = false
+    preferLocalCsv = false,
+    intent: 'extract' | 'generate' = 'extract'
   ): Promise<boolean> => {
     const trimmed = rawText.trim();
     if (!trimmed) {
@@ -562,6 +567,7 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
     setIsExtractingDrafts(true);
     try {
       let nextDrafts: DraftExtractedQuestion[] = [];
+      let resolvedExtractMode: 'live' | 'fallback' = 'fallback';
 
       if (preferLocalCsv) {
         const csvParsed = parseImportedQuestionsText(trimmed, asgSubjectId);
@@ -580,12 +586,15 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
             },
             body: JSON.stringify({
               rawText: trimmed,
+              intent,
               subjectId: asgSubjectId,
             }),
           });
 
           if (response.ok) {
-            const data = (await response.json()) as { drafts?: unknown[] };
+            const data = (await response.json()) as { drafts?: unknown[]; mode?: string };
+            resolvedExtractMode =
+              data?.mode === 'live' || data?.mode === 'gemini' ? 'live' : 'fallback';
             if (Array.isArray(data?.drafts)) {
               nextDrafts = data.drafts
                 .map((item, idx) => normalizeServerDraftItem(item, idx, asgSubjectId))
@@ -597,9 +606,10 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
         }
       }
 
-      if (nextDrafts.length === 0) {
+      if (nextDrafts.length === 0 && intent !== 'generate') {
         const fallbackParsed = parseImportedQuestionsText(trimmed, asgSubjectId);
         nextDrafts = mapParsedQuestionsToDrafts(fallbackParsed, 'draft_local');
+        resolvedExtractMode = 'fallback';
       }
 
       if (nextDrafts.length === 0) {
@@ -613,6 +623,7 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
 
       setDraftQuestions(nextDrafts);
       setDraftSourceLabel(sourceLabel);
+      setDraftExtractMode(resolvedExtractMode);
       setDraftModalOpen(true);
       return true;
     } finally {
@@ -622,7 +633,7 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
 
   const checkSingleDraftSanity = async (
     item: DraftExtractedQuestion
-  ): Promise<SanityCheckResult> => {
+  ): Promise<SanityCheckWithMode> => {
     const renderedQuestionText = item.draft.contentTemplate.trim();
     const calculatedAnswer = getDraftAnswerText(item.draft);
     const localFallback = runLocalHeuristicSanityCheck(renderedQuestionText, calculatedAnswer);
@@ -645,15 +656,16 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
         return localFallback;
       }
 
-      const parsed = (await response.json()) as Partial<SanityCheckResult>;
+      const parsed = (await response.json()) as Partial<SanityCheckWithMode>;
+      const mode: 'live' | 'fallback' = parsed.mode === 'live' ? 'live' : 'fallback';
       return {
         passed: parsed.passed ?? localFallback.passed,
+        mode,
+        ...(parsed.rateLimited ? { rateLimited: true } : {}),
         scoreScale10: Number(parsed.scoreScale10 ?? localFallback.scoreScale10),
         unrealisticDataWarning: parsed.unrealisticDataWarning || undefined,
         wordingSuggestion: parsed.wordingSuggestion || undefined,
-        quickSummary:
-          parsed.quickSummary ||
-          localFallback.quickSummary,
+        quickSummary: parsed.quickSummary || localFallback.quickSummary,
       };
     } catch {
       return localFallback;
@@ -701,12 +713,15 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
           Boolean(r.sanityCheck.unrealisticDataWarning) ||
           Boolean(r.sanityCheck.wordingSuggestion)
       ).length;
+      const anyFallback = results.some((r) => r.sanityCheck.mode !== 'live');
       addToast(
         warnedCount > 0 ? 'warning' : 'success',
         `Đã kiểm tra ${results.length} câu hỏi nháp`,
         warnedCount > 0
           ? `Có ${warnedCount} câu cần xem lại cảnh báo dữ kiện/câu từ trước khi lưu.`
-          : 'Tất cả câu hỏi nháp đều đạt chuẩn kiểm định AI.'
+          : anyFallback
+          ? 'Kiểm tra cấu trúc cục bộ (chưa kết nối Gemini AI): chưa phát hiện lỗi cú pháp.'
+          : 'Tất cả câu hỏi nháp đều đạt chuẩn kiểm định Gemini AI.'
       );
     } finally {
       setIsCheckingAllSanity(false);
@@ -845,7 +860,7 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
       setAsgTitle(trimmed);
     }
     setLibrarySearch(trimmed);
-    await extractDraftsAndOpenModal(trimmed, 'Chủ đề / Lời nhắc AI');
+    await extractDraftsAndOpenModal(trimmed, 'Chủ đề / Lời nhắc AI', false, 'generate');
   };
 
   const handleStartByStandard = () => {
@@ -902,9 +917,22 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
     >
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E6E0D4] dark:border-[#27272A]">
-          <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-            Chỉnh sửa trực tiếp đề bài (hỗ trợ LaTeX <code>$...$</code>) và kiểm tra đáp án trước khi lưu vào ngân hàng đề.
-          </p>
+          <div className="space-y-1">
+            <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+              Chỉnh sửa trực tiếp đề bài (hỗ trợ LaTeX <code>$...$</code>) và kiểm tra đáp án trước khi lưu vào ngân hàng đề.
+            </p>
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                draftExtractMode === 'live'
+                  ? 'bg-[#ECFDF5] dark:bg-emerald-950/40 border-[#A7F3D0] dark:border-emerald-800 text-[#047857] dark:text-[#34D399]'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300'
+              }`}
+            >
+              {draftExtractMode === 'live'
+                ? '✨ Trích xuất bằng Gemini AI'
+                : '🧭 Trích xuất cấu trúc cục bộ (chưa kết nối Gemini AI)'}
+            </span>
+          </div>
           <button
             type="button"
             disabled={isCheckingAllSanity || draftQuestions.length === 0}
@@ -950,14 +978,20 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
                           <Loader2 className="w-3 h-3 animate-spin" />
                           Đang kiểm tra AI...
                         </span>
+                      ) : sc && sc.mode !== 'live' && !hasWarning ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                          🧭 Kiểm tra cấu trúc cục bộ (chưa kết nối Gemini AI)
+                        </span>
                       ) : sc && !hasWarning ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-800/60 text-[11px] font-bold text-[#047857] dark:text-[#34D399]">
-                          ✓ Đạt chuẩn ({sc.scoreScale10}/10)
+                          ✓ Đạt chuẩn Gemini AI ({sc.scoreScale10}/10)
                         </span>
                       ) : sc && hasWarning ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-800/70 text-[11px] font-bold text-orange-700 dark:text-orange-300">
                           <AlertTriangle className="w-3 h-3" />
-                          Cảnh báo ({sc.scoreScale10}/10)
+                          {sc.mode === 'live'
+                            ? `Cảnh báo Gemini AI (${sc.scoreScale10}/10)`
+                            : `Cảnh báo kiểm tra cục bộ (${sc.scoreScale10}/10)`}
                         </span>
                       ) : null}
                     </div>
@@ -1110,7 +1144,11 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
                     <div className="p-3 rounded-xl bg-orange-50 dark:bg-orange-950/30 border border-orange-300 dark:border-orange-800/60 text-xs text-orange-800 dark:text-orange-200 space-y-1">
                       <div className="font-bold flex items-center gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        <span>Cảnh báo kiểm duyệt AI ({sc.scoreScale10}/10)</span>
+                        <span>
+                          {sc.mode === 'live'
+                            ? `Cảnh báo kiểm duyệt Gemini AI (${sc.scoreScale10}/10)`
+                            : 'Cảnh báo kiểm tra cấu trúc cục bộ (chưa kết nối Gemini AI)'}
+                        </span>
                       </div>
                       {sc.unrealisticDataWarning && (
                         <div>
@@ -1129,7 +1167,13 @@ export const WaygroundAssignmentStudio: React.FC<WaygroundAssignmentStudioProps>
                   )}
 
                   {sc && !hasWarning && sc.quickSummary && (
-                    <div className="text-[11px] text-[#047857] dark:text-[#34D399] font-medium">
+                    <div
+                      className={`text-[11px] font-medium ${
+                        sc.mode === 'live'
+                          ? 'text-[#047857] dark:text-[#34D399]'
+                          : 'text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
                       {sc.quickSummary}
                     </div>
                   )}

@@ -16,7 +16,7 @@ import type {
   User,
   FeedbackItem,
 } from '../types';
-import { hashPasswordWithSalt } from '../utils/securityCrypto';
+
 
 // Demo fixtures only: not a complete question bank or production user directory.
 // Hash at initialization so demo login uses the deployment's configured pepper.
@@ -29,7 +29,7 @@ export const SEED_USERS: User[] = [
     fullName: 'Nguyễn Minh An (Demo)',
     friendCode: 'UK-HS1001',
     schoolStudentCode: 'HS20260001',
-    password: hashPasswordWithSalt('Hocsinh123!'),
+    password: '',
     role: 'STUDENT',
     grade: 10,
     schoolName: 'THPT FPT',
@@ -54,7 +54,7 @@ export const SEED_USERS: User[] = [
     username: 'thayhung_fpt',
     fullName: 'Thầy Hùng (Demo)',
     friendCode: 'UK-GV1001',
-    password: hashPasswordWithSalt('Giaovien123!'),
+    password: '',
     role: 'TEACHER',
     grade: 10,
     schoolName: 'THPT FPT',
@@ -80,7 +80,7 @@ export const SEED_USERS: User[] = [
     username: 'fpt_admin',
     fullName: 'Quản trị viên (Demo)',
     friendCode: 'UK-AD1001',
-    password: hashPasswordWithSalt('fptttttttttt1'),
+    password: '',
     role: 'SUPER_ADMIN',
     grade: 12,
     schoolName: 'THPT FPT',
@@ -177,7 +177,11 @@ export const SEED_FLASHCARDS: FlashcardItem[] = [];
 export const SEED_EXAM_ATTEMPTS: ExamAttempt[] = [];
 export const SEED_APPEALS: FairnessAppeal[] = [];
 export const SEED_AUDIT_LOGS: AuditLogEntry[] = [];
-export const SEED_DAILY_QUESTS: DailyQuest[] = [];
+export const SEED_DAILY_QUESTS: DailyQuest[] = [
+  { id: 'dq_1', title: 'Ôn thẻ ghi nhớ', description: 'Đánh dấu thành thạo 5 thẻ ghi nhớ.', xpReward: 50, progress: 0, target: 5, completed: false, actionRoute: 'learn' },
+  { id: 'dq_2', title: 'Hoàn thành bài kiểm tra', description: 'Nộp bài kiểm tra đầu tiên của bạn.', xpReward: 50, progress: 0, target: 1, completed: false, actionRoute: 'exam' },
+  { id: 'dq_3', title: 'Thử sức đấu trí', description: 'Hoàn thành một trận đấu trí học thuật.', xpReward: 50, progress: 0, target: 1, completed: false, actionRoute: 'arena' },
+];
 export const SEED_SRS_METADATA: Record<string, SrsCardMetadata> = {};
 export const SEED_STUDY_HEATMAP: StudyActivityDay[] = [];
 export const SEED_KNOWLEDGE_GAPS: KnowledgeGapItem[] = [];

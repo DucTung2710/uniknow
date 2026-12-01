@@ -44,6 +44,9 @@ export class DuelRoomManager {
       this.rooms.delete(clean);
       return null;
     }
+    if (room.status === 'PLAYING' && room.startedAt && nowMs >= room.startedAt + room.matchDurationSeconds * 1000) {
+      room.status = 'FINISHED'; room.updatedAt = nowMs; room.version += 1;
+    }
     return structuredClone(room);
   }
 
@@ -191,8 +194,10 @@ export class DuelRoomManager {
     }
 
     if (payload.finished) {
-      room.status = 'FINISHED';
+      if (role === 'HOST') room.hostFinished = true;
+      else room.guestFinished = true;
     }
+    if ((room.hostFinished && room.guestFinished) || (room.startedAt && Date.now() >= room.startedAt + room.matchDurationSeconds * 1000)) room.status = 'FINISHED';
 
     room.updatedAt = Date.now();
     room.version += 1;

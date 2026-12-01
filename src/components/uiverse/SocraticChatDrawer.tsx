@@ -1,19 +1,75 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { playMechanicalClick } from '../../utils/soundEffects';
 import { MathFormula, RichMathText } from './MathFormula';
 import {
   generateSocraticTutorResponse,
   generateIsomorphicQuestion,
+  gradeQuestionInstance,
 } from '../../utils/fairnessEngine';
-import { askGeminiSocraticMentor } from '../../services/geminiService';
+import { findNoctoriumTemplateById } from '../../utils/noctoriumBankEngine';
+import {
+  askGeminiSocraticMentorDetailed,
+  type SocraticMentorReply,
+} from '../../services/geminiService';
 import type { Question, GeneratedQuestionInstance } from '../../types';
 
 export interface SocraticChatDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   question: Question | GeneratedQuestionInstance | null;
-  studentAnswer?: string;
+  studentAnswer?: unknown;
   isLockedDuringRankedExam?: boolean;
+  questionBank?: Question[];
+}
+
+function formatStudentAnswerForDisplay(ans: unknown): string {
+  if (ans === undefined || ans === null || ans === '') return '';
+  if (typeof ans === 'object' && !Array.isArray(ans)) {
+    const entries = Object.entries(ans as Record<string, unknown>);
+    if (entries.length === 0) return '';
+    return entries
+      .map(([k, v]) => `${k.toUpperCase()}: ${v === true ? 'Đúng' : v === false ? 'Sai' : String(v)}`)
+      .join(' · ');
+  }
+  if (Array.isArray(ans)) {
+    return ans.map((v) => String(v)).join(', ');
+  }
+  return String(ans);
+}
+
+function buildQuestionTemplateFromInstance(inst: GeneratedQuestionInstance): Question {
+  return {
+    id: inst.questionId,
+    subjectId: inst.subjectId,
+    chapterNumber: inst.chapterNumber,
+    topicName: inst.topicName,
+    maDang: inst.maDang,
+    baiHoc: inst.baiHoc,
+    sourceExamName: inst.sourceExamName,
+    examSection: inst.examSection,
+    questionType: inst.questionType,
+    difficultyTier: inst.difficultyTier,
+    estimatedSeconds: inst.estimatedSeconds,
+    textbookSet: 'ALL',
+    isParameterized: false,
+    contentTemplate: inst.renderedContent,
+    formulaLatex: inst.formulaLatex,
+    staticOptions: inst.shuffledOptions?.map((opt) => ({
+      id: opt.optionId,
+      text: opt.text,
+      latex: opt.latex,
+      isCorrect: Boolean(opt.isCorrect) || opt.label === inst.correctOptionLabel,
+    })),
+    statementsPayload: inst.statements,
+    correctShortAnswer: inst.expectedNumericAnswer,
+    shortAnswerTolerance: inst.numericTolerance,
+    starterCode: inst.starterCode,
+    functionName: inst.functionName,
+    testCases: inst.testCases,
+    explanationText: inst.explanationText,
+    explanationLatex: inst.explanationLatex,
+    isVerified: true,
+  };
 }
 
 export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
@@ -22,14 +78,19 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
   question,
   studentAnswer = '',
   isLockedDuringRankedExam = false,
+  questionBank,
 }) => {
   const [unlockedStep, setUnlockedStep] = useState<1 | 2 | 3>(1);
-  const [aiStepMessages, setAiStepMessages] = useState<Partial<Record<1 | 2 | 3, string>>>({});
+  const [aiStepReplies, setAiStepReplies] = useState<Partial<Record<1 | 2 | 3, SocraticMentorReply>>>(
+    {}
+  );
   const [isLoadingAiStep, setIsLoadingAiStep] = useState<1 | 2 | 3 | null>(null);
+  const [aiErrorNote, setAiErrorNote] = useState<string | null>(null);
   const [practiceVariant, setPracticeVariant] = useState<GeneratedQuestionInstance | null>(null);
   const [variantSeedCounter, setVariantSeedCounter] = useState(1);
   const [variantInput, setVariantInput] = useState('');
   const [variantChecked, setVariantChecked] = useState(false);
+  const requestedStepsRef = useRef<Set<string>>(new Set());
 
   const qKey = question
     ? 'instanceId' in question
@@ -37,37 +98,60 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
       : question.id
     : '';
 
+  const formattedStudentAnswer = useMemo(
+    () => formatStudentAnswerForDisplay(studentAnswer),
+    [studentAnswer]
+  );
+
   useEffect(() => {
     setUnlockedStep(1);
-    setAiStepMessages({});
+    setAiStepReplies({});
     setIsLoadingAiStep(null);
+    setAiErrorNote(null);
     setPracticeVariant(null);
     setVariantInput('');
     setVariantChecked(false);
+    requestedStepsRef.current.clear();
   }, [qKey, isOpen]);
 
-  const instanceObj: GeneratedQuestionInstance | null = question
-    ? 'instanceId' in question
+  const instanceObj: GeneratedQuestionInstance | null = useMemo(() => {
+    if (!question) return null;
+    return 'instanceId' in question
       ? question
-      : generateIsomorphicQuestion(question, 'socratic_preview_seed')
-    : null;
+      : generateIsomorphicQuestion(question, 'socratic_preview_seed');
+  }, [question]);
 
   useEffect(() => {
     if (!isOpen || !instanceObj || isLockedDuringRankedExam) return;
-    if (aiStepMessages[unlockedStep]) return;
+    const stepKey = `${qKey}:${unlockedStep}`;
+    if (requestedStepsRef.current.has(stepKey)) return;
+    requestedStepsRef.current.add(stepKey);
 
     let cancelled = false;
     setIsLoadingAiStep(unlockedStep);
-    askGeminiSocraticMentor({
+    setAiErrorNote(null);
+
+    askGeminiSocraticMentorDetailed({
       questionContent: instanceObj.renderedContent,
       subjectName: instanceObj.topicName,
-      studentAnswer: String(studentAnswer || ''),
+      studentAnswer: formattedStudentAnswer,
       stepNumber: unlockedStep,
     })
       .then((reply) => {
-        if (!cancelled && reply) {
-          setAiStepMessages((prev) => ({ ...prev, [unlockedStep]: reply }));
+        if (cancelled) return;
+        setAiStepReplies((prev) => ({ ...prev, [unlockedStep]: reply }));
+        if (reply.error) {
+          setAiErrorNote('Không thể kết nối Gemini AI — đang dùng gợi ý Socratic cục bộ.');
         }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        requestedStepsRef.current.delete(stepKey);
+        setAiErrorNote('Kết nối Gemini AI gián đoạn — đang hiển thị gợi ý Socratic cục bộ.');
+        setAiStepReplies((prev) => ({
+          ...prev,
+          [unlockedStep]: { text: '', mode: 'fallback', error: 'fetch_failed' },
+        }));
       })
       .finally(() => {
         if (!cancelled) setIsLoadingAiStep(null);
@@ -82,43 +166,65 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
     qKey,
     isLockedDuringRankedExam,
     instanceObj,
-    studentAnswer,
-    aiStepMessages,
+    formattedStudentAnswer,
   ]);
 
   if (!isOpen || !question || !instanceObj) return null;
 
   const step1Msg = generateSocraticTutorResponse({
     instance: instanceObj,
-    studentAnswer,
+    studentAnswer: formattedStudentAnswer,
     hintStep: 1,
     isLockedDuringRankedExam,
   });
   const step2Msg = generateSocraticTutorResponse({
     instance: instanceObj,
-    studentAnswer,
+    studentAnswer: formattedStudentAnswer,
     hintStep: 2,
     isLockedDuringRankedExam,
   });
   const step3Msg = generateSocraticTutorResponse({
     instance: instanceObj,
-    studentAnswer,
+    studentAnswer: formattedStudentAnswer,
     hintStep: 3,
     isLockedDuringRankedExam,
   });
+
+  const activeReply = aiStepReplies[unlockedStep];
+  const isLiveMode = activeReply?.mode === 'live';
+
+  const getStepDisplayText = (step: 1 | 2 | 3, fallbackContent: string) => {
+    const reply = aiStepReplies[step];
+    if (reply?.mode === 'live' && reply.text) {
+      return reply.text;
+    }
+    return fallbackContent || reply?.text || '';
+  };
 
   const handleSpawnSimilarProblem = () => {
     playMechanicalClick();
     const nextCounter = variantSeedCounter + 1;
     setVariantSeedCounter(nextCounter);
-    const inst =
-      'instanceId' in question
-        ? question
-        : generateIsomorphicQuestion(question, `mentor_clone_${Date.now()}_${nextCounter}`);
+    const seed = `mentor_clone_${Date.now()}_${nextCounter}`;
+    let inst: GeneratedQuestionInstance;
+    if ('instanceId' in question) {
+      const matchedBase =
+        questionBank?.find((q) => q.id === question.questionId) ||
+        findNoctoriumTemplateById(question.questionId);
+      const baseTemplate = matchedBase || buildQuestionTemplateFromInstance(question);
+      inst = generateIsomorphicQuestion(baseTemplate, seed);
+    } else {
+      inst = generateIsomorphicQuestion(question, seed);
+    }
     setPracticeVariant(inst);
     setVariantInput('');
     setVariantChecked(false);
   };
+
+  const variantGrade =
+    practiceVariant && variantChecked
+      ? gradeQuestionInstance(practiceVariant, variantInput)
+      : null;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/35 dark:bg-black/60 backdrop-blur-sm">
@@ -130,11 +236,25 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#F97316] animate-pulse" />
                 <span className="font-mono text-xs uppercase tracking-wider font-semibold text-[#F97316] dark:text-[#FB923C]">
-                  DEEP-MENTOR SOCRATIC AI ENGINE v2.0
+                  DEEP-MENTOR SOCRATIC ENGINE v2.0
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[#FFF7ED] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/40 font-mono text-[10px] font-bold text-[#C2410C] dark:text-[#FDBA74]">
-                  ⚡ Powered by Gemini AI Socratic Engine
-                </span>
+                {isLockedDuringRankedExam ? (
+                  <span className="px-2 py-0.5 rounded-md bg-[#FFF1F2] dark:bg-[#E11D48]/20 border border-[#FECDD3] dark:border-[#E11D48]/40 font-mono text-[10px] font-bold text-[#BE123C] dark:text-[#FDA4AF]">
+                    🔒 Fair-Play Lock
+                  </span>
+                ) : isLoadingAiStep !== null ? (
+                  <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                    ⏳ Đang kết nối Gemini AI...
+                  </span>
+                ) : isLiveMode ? (
+                  <span className="px-2 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-800 font-mono text-[10px] font-bold text-[#047857] dark:text-[#34D399]">
+                    ⚡ Gemini AI (Live)
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                    🧭 Gợi ý Socratic cục bộ (chưa kết nối Gemini AI)
+                  </span>
+                )}
               </div>
               <h3 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-1">
                 Gia Sư Gợi Mở 3 Bước — {question.topicName}
@@ -162,6 +282,12 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
             </div>
           ) : (
             <>
+              {aiErrorNote && (
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                  {aiErrorNote}
+                </div>
+              )}
+
               {/* Current Question Context */}
               <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2">
                 <div className="text-xs font-mono text-[#57534E] dark:text-[#A1A1AA]">
@@ -170,9 +296,10 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                 <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
                   <RichMathText text={instanceObj.renderedContent} />
                 </p>
-                {studentAnswer !== undefined && studentAnswer !== '' && (
+                {formattedStudentAnswer !== '' && (
                   <div className="text-xs font-mono text-[#B45309] dark:text-[#FBBF24]">
-                    Phương án bạn đã chọn/nhập: <span className="font-bold">{String(studentAnswer)}</span>
+                    Phương án bạn đã chọn/nhập:{' '}
+                    <span className="font-bold">{formattedStudentAnswer}</span>
                   </div>
                 )}
               </div>
@@ -190,7 +317,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                     </span>
                   </div>
                   <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                    <RichMathText text={aiStepMessages[1] || step1Msg.content} />
+                    <RichMathText text={getStepDisplayText(1, step1Msg.content)} />
                   </p>
                 </div>
 
@@ -206,7 +333,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                       </span>
                     </div>
                     <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                      <RichMathText text={aiStepMessages[2] || step2Msg.content} />
+                      <RichMathText text={getStepDisplayText(2, step2Msg.content)} />
                     </p>
                     {step2Msg.formulaLatex && (
                       <div className="p-2.5 rounded-lg bg-[#FFFDF9] dark:bg-[#1E293B] border border-[#E6E0D4] dark:border-[#3F3F46]">
@@ -239,7 +366,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                       </span>
                     </div>
                     <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
-                      <RichMathText text={aiStepMessages[3] || step3Msg.content} />
+                      <RichMathText text={getStepDisplayText(3, step3Msg.content)} />
                     </p>
                     {step3Msg.formulaLatex && (
                       <div className="p-2.5 rounded-lg bg-[#FFFDF9] dark:bg-[#1E293B] border border-[#E6E0D4] dark:border-[#3F3F46]">
@@ -283,15 +410,50 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                     <div className="text-xs font-mono font-semibold text-[#4F46E5] dark:text-[#A5B4FC]">
                       Biến thể đẳng cấu #{variantSeedCounter} (Mã biến thể: {practiceVariant.instanceId}):
                     </div>
+                    {practiceVariant.renderedContent === instanceObj.renderedContent && (
+                      <div className="text-[11px] font-mono text-[#78716C] dark:text-[#A1A1AA]">
+                        Câu gốc là câu hỏi tĩnh (chưa tham số hóa) — đã xáo trộn lại thứ tự phương án để em tự luyện lại.
+                      </div>
+                    )}
                     <p className="text-sm text-[#1C1917] dark:text-[#F4F4F5] leading-relaxed">
                       <RichMathText text={practiceVariant.renderedContent} />
                     </p>
+                    {practiceVariant.questionType === 'MULTIPLE_CHOICE' &&
+                      practiceVariant.shuffledOptions && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {practiceVariant.shuffledOptions.map((opt) => (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() => {
+                                setVariantInput(opt.label);
+                                setVariantChecked(false);
+                              }}
+                              className={`p-2 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
+                                variantInput === opt.label
+                                  ? 'border-[#F97316] bg-[#FFF7ED] dark:bg-[#F97316]/20 font-bold'
+                                  : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FFFDF9] dark:bg-[#18181B]'
+                              }`}
+                            >
+                              <span className="font-mono font-bold mr-1.5">{opt.label}.</span>
+                              <RichMathText text={opt.text} />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
                         value={variantInput}
-                        onChange={(e) => setVariantInput(e.target.value)}
-                        placeholder="Nhập đáp số của bạn..."
+                        onChange={(e) => {
+                          setVariantInput(e.target.value);
+                          setVariantChecked(false);
+                        }}
+                        placeholder={
+                          practiceVariant.questionType === 'MULTIPLE_CHOICE'
+                            ? 'Chọn A/B/C/D hoặc nhập đáp án...'
+                            : 'Nhập đáp số của bạn...'
+                        }
                         className="flex-1 px-3 py-2 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] border border-[#DFD7C8] dark:border-[#3F3F46] text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] outline-none focus:border-[#F97316]"
                       />
                       <button
@@ -303,13 +465,29 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                       </button>
                     </div>
                     {variantChecked && (
-                      <div className="text-xs font-mono text-[#047857] dark:text-[#34D399]">
-                        Lời giải chuẩn của biến thể này:{' '}
-                        <span className="font-bold">
-                          {practiceVariant.expectedNumericAnswer ?? (
+                      <div className="space-y-1.5 text-xs">
+                        {variantGrade && (
+                          <div
+                            className={`font-mono font-bold ${
+                              variantGrade.isFullyCorrect
+                                ? 'text-[#047857] dark:text-[#34D399]'
+                                : 'text-[#BE123C] dark:text-[#FB7185]'
+                            }`}
+                          >
+                            {variantGrade.isFullyCorrect
+                              ? `✓ Chính xác! (${variantGrade.detail})`
+                              : `✗ Chưa đúng (${variantGrade.detail})`}
+                          </div>
+                        )}
+                        <div className="font-mono text-[#047857] dark:text-[#34D399]">
+                          Lời giải chuẩn của biến thể này:{' '}
+                          <span className="font-bold">
+                            {practiceVariant.expectedNumericAnswer ??
+                              practiceVariant.correctOptionLabel ??
+                              ''}{' '}
                             <RichMathText text={practiceVariant.explanationText} />
-                          )}
-                        </span>
+                          </span>
+                        </div>
                       </div>
                     )}
                   </div>

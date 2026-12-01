@@ -153,12 +153,13 @@ function localSanityCheckFallback(payload: SanityCheckRequestPayload) {
   const passed = warnings.length === 0;
   return {
     passed,
-    scoreScale10: passed ? (suggestions.length === 0 ? 9.8 : 8.8) : 4.5,
+    mode: 'fallback' as const,
+    scoreScale10: passed ? (suggestions.length === 0 ? 7.5 : 6.8) : 4.5,
     unrealisticDataWarning: warnings.length > 0 ? warnings.join(' ') : undefined,
     wordingSuggestion: suggestions.length > 0 ? suggestions.join(' ') : undefined,
     quickSummary: passed
-      ? 'Đề chuẩn: Số liệu thực tế, câu cú mạch lạc, thuật toán số học chính xác.'
-      : `Cần kiểm tra lại: ${warnings.join(' ')}`,
+      ? 'Kiểm tra cấu trúc cục bộ (chưa kết nối Gemini AI)'
+      : `Kiểm tra cấu trúc cục bộ (chưa kết nối Gemini AI): ${warnings.join(' ')}`,
   };
 }
 
@@ -1205,7 +1206,21 @@ export async function createServerInstance(options?: CreateServerOptions) {
         res.status(404).json({ error: 'Không tìm thấy bài tập cần cập nhật.' });
         return;
       }
-      const updates = (req.body?.updates || req.body || {}) as Partial<typeof existingAsg>;
+      const rawUpdates = req.body?.updates || req.body || {};
+      const assignmentFields = ['attachments', 'rubricCriteria', 'title', 'description', 'subjectId', 'questionIds', 'dueDate', 'durationMinutes', 'chapterNumber', 'deliveryMode', 'allowLateSubmission', 'strictAntiCheat', 'allowFormulaSheet', 'matrixConfig', 'isPublished', 'lastReminderSentAt'];
+      if (Object.keys(rawUpdates).some(key => !assignmentFields.includes(key)) || Object.values(rawUpdates).some(value => Array.isArray(value) && value.length > 200) || (rawUpdates.questionIds !== undefined && (!Array.isArray(rawUpdates.questionIds) || rawUpdates.questionIds.some((id: unknown) => typeof id !== 'string' || id.length > 200))) || JSON.stringify(rawUpdates).length > 1000000) {
+        res.status(400).json({ error: 'Trường cập nhật hoặc kích thước danh sách không hợp lệ.' }); return;
+      }
+      const objectLists: [string, string[]][] = [
+        ['attachments', ['id', 'fileName', 'fileType', 'fileSizeKb', 'previewContentOrDataUrl', 'uploadedAt']],
+        ['rubricCriteria', ['id', 'criterionTitle', 'maxPoints']],
+      ];
+      if (objectLists.some(([key, fields]) => rawUpdates[key] !== undefined &&
+          (!Array.isArray(rawUpdates[key]) || rawUpdates[key].length > 30 || rawUpdates[key].some((item: unknown) =>
+            !item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).some(field => !fields.includes(field)))))) {
+        res.status(400).json({ error: 'Tệp đính kèm hoặc tiêu chí chấm không hợp lệ.' }); return;
+      }
+      const updates = rawUpdates as Partial<typeof existingAsg>;
       if (!validateAssignmentQuestions((req as AuthenticatedRequest).authUser!, [{ ...existingAsg, ...updates }])) {
         res.status(403).json({ error: 'Không có quyền sử dụng câu hỏi trong bài tập này.' });
         return;
@@ -1502,33 +1517,37 @@ export async function createServerInstance(options?: CreateServerOptions) {
   app.post('/api/db/feedback', requireAuth, (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
     const rawItem = (req.body?.item ?? req.body) as Partial<FeedbackItem> | undefined;
-    if (!rawItem || !rawItem.title?.trim() || !rawItem.content?.trim()) {
+    if (!rawItem || typeof rawItem.title !== 'string' || typeof rawItem.content !== 'string' || !rawItem.title.trim() || !rawItem.content.trim() || rawItem.title.length > 200 || rawItem.content.length > 10000) {
       res.status(400).json({ error: 'Thiếu dữ liệu góp ý hợp lệ.' });
       return;
     }
+    if ((rawItem.category !== undefined && !['CURRICULUM_CONTENT', 'FAIRPLAY_ANTICHEAT', 'UI_UX_UIVERSE', 'FEATURE_REQUEST', 'BUG_REPORT'].includes(rawItem.category)) ||
+        (rawItem.moodTag !== undefined && !['MIND_BLOWN', 'HAPPY', 'NEUTRAL', 'CONFUSED', 'FRUSTRATED'].includes(rawItem.moodTag)) ||
+        (rawItem.rating !== undefined && ![1, 2, 3, 4, 5].includes(rawItem.rating)) ||
+        (rawItem.subjectId !== undefined && (typeof rawItem.subjectId !== 'string' || rawItem.subjectId.length > 100))) {
+      res.status(400).json({ error: 'Dữ liệu đánh giá không hợp lệ.' }); return;
+    }
     const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
     const fullItem: FeedbackItem = {
-      id: rawItem.id || `fb_${Date.now()}`,
+      id: `fb_${crypto.randomUUID()}`,
       authorId: authUser.id,
       authorName: authUser.fullName,
       authorClass: authUser.className,
       authorSchool: authUser.schoolName,
       authorElo: authUser.eloRating,
       authorTrustScore: authUser.trustScore,
-      isVerifiedLearner: rawItem.isVerifiedLearner ?? true,
+      isVerifiedLearner: authUser.role === 'STUDENT',
       category: rawItem.category || 'FEATURE_REQUEST',
       subjectId: rawItem.subjectId || 'all',
       rating: rawItem.rating || 5,
       moodTag: rawItem.moodTag || 'HAPPY',
       title: rawItem.title.trim(),
       content: rawItem.content.trim(),
-      attachedContext: rawItem.attachedContext,
-      upvotedByUserIds: Array.isArray(rawItem.upvotedByUserIds)
-        ? rawItem.upvotedByUserIds
-        : [authUser.id],
+      attachedContext: undefined,
+      upvotedByUserIds: [authUser.id],
       status: 'OPEN',
       isPinned: false,
-      createdAt: rawItem.createdAt || nowUtc,
+      createdAt: nowUtc,
     };
     const persisted = serverVault.addFeedbackItem(fullItem);
     res.status(201).json({ success: true, item: persisted });
@@ -1547,12 +1566,16 @@ export async function createServerInstance(options?: CreateServerOptions) {
   app.post('/api/db/appeals', requireAuth, (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
     const rawAppeal = (req.body?.appeal ?? req.body) as Partial<FairnessAppeal> | undefined;
-    if (!rawAppeal || !rawAppeal.studentReason?.trim()) {
+    if (!rawAppeal || typeof rawAppeal.studentReason !== 'string' || !rawAppeal.studentReason.trim() || rawAppeal.studentReason.length > 10000) {
       res.status(400).json({ error: 'Thiếu nội dung đơn khiếu nại.' });
       return;
     }
+    if ((rawAppeal.appealType !== undefined && !['QUESTION_ERROR', 'FALSE_POSITIVE_ANTICHEAT', 'NETWORK_DISCONNECT'].includes(rawAppeal.appealType)) ||
+        [rawAppeal.attemptId, rawAppeal.questionId].some(value => value !== undefined && (typeof value !== 'string' || value.length > 200))) {
+      res.status(400).json({ error: 'Dữ liệu khiếu nại không hợp lệ.' }); return;
+    }
     const created = serverVault.submitAppeal({
-      id: rawAppeal.id || `app_${Date.now()}`,
+      id: `app_${crypto.randomUUID()}`,
       userId: authUser.id,
       userFullName: authUser.fullName,
       userEmail: authUser.email,
@@ -1561,7 +1584,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
       appealType: rawAppeal.appealType || 'FALSE_POSITIVE_ANTICHEAT',
       studentReason: rawAppeal.studentReason.trim(),
       status: 'PENDING',
-      createdAt: rawAppeal.createdAt || new Date().toISOString(),
+      createdAt: new Date().toISOString(),
     });
     res.status(201).json({ success: true, appeal: created });
   });
@@ -1740,6 +1763,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
   // 4. GEMINI SOCRATIC & SANITY-CHECK ENDPOINTS
   // ============================================================================
   app.post('/api/gemini/socratic', async (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser;
     const payload = req.body as SocraticRequestPayload;
     const stepNumber: 1 | 2 | 3 =
       payload?.stepNumber === 2 ? 2 : payload?.stepNumber === 3 ? 3 : 1;
@@ -1749,6 +1773,18 @@ export async function createServerInstance(options?: CreateServerOptions) {
       studentAnswer: String(payload?.studentAnswer || ''),
       stepNumber,
     };
+
+    if (authUser) {
+      const rl = await runtimeBus.checkRateLimit(`ratelimit:ai:socratic:${authUser.id}`, 25, 600);
+      if (!rl.allowed) {
+        res.json({
+          text: generateFallbackSocraticStep(safePayload),
+          mode: 'fallback',
+          rateLimited: true,
+        });
+        return;
+      }
+    }
 
     if (!aiClient) {
       res.json({
@@ -1776,9 +1812,18 @@ Yêu cầu gợi ý Bước: ${safePayload.stepNumber} / 3.`,
         temperature: 0.3,
       });
 
+      const liveText = (response.text || '').trim();
+      if (!liveText) {
+        res.json({
+          text: generateFallbackSocraticStep(safePayload),
+          mode: 'fallback',
+        });
+        return;
+      }
+
       res.json({
-        text: response.text || generateFallbackSocraticStep(safePayload),
-        mode: 'gemini',
+        text: liveText,
+        mode: 'live',
       });
     } catch (err) {
       console.warn(
@@ -1792,7 +1837,8 @@ Yêu cầu gợi ý Bước: ${safePayload.stepNumber} / 3.`,
     }
   });
 
-  app.post('/api/gemini/sanity-check', async (req, res) => {
+  app.post('/api/gemini/sanity-check', requireRole('TEACHER', 'SUPER_ADMIN'), async (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
     const body = req.body as SanityCheckRequestPayload;
     const safePayload: SanityCheckRequestPayload = {
       renderedQuestionText: String(body?.renderedQuestionText || ''),
@@ -1801,8 +1847,13 @@ Yêu cầu gợi ý Bước: ${safePayload.stepNumber} / 3.`,
     };
 
     const fallback = localSanityCheckFallback(safePayload);
-    if (!aiClient || !fallback.passed) {
-      res.json(fallback);
+    const rl = await runtimeBus.checkRateLimit(`ratelimit:ai:sanity:${authUser.id}`, 60, 600);
+    if (!rl.allowed || !aiClient || !fallback.passed) {
+      res.json({
+        ...fallback,
+        mode: 'fallback',
+        ...(!rl.allowed ? { rateLimited: true } : {}),
+      });
       return;
     }
 
@@ -1842,17 +1893,18 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
       const parsed = JSON.parse(response.text || '{}');
       res.json({
         passed: parsed.passed ?? true,
-        scoreScale10: Number(parsed.scoreScale10 ?? 9.8),
+        mode: 'live',
+        scoreScale10: Number(parsed.scoreScale10 ?? 8.5),
         unrealisticDataWarning: parsed.unrealisticDataWarning || undefined,
         wordingSuggestion: parsed.wordingSuggestion || undefined,
-        quickSummary: parsed.quickSummary || 'Đề chuẩn: Số liệu thực tế, câu cú mạch lạc.',
+        quickSummary: parsed.quickSummary || 'Đã kiểm định bằng Gemini AI.',
       });
     } catch (err) {
       console.warn(
         '[Gemini Sanity-Check] Fallback activated:',
         err instanceof Error ? err.message : String(err)
       );
-      res.json(fallback);
+      res.json({ ...fallback, mode: 'fallback' });
     }
   });
 
@@ -1915,7 +1967,7 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
             subjectId,
             questionType: 'MULTIPLE_CHOICE',
             difficultyTier: 2,
-            topicName: 'Câu hỏi trích xuất',
+            topicName: 'Câu hỏi trích xuất (cục bộ)',
             contentTemplate: stem,
             staticOptions,
             explanationText: 'Lời giải chi tiết do giáo viên biên tập.',
@@ -1925,15 +1977,21 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
       };
 
       if (!aiClient) {
-        res.json({ drafts: parseFallbackDrafts(rawText), mode: 'fallback' });
+        res.json({ drafts: req.body?.intent === 'generate' ? [] : parseFallbackDrafts(rawText), mode: 'fallback', warning: 'AI chưa sẵn sàng; bản trích xuất cần giáo viên kiểm tra đáp án.' });
         return;
       }
 
       try {
+        const looksLikeTopicPrompt = req.body?.intent === 'generate' ||
+          (req.body?.intent !== 'extract' && rawText.length < 220 && !/\n.*[A-D][\.\)]/i.test(rawText));
+        const promptBody = looksLikeTopicPrompt
+          ? `Hãy soạn 3 đến 5 câu hỏi trắc nghiệm chuẩn GDPT 2018 (công thức bọc trong $...$) cho môn ${subjectId} dựa trên yêu cầu/chủ đề: "${rawText}". Trả về JSON array gồm các object có contentTemplate, questionType ("MULTIPLE_CHOICE" | "SHORT_ANSWER"), difficultyTier (1-4), topicName, staticOptions ([{id,text,isCorrect}]), correctShortAnswer, explanationText.`
+          : `Trích xuất danh sách câu hỏi trắc nghiệm chuẩn GDPT 2018 (công thức bọc trong $...$) cho môn ${subjectId} từ văn bản sau thành JSON array (mỗi item gồm contentTemplate, questionType, difficultyTier, topicName, staticOptions, correctShortAnswer, explanationText):\n\n${rawText.slice(0, 12000)}`;
         const response = await generateWithModelFallback(aiClient, {
-          contents: `Trích xuất danh sách câu hỏi trắc nghiệm chuẩn GDPT 2018 (công thức bọc trong $...$) cho môn ${subjectId} từ văn bản sau:\n\n${rawText.slice(0, 12000)}`,
+          contents: promptBody,
+          responseSchema: { type: 'ARRAY', items: { type: 'OBJECT', required: ['contentTemplate', 'questionType', 'difficultyTier', 'topicName', 'explanationText'], properties: { contentTemplate: { type: 'STRING' }, questionType: { type: 'STRING', enum: ['MULTIPLE_CHOICE', 'SHORT_ANSWER'] }, difficultyTier: { type: 'INTEGER' }, topicName: { type: 'STRING' }, explanationText: { type: 'STRING' }, correctShortAnswer: { type: 'NUMBER' }, staticOptions: { type: 'ARRAY', items: { type: 'OBJECT', required: ['id', 'text', 'isCorrect'], properties: { id: { type: 'STRING' }, text: { type: 'STRING' }, isCorrect: { type: 'BOOLEAN' } } } } } } },
           responseMimeType: 'application/json',
-          temperature: 0.15,
+          temperature: 0.2,
           maxOutputTokens: 2000,
         });
         const parsed = JSON.parse(response.text || '[]');
@@ -1963,7 +2021,7 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
             sanityCheck: sanity,
           };
         });
-        res.json({ drafts, mode: 'gemini' });
+        res.json({ drafts, mode: 'live' });
       } catch {
         res.json({ drafts: parseFallbackDrafts(rawText), mode: 'fallback' });
       }
@@ -1974,33 +2032,53 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
   app.post('/api/gemini/explain-mistake', requireAuth, async (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
     const questionId = String(req.body?.questionId || '').trim();
+    const instanceId = String(req.body?.instanceId || '').trim();
     const selectedOption = String(req.body?.selectedOption || 'BO_TRONG')
       .trim()
       .slice(0, 120);
-    const questionContent = String(req.body?.questionContent || '').trim();
+    const selectedOptionText = String(req.body?.selectedOptionText || '').trim();
+    const renderedQuestionText = String(
+      req.body?.renderedQuestionText ?? req.body?.questionContent ?? ''
+    ).trim();
     const correctAnswer = String(req.body?.correctAnswer || '').trim();
     const staticExplanation = String(req.body?.staticExplanation || '').trim();
     const subjectName = String(req.body?.subjectName || 'THPT').trim();
 
-    if (!questionId || !questionContent) {
+    if (!questionId || !renderedQuestionText) {
       res.status(400).json({ error: 'Thiếu questionId hoặc nội dung câu hỏi.' });
       return;
     }
 
-    const redisKey = `ai:explain:${questionId}:${selectedOption}`;
+    const variantHash = crypto
+      .createHash('sha256')
+      .update(
+        JSON.stringify({
+          renderedQuestionText,
+          selectedOption,
+          selectedOptionText,
+          correctAnswer,
+          instanceId: instanceId || undefined,
+        })
+      )
+      .digest('hex')
+      .slice(0, 16);
 
-    // 1. Check L1 Redis cache (<1ms)
+    const cacheMode: 'live' | 'fallback' = aiClient ? 'live' : 'fallback';
+    const redisKey = `ai:explain:${questionId}:${variantHash}:${cacheMode}:${selectedOption}`;
+    const dbQuestionKey = `${questionId}#${variantHash}#${cacheMode}`;
+
+    // 1. Check L1 Redis cache (<1ms) — live and fallback buckets stay strictly isolated
     const cachedRedis = await runtimeBus.getJson<string>(redisKey);
     if (cachedRedis) {
-      res.json({ explanation: cachedRedis, cached: true, layer: 'redis' });
+      res.json({ explanation: cachedRedis, cached: true, layer: 'redis', mode: cacheMode });
       return;
     }
 
     // 2. Check L2 PostgreSQL / StorageAdapter durable cache
-    const cachedDb = await storageAdapter.getExplanationCache(questionId, selectedOption);
+    const cachedDb = await storageAdapter.getExplanationCache(dbQuestionKey, selectedOption);
     if (cachedDb) {
-      await runtimeBus.setJson(redisKey, cachedDb, 30 * 86400);
-      res.json({ explanation: cachedDb, cached: true, layer: 'database' });
+      await runtimeBus.setJson(redisKey, cachedDb, aiClient ? 30 * 86400 : 120);
+      res.json({ explanation: cachedDb, cached: true, layer: 'database', mode: cacheMode });
       return;
     }
 
@@ -2012,36 +2090,48 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
 
     // 3. Enforce per-student rate limit (8 AI calls per 10 minutes)
     const rl = await runtimeBus.checkRateLimit(`ratelimit:ai:student:${authUser.id}`, 8, 600);
-    if (!rl.allowed || !aiClient) {
+    if (!rl.allowed) {
+      res.json({
+        explanation: buildSafeFallback(),
+        cached: false,
+        mode: 'fallback',
+        rateLimited: true,
+      });
+      return;
+    }
+
+    if (!aiClient) {
       const fallbackText = buildSafeFallback();
-      if (!aiClient) {
-        // Cache deterministic pedagogical explanation so repeated clicks stay instant
-        await storageAdapter.setExplanationCache(
-          questionId,
-          selectedOption,
-          fallbackText,
-          'static-fallback'
-        );
-        await runtimeBus.setJson(redisKey, fallbackText, 3600);
-      }
+      // Keep short-TTL fallback entry strictly inside the isolated :fallback: bucket (never live cache)
+      await storageAdapter.setExplanationCache(
+        dbQuestionKey,
+        selectedOption,
+        fallbackText,
+        'static-fallback'
+      );
+      await runtimeBus.setJson(redisKey, fallbackText, 120);
       res.json({
         explanation: fallbackText,
         cached: false,
-        mode: !rl.allowed ? 'rate_limited_fallback' : 'fallback',
+        mode: 'fallback',
       });
       return;
     }
 
     try {
       const response = await generateWithModelFallback(aiClient, {
-        contents: `Môn ${subjectName}. Câu hỏi: ${questionContent}\nHọc sinh chọn sai: "${selectedOption}". Đáp án đúng: "${correctAnswer}". Lời giải gốc: "${staticExplanation}".\nHãy giải thích ngắn gọn (3-4 câu, dùng LaTeX $...$) vì sao học sinh dễ nhầm sang "${selectedOption}" và cách sửa nhanh để ra "${correctAnswer}".`,
+        contents: `Môn ${subjectName}. Câu hỏi: ${renderedQuestionText}\nHọc sinh chọn sai: "${selectedOption}"${selectedOptionText ? ` (${selectedOptionText})` : ''}. Đáp án đúng: "${correctAnswer}". Lời giải gốc: "${staticExplanation}".\nHãy giải thích ngắn gọn (3-4 câu, dùng LaTeX $...$) vì sao học sinh dễ nhầm sang "${selectedOption}" và cách sửa nhanh để ra "${correctAnswer}".`,
         temperature: 0.25,
         maxOutputTokens: 320,
       });
-      const text = (response.text || '').trim() || buildSafeFallback();
-      await storageAdapter.setExplanationCache(questionId, selectedOption, text, GEMINI_MODEL);
+      const text = (response.text || '').trim();
+      if (!text) {
+        res.json({ explanation: buildSafeFallback(), cached: false, mode: 'fallback' });
+        return;
+      }
+      await storageAdapter.setExplanationCache(dbQuestionKey, selectedOption, text, GEMINI_MODEL);
       await runtimeBus.setJson(redisKey, text, 30 * 86400);
-      res.json({ explanation: text, cached: false, mode: 'gemini' });
+      res.json({ explanation: text, cached: false, mode: 'live' });
     } catch {
       res.json({ explanation: buildSafeFallback(), cached: false, mode: 'fallback' });
     }

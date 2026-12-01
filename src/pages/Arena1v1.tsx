@@ -253,6 +253,7 @@ export const Arena1v1: React.FC = () => {
       }
 
       if (updatedRoom.status === 'FINISHED') {
+        setPhase('finished');
         setOpponentScore(
           roomRole === 'HOST' ? updatedRoom.guestScore : updatedRoom.hostScore
         );
@@ -266,7 +267,7 @@ export const Arena1v1: React.FC = () => {
   }, [activeRoom?.pin, roomRole]);
 
   useEffect(() => {
-    if (phase === 'finished' && !hasRecordedRef.current) {
+    if (phase === 'finished' && isPinRoomDuel && !hasRecordedRef.current) {
       hasRecordedRef.current = true;
       const recorded = recordArenaMatchResult({
         opponentName: opponent.name,
@@ -289,6 +290,7 @@ export const Arena1v1: React.FC = () => {
     opponentScore,
     opponent.name,
     opponent.elo,
+    isPinRoomDuel,
     selectedSubject,
     activeRoom?.subjectId,
     recordArenaMatchResult,
@@ -316,10 +318,7 @@ export const Arena1v1: React.FC = () => {
     setActiveRoom(null);
     hasRecordedRef.current = false;
     setSavedMatchSummary(null);
-    setPhase('searching');
-    setTimeout(() => {
-      launchDuelWithSeed(selectedSubject, `duel_${actorId}_${Date.now()}`);
-    }, 900);
+    launchDuelWithSeed(selectedSubject, `duel_${actorId}_${Date.now()}`);
   };
 
   const handleCreatePrivateRoom = async () => {
@@ -492,7 +491,9 @@ export const Arena1v1: React.FC = () => {
     } else {
       const oppCorrect = Math.random() > 0.35;
       if (oppCorrect) {
-        setOpponentScore((s) => s + 135);
+        const botTiming = Math.max(4, usedSec + 2);
+        const botScore = calculateArenaQuestionScore({ isCorrect: true, difficultyTier: currentQ.difficultyTier, timeUsedSeconds: botTiming, maxTimeSeconds: currentQ.estimatedSeconds || 45 });
+        setOpponentScore((s) => s + botScore.score);
       }
     }
 
@@ -505,7 +506,7 @@ export const Arena1v1: React.FC = () => {
           setOpponentLocked(false);
         }
         questionStartMsRef.current = Date.now();
-      } else {
+      } else if (!isPinRoomDuel) {
         setPhase('finished');
       }
     }, 900);
@@ -555,7 +556,7 @@ export const Arena1v1: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <FptBrandBadge label="ĐẤU TRƯỜNG FPT SCHOOL" compact />
                     <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
-                      GHÉP CẶP THEO TRÌNH ĐỘ (±100 ELO)
+                      BOT AI LUYỆN TẬP · PHÒNG PIN WEBSOCKET
                     </span>
                   </div>
                   <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -686,12 +687,12 @@ export const Arena1v1: React.FC = () => {
                     Quét Radar Toàn Quốc (±100 ELO)
                   </div>
                   <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
-                    Tự động ghép cặp học sinh cùng trình độ hoặc đối thủ AI Pacemaker cân
+                    Đấu tập với Bot AI Pacemaker theo trình độ; dùng phòng PIN để đấu trực tiếp cùng
                     bằng với bộ đề đẳng cấu tốc độ 180 giây.
                   </p>
                 </div>
                 <UiverseMagicButton onClick={startMatchmaking} className="w-full">
-                  📡 Bắt Đầu Tìm Trận (Radar)
+                  🤖 Đấu tập với Bot AI
                 </UiverseMagicButton>
               </div>
 
@@ -821,9 +822,12 @@ export const Arena1v1: React.FC = () => {
               <UiverseNeoBrutalButton
                 accent="rose"
                 onClick={() => {
-                  duelNetwork.removeRoom(activeRoom.pin);
+                  const pinToRemove = activeRoom.pin;
                   setActiveRoom(null);
                   setPhase('lobby');
+                  void duelNetwork.removeRoomAsync(pinToRemove).catch(() => {
+                    duelNetwork.removeRoom(pinToRemove);
+                  });
                 }}
               >
                 Hủy & Quay Lại Lobby
@@ -978,17 +982,25 @@ export const Arena1v1: React.FC = () => {
         <UiverseSpotlightBentoCard className="text-center space-y-6 py-10">
           <div className="flex justify-center">
             <KienMascot
-              expression={playerScore >= opponentScore ? 'celebrate' : 'encourage'}
+              expression={
+                playerScore > opponentScore
+                  ? 'celebrate'
+                  : playerScore === opponentScore
+                  ? 'praise'
+                  : 'encourage'
+              }
               size={86}
               interactive
             />
           </div>
           <div className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
-            KẾT QUẢ ĐẤU TRÍ HỌC THUẬT ĐỐI KHÁNG 1-1
+            {isPinRoomDuel ? 'KẾT QUẢ PHÒNG PIN THỜI GIAN THỰC' : 'KẾT QUẢ ĐẤU TẬP VỚI BOT · KHÔNG TÍNH ELO'}
           </div>
           <h2 className="font-display text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-            {playerScore >= opponentScore
+            {playerScore > opponentScore
               ? '🏆 Chiến Thắng Thuyết Phục!'
+              : playerScore === opponentScore
+              ? '🤝 Trận Đấu Hòa Kịch Tính!'
               : '⚔️ Trận Đấu Kết Thúc — Cố Gắng Ở Hiệp Sau!'}
           </h2>
           <div className="flex items-center justify-center gap-8 font-mono text-xl">
@@ -1042,8 +1054,7 @@ export const Arena1v1: React.FC = () => {
       >
         <form onSubmit={handleJoinPrivateRoom} className="space-y-4">
           <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-            Nhập mã PIN gồm 6 chữ số do chủ phòng chia sẻ. Hệ thống sẽ đồng bộ bộ đề 5 câu đẳng
-            cấu giữa 2 tab trình duyệt theo thời gian thực.
+            Nhập mã PIN gồm 6 chữ số do chủ phòng chia sẻ. Hệ thống đồng bộ bộ đề giữa hai thiết bị qua WebSocket (REST dự phòng).
           </p>
 
           <UiverseFloatingInput

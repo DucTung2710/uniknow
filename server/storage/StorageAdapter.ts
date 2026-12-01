@@ -149,11 +149,21 @@ export class PostgresStorageAdapter implements StorageAdapter {
         session.subjectId ?? null,
         session.examMode ?? null,
         session.seedSignature ?? null,
-        String(session.status ?? 'ACTIVE'),
-        safeIsoTimestamp(session.startedAt, nowIso),
-        safeIsoTimestamp(session.expiresAt),
-        safeIsoTimestamp(session.graceExpiresAt),
-        safeIsoTimestamp(session.submittedAt),
+        String(session.status ?? (session.submitted ? 'SUBMITTED' : 'ACTIVE')),
+        safeIsoTimestamp(session.startedAtMs ?? session.startedAt, nowIso),
+        safeIsoTimestamp(session.expiresAtMs ?? session.expiresAt),
+        safeIsoTimestamp(
+          session.graceExpiresAtMs ??
+            session.graceExpiresAt ??
+            (typeof session.expiresAtMs === 'number' && typeof session.gracePeriodSeconds === 'number'
+              ? session.expiresAtMs + session.gracePeriodSeconds * 1000
+              : undefined)
+        ),
+        safeIsoTimestamp(
+          session.submittedAtMs ??
+            session.submittedAt ??
+            session.gradedResponse?.attempt?.submittedAt
+        ),
         JSON.stringify(session),
       ]
     );

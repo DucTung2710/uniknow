@@ -77,7 +77,7 @@ export const StudentDashboard: React.FC = () => {
       <div className="max-w-3xl mx-auto px-6 py-16">
         <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)">
           <div className="text-center space-y-5 py-6">
-            <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
+            <span className="font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
               KHÔNG GIAN HỌC TẬP CÁ NHÂN · DEEP LEARNING
             </span>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -184,7 +184,7 @@ export const StudentDashboard: React.FC = () => {
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] leading-tight">
                 {activeProfile.fullName}{' '}
-                <span className="text-base font-mono font-semibold text-[#F97316] dark:text-[#FB923C] whitespace-nowrap">
+                <span className="text-base font-mono font-semibold text-[#C2410C] dark:text-[#FB923C] whitespace-nowrap">
                   ({activeProfile.className})
                 </span>
               </h1>
@@ -203,7 +203,7 @@ export const StudentDashboard: React.FC = () => {
                     : ''}
                 </span>
                 <span className="text-[#D5CBB8] dark:text-[#3F3F46]">·</span>
-                <span className="text-xs font-mono font-semibold text-[#F97316] dark:text-[#FB923C] tabular-nums">
+                <span className="text-xs font-mono font-semibold text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                   ⚡ {activeProfile.xpPoints.toLocaleString()} XP
                 </span>
               </div>
@@ -280,6 +280,11 @@ export const StudentDashboard: React.FC = () => {
                     <div className="student-assignment-meta">
                       <span>{subjects.find((subject) => subject.id === asg.subjectId)?.name || asg.subjectId}</span>
                       <span>Hạn: {asg.dueDate || 'Chưa đặt hạn'}</span>
+                      {asg.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' && asg.examCode && (
+                        <span className="font-mono font-bold text-[#C2410C] dark:text-[#FB923C]">
+                          Mã thi: {asg.examCode}
+                        </span>
+                      )}
                       <span className="student-status">{getSubmissionLabel(mySub)}</span>
                     </div>
                     <details className="student-task-details">
@@ -291,11 +296,33 @@ export const StudentDashboard: React.FC = () => {
                         {(mySub.gradingStatus === 'GRADED_BY_TEACHER' || mySub.gradingStatus === 'AUTO_GRADED') && <p>Điểm: {mySub.finalScoreScale10}/10</p>}
                         {mySub.teacherFeedbackComment && <p>Nhận xét: {mySub.teacherFeedbackComment}</p>}
                       </>}
-                      {asg.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' && <p>Phòng thi tự luyện hiện chưa liên kết kết quả với bài giao này.</p>}
+                      {asg.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' && (
+                        <p>
+                          {asg.examCode
+                            ? `Mã phòng thi: ${asg.examCode} · Nhấn "Mở phòng thi" để điền sẵn mã và đồng bộ kết quả về sổ điểm lớp.`
+                            : `Mã lớp vào phòng thi: ${cls.inviteCode} · Nhấn "Mở phòng thi" để vào đúng bài kiểm tra của lớp.`}
+                        </p>
+                      )}
                     </details>
                   </div>
                   {!mySub && (asg.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' ? (
-                    <button type="button" className="student-task-action" onClick={() => { setActiveSubjectId(asg.subjectId); setRoute('exam'); }}>Mở phòng thi</button>
+                    <button
+                      type="button"
+                      className="student-task-action"
+                      onClick={() => {
+                        const pendingCode = (asg.examCode || cls.inviteCode || '').trim().toUpperCase();
+                        try {
+                          if (pendingCode) {
+                            sessionStorage.setItem('uniknow_pending_exam_code', pendingCode);
+                          } else {
+                            sessionStorage.removeItem('uniknow_pending_exam_code');
+                          }
+                          sessionStorage.setItem('uniknow_pending_assignment_id', asg.id);
+                        } catch {}
+                        setActiveSubjectId(asg.subjectId);
+                        setRoute('exam');
+                      }}
+                    >Mở phòng thi</button>
                   ) : (
                     <button type="button" className="student-task-action" onClick={() => {
                       setHomeworkWrittenText('');
@@ -429,7 +456,7 @@ export const StudentDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setRoute(quest.actionRoute as AppRoute)}
-                          className="w-full py-1.5 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#FFF7ED] dark:hover:bg-[#F97316]/15 border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#F97316] dark:hover:border-[#FB923C] text-xs font-semibold text-[#F97316] dark:text-[#FB923C] transition-colors cursor-pointer"
+                          className="w-full py-1.5 rounded-lg bg-[#FFFDF9] dark:bg-[#18181B] hover:bg-[#FFF7ED] dark:hover:bg-[#F97316]/15 border border-[#DFD7C8] dark:border-[#3F3F46] hover:border-[#F97316] dark:hover:border-[#FB923C] text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] transition-colors cursor-pointer"
                         >
                           Thực hiện ngay →
                         </button>
@@ -446,7 +473,7 @@ export const StudentDashboard: React.FC = () => {
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="font-mono text-xs font-semibold text-[#F97316] dark:text-[#FB923C]">
+                  <span className="font-mono text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
                     ANALYTICS HUB v2.0 · BIỂU ĐỒ NHIỆT CHUYÊN CẦN
                   </span>
                   <h2 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -457,6 +484,7 @@ export const StudentDashboard: React.FC = () => {
                   Ước tính tham khảo: {predictedGpa10} / 10.0
                 </span>
               </div>
+              {studyHeatmap.length === 0 && <p className="text-sm text-stone-600 dark:text-stone-300">Chưa có hoạt động. Hoàn thành bài luyện tập đầu tiên để bắt đầu bản đồ học tập của bạn.</p>}
               <UiverseActivityHeatmap days={studyHeatmap} />
             </div>
           </UiverseSpotlightBentoCard>
@@ -491,7 +519,7 @@ export const StudentDashboard: React.FC = () => {
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                          <span className="text-[#F97316] dark:text-[#FB923C] font-bold">
+                          <span className="text-[#C2410C] dark:text-[#FB923C] font-bold">
                             [{mst.subjectId.toUpperCase()}] {mst.topicName}
                           </span>
                           <span className="text-[#57534E] dark:text-[#A1A1AA]">· {mst.failedAt}</span>
@@ -658,7 +686,7 @@ export const StudentDashboard: React.FC = () => {
                             className="flex items-center justify-between text-xs text-[#3F3B36] dark:text-[#D4D4D8] bg-[#FAF7F2] dark:bg-[#202024] px-3 py-1.5 rounded-lg border border-[#E6E0D4] dark:border-[#27272A]"
                           >
                             <span className="truncate pr-2">{ch.title}</span>
-                            <span className="font-mono text-[11px] font-semibold text-[#F97316] dark:text-[#FB923C] shrink-0">
+                            <span className="font-mono text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] shrink-0">
                               {ch.progress}%
                             </span>
                           </div>
@@ -716,7 +744,7 @@ export const StudentDashboard: React.FC = () => {
                 <h2 className="text-base font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                   Chẩn Đoán Lỗ Hổng Kiến Thức (AI Gap Radar)
                 </h2>
-                <span className="font-mono text-[11px] font-semibold text-[#F97316] dark:text-[#FB923C]">GDPT 2018</span>
+                <span className="font-mono text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]">GDPT 2018</span>
               </div>
 
               <div className="space-y-2.5">
@@ -755,7 +783,7 @@ export const StudentDashboard: React.FC = () => {
                               setActiveSubjectId(gap.subjectId);
                               setRoute('learn');
                             }}
-                            className="text-[#F97316] dark:text-[#FB923C] font-semibold hover:underline cursor-pointer"
+                            className="text-[#C2410C] dark:text-[#FB923C] font-semibold hover:underline cursor-pointer"
                           >
                             Ôn bù ngay →
                           </button>
@@ -784,7 +812,7 @@ export const StudentDashboard: React.FC = () => {
                 <h2 className="text-base font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                   Lịch Sử Biến Động Điểm Thực Lực (ELO)
                 </h2>
-                <span className="font-mono text-xs text-[#F97316] dark:text-[#FB923C] font-bold">
+                <span className="font-mono text-xs text-[#C2410C] dark:text-[#FB923C] font-bold">
                   {activeProfile.eloRating} ELO
                 </span>
               </div>
@@ -799,7 +827,7 @@ export const StudentDashboard: React.FC = () => {
                       <div className="font-semibold text-[#1C1917] dark:text-[#F4F4F5]">{item.label}</div>
                       <div className="text-[11px] text-[#686259] dark:text-[#A1A1AA]">{item.date}</div>
                     </div>
-                    <span className="font-mono font-bold text-[#F97316] dark:text-[#FB923C] tabular-nums">
+                    <span className="font-mono font-bold text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                       {item.elo} ELO
                     </span>
                   </div>
@@ -818,7 +846,7 @@ export const StudentDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setRoute('leaderboard')}
-                  className="text-xs font-semibold text-[#F97316] dark:text-[#FB923C] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] hover:underline cursor-pointer"
                 >
                   Chi tiết →
                 </button>
@@ -827,7 +855,7 @@ export const StudentDashboard: React.FC = () => {
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
                 {activeProfile.role === 'SUPER_ADMIN'
                   ? 'Tài khoản Super Admin ở chế độ Sandbox nên không chiếm vị trí của học sinh.'
-                  : `Bạn đang xếp hạng #${myRankIndex + 1} toàn cấp THPT.`}
+                  : `Bạn đang xếp hạng ${myRankIndex === -1 ? '—' : `#${myRankIndex + 1}`} toàn cấp THPT.`}
               </p>
 
               <div className="space-y-2">
@@ -850,7 +878,7 @@ export const StudentDashboard: React.FC = () => {
                           {stu.fullName}
                         </span>
                       </div>
-                      <span className="font-mono font-bold text-[#F97316] dark:text-[#FB923C] shrink-0 tabular-nums">
+                      <span className="font-mono font-bold text-[#C2410C] dark:text-[#FB923C] shrink-0 tabular-nums">
                         {stu.eloRating}
                       </span>
                     </div>
@@ -865,7 +893,7 @@ export const StudentDashboard: React.FC = () => {
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
+                  <span className="font-mono text-[11px] font-bold text-[#C2410C] dark:text-[#FB923C]">
                     STREAK ENGINE &amp; HONOR BADGES
                   </span>
                   <h2 className="text-base font-bold text-[#1C1917] dark:text-[#F4F4F5]">
@@ -895,7 +923,7 @@ export const StudentDashboard: React.FC = () => {
                         <span className="font-semibold text-[#57534E] dark:text-[#A1A1AA]">
                           Mục tiêu kế tiếp: Mốc {nextMilestone} ngày
                         </span>
-                        <span className="font-bold text-[#F97316] dark:text-[#FB923C]">
+                        <span className="font-bold text-[#C2410C] dark:text-[#FB923C]">
                           {activeProfile.streakDays}/{nextMilestone} ngày
                         </span>
                       </div>
@@ -981,7 +1009,7 @@ export const StudentDashboard: React.FC = () => {
             <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">{activeHomeworkModal.description}</p>
             {activeHomeworkModal.attachmentPreview && (
               <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] space-y-1">
-                <div className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C]">
+                <div className="font-mono text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
                   📄 NỘI DUNG PHIẾU BÀI TẬP GIÁO VIÊN ĐÍNH KÈM:
                 </div>
                 <pre className="text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5] whitespace-pre-wrap">
@@ -1059,7 +1087,7 @@ export const StudentDashboard: React.FC = () => {
       >
         {activeMistake && redoInstance && (
           <div className="space-y-4 text-xs sm:text-sm text-[#3F3B36] dark:text-[#D4D4D8]">
-            <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] font-mono text-xs font-semibold text-[#F97316] dark:text-[#FB923C]">
+            <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] font-mono text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
               Chuyên đề: {redoInstance.topicName} · Biến thể #{activeMistake.redoSuccessCount + 1}
             </div>
 

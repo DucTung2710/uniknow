@@ -43,7 +43,7 @@ test('dashboard exposes teacher work before optional self-practice and preserves
   assert.ok(source.includes("studentSubmitAssignment(\n                    activeHomeworkModal.classroomId,\n                    activeHomeworkModal.assignmentId"));
   assert.ok(source.includes("mySub.gradingStatus === 'GRADED_BY_TEACHER' || mySub.gradingStatus === 'AUTO_GRADED'"));
   assert.ok(source.includes('>Mở phòng thi</button>'));
-  assert.ok(source.includes('chưa liên kết kết quả'));
+  assert.ok(source.includes('uniknow_pending_exam_code'));
   assert.ok(source.includes('<details className="student-more">'));
   assert.ok(!source.includes('Tạo bài tập'));
 });

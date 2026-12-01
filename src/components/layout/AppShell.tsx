@@ -75,6 +75,7 @@ interface NavItemConfig {
 }
 
 const ROUTE_META: Record<AppRoute, { title: string; parent: string }> = {
+  'not-found': { title: 'Không tìm thấy trang', parent: 'UniKnow' },
   landing: { title: 'Trang Chủ', parent: 'Deep Learning' },
   auth: { title: 'Cổng Xác Thực', parent: 'Deep Learning' },
   'join-class': {title:'Chọn lớp',parent:'Lớp học'},
@@ -138,7 +139,6 @@ export const AppShell: React.FC<{
     cycleThemeMode,
     isSoundMuted,
     toggleSoundMuted,
-    addToast,
     formulaHandbookOpen,
     setFormulaHandbookOpen,
     systemSettings,
@@ -423,15 +423,6 @@ export const AppShell: React.FC<{
   const scrollToLandingSection = (sectionId: string) => {
     playMechanicalClick();
     setMobileMenuOpen(false);
-    if (!currentUser) {
-      setQuickAuthOpen(true);
-      addToast(
-        'warning',
-        'Cần đăng nhập',
-        'Vui lòng đăng nhập để mở khóa các chuyên đề, Đề đẳng cấu và Lộ trình Năng lực.'
-      );
-      return;
-    }
     if (route !== 'landing') {
       setRoute('landing');
       setTimeout(() => {
@@ -613,10 +604,10 @@ export const AppShell: React.FC<{
     : studentNavItems;
 
   const badgeToneClasses: Record<NonNullable<NavItemConfig['badgeTone']>, string> = {
-    blue: 'bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C] border-[#FED7AA] dark:border-[#F97316]/35',
+    blue: 'bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FB923C] border-[#FED7AA] dark:border-[#F97316]/35',
     purple: 'bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#C2410C] dark:text-[#FDBA74] border-[#FED7AA] dark:border-[#F97316]/35',
     amber: 'bg-[#FAF7F2] dark:bg-[#27272A] text-[#57534E] dark:text-[#D4D4D8] border-[#DFD7C8] dark:border-[#3F3F46]',
-    emerald: 'bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#F97316] dark:text-[#FB923C] border-[#FED7AA] dark:border-[#F97316]/35',
+    emerald: 'bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#C2410C] dark:text-[#FB923C] border-[#FED7AA] dark:border-[#F97316]/35',
   };
 
   const routeMeta = ROUTE_META[route];
@@ -640,7 +631,7 @@ export const AppShell: React.FC<{
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-[15px] font-extrabold text-[#1C1917] dark:text-[#F4F4F5] truncate">
                   Nhịp Học Hôm Nay ·{' '}
-                  <span className="text-[#F97316] dark:text-[#FB923C] tabular-nums">
+                  <span className="text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                     {xpDisplay} XP
                   </span>
                 </h3>
@@ -667,46 +658,55 @@ export const AppShell: React.FC<{
           </div>
 
           {/* 3 Daily Milestone Mini-Cards */}
-          <div className="grid grid-cols-3 gap-2.5">
-            {dailyQuests.slice(0, 3).map((quest) => {
-              const done = quest.completed;
-              return (
-                <div
-                  key={quest.id}
-                  className={`effort-mini-card flex flex-col justify-between gap-1.5 ${
-                    done ? '' : 'locked'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold ${
-                        done
-                          ? 'bg-[#D1FAE5] dark:bg-[#065F46] text-[#059669] dark:text-[#34D399]'
-                          : 'bg-[#F1F5F9] dark:bg-[#27272A] text-[#64748B] dark:text-[#A1A1AA]'
-                      }`}
-                    >
-                      {done ? <Check className="w-3.5 h-3.5" /> : <Lock className="w-3 h-3" />}
-                    </span>
-                    <span className="font-mono text-[10px] font-bold text-[#059669] dark:text-[#34D399] tabular-nums">
-                      +{quest.xpReward} XP
-                    </span>
+          {dailyQuests.length > 0 ? (
+            <div className="grid grid-cols-3 gap-2.5">
+              {dailyQuests.slice(0, 3).map((quest) => {
+                const done = quest.completed;
+                return (
+                  <div
+                    key={quest.id}
+                    className={`effort-mini-card flex flex-col justify-between gap-1.5 ${
+                      done ? '' : 'locked'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold ${
+                          done
+                            ? 'bg-[#D1FAE5] dark:bg-[#065F46] text-[#059669] dark:text-[#34D399]'
+                            : 'bg-[#F1F5F9] dark:bg-[#27272A] text-[#64748B] dark:text-[#A1A1AA]'
+                        }`}
+                      >
+                        {done ? <Check className="w-3.5 h-3.5" /> : <Lock className="w-3 h-3" />}
+                      </span>
+                      <span className="font-mono text-[10px] font-bold text-[#047857] dark:text-[#34D399] tabular-nums">
+                        +{quest.xpReward} XP
+                      </span>
+                    </div>
+                    <strong className="font-display text-[11px] font-extrabold text-[#1C1917] dark:text-[#F4F4F5] line-clamp-2 leading-snug">
+                      {quest.title}
+                    </strong>
+                    <small className="font-mono text-[10px] font-bold tabular-nums text-[#57534E] dark:text-[#A1A1AA]">
+                      {quest.progress}/{quest.target}
+                    </small>
                   </div>
-                  <strong className="font-display text-[11px] font-extrabold text-[#1C1917] dark:text-[#F4F4F5] line-clamp-2 leading-snug">
-                    {quest.title}
-                  </strong>
-                  <small className="font-mono text-[10px] font-bold tabular-nums text-[#57534E] dark:text-[#A1A1AA]">
-                    {quest.progress}/{quest.target}
-                  </small>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FFFDF9]/90 dark:bg-[#18181B]/90 px-4 py-3 text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
+              <strong className="block font-display font-bold text-[#1C1917] dark:text-[#F4F4F5] mb-0.5">
+                Chưa có nhiệm vụ ngày mới
+              </strong>
+              Hãy bắt đầu một bài học, lật thẻ SM-2 hoặc làm đề luyện tập để ghi nhận XP và duy trì chuỗi học hôm nay.
+            </div>
+          )}
 
           <div className="flex items-center justify-between pt-1 border-t border-[#A7F3D0]/70 dark:border-[#34D399]/20">
             <button
               type="button"
               onClick={() => handleNavClick('dashboard')}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#F97316] dark:text-[#FB923C] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#C2410C] dark:text-[#FB923C] hover:underline cursor-pointer"
             >
               <span>Xem huy hiệu & chuỗi học</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -792,7 +792,7 @@ export const AppShell: React.FC<{
             <span className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] max-w-[100px] truncate">
               {compactUserLabel}
             </span>
-            <span className="font-mono text-[10px] font-bold tabular-nums text-[#F97316] dark:text-[#FB923C]">
+            <span className="font-mono text-[10px] font-bold tabular-nums text-[#C2410C] dark:text-[#FB923C]">
               {compactRoleOrElo}
             </span>
           </div>
@@ -885,7 +885,7 @@ export const AppShell: React.FC<{
                       }}
                       className={`py-1 rounded-lg text-[11px] flex items-center justify-center gap-1 transition-all cursor-pointer ${
                         themeMode === id
-                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#F97316] dark:text-[#FB923C] shadow-xs font-bold'
+                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#C2410C] dark:text-[#FB923C] shadow-xs font-bold'
                           : 'text-[#78716C] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                       }`}
                     >
@@ -1184,7 +1184,7 @@ export const AppShell: React.FC<{
                       {selectedGrade === 'ALL' ? 'Toàn cấp THPT (10–12)' : `Khối Lớp ${selectedGrade}`}
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md bg-[#FFEDD5] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/35 font-mono text-[10px] font-bold text-[#F97316] dark:text-[#FB923C] shrink-0">
+                  <span className="px-2 py-0.5 rounded-md bg-[#FFEDD5] dark:bg-[#F97316]/20 border border-[#FED7AA] dark:border-[#F97316]/35 font-mono text-[10px] font-bold text-[#C2410C] dark:text-[#FB923C] shrink-0">
                     THPT
                   </span>
                 </div>
@@ -1232,7 +1232,7 @@ export const AppShell: React.FC<{
                             isCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5'
                           } rounded-xl text-[13px] font-semibold transition-all cursor-pointer group ${
                             isActive
-                              ? 'bg-[#F97316] text-white shadow-[0_6px_16px_-4px_rgba(2,132,199,0.4)] font-bold'
+                              ? 'bg-[#C2410C] text-white shadow-[0_6px_16px_-4px_rgba(234,88,12,0.35)] font-bold'
                               : 'text-[#57534E] dark:text-[#D4D4D8] hover:bg-[#F5F1E8] dark:hover:bg-[#27272A] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                           }`}
                         >
@@ -1322,7 +1322,7 @@ export const AppShell: React.FC<{
                   </div>
                   {!isCollapsed && (
                     <div className="flex items-center justify-between text-[11px] font-mono font-bold pt-1 border-t border-[#E6E0D4] dark:border-[#27272A]">
-                      <span className="text-[#F97316] dark:text-[#FB923C] tabular-nums">
+                      <span className="text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                         {currentUser.eloRating} ELO
                       </span>
                       <button
@@ -1402,7 +1402,7 @@ export const AppShell: React.FC<{
               {/* Right HUD: Grade Switcher + Search + Theme/Sound + Mint XP Pill + Profile */}
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {/* Compact Grade Switcher */}
-                <div className="hidden xl:flex items-center p-0.5 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#E2DBD0] dark:border-[#3F3F46] text-[11px] font-mono font-bold">
+                <div className="hidden lg:flex items-center p-0.5 rounded-xl bg-[#F5F1E8] dark:bg-[#27272A] border border-[#E2DBD0] dark:border-[#3F3F46] text-[11px] font-mono font-bold">
                   {(['ALL', 10, 11, 12] as (GradeLevel | 'ALL')[]).map((g) => (
                     <button
                       key={String(g)}
@@ -1413,7 +1413,7 @@ export const AppShell: React.FC<{
                       }}
                       className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
                         selectedGrade === g
-                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#F97316] dark:text-[#FB923C] shadow-xs font-black'
+                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#C2410C] dark:text-[#FB923C] shadow-xs font-black'
                           : 'text-[#78716C] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                       }`}
                     >
@@ -1774,7 +1774,7 @@ export const AppShell: React.FC<{
                             className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold uppercase ${
                               isActive
                                 ? 'bg-white/20 text-white'
-                                : 'bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#F97316] dark:text-[#FB923C]'
+                                : 'bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FB923C]'
                             }`}
                           >
                             {item.badge}
@@ -1821,7 +1821,7 @@ export const AppShell: React.FC<{
                         }}
                         className={`py-1.5 rounded-lg flex items-center justify-center gap-1 text-[11px] transition-all cursor-pointer ${
                           themeMode === id
-                            ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#F97316] dark:text-[#FB923C] shadow-xs font-bold'
+                            ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#C2410C] dark:text-[#FB923C] shadow-xs font-bold'
                             : 'text-[#78716C] dark:text-[#A1A1AA]'
                         }`}
                       >
@@ -1842,7 +1842,7 @@ export const AppShell: React.FC<{
                       <span className="font-bold text-[#1C1917] dark:text-[#F4F4F5] truncate">
                         {cleanProdName(currentUser.fullName)}
                       </span>
-                      <span className="font-mono text-[#F97316] dark:text-[#FB923C] font-bold tabular-nums">
+                      <span className="font-mono text-[#C2410C] dark:text-[#FB923C] font-bold tabular-nums">
                         {compactRoleOrElo}
                       </span>
                     </div>
@@ -1934,7 +1934,7 @@ export const AppShell: React.FC<{
                   }}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                     paletteGradeFilter === g
-                      ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#F97316] dark:text-[#FB923C] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs'
+                      ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#C2410C] dark:text-[#FB923C] border border-[#DFD7C8] dark:border-[#3F3F46] shadow-xs'
                       : 'text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                   }`}
                 >
@@ -1982,7 +1982,7 @@ export const AppShell: React.FC<{
                   className="w-full text-left p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#F97316] transition-colors cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#F97316] dark:text-[#FB923C]">
+                    <span className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
                       {item.formulaTitle}
                     </span>
                     <span className="text-[10px] font-mono text-[#78716C] dark:text-[#A1A1AA]">
@@ -2013,7 +2013,7 @@ export const AppShell: React.FC<{
                   }}
                   className="w-full text-left p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#4F46E5] transition-colors cursor-pointer"
                 >
-                  <div className="text-xs font-semibold text-[#F97316] dark:text-[#FB923C]">
+                  <div className="text-xs font-semibold text-[#C2410C] dark:text-[#FB923C]">
                     {q.topicName}
                   </div>
                   <div className="text-xs text-[#3F3B36] dark:text-[#D4D4D8] truncate mt-0.5">

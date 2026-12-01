@@ -155,7 +155,8 @@ export const ExamRoom: React.FC = () => {
   const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
   const [remainingSeconds, setRemainingSeconds] = useState(900);
   const [totalSeconds, setTotalSeconds] = useState(900);
-  const [pingMs, setPingMs] = useState(18);
+  const [pingMs, setPingMs] = useState<number | null>(null);
+  const [connectionStatus, setConnectionStatus] = useState<'connected' | 'offline'>('connected');
 
   // v2.0 Drawers inside Exam Room
   const [formulaDrawerOpen, setFormulaDrawerOpen] = useState(false);
@@ -196,6 +197,12 @@ export const ExamRoom: React.FC = () => {
   const [isTeacherCodeSession, setIsTeacherCodeSession] = useState(false);
   const isTeacherCodeSessionRef = useRef(false);
   isTeacherCodeSessionRef.current = isTeacherCodeSession;
+  const [teacherExamPolicy, setTeacherExamPolicy] = useState<{
+    allowFormulaSheet: boolean;
+    strictAntiCheat: boolean;
+  } | null>(null);
+  const teacherExamPolicyRef = useRef(teacherExamPolicy);
+  teacherExamPolicyRef.current = teacherExamPolicy;
   const [serverAuthoritativeMode, setServerAuthoritativeMode] = useState(false);
   const [isSubmittingExam, setIsSubmittingExam] = useState(false);
 
@@ -209,7 +216,16 @@ export const ExamRoom: React.FC = () => {
   const [appealQuestionId, setAppealQuestionId] = useState<string | null>(null);
   const [appealText, setAppealText] = useState('');
   const [mistakeExplanations, setMistakeExplanations] = useState<
-    Record<string, { text: string; cached: boolean; loading: boolean }>
+    Record<
+      string,
+      {
+        text: string;
+        cached: boolean;
+        loading: boolean;
+        mode?: 'live' | 'fallback';
+        rateLimited?: boolean;
+      }
+    >
   >({});
 
   useEffect(() => {
@@ -246,13 +262,20 @@ export const ExamRoom: React.FC = () => {
     }));
 
     try {
+      const selectedOptionText =
+        q.questionType === 'MULTIPLE_CHOICE'
+          ? q.shuffledOptions?.find((o) => o.label === studentWrongAns)?.text || ''
+          : '';
       const res = await fetch('/api/gemini/explain-mistake', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
         body: JSON.stringify({
           questionId: q.questionId,
+          instanceId: q.instanceId,
           selectedOption: studentWrongAns || 'Bỏ trống',
+          selectedOptionText,
           questionContent: q.renderedContent,
+          renderedQuestionText: q.renderedContent,
           correctAnswer: correctAnsDisplay,
           staticExplanation: q.explanationText,
           subjectName: completedAttempt?.examTitle || 'THPT',
@@ -261,29 +284,44 @@ export const ExamRoom: React.FC = () => {
       const data = (await res.json().catch(() => ({}))) as {
         explanation?: string;
         cached?: boolean;
+        mode?: string;
+        rateLimited?: boolean;
         error?: string;
       };
       if (!res.ok || !data.explanation) {
         throw new Error(data.error || 'Không thể tải giải thích AI lúc này.');
       }
+      const mode: 'live' | 'fallback' =
+        data.mode === 'live' || data.mode === 'gemini' ? 'live' : 'fallback';
       setMistakeExplanations((prev) => ({
         ...prev,
         [q.instanceId]: {
           text: data.explanation!,
           cached: Boolean(data.cached),
           loading: false,
+          mode,
+          rateLimited: Boolean(data.rateLimited),
         },
       }));
     } catch (err) {
-      setMistakeExplanations((prev) => {
-        const next = { ...prev };
-        delete next[q.instanceId];
-        return next;
-      });
+      const offlineText =
+        `💡 **Phân tích lỗi sai (chế độ cục bộ ngoại tuyến):** Em đã chọn **${studentWrongAns || 'Bỏ trống'}**, trong khi đáp án đúng là **${correctAnsDisplay || 'theo lời giải chuẩn'}**.\n\n` +
+        (q.explanationText
+          ? `📘 **Hướng dẫn chuẩn:** ${q.explanationText}`
+          : 'Hãy kiểm tra lại điều kiện xác định và phép biến đổi trước khi chọn đáp án.');
+      setMistakeExplanations((prev) => ({
+        ...prev,
+        [q.instanceId]: {
+          text: offlineText,
+          cached: false,
+          loading: false,
+          mode: 'fallback',
+        },
+      }));
       addToast(
         'warning',
-        'Chưa thể giải thích lỗi sai',
-        err instanceof Error ? err.message : 'Vui lòng thử lại sau.'
+        'Đang dùng gợi ý lỗi sai cục bộ',
+        err instanceof Error ? `${err.message} Hệ thống đã hiển thị phân tích ngoại tuyến.` : 'Hệ thống đã hiển thị phân tích ngoại tuyến.'
       );
     }
   };
@@ -399,6 +437,8 @@ export const ExamRoom: React.FC = () => {
     serverSessionIdRef.current = serverSessionId;
     isTeacherCodeSessionRef.current = false;
     setIsTeacherCodeSession(false);
+    teacherExamPolicyRef.current = null;
+    setTeacherExamPolicy(null);
     setServerAuthoritativeMode(Boolean(serverSessionId));
     setActiveNoctoriumReq(req);
     setActiveTournamentTitle(req.title);
@@ -437,6 +477,16 @@ export const ExamRoom: React.FC = () => {
 
   useEffect(() => {
     if (!noctoriumExamRequest) return;
+    const reqWithCode = noctoriumExamRequest as NoctoriumExamSessionRequest & {
+      examCode?: string;
+    };
+    const pendingReqCode = String(reqWithCode.examCode || '').trim().toUpperCase();
+    if (pendingReqCode) {
+      setTeacherCodeInput(pendingReqCode);
+      void lookupTeacherCodeValue(pendingReqCode);
+      clearNoctoriumExam();
+      return;
+    }
     void startNoctoriumRequest(noctoriumExamRequest);
     clearNoctoriumExam();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -525,6 +575,8 @@ export const ExamRoom: React.FC = () => {
     serverSessionIdRef.current = serverSessionId;
     isTeacherCodeSessionRef.current = false;
     setIsTeacherCodeSession(false);
+    teacherExamPolicyRef.current = null;
+    setTeacherExamPolicy(null);
     setServerAuthoritativeMode(Boolean(serverSessionId));
     setActiveNoctoriumReq(null);
     setGdptReport(null);
@@ -599,9 +651,8 @@ export const ExamRoom: React.FC = () => {
     }
   };
 
-  const handleLookupTeacherCode = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const trimmed = teacherCodeInput.trim().toUpperCase();
+  const lookupTeacherCodeValue = async (rawCode: string) => {
+    const trimmed = rawCode.trim().toUpperCase();
     if (!trimmed) {
       setTeacherCodeError('Vui lòng nhập mã đề kiểm tra hoặc mã lớp do giáo viên cung cấp.');
       setResolvedTeacherCode(null);
@@ -635,6 +686,27 @@ export const ExamRoom: React.FC = () => {
       setIsResolvingTeacherCode(false);
     }
   };
+
+  const handleLookupTeacherCode = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    await lookupTeacherCodeValue(teacherCodeInput);
+  };
+
+  useEffect(() => {
+    if (examPhase !== 'setup') return;
+    let pendingCode = '';
+    try {
+      pendingCode = (sessionStorage.getItem('uniknow_pending_exam_code') || '').trim().toUpperCase();
+      if (pendingCode) {
+        sessionStorage.removeItem('uniknow_pending_exam_code');
+      }
+    } catch {
+      pendingCode = '';
+    }
+    if (!pendingCode) return;
+    setTeacherCodeInput(pendingCode);
+    void lookupTeacherCodeValue(pendingCode);
+  }, [examPhase]);
 
   const handleStartExamByCode = async (assignmentId?: string) => {
     const trimmed = (resolvedTeacherCode?.code || teacherCodeInput).trim().toUpperCase();
@@ -674,10 +746,19 @@ export const ExamRoom: React.FC = () => {
       const meta = data.examMeta as TeacherCodeAssignmentPreview | undefined;
       const mins = Math.max(1, Number(data.durationMinutes || meta?.durationMinutes || 45));
       const secs = mins * 60;
+      const policy = {
+        allowFormulaSheet: meta ? Boolean(meta.allowFormulaSheet) : true,
+        strictAntiCheat: meta ? Boolean(meta.strictAntiCheat) : false,
+      };
 
       serverSessionIdRef.current = data.sessionId;
       isTeacherCodeSessionRef.current = true;
       setIsTeacherCodeSession(true);
+      teacherExamPolicyRef.current = policy;
+      setTeacherExamPolicy(policy);
+      if (!policy.allowFormulaSheet) {
+        setFormulaDrawerOpen(false);
+      }
       setServerAuthoritativeMode(true);
       if (meta?.subjectId) {
         setSelectedSubject(meta.subjectId);
@@ -794,7 +875,10 @@ export const ExamRoom: React.FC = () => {
       const nextCount = prev + 1;
       const offsetSec = Math.round((Date.now() - examStartRef.current) / 1000);
 
-      if (isTeacherCodeSessionRef.current) {
+      const strictTeacherGuard =
+        isTeacherCodeSessionRef.current && Boolean(teacherExamPolicyRef.current?.strictAntiCheat);
+
+      if (isTeacherCodeSessionRef.current && !strictTeacherGuard) {
         const penalty =
           nextCount === 1
             ? cfg.firstPenalty
@@ -882,8 +966,10 @@ export const ExamRoom: React.FC = () => {
 
   useEffect(() => {
     const threshold = Math.max(2, systemSettings.tabSwitchConfig.autoSubmitThreshold || 3);
+    const enforceAutoSubmit =
+      !isTeacherCodeSession || Boolean(teacherExamPolicy?.strictAntiCheat);
     if (
-      !isTeacherCodeSession &&
+      enforceAutoSubmit &&
       examPhase === 'active' &&
       tabSwitchCount >= threshold &&
       !autoSubmittedRef.current
@@ -891,7 +977,7 @@ export const ExamRoom: React.FC = () => {
       addToast(
         'anti-cheat-alert',
         `Tự động thu bài do vi phạm (${threshold}/${threshold})!`,
-        `Bạn đã chuyển tab ${threshold} lần. Kết quả cộng ELO của bài thi này bị hủy.`
+        `Bạn đã chuyển tab ${threshold} lần. Hệ thống tự động thu bài để bảo đảm công bằng.`
       );
       handleSubmitRef.current(tabSwitchCount);
     }
@@ -899,6 +985,7 @@ export const ExamRoom: React.FC = () => {
     tabSwitchCount,
     examPhase,
     isTeacherCodeSession,
+    teacherExamPolicy,
     addToast,
     systemSettings.tabSwitchConfig.autoSubmitThreshold,
   ]);
@@ -970,10 +1057,41 @@ export const ExamRoom: React.FC = () => {
         return prev - 1;
       });
       setBlurPenaltySeconds((b) => (b > 0 ? b - 1 : 0));
-      setPingMs(14 + Math.floor(Math.random() * 9));
     }, 1000);
 
     return () => clearInterval(timer);
+  }, [examPhase]);
+
+  useEffect(() => {
+    if (examPhase !== 'active') return;
+    let cancelled = false;
+    const measureHealthRtt = async () => {
+      const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      try {
+        const res = await fetch('/api/system/health', { cache: 'no-store' });
+        const elapsed = Math.max(
+          1,
+          Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt)
+        );
+        if (!cancelled) {
+          setConnectionStatus(res.ok ? 'connected' : 'offline');
+          setPingMs(res.ok ? elapsed : null);
+        }
+      } catch {
+        if (!cancelled) {
+          setConnectionStatus('offline');
+          setPingMs(null);
+        }
+      }
+    };
+    void measureHealthRtt();
+    const healthTimer = window.setInterval(() => {
+      void measureHealthRtt();
+    }, 15000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(healthTimer);
+    };
   }, [examPhase]);
 
   // Keyboard Hotkeys for Active Exam Room (A/B/C/D, J/ArrowRight, K/ArrowLeft, F)
@@ -1909,6 +2027,8 @@ export const ExamRoom: React.FC = () => {
   // ============================================================================
   if (examPhase === 'active') {
     const activeQ = examQuestions[currentIndex];
+    const canOpenFormulaSheet =
+      !isTeacherCodeSession || (teacherExamPolicy?.allowFormulaSheet ?? true);
     if (!activeQ) {
       return (
         <div className="max-w-3xl mx-auto px-6 py-12">
@@ -1968,7 +2088,11 @@ export const ExamRoom: React.FC = () => {
                 </span>
               )}
               <span className="hidden xl:inline text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                · Ping {pingMs}ms
+                {connectionStatus === 'offline'
+                  ? '· Ngoại tuyến'
+                  : pingMs !== null
+                  ? `· Ping ${pingMs}ms`
+                  : '· Đã kết nối'}
               </span>
             </div>
 
@@ -1993,14 +2117,26 @@ export const ExamRoom: React.FC = () => {
                 <span className="hidden sm:inline">Bảng Nháp</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setFormulaDrawerOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/60 border border-[#F97316]/50 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FDBA74] cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Công Thức 1–12</span>
-              </button>
+              {canOpenFormulaSheet ? (
+                <button
+                  type="button"
+                  onClick={() => setFormulaDrawerOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/60 border border-[#F97316]/50 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FDBA74] cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Công Thức 1–12</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  title="Giáo viên đã tắt bảng công thức cho bài kiểm tra này"
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#F3EFE6] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#78716C] dark:text-[#A1A1AA] opacity-70 cursor-not-allowed"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Công thức bị khóa</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -2466,7 +2602,7 @@ export const ExamRoom: React.FC = () => {
 
         {/* v2.0 Legitimate Formula & Periodic Table Drawer */}
         <UiverseFormulaSheetDrawer
-          isOpen={formulaDrawerOpen}
+          isOpen={formulaDrawerOpen && canOpenFormulaSheet}
           onClose={() => setFormulaDrawerOpen(false)}
         />
 
@@ -2477,6 +2613,7 @@ export const ExamRoom: React.FC = () => {
           question={activeQ}
           studentAnswer={currentAns}
           isLockedDuringRankedExam={true}
+          questionBank={questions}
         />
 
         {/* Persistent Bottom-Right Floating Scratchpad Trigger (Desktop only — mobile uses Top Bar trigger) */}
@@ -2847,13 +2984,24 @@ export const ExamRoom: React.FC = () => {
                       <div className="p-3.5 rounded-xl bg-gradient-to-br from-[#FFF7ED] via-white to-[#FFFBEB] dark:from-orange-950/40 dark:via-[#18181B] dark:to-amber-950/30 border border-[#F97316]/40 dark:border-orange-700/50 text-xs text-[#3F3B36] dark:text-[#E4E4E7] space-y-2 shadow-sm">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-bold text-[#C2410C] dark:text-[#FB923C]">
-                            ✨ AI Phân Tích Lỗi Sai Cá Nhân (Chọn: {studentWrongAns})
+                            {mistakeState.mode === 'live'
+                              ? `✨ AI Phân Tích Lỗi Sai Cá Nhân (Chọn: ${studentWrongAns})`
+                              : `🧭 Giải thích lỗi sai cục bộ (chưa kết nối Gemini AI) · Chọn: ${studentWrongAns}`}
                           </span>
-                          {mistakeState.cached && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 border border-amber-300 dark:border-amber-700 text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                              ⚡ Phản hồi tức thì từ Cache trường
-                            </span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {mistakeState.mode !== 'live' && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 border border-amber-300 dark:border-amber-700 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                                {mistakeState.rateLimited
+                                  ? 'Đã đạt giới hạn lượt AI · Dùng gợi ý cục bộ'
+                                  : 'Gợi ý cục bộ (Offline Fallback)'}
+                              </span>
+                            )}
+                            {mistakeState.cached && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 border border-amber-300 dark:border-amber-700 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                                ⚡ Phản hồi tức thì từ Cache trường
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="leading-relaxed">
                           <RichMathText text={mistakeState.text} />
@@ -2879,6 +3027,7 @@ export const ExamRoom: React.FC = () => {
             : ''
         }
         isLockedDuringRankedExam={false}
+        questionBank={questions}
       />
 
       {/* Post-Exam Authorized Answer PDF Modal */}

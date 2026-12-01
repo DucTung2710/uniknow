@@ -592,19 +592,9 @@ test('RBAC guard rejects student attempts and unverified teachers from modifying
   assert.equal(canExecuteTeacherLmsAction(superAdminActor).allowed, true);
 });
 
-test('Security 1: SEED_USERS stores zero plaintext passwords and verifies via PBKDF2-HMAC-SHA256', () => {
+test('Security 1: public user fixtures contain no passwords or hashes', () => {
   assert.ok(SEED_USERS.length >= 3);
-  for (const user of SEED_USERS) {
-    assert.ok(isPbkdf2PasswordHash(user.password), `${user.email} must use $thpt-v2$ PBKDF2 hash`);
-    assert.ok(!user.password.includes('fptttttttttt1'));
-    assert.ok(!user.password.includes('Hocsinh123!'));
-    assert.ok(!user.password.includes('Giaovien123!'));
-  }
-
-  const rootAdmin = SEED_USERS.find((u) => u.email === 'quantri.deeplearning@thpt-fpt.edu.vn');
-  assert.ok(rootAdmin);
-  assert.equal(verifyPasswordConstantTime('fptttttttttt1', rootAdmin.password), true);
-  assert.equal(verifyPasswordConstantTime('wrong_pass_123', rootAdmin.password), false);
+  for (const user of SEED_USERS) assert.equal(user.password, '');
 });
 
 test('Security 2: Encrypted HMAC Vault detects single-character DevTools tampering', () => {

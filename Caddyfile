@@ -29,6 +29,7 @@
 				uri /api/internal/authorize-asset?kind=chat-upload&path={path}
 				copy_headers Authorization
 			}
+			header X-Content-Type-Options "nosniff"
 			uri strip_prefix /chat-uploads
 			root * /srv/data/chat/uploads
 			file_server

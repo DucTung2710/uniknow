@@ -131,7 +131,6 @@
 }
 
 @media (min-width: 640px) and (max-width: 1279px) {
-  .app-shell .shell-workspace-header .shell-utilities,
   .app-shell .shell-workspace-header button[aria-label="Mở hồ sơ tài khoản"] > div:nth-child(2),
   .app-shell .shell-workspace-header button[aria-label="Mở hồ sơ tài khoản"] > svg,
   .app-shell .shell-workspace-header button[aria-label="Tìm kiếm công thức và chuyên đề"] > span,

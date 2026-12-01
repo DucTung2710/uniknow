@@ -5,6 +5,7 @@ import type {
   StudentHomeworkSubmission,
 } from '../../types';
 import { formatCsvCell } from '../../utils/adminHelpers';
+import { parseNumericOrFractionAnswer } from '../../utils/fairnessEngine';
 
 export type QuestionCellStatus = 'unsubmitted' | 'correct' | 'wrong' | 'pending';
 
@@ -279,6 +280,14 @@ function parseWaygroundCsvQuestions(
     if (isShortType || nonEmptyOpts.length < 2) {
       const acceptableHint =
         nonEmptyOpts.length > 0 ? `Đáp án gợi ý: ${nonEmptyOpts.join(' / ')}` : '';
+      let parsedShortAnswer: number | undefined;
+      for (const candidate of [...nonEmptyOpts, rawCorrect].filter(Boolean)) {
+        const num = parseNumericOrFractionAnswer(candidate);
+        if (Number.isFinite(num)) {
+          parsedShortAnswer = num;
+          break;
+        }
+      }
       questions.push({
         subjectId,
         chapterNumber: 1,
@@ -289,6 +298,9 @@ function parseWaygroundCsvQuestions(
         textbookSet: 'ALL',
         isParameterized: false,
         contentTemplate: prompt,
+        ...(parsedShortAnswer !== undefined
+          ? { correctShortAnswer: parsedShortAnswer, shortAnswerTolerance: 0.01 }
+          : {}),
         explanationText: [rawExplain, acceptableHint].filter(Boolean).join(' · ') || 'Câu trả lời do học sinh nhập.',
       });
     } else {
@@ -334,14 +346,26 @@ export function parseImportedQuestionsText(
     if (lines.length === 0) continue;
 
     let explicitCorrect = '';
+    let explicitShortAnswer: number | undefined;
+    let explicitShortText = '';
     const optionMatches: { letter: string; text: string; marked: boolean }[] = [];
     const promptLines: string[] = [];
 
     for (const line of lines) {
-      const ansMatch = line.match(/^(?:Đáp án|Dap an|Answer)\s*[:\-]\s*([A-D])/i);
+      const ansMatch = line.match(/^(?:Đáp án|Dap an|Answer)\s*[:\-]\s*([A-D])\s*$/i);
       if (ansMatch) {
         explicitCorrect = ansMatch[1].toUpperCase();
         continue;
+      }
+      const shortAnsMatch = line.match(/^(?:Đáp án|Dap an|Answer)\s*[:\-]\s*(.+)$/i);
+      if (shortAnsMatch && optionMatches.length < 2) {
+        const rawAns = shortAnsMatch[1].trim();
+        const parsedNum = parseNumericOrFractionAnswer(rawAns);
+        if (Number.isFinite(parsedNum)) {
+          explicitShortAnswer = parsedNum;
+          explicitShortText = rawAns;
+          continue;
+        }
       }
       const optMatch = line.match(/^(\*?)\s*([A-D])\s*[.)\-:]\s*(.+)$/i);
       if (optMatch) {
@@ -391,7 +415,12 @@ export function parseImportedQuestionsText(
         textbookSet: 'ALL',
         isParameterized: false,
         contentTemplate: prompt,
-        explanationText: 'Học sinh trình bày đáp án ngắn gọn theo yêu cầu.',
+        ...(explicitShortAnswer !== undefined
+          ? { correctShortAnswer: explicitShortAnswer, shortAnswerTolerance: 0.01 }
+          : {}),
+        explanationText: explicitShortText
+          ? `Đáp án: ${explicitShortText}.`
+          : 'Học sinh trình bày đáp án ngắn gọn theo yêu cầu.',
       });
     }
   }

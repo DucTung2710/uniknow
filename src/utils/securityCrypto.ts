@@ -41,6 +41,7 @@ function resolveEnvSecret(
   if (!isNodeProduction && typeof viteEnvValue === 'string' && viteEnvValue.trim()) {
     return viteEnvValue.trim();
   }
+  if (isNodeProduction) throw new Error(`Missing required production secret: ${serverKey}`);
   if (!warnedFallbackSecrets.has(serverKey)) {
     warnedFallbackSecrets.add(serverKey);
     console.warn(

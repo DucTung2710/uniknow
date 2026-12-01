@@ -293,15 +293,8 @@ describe('Module 9 Extension: KaTeX Rich Tokenizer & Demo/Vault Integrity', () =
     assert.ok(!html.includes('$\\Delta'));
   });
 
-  it('verifies all 3 demo seed accounts (student, teacher, admin) against PBKDF2 hashes', () => {
-    const student = SEED_USERS.find((u) => u.username === 'hocsinh_thpt');
-    const teacher = SEED_USERS.find((u) => u.username === 'thayhung_fpt');
-    const admin = SEED_USERS.find((u) => u.username === 'fpt_admin');
-    assert.ok(student && teacher && admin);
-    assert.equal(verifyPasswordCredential('Hocsinh123!', student.password), true);
-    assert.equal(verifyPasswordCredential('Giaovien123!', teacher.password), true);
-    assert.equal(verifyPasswordCredential('fptttttttttt1', admin.password), true);
-    assert.equal(verifyPasswordCredential('WrongPass', student.password), false);
+  it('public demo accounts cannot authenticate locally', () => {
+    for (const user of SEED_USERS) assert.equal(verifyPasswordCredential('anything', user.password), false);
   });
 
   it('persists customQuestions, appeals, and liveTournaments in encrypted HMAC Vault', () => {

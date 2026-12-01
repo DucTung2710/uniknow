@@ -1002,6 +1002,7 @@ export const UiverseCodeTerminal: React.FC<CodeTerminalProps> = ({
 }) => {
   const [code, setCode] = useState(value ?? starterCode);
   const [isRunningWorker, setIsRunningWorker] = useState(false);
+  const [runtimeLabel, setRuntimeLabel] = useState('Chưa chạy');
   const [evalOutput, setEvalOutput] = useState<ReturnType<typeof evaluatePythonCodeSubmission> | null>(null);
   const diagnosticReport = inspectPythonCodeQuality(code, testCases);
 
@@ -1043,6 +1044,7 @@ export const UiverseCodeTerminal: React.FC<CodeTerminalProps> = ({
 
     setIsRunningWorker(true);
     try {
+      setRuntimeLabel('Đang khởi tạo CPython WASM...');
       const caseResults: ReturnType<typeof evaluatePythonCodeSubmission>['caseResults'] = [];
       let passedCount = 0;
       let timeoutErrorMsg: string | undefined;
@@ -1052,9 +1054,11 @@ export const UiverseCodeTerminal: React.FC<CodeTerminalProps> = ({
           code,
           functionName,
           tc.input,
-          2000
+          2000,
+          { preferPyodide: true }
         );
 
+        setRuntimeLabel(workerRes.runtimeEngine === 'PYODIDE_WASM' ? 'CPython · Pyodide WASM' : 'Worker dự phòng · tập con Python THPT');
         if (!workerRes.success) {
           if (workerRes.isTimeout || workerRes.error?.includes('TimeLimitExceeded')) {
             timeoutErrorMsg = workerRes.error;
@@ -1168,7 +1172,7 @@ export const UiverseCodeTerminal: React.FC<CodeTerminalProps> = ({
           ) : (
             <>
               <div className="flex items-center justify-between text-xs font-mono px-1">
-                <span className="text-[#57534E] dark:text-[#A1A1AA]">KẾT QUẢ CHẤM SANDBOX PYTHON 3:</span>
+                <span className="text-[#57534E] dark:text-[#A1A1AA]">KẾT QUẢ CHẤM SANDBOX PYTHON 3 · {runtimeLabel}</span>
                 <span
                   className={
                     evalOutput.passedCount === evalOutput.totalCount

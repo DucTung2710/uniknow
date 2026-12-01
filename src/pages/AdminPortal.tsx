@@ -298,8 +298,8 @@ export const AdminPortal: React.FC = () => {
   const handleDownloadSampleCsv = () => {
     const sample = [
       'username,email,fullName,role,grade,className,schoolName,password,inviteCode',
-      'hs_nguyenvana,nguyenvana@school.edu.vn,Nguyễn Văn A,STUDENT,10,10A1,THPT Chu Văn An,Hocsinh123!,',
-      'gv_tranminh,tranminh@school.edu.vn,Trần Minh,TEACHER,10,GV-TOAN,THPT Chu Văn An,Giaovien123!,',
+      'hs_nguyenvana,nguyenvana@school.edu.vn,Nguyễn Văn A,STUDENT,10,10A1,THPT Chu Văn An,MAT_KHAU_RIENG_HOC_SINH,',
+      'gv_tranminh,tranminh@school.edu.vn,Trần Minh,TEACHER,10,GV-TOAN,THPT Chu Văn An,MAT_KHAU_RIENG_GIAO_VIEN,',
     ].join('\n');
     downloadBrowserFile('mau-nhap-tai-khoan-uniknow.csv', sample, 'text/csv;charset=utf-8');
     addToast(
@@ -2662,7 +2662,7 @@ export const AdminPortal: React.FC = () => {
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               placeholder={
-                'username,email,fullName,role,grade,className,schoolName,password,inviteCode\nhs_01,hs01@school.edu.vn,Nguyễn Văn A,STUDENT,10,10A1,THPT Chu Văn An,Hocsinh123!,'
+                'username,email,fullName,role,grade,className,schoolName,password,inviteCode\nhs_01,hs01@school.edu.vn,Nguyễn Văn A,STUDENT,10,10A1,THPT Chu Văn An,MAT_KHAU_RIENG_HOC_SINH,'
               }
               className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#27272A] p-3 font-mono text-xs text-[#1C1917] dark:text-[#F4F4F5] focus:outline-none focus:ring-2 focus:ring-[#F97316]"
             />

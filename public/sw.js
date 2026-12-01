@@ -40,9 +40,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never intercept Vite dev modules, source files, or backend API calls
+  // Never intercept Vite dev modules, source files, private protected routes, or backend API calls
   if (
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/answer-pdfs/') ||
+    url.pathname.startsWith('/chat-uploads/') ||
     url.pathname.startsWith('/src/') ||
     url.pathname.startsWith('/@') ||
     url.pathname.startsWith('/node_modules/') ||

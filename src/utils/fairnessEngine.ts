@@ -1981,9 +1981,7 @@ export function verifyPasswordCredential(
   if (knownSha256Hash && storedPasswordOrHash === `sha256:${knownSha256Hash}`) {
     return true;
   }
-  if (!storedPasswordOrHash.startsWith('sha256:') && storedPasswordOrHash === inputPassword) {
-    return true;
-  }
+
   return false;
 }
 

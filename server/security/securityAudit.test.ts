@@ -60,7 +60,13 @@ test('cookie-only login, session hydration, CSRF and logout revocation', async t
   assert.equal((await f.request('/api/auth/logout', f.student.cookie, 'POST')).status, 200);
   assert.equal((await f.request('/api/auth/me', f.student.cookie)).status, 401);
   const previous = process.env.NODE_ENV;
+  // Production refuses development fallback secrets, including in this cookie test.
+  const secretKeys = ['SYSTEM_PEPPER', 'SESSION_JWT_SECRET'];
+  const previousSecrets = secretKeys.map(key => process.env[key]);
+  process.env.SYSTEM_PEPPER ||= 'dev-fallback-system-pepper-change-in-env';
+  process.env.SESSION_JWT_SECRET ||= 'dev-fallback-session-jwt-key-change-in-env';
   process.env.NODE_ENV = 'production';
+  t.after(() => secretKeys.forEach((key, i) => { if (previousSecrets[i] === undefined) delete process.env[key]; else process.env[key] = previousSecrets[i]; }));
   try { assert.ok((await f.login('hocsinh_thpt', 'Hocsinh123!')).headers.get('set-cookie')?.includes('Secure')); }
   finally { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous; }
 });
@@ -155,8 +161,9 @@ test('CORS, preflight, payload validation and output encoding block hostile inpu
   for (const input of [{ identifier: {} }, { password: {} }, { identifier: 'x'.repeat(300) }, JSON.parse('{"__proto__":{"polluted":true}}')]) {
     assert.equal((await f.request('/api/auth/login', '', 'POST', input)).status, 400);
   }
-  const stored = await f.request('/api/db/feedback', f.student.cookie, 'POST', { title: '<img src=x onerror=alert(1)>Hello', content: '<script>alert(1)</script>Safe', category: 'OTHER' });
+  const stored = await f.request('/api/db/feedback', f.student.cookie, 'POST', { title: '<img src=x onerror=alert(1)>Hello', content: '<script>alert(1)</script>Safe', category: 'BUG_REPORT' });
   assert.equal(stored.status, 201);
+  assert.equal((await f.request('/api/db/feedback', f.student.cookie, 'POST', { title: 'Hello', content: 'Safe', category: 'OTHER' })).status, 400);
   assert.equal(JSON.stringify(stored.data).includes('<script'), false);
   assert.equal(sanitizeUserText('<a onclick=alert(1)>Name</a> x < 3'), 'Name x < 3');
   const html = renderRichLatexToHtml('<img src=x onerror=alert(1)> $\\href{javascript:alert(1)}{x}$');

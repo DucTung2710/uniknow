@@ -67,6 +67,7 @@ const MainRouter: React.FC = () => {
             {currentUser && (route === 'dashboard' || route === 'learn') && (
               <FocusSession key={currentUser.id} userId={currentUser.id} />
             )}
+            {route === 'not-found' && <main className="min-h-[60vh] flex flex-col items-center justify-center gap-4 p-6 text-center"><h1 className="text-4xl font-bold">404 — Không tìm thấy trang</h1><p>Đường dẫn không tồn tại. Hãy quay lại UniKnow để tiếp tục khám phá.</p><button className="rounded-xl bg-orange-500 px-6 py-3 text-white" onClick={() => setRoute('landing')}>Về trang chủ</button></main>}
             {route === 'landing' && <LandingPage />}
             {route === 'auth' && <AuthPage />}
             {route === 'dashboard' && <StudentDashboard />}

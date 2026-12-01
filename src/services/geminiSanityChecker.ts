@@ -3,13 +3,18 @@ import { getClientAuthHeaders } from '../utils/securityCrypto';
 
 export type { SanityCheckResult };
 
+export type SanityCheckWithMode = SanityCheckResult & {
+  mode?: 'live' | 'fallback';
+  rateLimited?: boolean;
+};
+
 /**
  * Deterministic local heuristic check for instant offline fallback or pre-flight validation
  */
 export function runLocalHeuristicSanityCheck(
   renderedQuestionText: string,
   calculatedAnswer: string | number
-): SanityCheckResult {
+): SanityCheckWithMode {
   const text = String(renderedQuestionText || '').trim();
   const ansStr = String(calculatedAnswer ?? '').trim();
   const warnings: string[] = [];
@@ -41,25 +46,26 @@ export function runLocalHeuristicSanityCheck(
   const passed = warnings.length === 0;
   return {
     passed,
-    scoreScale10: passed ? (suggestions.length === 0 ? 9.8 : 8.9) : 4.5,
+    mode: 'fallback',
+    scoreScale10: passed ? (suggestions.length === 0 ? 7.5 : 6.8) : 4.5,
     unrealisticDataWarning: warnings.length > 0 ? warnings.join(' ') : undefined,
     wordingSuggestion: suggestions.length > 0 ? suggestions.join(' ') : undefined,
     quickSummary: passed
-      ? 'Kiểm tra sơ bộ: Chưa phát hiện cảnh báo theo các quy tắc kiểm tra cục bộ.'
-      : `Phát hiện cảnh báo: ${warnings.join(' ')}`,
+      ? 'Kiểm tra cấu trúc cục bộ (chưa kết nối Gemini AI)'
+      : `Kiểm tra cấu trúc cục bộ (chưa kết nối Gemini AI): ${warnings.join(' ')}`,
   };
 }
 
 /**
  * MODULE 7: Lightweight Gemini Sanity Checker
  * AI does NOT generate questions; it only proofreads a teacher/admin question on demand
- * via the secure server-side proxy (/api/gemini/sanity-check) with instant local fallback.
+ * via the secure server-side proxy (/api/gemini/sanity-check) with honest local fallback.
  */
 export async function quickSanityCheckQuestionWithGemini(
   renderedQuestionText: string,
   calculatedAnswer: string | number,
   subjectName: string
-): Promise<SanityCheckResult> {
+): Promise<SanityCheckWithMode> {
   const localCheck = runLocalHeuristicSanityCheck(renderedQuestionText, calculatedAnswer);
   if (!localCheck.passed) {
     return localCheck;
@@ -87,15 +93,16 @@ export async function quickSanityCheckQuestionWithGemini(
       return localCheck;
     }
 
-    const parsed = (await response.json()) as Partial<SanityCheckResult>;
+    const parsed = (await response.json()) as Partial<SanityCheckWithMode>;
+    const mode: 'live' | 'fallback' = parsed.mode === 'live' ? 'live' : 'fallback';
     return {
       passed: parsed.passed ?? localCheck.passed,
+      mode,
+      ...(parsed.rateLimited ? { rateLimited: true } : {}),
       scoreScale10: Number(parsed.scoreScale10 ?? localCheck.scoreScale10),
       unrealisticDataWarning: parsed.unrealisticDataWarning || undefined,
       wordingSuggestion: parsed.wordingSuggestion || undefined,
-      quickSummary:
-        parsed.quickSummary ||
-        'Chưa có tóm tắt kiểm định; không thể xác nhận mức điểm 9.8/10 này.',
+      quickSummary: parsed.quickSummary || localCheck.quickSummary,
     };
   } catch {
     return localCheck;

@@ -14,21 +14,9 @@ import {
 import { isPbkdf2PasswordHash, verifyPasswordConstantTime } from '../utils/securityCrypto';
 import { renderRichLatexToHtml } from '../utils/examPrintEngine';
 
-// These are intentionally public demo credentials, never production accounts.
-const demoPasswords: Record<string, string> = {
-  hocsinh_thpt: 'Hocsinh123!',
-  thayhung_fpt: 'Giaovien123!',
-  fpt_admin: 'fptttttttttt1',
-};
-
-test('demo users store PBKDF2 credentials and authenticate with the normal verifier', () => {
-  for (const user of SEED_USERS) {
-    assert.match(user.fullName, /Demo/);
-    assert.ok(isPbkdf2PasswordHash(user.password), user.username);
-    assert.ok(verifyPasswordConstantTime(demoPasswords[user.username], user.password));
-    assert.equal(verifyPasswordConstantTime('incorrect-demo-password', user.password), false);
-  }
-  assert.equal(SEED_USERS.find((user) => user.role === 'TEACHER')?.teacherStatus, 'VERIFIED_EDUCATOR');
+test('public user fixtures contain no login credentials', () => {
+  for (const user of SEED_USERS) assert.equal(user.password, '');
+  assert.equal(SEED_USERS.find(user => user.role === 'TEACHER')?.teacherStatus, 'VERIFIED_EDUCATOR');
 });
 
 test('demo subject references, question IDs, and static options are valid', () => {

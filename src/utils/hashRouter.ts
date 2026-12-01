@@ -1,4 +1,5 @@
 export type HashAppRoute =
+  | 'not-found'
   | 'landing'
   | 'auth'
   | 'join-class'
@@ -15,6 +16,7 @@ export type HashAppRoute =
   | 'admin';
 
 export const VALID_APP_ROUTES: readonly HashAppRoute[] = [
+  'not-found',
   'landing',
   'auth',
   'join-class',
@@ -34,12 +36,12 @@ export const VALID_APP_ROUTES: readonly HashAppRoute[] = [
 const VALID_ROUTE_SET = new Set<string>(VALID_APP_ROUTES);
 
 export function isProtectedRoute(route: HashAppRoute): boolean {
-  return route !== 'landing' && route !== 'auth';
+  return !['landing', 'auth', 'not-found', 'learn', 'exam_hub', 'leaderboard'].includes(route);
 }
 
 /**
  * Parses a URL hash (e.g. "#/dashboard", "#exam", "#/arena?pin=123456") into a valid AppRoute.
- * Returns null if the hash is empty or unrecognized.
+ * Returns null for an absent hash and not-found for an unrecognized route.
  */
 export function parseRouteFromHash(rawHash: string): HashAppRoute | null {
   if (!rawHash) return null;
@@ -55,7 +57,7 @@ export function parseRouteFromHash(rawHash: string): HashAppRoute | null {
   if (VALID_ROUTE_SET.has(cleaned)) {
     return cleaned as HashAppRoute;
   }
-  return null;
+  return 'not-found';
 }
 
 export function formatRouteHash(route: HashAppRoute): string {

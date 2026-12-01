@@ -7,11 +7,20 @@ export interface SocraticPromptPayload {
   stepNumber: 1 | 2 | 3;
 }
 
+export interface SocraticMentorReply {
+  text: string;
+  mode: 'live' | 'fallback';
+  rateLimited?: boolean;
+  error?: string;
+}
+
 /**
- * Calls the server-side `/api/gemini/socratic` endpoint (powered by `@google/genai` on the backend)
- * and safely falls back to deterministic Socratic guidance if offline or unconfigured.
+ * Calls the server-side `/api/gemini/socratic` endpoint and reports whether the reply came
+ * from live Gemini AI or the deterministic local fallback.
  */
-export async function askGeminiSocraticMentor(payload: SocraticPromptPayload): Promise<string> {
+export async function askGeminiSocraticMentorDetailed(
+  payload: SocraticPromptPayload
+): Promise<SocraticMentorReply> {
   try {
     if (typeof fetch !== 'undefined') {
       const response = await fetch('/api/gemini/socratic', {
@@ -20,16 +29,46 @@ export async function askGeminiSocraticMentor(payload: SocraticPromptPayload): P
         body: JSON.stringify(payload),
       });
       if (response.ok) {
-        const data = (await response.json()) as { text?: string };
+        const data = (await response.json()) as {
+          text?: string;
+          mode?: string;
+          rateLimited?: boolean;
+        };
         if (data?.text) {
-          return data.text;
+          const mode: 'live' | 'fallback' =
+            data.mode === 'live' || data.mode === 'gemini' ? 'live' : 'fallback';
+          return {
+            text: data.text,
+            mode,
+            ...(data.rateLimited ? { rateLimited: true } : {}),
+          };
         }
       }
+      return {
+        text: generateFallbackSocraticStep(payload),
+        mode: 'fallback',
+        error: `HTTP ${response.status}`,
+      };
     }
-  } catch {
-    // Graceful fallback when running offline or in test environments
+  } catch (err) {
+    return {
+      text: generateFallbackSocraticStep(payload),
+      mode: 'fallback',
+      error: err instanceof Error ? err.message : 'Network unavailable',
+    };
   }
-  return generateFallbackSocraticStep(payload);
+  return {
+    text: generateFallbackSocraticStep(payload),
+    mode: 'fallback',
+  };
+}
+
+/**
+ * Backward-compatible string wrapper returning the Socratic hint text.
+ */
+export async function askGeminiSocraticMentor(payload: SocraticPromptPayload): Promise<string> {
+  const reply = await askGeminiSocraticMentorDetailed(payload);
+  return reply.text;
 }
 
 export function generateFallbackSocraticStep(payload: SocraticPromptPayload): string {
