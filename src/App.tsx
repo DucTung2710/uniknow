@@ -1,3 +1,4 @@
+import { ClassAdmissionGate } from './components/auth/ClassAdmissionGate';
 import React, { Suspense, lazy, useState } from 'react';
 import type { TeacherTab } from './pages/TeacherPortal';
 import { AppProvider, useApp } from './context/AppContext';
@@ -60,7 +61,7 @@ const MainRouter: React.FC = () => {
   return (
     <>
       <OfflineIndicator />
-      <AppShell teacherTab={teacherTab} onTeacherTabChange={setTeacherTab}>
+      <ClassAdmissionGate><AppShell teacherTab={teacherTab} onTeacherTabChange={setTeacherTab}>
         <PageErrorBoundary key={route} onReturnHome={() => setRoute('landing')}>
           <Suspense fallback={<PageLoader />}>
             {currentUser && (route === 'dashboard' || route === 'learn') && (
@@ -80,7 +81,7 @@ const MainRouter: React.FC = () => {
             {route === 'admin' && <AdminPortal />}
           </Suspense>
         </PageErrorBoundary>
-      </AppShell>
+      </AppShell></ClassAdmissionGate>
       <UiverseToastStack />
     </>
   );

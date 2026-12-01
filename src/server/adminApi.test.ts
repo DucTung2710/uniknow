@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {enrollFixtureStudent} from '../../server/test/classAdmissionFixture';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,6 +50,7 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
       port: 0,
     });
 
+    enrollFixtureStudent(instance.serverVault);
     await new Promise<void>((resolve) => {
       instance.httpServer.listen(0, '127.0.0.1', () => resolve());
     });
@@ -718,6 +720,9 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
     });
     assert.equal(stu2Login.status, 200);
     const stu2Token = stu2Login.data.token;
+    const admissionClass=await api('/api/admin/classrooms',{method:'POST',token:adminToken,body:{className:'10A3 Fixture Admission',teacherId:'u_teacher_demo'}});
+    assert.equal((await api('/api/classes/'+admissionClass.data.item.id+'/requests',{method:'POST',token:stu2Token})).status,200);
+    assert.equal((await api('/api/classes/'+admissionClass.data.item.id+'/requests/'+stu2Id+'/approve',{method:'POST',token:adminToken})).status,200);
 
     // [P0 #7.2] Duel REST IDOR protections
     const duelCreate = await api('/api/duel/rooms', {
@@ -858,7 +863,10 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
       },
     });
     assert.equal(joinOk.status, 200);
-    const joinedMember = joinOk.data.classroom.students[0];
+    assert.equal(joinOk.data.class_status,'approved'); // Already admitted to the fixture classroom.
+    const approvedJoin = await api('/api/classes/'+secClsId+'/requests/u_student_demo/approve',{method:'POST',token:adminToken});
+    assert.equal(approvedJoin.status,200);
+    const joinedMember = approvedJoin.data.classroom.students.find((s:any)=>s.userId==='u_student_demo');
     assert.equal(joinedMember.averageClassScore10, 0);
     assert.equal(joinedMember.retakeTokensGranted, 0);
     assert.notEqual(joinedMember.eloRating, 9999);
@@ -894,6 +902,7 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
       })).status,
       200
     );
+    assert.equal((await api('/api/classes/'+secClsId+'/requests/'+stu2Id+'/approve',{method:'POST',token:adminToken})).status,200);
     const stu2Sub = await api('/api/db/submissions', {
       method: 'POST',
       token: stu2Token,

@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import { mountClassAdmissionRoutes } from './src/server/classAdmissionRoutes';
+import { getClassAdmission } from './src/server/classAdmission';
 import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
@@ -279,6 +281,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
 
     const canAccessDuelRoom = (room: ServerDuelRoom | null): room is ServerDuelRoom => {
       if (!room) return false;
+      if (authUser.role === 'STUDENT' && getClassAdmission(authUser, serverVault.getClassrooms()).class_status !== 'approved') return false;
       return (
         authUser.role === 'SUPER_ADMIN' ||
         room.hostUserId === authUser.id ||
@@ -541,6 +544,20 @@ export async function createServerInstance(options?: CreateServerOptions) {
     requireAuth,
     runtimeBus,
     healthMonitor,
+  });
+
+  mountClassAdmissionRoutes(app, serverVault);
+  // Recheck live server membership on every academic API call.
+  app.use(['/api/exam', '/api/duel', '/api/gemini'], (req, res, next) => {
+    const user = (req as AuthenticatedRequest).authUser;
+    if (user?.role === 'STUDENT') {
+      const admission = getClassAdmission(user, serverVault.getClassrooms());
+      if (admission.class_status !== 'approved') {
+        res.status(403).json({error:'Cần được giáo viên duyệt vào lớp trước khi học hoặc thi.', ...admission});
+        return;
+      }
+    }
+    next();
   });
 
   const chatModule = mountChatModule({
@@ -1206,82 +1223,6 @@ export async function createServerInstance(options?: CreateServerOptions) {
     }
     serverVault.deleteClassroom(target.id);
     res.json({ success: true });
-  });
-
-  app.post('/api/db/classrooms/:id/join', requireAuth, (req, res) => {
-    const authUser = (req as AuthenticatedRequest).authUser!;
-    const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
-    if (!target) {
-      res.status(404).json({ error: 'Không tìm thấy lớp học.' });
-      return;
-    }
-    if (target.isArchived) {
-      res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
-      return;
-    }
-
-    const suppliedCode = String(req.body?.inviteCode || '').trim().toUpperCase();
-    const expectedCode = String(target.inviteCode || '').trim().toUpperCase();
-    if (
-      authUser.role !== 'SUPER_ADMIN' &&
-      (!expectedCode || !suppliedCode || suppliedCode !== expectedCode)
-    ) {
-      res.status(403).json({ error: 'Mã mời lớp học (inviteCode) không hợp lệ hoặc bị thiếu.' });
-      return;
-    }
-
-    const rawGroupName = req.body?.member?.groupTeamName;
-    const safeGroupTeamName =
-      typeof rawGroupName === 'string' && rawGroupName.trim()
-        ? rawGroupName.trim().slice(0, 40)
-        : 'Tổ 1';
-
-    const safeMember: ClassroomGrade10['students'][number] = {
-      userId: authUser.id,
-      username: authUser.username,
-      fullName: authUser.fullName,
-      email: authUser.email,
-      groupTeamName: safeGroupTeamName,
-      eloRating: authUser.eloRating,
-      xpPoints: authUser.xpPoints,
-      streakDays: authUser.streakDays,
-      trustScore: authUser.trustScore,
-      rosterStatus: 'ACTIVE',
-      assignmentsSubmitted: 0,
-      assignmentsTotal: Array.isArray(target.assignments) ? target.assignments.length : 0,
-      averageClassScore10: 0,
-      teacherPrivateNote: 'Gia nhập lớp qua Mã mời Invite Code.',
-      retakeTokensGranted: 0,
-      joinedAt: new Date().toISOString().slice(0, 10),
-    };
-
-    const nextPending = Array.isArray(target.pendingJoinStudentIds) ? [...target.pendingJoinStudentIds] : [];
-    const nextStudents = Array.isArray(target.students) ? [...target.students] : [];
-    if (target.autoApproveJoinRequests) {
-      if (!nextStudents.some((s) => s.userId === authUser.id)) {
-        nextStudents.push(safeMember);
-      }
-    } else if (!nextPending.includes(authUser.id) && !nextStudents.some((s) => s.userId === authUser.id)) {
-      nextPending.push(authUser.id);
-    }
-    const updated = serverVault.upsertClassroom({
-      ...target,
-      pendingJoinStudentIds: nextPending,
-      students: nextStudents,
-    });
-    const safeClassroom =
-      authUser.role === 'SUPER_ADMIN'
-        ? updated
-        : {
-            ...updated,
-            inviteCode: '',
-            teacherEmail: '',
-            pendingJoinStudentIds: updated.pendingJoinStudentIds.filter((id) => id === authUser.id),
-            students: updated.students
-              .filter((s) => s.userId === authUser.id)
-              .map((s) => ({ ...s, teacherPrivateNote: '' })),
-          };
-    res.json({ success: true, classroom: safeClassroom });
   });
 
   app.post(

@@ -16,7 +16,23 @@ export interface HonorBadge {
   requirementLabel: string;
 }
 
+export interface ClassAdmission {
+  class_status: 'none' | 'pending' | 'approved';
+  pendingClass: { id: string; className: string; teacherFullName: string; requestedAt: string } | null;
+}
+export interface ClassJoinRequest {
+  id: string;
+  studentId: string;
+  fullName: string;
+  email: string;
+  avatarUrl?: string;
+  classId: string;
+  className: string;
+  requestedAt: string;
+}
 export interface User {
+  class_status?: ClassAdmission['class_status'];
+  pendingClass?: ClassAdmission['pendingClass'];
   id: string;
   email: string;
   username: string;
@@ -682,6 +698,7 @@ export interface ClassroomGrade10 {
   announcementBanner: string;
   autoApproveJoinRequests: boolean;
   pendingJoinStudentIds: string[];
+  joinRequestSubmittedAt?: Record<string, string>;
   students: ClassroomStudentMember[];
   assignments: ClassroomAssignment[];
   isArchived?: boolean;

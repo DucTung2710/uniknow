@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {enrollFixtureStudent} from '../test/classAdmissionFixture';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +56,8 @@ describe('VPS 1,500-User Scale Layer: Stateless 10h JWT, Grace Period, Drafts, C
       runtimeBus: bus2,
     });
     inst1Ref = i1;
+    enrollFixtureStudent(i1.serverVault);
+    enrollFixtureStudent(i2.serverVault);
 
     await new Promise<void>((r) => i1.httpServer.listen(0, '127.0.0.1', () => r()));
     await new Promise<void>((r) => i2.httpServer.listen(0, '127.0.0.1', () => r()));

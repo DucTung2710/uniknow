@@ -57,11 +57,11 @@ export interface ClassroomContextValue {
     >
   ) => void;
   teacherDeleteAssignment: (classroomId: string, assignmentId: string) => void;
-  studentJoinClassroom: (inviteCode: string) => {
+  studentJoinClassroom: (inviteCode: string) => Promise<{
     success: boolean;
     error?: string;
     classroom?: ClassroomGrade10;
-  };
+  }>;
   studentSubmitAssignment: (
     classroomId: string,
     assignmentId: string,

@@ -246,10 +246,10 @@ export const StudentDashboard: React.FC = () => {
             <div className="student-join-form">
               <label htmlFor="student-class-code">Mã mời từ giáo viên</label>
               <input id="student-class-code" value={joinCodeInput} onChange={(event) => setJoinCodeInput(event.target.value)} placeholder="Mã lớp" />
-              <button type="button" onClick={() => {
+              <button type="button" onClick={async () => {
                 setJoinError('');
                 if (!joinCodeInput.trim()) { setJoinError('Nhập mã mời lớp.'); return; }
-                const result = studentJoinClassroom(joinCodeInput);
+                const result = await studentJoinClassroom(joinCodeInput);
                 if (!result.success) setJoinError(result.error || 'Chưa thể tham gia lớp.');
                 else setJoinCodeInput('');
               }}>Tham gia</button>

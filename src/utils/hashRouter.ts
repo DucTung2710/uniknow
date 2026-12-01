@@ -1,6 +1,8 @@
 export type HashAppRoute =
   | 'landing'
   | 'auth'
+  | 'join-class'
+  | 'waiting-approval'
   | 'dashboard'
   | 'learn'
   | 'exam_hub'
@@ -15,6 +17,8 @@ export type HashAppRoute =
 export const VALID_APP_ROUTES: readonly HashAppRoute[] = [
   'landing',
   'auth',
+  'join-class',
+  'waiting-approval',
   'dashboard',
   'learn',
   'exam_hub',

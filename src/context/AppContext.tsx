@@ -136,6 +136,8 @@ import {
 export type AppRoute =
   | 'landing'
   | 'auth'
+  | 'join-class'
+  | 'waiting-approval'
   | 'dashboard'
   | 'learn'
   | 'exam_hub'
@@ -398,6 +400,7 @@ interface AppContextValue {
   // Canva-Style Teacher Verification & LMS Classroom State & Actions
   teacherApplications: CanvaTeacherApplication[];
   classrooms: ClassroomGrade10[];
+  refreshClassrooms: () => Promise<void>;
   registerTeacherCanvaFlow: (payload: {
     fullName: string;
     username: string;
@@ -566,11 +569,11 @@ interface AppContextValue {
       integrityStatus?: StudentHomeworkSubmission['integrityStatus'];
     }
   ) => void;
-  studentJoinClassroom: (inviteCode: string) => {
+  studentJoinClassroom: (inviteCode: string) => Promise<{
     success: boolean;
     error?: string;
     classroom?: ClassroomGrade10;
-  };
+  }>;
   studentSubmitAssignment: (
     classroomId: string,
     assignmentId: string,
@@ -1134,6 +1137,20 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     }).catch(() => {});
   }, []);
 
+  const refreshClassrooms = useCallback(async () => {
+    const res = await fetch('/api/db/bootstrap', {credentials:'same-origin',headers:getClientAuthHeaders()});
+    if (!res.ok) throw new Error('Không tải lại được dữ liệu lớp học.');
+    const snapshot = await res.json();
+    if (Array.isArray(snapshot.classrooms)) setClassrooms(snapshot.classrooms);
+    if (Array.isArray(snapshot.subjects) && snapshot.subjects.length) setSubjects(snapshot.subjects);
+    if (Array.isArray(snapshot.flashcards)) setFlashcards(snapshot.flashcards);
+    if (Array.isArray(snapshot.examAttempts)) setExamAttempts(snapshot.examAttempts);
+    if (Array.isArray(snapshot.customQuestions)) {
+      setQuestions(prev => mergeQuestionBank(prev.length ? prev : BASE_QUESTION_BANK,
+        snapshot.customQuestions, snapshot.deletedQuestionIds || []));
+    }
+  }, []);
+
   const syncClassroomsToServer = useCallback((classroomList: ClassroomGrade10[]) => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
     const authHeaders = getClientAuthHeaders();
@@ -1525,7 +1542,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setCurrentUser(userObj);
   };
 
-  const routeAfterAuth = (role: UserRole, fullName: string, className: string, eloRating: number) => {
+  const routeAfterAuth = (role: UserRole, fullName: string, className: string, eloRating: number, classStatus?: User['class_status']) => {
     const pendingTarget = pendingHashRouteRef.current;
     pendingHashRouteRef.current = null;
 
@@ -1549,6 +1566,10 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         `Xin chào ${fullName}!`,
         `Đã đồng bộ hồ sơ Lớp ${className} · ELO ${eloRating}`
       );
+      if (classStatus !== 'approved') {
+        navigateRoute(classStatus === 'pending' ? 'waiting-approval' : 'join-class');
+        return;
+      }
       navigateRoute(
         pendingTarget && pendingTarget !== 'admin' && pendingTarget !== 'teacher'
           ? pendingTarget
@@ -1682,7 +1703,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
             });
             const clientUser = toClientUser(serverUser);
             persistSessionToStorage(clientUser, data.token, rememberDevice);
-            routeAfterAuth(clientUser.role, clientUser.fullName, clientUser.className, clientUser.eloRating);
+            routeAfterAuth(clientUser.role, clientUser.fullName, clientUser.className, clientUser.eloRating, clientUser.class_status);
             return { success: true, user: clientUser };
           }
           if (res.status === 403 && data.isBanned) {
@@ -1798,7 +1819,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         persistSessionToStorage(clientUser, data.token, true);
         setFailedLoginCount(0);
         setLockoutUntilMs(0);
-        routeAfterAuth(clientUser.role, clientUser.fullName, clientUser.className, clientUser.eloRating);
+        routeAfterAuth(clientUser.role, clientUser.fullName, clientUser.className, clientUser.eloRating, clientUser.class_status);
         if (data.isNewUser) {
           addToast(
             'success',
@@ -4449,66 +4470,20 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     addToast('success', 'Đã xóa học sinh khỏi lớp', targetStu?.fullName || studentUserId);
   };
 
-  const teacherResolveJoinRequest: AppContextValue['teacherResolveJoinRequest'] = (
-    classroomId,
-    studentUserId,
-    decision
+  const teacherResolveJoinRequest: AppContextValue['teacherResolveJoinRequest'] = async (
+    classroomId, studentUserId, decision
   ) => {
-    const owned = getOwnedClassroomOrWarn(classroomId);
-    if (!owned) return;
-    const nextPending = owned.pendingJoinStudentIds.filter((id) => id !== studentUserId);
-    const matchedUser = users.find((u) => u.id === studentUserId);
-    const nextStudents =
-      decision === 'APPROVE' && !owned.students.some((s) => s.userId === studentUserId)
-        ? [
-            ...owned.students,
-            {
-              userId: studentUserId,
-              username: matchedUser?.username || studentUserId,
-              fullName: matchedUser?.fullName || `Học sinh (${studentUserId.slice(-4)})`,
-              email: matchedUser?.email || `${studentUserId}@thpt.edu.vn`,
-              groupTeamName: 'Tổ 1',
-              eloRating: matchedUser?.eloRating ?? 1200,
-              xpPoints: matchedUser?.xpPoints ?? 100,
-              streakDays: matchedUser?.streakDays ?? 1,
-              trustScore: matchedUser?.trustScore ?? 100,
-              rosterStatus: 'ACTIVE' as const,
-              assignmentsSubmitted: 0,
-              assignmentsTotal: owned.assignments.length,
-              averageClassScore10: 0,
-              teacherPrivateNote: 'Đã duyệt yêu cầu vào lớp.',
-              retakeTokensGranted: 0,
-              joinedAt: new Date().toISOString().slice(0, 10),
-            },
-          ]
-        : owned.students;
-
-    const updatedCls: ClassroomGrade10 = {
-      ...owned,
-      pendingJoinStudentIds: nextPending,
-      students: nextStudents,
-    };
-    setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
-    syncClassroomsToServer([updatedCls]);
-    if (decision === 'APPROVE') {
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === studentUserId
-            ? {
-                ...u,
-                joinedClassroomCodes: Array.from(
-                  new Set([...(u.joinedClassroomCodes || []), owned.inviteCode])
-                ),
-              }
-            : u
-        )
-      );
-    }
-    addToast(
-      decision === 'APPROVE' ? 'success' : 'warning',
-      decision === 'APPROVE' ? 'Đã duyệt học sinh vào lớp' : 'Đã từ chối yêu cầu vào lớp',
-      matchedUser?.fullName || studentUserId
-    );
+    if (!getOwnedClassroomOrWarn(classroomId)) return;
+    if (decision === 'REJECT' && !window.confirm('Từ chối yêu cầu vào lớp của học sinh này?')) return;
+    try {
+      const res = await fetch(`/api/classes/${encodeURIComponent(classroomId)}/requests/${encodeURIComponent(studentUserId)}/${decision === 'APPROVE' ? 'approve' : 'reject'}`, {
+        method:'POST', credentials:'same-origin', headers:getClientAuthHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Không thể cập nhật yêu cầu.');
+      setClassrooms(prev => prev.map(c => c.id === classroomId ? data.classroom : c));
+      addToast('success', decision === 'APPROVE' ? 'Đã duyệt học sinh vào lớp' : 'Đã từ chối yêu cầu vào lớp', 'Đã đồng bộ máy chủ.');
+    } catch(e) {addToast('error','Cập nhật thất bại',e instanceof Error ? e.message : 'Vui lòng thử lại.');}
   };
 
   const teacherUpdateStudentRoster: AppContextValue['teacherUpdateStudentRoster'] = (
@@ -4940,116 +4915,24 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     );
   };
 
-  const studentJoinClassroom: AppContextValue['studentJoinClassroom'] = (
-    inviteCode
-  ) => {
-    if (!currentUser) {
-      return {
-        success: false,
-        error: 'Vui lòng đăng nhập tài khoản học sinh để tham gia lớp học.',
-      };
+  const studentJoinClassroom: AppContextValue['studentJoinClassroom'] = async (inviteCode) => {
+    if (!currentUser || currentUser.role !== 'STUDENT') {
+      return {success:false,error:'Vui lòng đăng nhập tài khoản học sinh.'};
     }
-
-    const cleanCode = inviteCode.trim().toUpperCase();
-    const targetCls = classrooms.find(
-      (c) => c.inviteCode.toUpperCase() === cleanCode
-    );
-
-    if (!targetCls) {
-      return {
-        success: false,
-        error: `Không tìm thấy lớp học nào có mã mời "${cleanCode}". Vui lòng kiểm tra lại (VD: FPT-10A5 hoặc AMS-10A1).`,
-      };
+    try {
+      const res = await fetch('/api/classes/join', {
+        method:'POST', credentials:'same-origin',
+        headers:{'Content-Type':'application/json',...getClientAuthHeaders()},
+        body:JSON.stringify({inviteCode:inviteCode.trim()}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Không gửi được yêu cầu vào lớp.');
+      await refreshClassrooms();
+      addToast('success','Đã gửi yêu cầu vào lớp','Vui lòng chờ giáo viên duyệt. Không tự động thêm vào danh sách thành viên.');
+      return {success:true};
+    } catch(e) {
+      return {success:false,error:e instanceof Error ? e.message : 'Không kết nối được máy chủ.'};
     }
-
-    const alreadyInClass = targetCls.students.some(
-      (s) =>
-        s.userId === currentUser.id ||
-        s.email.toLowerCase() === currentUser.email.toLowerCase()
-    );
-
-    if (!alreadyInClass) {
-      const newMember: ClassroomStudentMember = {
-        userId: currentUser.id,
-        username: currentUser.username,
-        fullName: currentUser.fullName,
-        email: currentUser.email,
-        groupTeamName: 'Tổ 1',
-        eloRating: currentUser.eloRating,
-        xpPoints: currentUser.xpPoints,
-        streakDays: currentUser.streakDays,
-        trustScore: currentUser.trustScore,
-        rosterStatus: 'ACTIVE',
-        assignmentsSubmitted: 0,
-        assignmentsTotal: targetCls.assignments.length,
-        averageClassScore10: 0,
-        teacherPrivateNote: 'Gia nhập lớp qua Mã mời Invite Code.',
-        retakeTokensGranted: 0,
-        joinedAt: new Date().toISOString().slice(0, 10),
-      };
-
-      if (!targetCls.autoApproveJoinRequests) {
-        setClassrooms((prev) =>
-          prev.map((c) =>
-            c.id === targetCls.id
-              ? {
-                  ...c,
-                  pendingJoinStudentIds: Array.from(
-                    new Set([...(c.pendingJoinStudentIds || []), currentUser.id])
-                  ),
-                }
-              : c
-          )
-        );
-        if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-          void fetch(`/api/db/classrooms/${encodeURIComponent(targetCls.id)}/join`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
-            body: JSON.stringify({ inviteCode: cleanCode, member: newMember }),
-          }).catch(() => {});
-        }
-        addToast(
-          'warning',
-          `Đã gửi yêu cầu vào lớp ${targetCls.className}`,
-          'Lớp đang bật chế độ duyệt thủ công — vui lòng chờ Giáo viên phê duyệt.'
-        );
-        return { success: true, classroom: targetCls };
-      }
-
-      setClassrooms((prev) =>
-        prev.map((c) =>
-          c.id === targetCls.id
-            ? { ...c, students: [...c.students, newMember] }
-            : c
-        )
-      );
-      if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-        void fetch(`/api/db/classrooms/${encodeURIComponent(targetCls.id)}/join`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
-          body: JSON.stringify({ inviteCode: cleanCode, member: newMember }),
-        }).catch(() => {});
-      }
-    }
-
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.id !== currentUser.id) return u;
-        const currentCodes = u.joinedClassroomCodes || [];
-        return {
-          ...u,
-          joinedClassroomCodes: Array.from(new Set([...currentCodes, targetCls.inviteCode])),
-        };
-      })
-    );
-
-    addToast(
-      'success',
-      `Đã gia nhập lớp ${targetCls.className}!`,
-      `Giáo viên phụ trách: ${targetCls.teacherFullName}`
-    );
-
-    return { success: true, classroom: targetCls };
   };
 
   const studentSubmitAssignment: AppContextValue['studentSubmitAssignment'] = (
@@ -5479,6 +5362,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
               adminDeleteFeedback,
               teacherApplications,
               classrooms,
+              refreshClassrooms,
               registerTeacherCanvaFlow: stableRegisterTeacherCanvaFlow,
               resubmitTeacherProofImage,
               adminReviewTeacherApplication,

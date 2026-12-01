@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import { DuelRoomManager } from './duelRoomManager';
 import { ServerVault, stripUserPassword } from './serverVault';
+import { getClassAdmission } from './classAdmission';
 import { getSystemOpsMetrics, type HealthMonitor } from '../../server/ops/healthMonitor';
 import { isSmtpConfigured, sendSystemEmail } from '../../server/ops/mailer';
 import type { RuntimeCacheAndBus } from '../../server/storage/redisRuntime';
@@ -246,7 +247,7 @@ export function mountAuthAndAdminRoutes(
       return;
     }
     setSessionCookie(req, res, outcome.token);
-    res.json({ success: true, user: outcome.user, token: outcome.token });
+    res.json({ success: true, user: { ...outcome.user, ...getClassAdmission(outcome.user, serverVault.getClassrooms()) }, ...getClassAdmission(outcome.user, serverVault.getClassrooms()), token: outcome.token });
   };
 
   const handleForgotPassword: express.RequestHandler = async (req, res) => {
@@ -486,7 +487,7 @@ export function mountAuthAndAdminRoutes(
       return;
     }
     setSessionCookie(req, res, outcome.token);
-    res.status(201).json({ success: true, user: outcome.user, token: outcome.token });
+    res.status(201).json({ success: true, user: { ...outcome.user, ...getClassAdmission(outcome.user, serverVault.getClassrooms()) }, ...getClassAdmission(outcome.user, serverVault.getClassrooms()), token: outcome.token });
   };
 
   const handleLogout: express.RequestHandler = (req, res) => {
@@ -680,7 +681,8 @@ export function mountAuthAndAdminRoutes(
     setSessionCookie(req, res, record.token);
     res.json({
       success: true,
-      user: record.user,
+      user: { ...record.user, ...getClassAdmission(record.user, serverVault.getClassrooms()) },
+      ...getClassAdmission(record.user, serverVault.getClassrooms()),
       token: record.token,
       isNewUser: record.isNewUser,
     });
@@ -705,7 +707,8 @@ export function mountAuthAndAdminRoutes(
     const authUser = (req as AuthenticatedRequest).authUser!;
     res.json({
       success: true,
-      user: stripUserPassword(authUser),
+      user: { ...stripUserPassword(authUser), ...getClassAdmission(authUser, serverVault.getClassrooms()) },
+      ...getClassAdmission(authUser, serverVault.getClassrooms()),
       token: extractRequestToken(req),
     });
   });

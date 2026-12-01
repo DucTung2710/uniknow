@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { getClassAdmission } from './classAdmission';
 import fs from 'fs';
 import path from 'path';
 import type { SignedSessionPayload } from '../utils/securityCrypto';
@@ -489,6 +490,7 @@ export class ServerVault {
           inviteCode: '',
           teacherEmail: '',
           pendingJoinStudentIds: room.pendingJoinStudentIds.filter((id) => id === actor.id),
+          joinRequestSubmittedAt: room.joinRequestSubmittedAt?.[actor.id] ? {[actor.id]:room.joinRequestSubmittedAt[actor.id]} : {},
           students: room.students.filter((student) => student.userId === actor.id)
             .map((student) => ({ ...student, teacherPrivateNote: '' })),
           assignments: enrolled ? room.assignments.filter((assignment) => assignment.isPublished).map((assignment) => ({
@@ -510,6 +512,13 @@ export class ServerVault {
       ...tournament,
       liveLeaderboard: tournament.liveLeaderboard.filter((entry) => entry.userId === actor.id),
     }));
+    if (actor.role === 'STUDENT' && getClassAdmission(actor, this.data.classrooms).class_status !== 'approved') {
+      snapshot.customQuestions = [];
+      snapshot.subjects = [];
+      snapshot.flashcards = [];
+      snapshot.examAttempts = [];
+      snapshot.liveTournaments = [];
+    }
     return snapshot;
   }
 
@@ -2095,7 +2104,10 @@ export class ServerVault {
   public syncClassrooms(incomingClassrooms: ClassroomGrade10[]): ClassroomGrade10[] {
     for (const cls of incomingClassrooms) {
       if (!cls || !cls.id) continue;
-      this.upsertClassroom(cls);
+      const stored = this.data.classrooms.find(c => c.id === cls.id);
+      this.upsertClassroom(stored ? { ...cls,
+        pendingJoinStudentIds: stored.pendingJoinStudentIds,
+        joinRequestSubmittedAt: stored.joinRequestSubmittedAt } : cls);
     }
     return this.getClassrooms();
   }

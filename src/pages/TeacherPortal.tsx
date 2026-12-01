@@ -1,3 +1,4 @@
+import { JoinRequestsPanel } from '../components/teacher/JoinRequestsPanel';
 import React, { useState, useMemo, useRef } from 'react';
 import {
   Atom,
@@ -90,7 +91,7 @@ function getSubjectDropdownIcon(baseCode?: string): React.ReactNode {
   }
 }
 
-export type TeacherTab = 'classrooms' | 'roster' | 'assignments' | 'gradebook' | 'analytics';
+export type TeacherTab = 'requests' | 'classrooms' | 'roster' | 'assignments' | 'gradebook' | 'analytics';
 
 export const TeacherPortal: React.FC<{
   activeTab: TeacherTab;
@@ -172,7 +173,7 @@ export const TeacherPortal: React.FC<{
   const [editTextbook, setEditTextbook] = useState<TextbookSet>('KNTT');
   const [editPrimarySubject, setEditPrimarySubject] = useState('math10');
   const [editAnnouncement, setEditAnnouncement] = useState('');
-  const [editAutoApprove, setEditAutoApprove] = useState(true);
+
 
   // Tab 2: Student Roster CRM Filter & Add Student State
   const [rosterFilter, setRosterFilter] = useState<
@@ -781,6 +782,7 @@ export const TeacherPortal: React.FC<{
             </div>
             <h1 className="font-display text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
               {{
+                requests: 'Yêu cầu vào lớp',
                 classrooms: 'Quản lý lớp học',
                 roster: 'Quản lý học sinh',
                 assignments: 'Quản lý bài tập',
@@ -822,6 +824,7 @@ export const TeacherPortal: React.FC<{
           <div className="flex items-center gap-2 pb-1">
             {(
               [
+                ['requests', 'Yêu cầu vào lớp'],
                 ['classrooms', 'Quản lý lớp học'],
                 ['roster', 'Quản lý học sinh'],
                 ['assignments', 'Quản lý bài tập'],
@@ -850,6 +853,8 @@ export const TeacherPortal: React.FC<{
         </nav>
 
       </UiverseSpotlightBentoCard>
+
+      <JoinRequestsPanel active={activeTab === 'requests'} onOpen={() => setActiveTab('requests')} />
 
       {/* Active Classroom Invite Ticket */}
       {activeClassroom && (
@@ -983,7 +988,7 @@ export const TeacherPortal: React.FC<{
                       <div>
                         <span className="font-mono text-xs font-extrabold text-[#F97316] dark:text-[#FB923C]">
                           MÃ LỚP: {cls.inviteCode} · BỘ SÁCH: {cls.textbookSet} ·{' '}
-                          {cls.autoApproveJoinRequests ? 'Tự duyệt vào lớp' : 'Chờ giáo viên duyệt'}
+                          Chờ giáo viên duyệt · Chờ duyệt ({cls.pendingJoinStudentIds?.length || 0})
                         </span>
                         <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                           {cls.className}
@@ -1032,7 +1037,7 @@ export const TeacherPortal: React.FC<{
                           setEditTextbook(cls.textbookSet);
                           setEditPrimarySubject(cls.primarySubjectId);
                           setEditAnnouncement(cls.announcementBanner);
-                          setEditAutoApprove(cls.autoApproveJoinRequests);
+
                         }}
                         className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
                       >
@@ -1046,17 +1051,6 @@ export const TeacherPortal: React.FC<{
                         className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
                       >
                         🔄 Đổi mã mời
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          teacherUpdateClassroom(cls.id, {
-                            autoApproveJoinRequests: !cls.autoApproveJoinRequests,
-                          })
-                        }
-                        className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
-                      >
-                        {cls.autoApproveJoinRequests ? '🔒 Chuyển sang duyệt tay' : '🔓 Bật tự duyệt'}
                       </button>
                       <button
                         type="button"
@@ -1108,11 +1102,6 @@ export const TeacherPortal: React.FC<{
                           value={editAnnouncement}
                           onChange={(e) => setEditAnnouncement(e.target.value)}
                         />
-                        <UiverseArmorToggle
-                          checked={editAutoApprove}
-                          onChange={setEditAutoApprove}
-                          label="Tự động duyệt học sinh nhập mã mời"
-                        />
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
@@ -1131,7 +1120,7 @@ export const TeacherPortal: React.FC<{
                                 textbookSet: editTextbook,
                                 primarySubjectId: editPrimarySubject,
                                 announcementBanner: editAnnouncement,
-                                autoApproveJoinRequests: editAutoApprove,
+                                autoApproveJoinRequests: false,
                               });
                               setEditingClassId(null);
                             }}

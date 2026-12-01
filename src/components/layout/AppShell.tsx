@@ -77,6 +77,8 @@ interface NavItemConfig {
 const ROUTE_META: Record<AppRoute, { title: string; parent: string }> = {
   landing: { title: 'Trang Chủ', parent: 'Deep Learning' },
   auth: { title: 'Cổng Xác Thực', parent: 'Deep Learning' },
+  'join-class': {title:'Chọn lớp',parent:'Lớp học'},
+  'waiting-approval': {title:'Chờ duyệt vào lớp',parent:'Lớp học'},
   dashboard: { title: 'Bàn học', parent: 'Học tập' },
   learn: { title: 'Chuyên đề & công thức', parent: 'Học tập' },
   exam_hub: { title: 'Kho đề tham khảo', parent: 'Kiểm tra' },
@@ -539,6 +541,7 @@ export const AppShell: React.FC<{
 
   const teacherNavItems: NavItemConfig[] = [
     { id: 'teacher', teacherTab: 'classrooms', label: 'Quản lý lớp', compactLabel: 'Lớp học', icon: GraduationCap, section: 'manage' },
+    { id: 'teacher', teacherTab: 'requests', label: 'Yêu cầu vào lớp', compactLabel: 'Chờ duyệt', icon: Users, section: 'manage' },
     { id: 'teacher', teacherTab: 'roster', label: 'Quản lý học sinh', compactLabel: 'Học sinh', icon: Users, section: 'manage' },
     { id: 'teacher', teacherTab: 'assignments', label: 'Quản lý bài tập', compactLabel: 'Bài tập', icon: BookOpenCheck, section: 'manage' },
     { id: 'teacher', teacherTab: 'gradebook', label: 'Chấm bài', compactLabel: 'Chấm bài', icon: ShieldCheck, section: 'manage' },

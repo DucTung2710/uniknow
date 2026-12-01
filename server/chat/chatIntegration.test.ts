@@ -168,6 +168,16 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     });
     assert.equal(stu2Login.status, 200);
     student2Token = stu2Login.data.token;
+    // Academic actions now require explicit teacher approval, even for open classes.
+    const admissionClass = await api('/api/admin/classrooms', {
+      method:'POST', token:adminToken, body:{className:'10A1 Admission Fixture',teacherId},
+    });
+    assert.equal(admissionClass.status,201);
+    for (const token of [studentToken,student2Token]) {
+      const requested = await api('/api/classes/'+admissionClass.data.item.id+'/requests',{method:'POST',token});
+      assert.equal(requested.status,200);
+    }
+    assert.equal((await api('/api/classes/'+admissionClass.data.item.id+'/requests/approve-all',{method:'POST',token:teacherToken})).status,200);
   });
 
   after(async () => {
@@ -976,6 +986,9 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
       body: { inviteCode: teacherCls.inviteCode },
     });
     assert.equal(joinRes.status, 200);
+    assert.equal((await api('/api/classes/'+teacherCls.id+'/requests/'+studentId+'/approve', {
+      method:'POST', token:teacherToken,
+    })).status,200);
 
     const forbiddenRes = await api(`/api/db/classrooms/${teacherCls.id}/students/${studentId}/student-code`, {
       method: 'POST',

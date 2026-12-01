@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const source = fs.readFileSync(new URL('./TeacherPortal.tsx', import.meta.url), 'utf8');
 
 test('teacher workspace keeps five tab views and overview-only task cards', () => {
-  for (const tab of ['classrooms', 'roster', 'assignments', 'gradebook', 'analytics']) {
+  for (const tab of ['classrooms', 'requests', 'roster', 'assignments', 'gradebook', 'analytics']) {
     assert.ok(source.includes(`activeTab === '${tab}'`), `Missing tab panel: ${tab}`);
   }
   assert.match(source, /activeTab === 'classrooms' && \(\(\) => \{/);
@@ -46,7 +46,7 @@ test('teacher navigation replaces study and competition menus and shares the act
   for (const tab of ['classrooms', 'roster', 'assignments', 'gradebook', 'analytics']) {
     assert.ok(menu.includes("teacherTab: '" + tab + "'"));
   }
-  assert.equal((menu.match(/id: 'teacher'/g) || []).length, 5);
+  assert.equal((menu.match(/id: 'teacher'/g) || []).length, 6);
   assert.ok(shell.includes("currentUser?.role === 'TEACHER'\n    ? teacherNavItems"));
   assert.equal(shell.split('handleNavClick(item.id, item.teacherTab)').length - 1, 2);
   assert.equal(shell.split('key={item.teacherTab ?? item.id}').length - 1, 2);

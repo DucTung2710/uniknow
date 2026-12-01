@@ -298,6 +298,9 @@ describe('Day-2 Operations: Brute-Force Shield, OTP Recovery, Teacher Reset, Rol
       body: { inviteCode: thayHungClass.inviteCode },
     });
     assert.equal(joinRes.status, 200);
+    assert.equal((await api('/api/classes/'+thayHungClass.id+'/requests/'+enrolledStudentId+'/approve',{
+      method:'POST',token:teacherToken,
+    })).status,200);
 
     // Unowned classroom teacher MUST be rejected with 403
     const forbiddenOtherTeacher = await api(
