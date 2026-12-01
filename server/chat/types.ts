@@ -24,6 +24,7 @@ export interface ChatUser {
 
 export interface ChatAuthProvider {
   authenticate(token: string | undefined): ChatUser | null;
+  authenticateAsync?(token: string | undefined): Promise<ChatUser | null>;
   listUsers(): ChatUser[];
   findUserById?(id: string): ChatUser | null;
   updateUserAvatar?(userId: string, avatarUrl?: string | null): ChatUser | null;

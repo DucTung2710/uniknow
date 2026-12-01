@@ -14,6 +14,7 @@ export interface RuntimeCacheAndBus {
   readonly backend: 'redis' | 'memory';
   ping(): Promise<boolean>;
   getJson<T>(key: string): Promise<T | null>;
+  takeJson<T>(key: string): Promise<T | null>;
   setJson(key: string, value: unknown, ttlSeconds?: number): Promise<void>;
   del(key: string): Promise<void>;
   setUserBanned(userId: string, banned: boolean): Promise<void>;
@@ -140,6 +141,12 @@ export class RedisCacheAndBus implements RuntimeCacheAndBus {
     } catch {
       return null;
     }
+  }
+
+  async takeJson<T>(key:string):Promise<T|null> {
+    const raw=await this.cmdClient.eval("local v=redis.call('GET',KEYS[1]); redis.call('DEL',KEYS[1]); return v",1,key);
+    if(typeof raw!=='string')return null;
+    try{return JSON.parse(raw) as T;}catch{return null;}
   }
 
   async setJson(
@@ -356,6 +363,12 @@ export class InMemoryCacheAndBus implements RuntimeCacheAndBus {
     } catch {
       return null;
     }
+  }
+
+  async takeJson<T>(key:string):Promise<T|null> {
+    const entry=this.readValidKv(key);this.kv.delete(key);
+    if(!entry)return null;
+    try{return JSON.parse(entry.raw) as T;}catch{return null;}
   }
 
   async setJson(

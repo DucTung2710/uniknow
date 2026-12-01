@@ -1,3 +1,4 @@
+import { readSessionResponse } from '../test/sessionFixture';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -35,7 +36,7 @@ describe('Day-2 Operations: Brute-Force Shield, OTP Recovery, Teacher Reset, Rol
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
-    const data = await res.json().catch(() => ({}));
+    const data = await readSessionResponse(res).catch(() => ({}));
     return { status: res.status, ok: res.ok, data: data as Record<string, any> };
   }
 

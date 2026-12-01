@@ -1,3 +1,5 @@
+import { IS_DEMO_MODE } from '../utils/appMode';
+import { clearLegacySessionStorage } from '../utils/securityCrypto';
 import React, {
   createContext,
   useContext,
@@ -811,34 +813,9 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   }, []);
 
   const [currentUser, setCurrentUser] = useState<ClientUser | null>(() => {
-    try {
-      if (initialVault.tampered) {
-        localStorage.removeItem(SESSION_KEY);
-        sessionStorage.removeItem(SESSION_KEY);
-        setActiveSessionToken(null);
-        return null;
-      }
-      const sessionRaw =
-        localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
-      if (!sessionRaw) return null;
-      try {
-        const parsedSession = JSON.parse(sessionRaw) as { token?: string };
-        if (parsedSession?.token) setActiveSessionToken(parsedSession.token);
-      } catch {}
-      const masterRaw =
-        localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-      const recovered = recoverSessionUserFromStoragePayload(sessionRaw, masterRaw, SEED_USERS);
-      if (!recovered) return null;
-      const safeRecovered = normalizeHydratedUser(
-        recovered,
-        SEED_USERS.find((u) => u.id === recovered.id)
-      );
-      if (!safeRecovered) return null;
-      const { password: _, ...clientUser } = safeRecovered;
-      return clientUser;
-    } catch {
-      return null;
-    }
+    clearLegacySessionStorage();
+    setActiveSessionToken(null);
+    return null;
   });
 
   const [subjects, setSubjects] = useState<Subject[]>(() => {
@@ -1129,13 +1106,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   const syncUsersToServer = useCallback((userList: User[]) => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
     const authHeaders = getClientAuthHeaders();
-    if (!authHeaders.Authorization) return;
+    if (!currentUser) return;
     void fetch('/api/db/users/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify({ users: userList }),
     }).catch(() => {});
-  }, []);
+  }, [currentUser]);
 
   const refreshClassrooms = useCallback(async () => {
     const res = await fetch('/api/db/bootstrap', {credentials:'same-origin',headers:getClientAuthHeaders()});
@@ -1154,24 +1131,24 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   const syncClassroomsToServer = useCallback((classroomList: ClassroomGrade10[]) => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
     const authHeaders = getClientAuthHeaders();
-    if (!authHeaders.Authorization) return;
+    if (!currentUser) return;
     void fetch('/api/db/classrooms/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify({ classrooms: classroomList }),
     }).catch(() => {});
-  }, []);
+  }, [currentUser]);
 
   const syncQuestionsToServer = useCallback((questionList: Question[]) => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
     const authHeaders = getClientAuthHeaders();
-    if (!authHeaders.Authorization) return;
+    if (!currentUser) return;
     void fetch('/api/db/questions/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify({ questions: questionList }),
     }).catch(() => {});
-  }, []);
+  }, [currentUser]);
 
   const currentUserAuthId = currentUser?.id ?? null;
 
@@ -1235,7 +1212,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     if (initialGoogleOAuthRef.current.code || initialGoogleOAuthRef.current.error) return;
     const authHeaders = getClientAuthHeaders();
     const canProbeCookieSession = typeof window.history !== 'undefined';
-    if (!authHeaders.Authorization && !canProbeCookieSession) return;
+    if (!canProbeCookieSession) return;
     let cancelled = false;
 
     const clearStaleSession = () => {
@@ -1258,26 +1235,14 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
             credentials: 'same-origin',
           });
           if (meRes.status === 401) {
-            if (authHeaders.Authorization) clearStaleSession();
+            clearStaleSession();
             return;
           }
           if (!meRes.ok) return;
           const data = (await meRes.json()) as { user?: User; token?: string } | null;
           if (cancelled || !data?.user) return;
           const hydratedClientUser = toClientUser(data.user);
-          if (data.token) {
-            setActiveSessionToken(data.token);
-            try {
-              localStorage.setItem(
-                SESSION_KEY,
-                JSON.stringify({
-                  userId: hydratedClientUser.id,
-                  token: data.token,
-                  loggedAt: new Date().toISOString(),
-                })
-              );
-            } catch {}
-          }
+          clearLegacySessionStorage();
           setCurrentUser(hydratedClientUser);
           setUsers((prev) => mergeHydratedUsers(prev, [data.user!]));
           if (pendingHashRouteRef.current) {
@@ -1310,7 +1275,6 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         }
       }
 
-      if (!authHeaders.Authorization && !getClientAuthHeaders().Authorization) return;
 
       fetch('/api/db/bootstrap', {
         headers: getClientAuthHeaders(),
@@ -1498,47 +1462,12 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   }, [users, activeCurrentUserId, toClientUser]);
 
   const verifyActiveAdminSession = useCallback((): boolean => {
-    if (!currentUser || currentUser.role !== 'SUPER_ADMIN') return false;
-    try {
-      const sessionRaw =
-        localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
-      if (sessionRaw) {
-        const parsed = JSON.parse(sessionRaw) as { token?: string };
-        if (parsed.token) {
-          // Server-issued opaque tokens are validated authoritatively on /api/admin/* endpoints.
-          if (parsed.token.startsWith('dl_srv_')) return true;
-          const check = verifySessionToken(parsed.token);
-          if (!check.valid || check.payload?.role !== 'SUPER_ADMIN') {
-            return false;
-          }
-        }
-      }
-    } catch {
-      return false;
-    }
-    return true;
+    return currentUser?.role === 'SUPER_ADMIN';
   }, [currentUser]);
 
-  const persistSessionToStorage = (
-    userObj: ClientUser,
-    token: string,
-    rememberDevice: boolean = true
-  ) => {
-    try {
-      setActiveSessionToken(token);
-      const payload = JSON.stringify({
-        userId: userObj.id,
-        token,
-        loggedAt: new Date().toISOString(),
-      });
-      if (rememberDevice) {
-        localStorage.setItem(SESSION_KEY, payload);
-        sessionStorage.removeItem(SESSION_KEY);
-      } else {
-        sessionStorage.setItem(SESSION_KEY, payload);
-        localStorage.removeItem(SESSION_KEY);
-      }
-    } catch {}
+  const persistSessionToStorage = (userObj: ClientUser, _token?: string, _rememberDevice = true) => {
+    clearLegacySessionStorage();
+    setActiveSessionToken(null);
     setCurrentUser(userObj);
   };
 
@@ -1675,7 +1604,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
           body: JSON.stringify({ identifier, password }),
         });
         const data = (await res.json().catch(() => null)) as {
@@ -1688,7 +1617,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         } | null;
 
         if (data) {
-          if (res.ok && data.success && data.user && data.token) {
+          if (res.ok && data.success && data.user) {
             setFailedLoginCount(0);
             setLockoutUntilMs(0);
             const serverUser: User = {
@@ -1722,6 +1651,8 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         // Offline / unit-test fallback below
       }
     }
+
+    if (!IS_DEMO_MODE) return { success: false, error: 'Không thể xác thực với máy chủ. Vui lòng thử lại.' };
 
     const resolvedId =
       cleanId === 'fptcute@gmail.com' ? 'quantri.deeplearning@thpt-fpt.edu.vn' : cleanId;
@@ -1782,7 +1713,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     let cancelled = false;
     fetch('/api/auth/google/exchange', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
       credentials: 'same-origin',
       body: JSON.stringify({ code: googleCode }),
     })
@@ -1795,7 +1726,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           isNewUser?: boolean;
         } | null;
         if (cancelled) return;
-        if (!res.ok || !data?.success || !data.user || !data.token) {
+        if (!res.ok || !data?.success || !data.user) {
           console.error('[Google OAuth] Exchange failed:', res.status, data);
           addToast(
             'error',
@@ -1847,7 +1778,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       try {
         const res = await fetch('/api/auth/register', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
           body: JSON.stringify(payload),
         });
         const data = (await res.json().catch(() => null)) as {
@@ -1860,7 +1791,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           if (!res.ok) {
             return { success: false, error: data.error || 'Không thể đăng ký tài khoản.' };
           }
-          if (data.success && data.user && data.token) {
+          if (data.success && data.user) {
             const storedUser: User = {
               ...data.user,
               password: hashPasswordWithSalt('server-verified'),
@@ -1881,6 +1812,8 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         // Offline fallback below
       }
     }
+
+    if (!IS_DEMO_MODE) return { success: false, error: 'Không thể đăng ký với máy chủ. Vui lòng thử lại.' };
 
     const emailClean = payload.email.trim().toLowerCase();
     const userClean = payload.username.trim().toLowerCase();
@@ -1955,7 +1888,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setCurrentUser(null);
     pendingHashRouteRef.current = null;
     if (typeof fetch !== 'undefined') {
-      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: getClientAuthHeaders() }).catch(() => {});
     }
     try {
       localStorage.removeItem(SESSION_KEY);
@@ -2345,7 +2278,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setAppeals((prev) => [newAppeal, ...prev]);
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       const authHeaders = getClientAuthHeaders();
-      if (authHeaders.Authorization) {
+      if (currentUser) {
         void fetch('/api/db/appeals', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -3586,7 +3519,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setFeedbackItems((prev) => [newItem, ...prev]);
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       const authHeaders = getClientAuthHeaders();
-      if (authHeaders.Authorization) {
+      if (currentUser) {
         void fetch('/api/db/feedback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -3620,7 +3553,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     );
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       const authHeaders = getClientAuthHeaders();
-      if (authHeaders.Authorization) {
+      if (currentUser) {
         void fetch(`/api/db/feedback/${encodeURIComponent(feedbackId)}/upvote`, {
           method: 'POST',
           headers: authHeaders,
@@ -3764,7 +3697,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       try {
         const res = await fetch('/api/auth/register-teacher', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
           body: JSON.stringify(payload),
         });
         const data = (await res.json().catch(() => null)) as {
@@ -3779,7 +3712,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           if (!res.ok) {
             return { success: false, error: data.error || 'Không thể đăng ký hồ sơ Giáo viên.' };
           }
-          if (data.success && data.user && data.token && data.application) {
+          if (data.success && data.user && data.application) {
             const storedTeacher: User = {
               ...data.user,
               password: hashPasswordWithSalt('server-verified'),
@@ -3804,6 +3737,8 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         // Offline fallback below
       }
     }
+
+    if (!IS_DEMO_MODE) return { success: false, error: 'Không thể đăng ký với máy chủ. Vui lòng thử lại.' };
 
     const cleanEmail = payload.email.trim().toLowerCase();
     const cleanUsername = payload.username.trim().toLowerCase();
@@ -4394,7 +4329,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setClassrooms((prev) => prev.filter((c) => c.id !== classroomId));
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       const authHeaders = getClientAuthHeaders();
-      if (authHeaders.Authorization) {
+      if (currentUser) {
         void fetch(`/api/db/classrooms/${encodeURIComponent(classroomId)}`, {
           method: 'DELETE',
           headers: authHeaders,
@@ -4602,7 +4537,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setClassrooms((prev) => prev.map((cls) => (cls.id === classroomId ? updatedCls : cls)));
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       const authHeaders = getClientAuthHeaders();
-      if (authHeaders.Authorization) {
+      if (currentUser) {
         void fetch(`/api/db/classrooms/${encodeURIComponent(classroomId)}/assignments`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -4657,7 +4592,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setClassrooms((prev) => prev.map((c) => (c.id === classroomId ? updatedCls : c)));
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       const authHeaders = getClientAuthHeaders();
-      if (authHeaders.Authorization) {
+      if (currentUser) {
         void fetch(
           `/api/db/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}`,
           {
@@ -4816,7 +4751,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setQuestions((prev) => prev.filter((q) => q.id !== questionId));
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       const authHeaders = getClientAuthHeaders();
-      if (authHeaders.Authorization) {
+      if (currentUser) {
         void fetch(`/api/db/questions/${encodeURIComponent(questionId)}`, {
           method: 'DELETE',
           headers: authHeaders,

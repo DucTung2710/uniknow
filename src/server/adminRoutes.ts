@@ -1,10 +1,13 @@
 import crypto from 'crypto';
+import {parseCookies,readSessionToken,secureCookie,matchesOAuthState} from './sessionHttp';
+import { sanitizeUserText } from '../../server/security/httpSecurity';
 import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import express from 'express';
 import { DuelRoomManager } from './duelRoomManager';
 import { ServerVault, stripUserPassword } from './serverVault';
+import { isTeacherVerifiedStatus } from '../utils/fairnessEngine';
 import { getClassAdmission } from './classAdmission';
 import { getSystemOpsMetrics, type HealthMonitor } from '../../server/ops/healthMonitor';
 import { isSmtpConfigured, sendSystemEmail } from '../../server/ops/mailer';
@@ -23,72 +26,39 @@ import type {
 import type { SignedSessionPayload } from '../utils/securityCrypto';
 
 function getClientIp(req: express.Request): string {
-  const xff = req.headers['x-forwarded-for'];
-  if (typeof xff === 'string' && xff.trim()) {
-    return xff.split(',')[0].trim();
-  }
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
 const SESSION_COOKIE_NAME = 'uniknow_session';
 
-function parseCookieHeader(cookieHeader?: string): Record<string, string> {
-  if (!cookieHeader) return {};
-  const out: Record<string, string> = {};
-  for (const part of cookieHeader.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx <= 0) continue;
-    const key = part.slice(0, idx).trim();
-    const val = part.slice(idx + 1).trim();
-    if (!key) continue;
-    try {
-      out[key] = decodeURIComponent(val);
-    } catch {
-      out[key] = val;
-    }
-  }
-  return out;
-}
-
 function extractRequestToken(req: express.Request): string | undefined {
-  const bearer = req.headers.authorization?.split(' ')[1]?.trim();
-  if (bearer) return bearer;
-  const cookies = parseCookieHeader(req.headers.cookie);
-  return cookies[SESSION_COOKIE_NAME]?.trim() || undefined;
-}
-
-function getRequestOriginContext(req?: express.Request) {
-  const rawHost = (req?.get('x-forwarded-host') || req?.get('host') || 'localhost:3000')
-    .split(',')[0]
-    .trim();
-  const rawProto = (req?.get('x-forwarded-proto') || req?.protocol || 'http')
-    .split(',')[0]
-    .trim()
-    .toLowerCase();
-  const hostname = rawHost.split(':')[0].toLowerCase();
-  const isHttps = rawProto === 'https' || Boolean(req?.secure);
-  return { host: rawHost, proto: rawProto, hostname, isHttps };
+  return readSessionToken(req.headers);
 }
 
 function buildSessionCookieOptions(req: express.Request): express.CookieOptions {
-  const { hostname, isHttps } = getRequestOriginContext(req);
-  // Share session cookie across ap.vn and subdomains (e.g. deeplearning.ap.vn).
-  const cookieDomain = hostname === 'ap.vn' || hostname.endsWith('.ap.vn') ? '.ap.vn' : undefined;
+  const isHttps = req.secure;
   return {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    secure: isHttps,
+    secure: secureCookie(isHttps),
     maxAge: 10 * 60 * 60 * 1000,
-    ...(cookieDomain ? { domain: cookieDomain } : {}),
   };
 }
 
 function setSessionCookie(req: express.Request, res: express.Response, token: string): void {
+  clearLegacyDomainCookie(req, res);
   res.cookie(SESSION_COOKIE_NAME, token, buildSessionCookieOptions(req));
 }
 
+function clearLegacyDomainCookie(req: express.Request, res: express.Response): void {
+  if (req.hostname === 'ap.vn' || req.hostname.endsWith('.ap.vn')) {
+    res.clearCookie(SESSION_COOKIE_NAME, { httpOnly: true, secure: secureCookie(req.secure), sameSite: 'lax', path: '/', domain: '.ap.vn' });
+  }
+}
+
 function clearSessionCookie(req: express.Request, res: express.Response): void {
+  clearLegacyDomainCookie(req, res);
   const opts = buildSessionCookieOptions(req);
   res.clearCookie(SESSION_COOKIE_NAME, {
     httpOnly: opts.httpOnly,
@@ -105,9 +75,11 @@ export interface AuthenticatedRequest extends express.Request {
 }
 
 export function createRequireAuthMiddleware(serverVault: ServerVault) {
-  return (req: express.Request, res: express.Response, next: express.NextFunction): void => {
+  return async (req: express.Request, res: express.Response, next: express.NextFunction): Promise<void> => {
     const token = extractRequestToken(req);
-    const check = serverVault.verifyOpaqueAuthToken(token);
+    let check;
+    try { check = await serverVault.verifyAuthTokenAsync(token); }
+    catch { res.status(503).json({ error: 'Tạm thời không xác thực được phiên đăng nhập.' }); return; }
     if (!check.valid || !check.user) {
       if (check.reason === 'USER_BANNED') {
         res.status(403).json({
@@ -151,6 +123,10 @@ export function requireRole(...allowedRoles: UserRole[]) {
       });
       return;
     }
+    if (authUser.role === 'TEACHER' && !isTeacherVerifiedStatus(authUser.teacherStatus)) {
+      res.status(403).json({ error: 'Tài khoản giáo viên chưa được phê duyệt.' });
+      return;
+    }
     next();
   };
 }
@@ -167,6 +143,9 @@ export function mountAuthAndAdminRoutes(
 ): void {
   const { serverVault, duelRoomManager, requireAuth, runtimeBus, healthMonitor } = deps;
   const requireSuperAdmin = requireRole('SUPER_ADMIN');
+  const safely = (handler: express.RequestHandler): express.RequestHandler => (req, res, next) => {
+    Promise.resolve().then(() => handler(req, res, next)).catch(next);
+  };
   const fallbackOtpStore = new Map<string, { otpHash: string; attempts: number; expiresAtMs: number }>();
   const googleOauthStates = new Map<string, { redirectUri: string; expiresAtMs: number }>();
   const googleExchangeCodes = new Map<
@@ -201,10 +180,9 @@ export function mountAuthAndAdminRoutes(
       ''
     ).trim();
     const rawHost = req?.get('x-forwarded-host') || req?.get('host') || 'localhost:3000';
-    const rawProto = req?.get('x-forwarded-proto') || req?.protocol || 'http';
     const host = rawHost.split(',')[0].trim();
-    const proto = rawProto.split(',')[0].trim();
-    const redirectUri = configuredRedirect || `${proto}://${host}/api/auth/google/callback`;
+    const safeOrigin = host === 'ap.vn' || host === 'deeplearning.ap.vn' ? `https://${host}` : process.env.NODE_ENV !== 'production' && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? `http://${host}` : 'https://deeplearning.ap.vn';
+    const redirectUri = configuredRedirect || `${safeOrigin}/api/auth/google/callback`;
     return {
       configured: Boolean(clientId && clientSecret),
       clientId,
@@ -247,7 +225,7 @@ export function mountAuthAndAdminRoutes(
       return;
     }
     setSessionCookie(req, res, outcome.token);
-    res.json({ success: true, user: { ...outcome.user, ...getClassAdmission(outcome.user, serverVault.getClassrooms()) }, ...getClassAdmission(outcome.user, serverVault.getClassrooms()), token: outcome.token });
+    res.json({ success: true, user: { ...outcome.user, ...getClassAdmission(outcome.user, serverVault.getClassrooms()) }, ...getClassAdmission(outcome.user, serverVault.getClassrooms()), });
   };
 
   const handleForgotPassword: express.RequestHandler = async (req, res) => {
@@ -413,24 +391,14 @@ export function mountAuthAndAdminRoutes(
     if (runtimeBus) {
       await runtimeBus.setJson(`auth:gg_state:${state}`, record, 300);
     }
-    googleOauthStates.set(state, record);
+    if(!runtimeBus)googleOauthStates.set(state, record);
   };
 
-  const consumeOAuthState = async (state: string) => {
-    if (!state) return null;
-    if (runtimeBus) {
-      const fromBus = await runtimeBus.getJson<{ redirectUri: string; expiresAtMs: number }>(
-        `auth:gg_state:${state}`
-      );
-      if (fromBus) {
-        await runtimeBus.del(`auth:gg_state:${state}`);
-        googleOauthStates.delete(state);
-        return fromBus;
-      }
-    }
-    const mem = googleOauthStates.get(state) || null;
-    googleOauthStates.delete(state);
-    return mem;
+  const consumeOAuthState = async (state:string) => {
+    if(!state)return null;
+    if(runtimeBus)return runtimeBus.takeJson<{redirectUri:string;expiresAtMs:number}>(`auth:gg_state:${state}`);
+    const record=googleOauthStates.get(state)||null;
+    googleOauthStates.delete(state);return record;
   };
 
   const saveExchangeCode = async (
@@ -441,27 +409,14 @@ export function mountAuthAndAdminRoutes(
     if (runtimeBus) {
       await runtimeBus.setJson(`auth:gg_exchange:${exchangeCode}`, record, 60);
     }
-    googleExchangeCodes.set(exchangeCode, record);
+    if(!runtimeBus)googleExchangeCodes.set(exchangeCode, record);
   };
 
-  const consumeExchangeCode = async (code: string) => {
-    if (!code) return null;
-    if (runtimeBus) {
-      const fromBus = await runtimeBus.getJson<{
-        user: ClientUser;
-        token: string;
-        isNewUser: boolean;
-        expiresAtMs: number;
-      }>(`auth:gg_exchange:${code}`);
-      if (fromBus) {
-        await runtimeBus.del(`auth:gg_exchange:${code}`);
-        googleExchangeCodes.delete(code);
-        return fromBus;
-      }
-    }
-    const mem = googleExchangeCodes.get(code) || null;
-    googleExchangeCodes.delete(code);
-    return mem;
+  const consumeExchangeCode = async (code:string) => {
+    if(!code)return null;
+    if(runtimeBus)return runtimeBus.takeJson<{user:ClientUser;token:string;isNewUser:boolean;expiresAtMs:number}>(`auth:gg_exchange:${code}`);
+    const record=googleExchangeCodes.get(code)||null;
+    googleExchangeCodes.delete(code);return record;
   };
 
   const handleRegister: express.RequestHandler = (req, res) => {
@@ -476,7 +431,6 @@ export function mountAuthAndAdminRoutes(
       res.status(201).json({
         success: true,
         user: outcome.user,
-        token: outcome.token,
         application: outcome.application,
       });
       return;
@@ -487,22 +441,24 @@ export function mountAuthAndAdminRoutes(
       return;
     }
     setSessionCookie(req, res, outcome.token);
-    res.status(201).json({ success: true, user: { ...outcome.user, ...getClassAdmission(outcome.user, serverVault.getClassrooms()) }, ...getClassAdmission(outcome.user, serverVault.getClassrooms()), token: outcome.token });
+    res.status(201).json({ success: true, user: { ...outcome.user, ...getClassAdmission(outcome.user, serverVault.getClassrooms()) }, ...getClassAdmission(outcome.user, serverVault.getClassrooms()), });
   };
 
-  const handleLogout: express.RequestHandler = (req, res) => {
+  const handleLogout: express.RequestHandler = async (req, res) => {
+    try { await serverVault.revokeAuthToken(extractRequestToken(req)); }
+    catch { res.status(503).json({ error: 'Không thu hồi được phiên đăng nhập. Vui lòng thử lại.' }); return; }
     clearSessionCookie(req, res);
     res.json({ success: true });
   };
 
-  app.post('/api/auth/login', handleLogin);
-  app.post('/auth/login', handleLogin);
-  app.post('/api/auth/logout', handleLogout);
-  app.post('/auth/logout', handleLogout);
-  app.post('/api/auth/forgot-password', handleForgotPassword);
-  app.post('/auth/forgot-password', handleForgotPassword);
-  app.post('/api/auth/reset-password', handleResetPassword);
-  app.post('/auth/reset-password', handleResetPassword);
+  app.post('/api/auth/login', safely(handleLogin));
+  app.post('/auth/login', safely(handleLogin));
+  app.post('/api/auth/logout', safely(handleLogout));
+  app.post('/auth/logout', safely(handleLogout));
+  app.post('/api/auth/forgot-password', safely(handleForgotPassword));
+  app.post('/auth/forgot-password', safely(handleForgotPassword));
+  app.post('/api/auth/reset-password', safely(handleResetPassword));
+  app.post('/auth/reset-password', safely(handleResetPassword));
   app.post('/api/auth/register', handleRegister);
   app.post('/auth/register', handleRegister);
 
@@ -515,7 +471,7 @@ export function mountAuthAndAdminRoutes(
     });
   });
 
-  app.get('/api/auth/google/start', async (req, res) => {
+  app.get('/api/auth/google/start', safely(async (req, res) => {
     const cfg = getGoogleOAuthConfig(req);
     if (!cfg.configured) {
       console.error('[Google OAuth] /start blocked: missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET');
@@ -534,6 +490,9 @@ export function mountAuthAndAdminRoutes(
 
     const state = crypto.randomBytes(24).toString('hex');
     await saveOAuthState(state, cfg.redirectUri);
+    res.cookie('uniknow_oauth_state',state,{httpOnly:true,secure:secureCookie(Boolean(req.secure)),
+      sameSite:'lax',path:'/',maxAge:5*60_000});
+
 
     const params = new URLSearchParams({
       client_id: cfg.clientId,
@@ -544,9 +503,14 @@ export function mountAuthAndAdminRoutes(
       prompt: 'select_account',
     });
     res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
-  });
+  }));
 
   const handleGoogleCallback: express.RequestHandler = async (req, res) => {
+    const incomingState=req.query.state;
+    if(!matchesOAuthState(incomingState,parseCookies(req.headers.cookie).uniknow_oauth_state)){
+      res.status(400).json({error:'OAuth state không khớp trình duyệt khởi tạo.'});return;
+    }
+    res.clearCookie('uniknow_oauth_state',{httpOnly:true,secure:secureCookie(Boolean(req.secure)),sameSite:'lax',path:'/'});
     const oauthErr = String(req.query.error || '').trim();
     if (oauthErr) {
       console.warn('[Google OAuth] Callback returned error from Google:', oauthErr, req.query.error_description || '');
@@ -602,7 +566,7 @@ export function mountAuthAndAdminRoutes(
         console.error('[Google OAuth] Token exchange failed:', {
           status: tokenRes.status,
           redirectUriUsed: stateRecord.redirectUri,
-          tokenJson,
+          providerError: tokenJson?.error,
         });
         res.redirect(
           `/#google_error=${encodeURIComponent(
@@ -632,7 +596,7 @@ export function mountAuthAndAdminRoutes(
       const outcome = serverVault.authenticateOrRegisterGoogleUser({
         sub: userInfo.sub,
         email: userInfo.email,
-        fullName: userInfo.name,
+        fullName: userInfo.name ? sanitizeUserText(userInfo.name) : undefined,
         emailVerified: userInfo.email_verified,
       });
       if (!outcome.ok) {
@@ -641,7 +605,7 @@ export function mountAuthAndAdminRoutes(
         return;
       }
 
-      // Persist HttpOnly session cookie (with Domain=.ap.vn on *.ap.vn) right on callback redirect.
+      // Bind the session to this host before returning to the frontend.
       setSessionCookie(req, res, outcome.token);
 
       const now = Date.now();
@@ -664,10 +628,10 @@ export function mountAuthAndAdminRoutes(
     }
   };
 
-  app.get('/api/auth/google/callback', handleGoogleCallback);
-  app.get('/auth/callback', handleGoogleCallback);
+  app.get('/api/auth/google/callback', safely(handleGoogleCallback));
+  app.get('/auth/callback', safely(handleGoogleCallback));
 
-  app.post('/api/auth/google/exchange', async (req, res) => {
+  app.post('/api/auth/google/exchange', safely(async (req, res) => {
     const code = String(req.body?.code || '').trim();
     const record = await consumeExchangeCode(code);
     if (!code || !record || record.expiresAtMs < Date.now()) {
@@ -678,15 +642,17 @@ export function mountAuthAndAdminRoutes(
       res.status(400).json({ error: 'Mã xác thực Google đã hết hạn hoặc không hợp lệ.' });
       return;
     }
+    if(extractRequestToken(req)!==record.token){
+      res.status(403).json({error:'Mã OAuth không thuộc phiên trình duyệt này.'});return;
+    }
     setSessionCookie(req, res, record.token);
     res.json({
       success: true,
       user: { ...record.user, ...getClassAdmission(record.user, serverVault.getClassrooms()) },
       ...getClassAdmission(record.user, serverVault.getClassrooms()),
-      token: record.token,
       isNewUser: record.isNewUser,
     });
-  });
+  }));
 
   app.post('/api/auth/register-teacher', (req, res) => {
     const outcome = serverVault.registerTeacherAccount(req.body || {});
@@ -698,7 +664,6 @@ export function mountAuthAndAdminRoutes(
     res.status(201).json({
       success: true,
       user: outcome.user,
-      token: outcome.token,
       application: outcome.application,
     });
   });
@@ -709,8 +674,7 @@ export function mountAuthAndAdminRoutes(
       success: true,
       user: { ...stripUserPassword(authUser), ...getClassAdmission(authUser, serverVault.getClassrooms()) },
       ...getClassAdmission(authUser, serverVault.getClassrooms()),
-      token: extractRequestToken(req),
-    });
+      });
   });
 
   app.post('/api/auth/teacher-resubmit', requireAuth, (req, res) => {

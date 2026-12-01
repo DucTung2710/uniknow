@@ -1,7 +1,7 @@
 {$DOMAIN_NAME:localhost} {
 	encode zstd gzip
 
-	@backend path /api/* /ws/*
+	@backend path /api/* /auth/* /ws/*
 	handle @backend {
 		reverse_proxy app:3000 {
 			lb_policy round_robin

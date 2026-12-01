@@ -1,3 +1,4 @@
+import { readSessionResponse } from '../test/sessionFixture';
 import assert from 'node:assert/strict';
 import {enrollFixtureStudent} from '../test/classAdmissionFixture';
 import fs from 'node:fs';
@@ -25,6 +26,9 @@ describe('VPS 1,500-User Scale Layer: Stateless 10h JWT, Grace Period, Drafts, C
     // Shared in-memory Pub/Sub core simulating two Node workers connected to one Redis instance
     const bus1 = createRuntimeCacheAndBus({ workerId: 'worker_1' });
     const bus2 = createRuntimeCacheAndBus({ workerId: 'worker_2' });
+    // Redis stores revocation keys centrally; mirror that shared KV behavior in this fixture.
+    bus2.revokeJti = bus1.revokeJti.bind(bus1);
+    bus2.isJtiRevoked = bus1.isJtiRevoked.bind(bus1);
 
     // Wire cross-worker bridge between bus1 and bus2 for test verification without external Redis daemon
     const origPub1 = bus1.publishEvent.bind(bus1);
@@ -94,7 +98,7 @@ describe('VPS 1,500-User Scale Layer: Stateless 10h JWT, Grace Period, Drafts, C
       body: JSON.stringify({ identifier: 'hocsinh_thpt', password: 'Hocsinh123!' }),
     });
     assert.equal(loginRes.status, 200);
-    const loginData = (await loginRes.json()) as { token: string };
+    const loginData = (await readSessionResponse(loginRes)) as { token: string };
     // Must be a 3-part stateless JWT, not a disk-mutating opaque token
     assert.equal(loginData.token.split('.').length, 3);
 
@@ -103,6 +107,10 @@ describe('VPS 1,500-User Scale Layer: Stateless 10h JWT, Grace Period, Drafts, C
       headers: { Authorization: `Bearer ${loginData.token}` },
     });
     assert.equal(meOnWorker2.status, 200);
+    const logout = await fetch(`${baseUrl1}/api/auth/logout`, { method: 'POST', headers: { Cookie: `uniknow_session=${loginData.token}`, 'X-Requested-With': 'UniKnow' } });
+    assert.equal(logout.status, 200);
+    const revokedOnWorker2 = await fetch(`${baseUrl2}/api/auth/me`, { headers: { Cookie: `uniknow_session=${loginData.token}` } });
+    assert.equal(revokedOnWorker2.status, 401, 'logout revocation must be shared between workers');
   });
 
   it('saves exam drafts, accepts submissions inside +45s Wi-Fi grace period, and gates Caddy forward_auth', async () => {
@@ -110,13 +118,13 @@ describe('VPS 1,500-User Scale Layer: Stateless 10h JWT, Grace Period, Drafts, C
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier: 'hocsinh_thpt', password: 'Hocsinh123!' }),
-    }).then((r) => r.json() as Promise<{ token: string }>);
+    }).then((r) => readSessionResponse(r) as Promise<{ token: string }>);
 
     const teacherLogin = await fetch(`${baseUrl1}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier: 'thayhung_fpt', password: 'Giaovien123!' }),
-    }).then((r) => r.json() as Promise<{ token: string }>);
+    }).then((r) => readSessionResponse(r) as Promise<{ token: string }>);
 
     // Caddy forward_auth blocks unauthenticated and unsubmitted student PDF requests
     const unauthPdf = await fetch(
@@ -227,7 +235,7 @@ describe('VPS 1,500-User Scale Layer: Stateless 10h JWT, Grace Period, Drafts, C
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier: 'hocsinh_thpt', password: 'Hocsinh123!' }),
-    }).then((r) => r.json() as Promise<{ token: string }>);
+    }).then((r) => readSessionResponse(r) as Promise<{ token: string }>);
 
     // Host creates Duel room on Worker 1
     const createRes = await fetch(`${baseUrl1}/api/duel/rooms`, {
@@ -241,7 +249,7 @@ describe('VPS 1,500-User Scale Layer: Stateless 10h JWT, Grace Period, Drafts, C
     const pin = createRes.room.pin;
 
     // Seed initial room onto Worker 2 via bus start event, connect WS to Worker 2
-    const ws = new WebSocket(`${wsUrl2}/ws/duel?token=${encodeURIComponent(stuLogin.token)}`);
+    const ws = new WebSocket(`${wsUrl2}/ws/duel`, { headers: { Cookie: 'uniknow_session=' + encodeURIComponent(stuLogin.token) } });
     await new Promise<void>((resolve, reject) => {
       ws.once('open', () => resolve());
       ws.once('error', reject);
@@ -290,13 +298,13 @@ describe('VPS 1,500-User Scale Layer: Stateless 10h JWT, Grace Period, Drafts, C
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier: 'hocsinh_thpt', password: 'Hocsinh123!' }),
-    }).then((r) => r.json() as Promise<{ token: string }>);
+    }).then((r) => readSessionResponse(r) as Promise<{ token: string }>);
 
     const adminLogin = await fetch(`${baseUrl1}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier: 'fpt_admin', password: 'fptttttttttt1' }),
-    }).then((r) => r.json() as Promise<{ token: string }>);
+    }).then((r) => readSessionResponse(r) as Promise<{ token: string }>);
 
     const payload = {
       questionId: 'pdf_math10_p1_01',

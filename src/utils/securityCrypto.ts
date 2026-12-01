@@ -774,26 +774,22 @@ export function setActiveSessionToken(token: string | null): void {
   activeInMemorySessionToken = token;
 }
 
+// Browser authentication uses the HttpOnly cookie. This memory-only token supports demo mode.
 export function getActiveSessionToken(): string | null {
-  if (activeInMemorySessionToken) return activeInMemorySessionToken;
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw =
-      window.localStorage.getItem('g10_universe_active_session') ||
-      window.sessionStorage.getItem('g10_universe_active_session') ||
-      window.localStorage.getItem('dl_thpt_v2_session') ||
-      window.sessionStorage.getItem('dl_thpt_v2_session');
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { token?: string };
-    return typeof parsed?.token === 'string' ? parsed.token : null;
-  } catch {
-    return null;
+  return activeInMemorySessionToken;
+}
+
+export function clearLegacySessionStorage(): void {
+  if (typeof window === 'undefined') return;
+  for (const name of ['localStorage', 'sessionStorage'] as const) {
+    try {
+      for (const key of ['g10_universe_active_session', 'dl_thpt_v2_session']) window[name].removeItem(key);
+    } catch { /* Storage may be disabled. */ }
   }
 }
 
 export function getClientAuthHeaders(): Record<string, string> {
-  const token = getActiveSessionToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return { 'X-Requested-With': 'UniKnow' };
 }
 
 // ============================================================================

@@ -1,3 +1,4 @@
+import { readSessionResponse } from '../../server/test/sessionFixture';
 import assert from 'node:assert/strict';
 import {enrollFixtureStudent} from '../../server/test/classAdmissionFixture';
 import fs from 'node:fs';
@@ -36,7 +37,7 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
-    const data = await res.json().catch(() => ({}));
+    const data = await readSessionResponse(res).catch(() => ({}));
     return { status: res.status, ok: res.ok, data: data as Record<string, any> };
   }
 
@@ -1137,7 +1138,17 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
     });
     assert.equal(badRes.status, 404);
 
-    // Valid examCode resolves metadata cleanly
+    // Knowing a published code never grants class membership.
+    assert.equal((await api('/api/exam/resolve-code', {
+      method: 'POST', token: studentToken, body: { code: publishedAsg.examCode },
+    })).status, 403);
+    assert.equal((await api('/api/classes/' + classId + '/requests', {
+      method: 'POST', token: studentToken,
+    })).status, 200);
+    assert.equal((await api('/api/classes/' + classId + '/requests/u_student_demo/approve', {
+      method: 'POST', token: teacherToken,
+    })).status, 200);
+    // Valid examCode resolves metadata after explicit approval.
     const resolveRes = await api('/api/exam/resolve-code', {
       method: 'POST',
       token: studentToken,

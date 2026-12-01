@@ -56,6 +56,28 @@ function installBrowserMocks(initialLocalStorage: Record<string, string> = {}) {
 }
 
 describe('AppProvider vault hydration resilience', () => {
+  it('accepts cookie login without a JSON token and never restores legacy credentials', async () => {
+    installBrowserMocks({ g10_universe_active_session: JSON.stringify({ token: 'legacy-token', userId: 'u_admin_root' }) });
+    const originalFetch = globalThis.fetch;
+    const { AppProvider, useApp } = await import('./AppContext');
+    let context: ReturnType<typeof useApp> | undefined;
+    function Probe() { context = useApp(); return React.createElement('span', null, 'probe'); }
+    renderToString(React.createElement(AppProvider, null, React.createElement(Probe)));
+    assert.equal(context!.currentUser, null);
+    assert.equal(localStorage.getItem('g10_universe_active_session'), null);
+    const user = SEED_USERS.find(user => user.role === 'STUDENT')!;
+    globalThis.fetch = (async () => Response.json({ success: true, user: { ...user, password: undefined, class_status: 'none' } })) as typeof fetch;
+    try {
+      const result = await context!.login(user.username, 'valid-server-password', true);
+      assert.equal(result.success, true);
+      assert.equal(result.user?.id, user.id);
+      assert.equal(localStorage.getItem('g10_universe_active_session'), null);
+      assert.equal(sessionStorage.getItem('g10_universe_active_session'), null);
+      globalThis.fetch = (async () => { throw new Error('server offline'); }) as typeof fetch;
+      assert.equal((await context!.login(user.username, 'Hocsinh123!')).success, false);
+    } finally { globalThis.fetch = originalFetch; }
+  });
+
   it('mounts safely when localStorage contains student-bootstrap redacted users (no email/username)', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appctx-repro-'));
     try {

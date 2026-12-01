@@ -1,6 +1,8 @@
 import 'dotenv/config';
+import {httpSecurity,sensitiveRateLimit,validateUserInput,isAllowedOrigin} from './server/security/httpSecurity';
+import {readSessionToken} from './src/server/sessionHttp';
 import { mountClassAdmissionRoutes } from './src/server/classAdmissionRoutes';
-import { getClassAdmission } from './src/server/classAdmission';
+import { canAccessClassroom, getClassAdmission } from './src/server/classAdmission';
 import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
@@ -31,6 +33,7 @@ import {
 } from './src/server/authoritativeExamEngine';
 import { DuelRoomManager, type ServerDuelRoom } from './src/server/duelRoomManager';
 import { mountChatModule } from './server/chat';
+import { canAccessRoom } from './server/chat/rbac';
 import { createHealthMonitor } from './server/ops/healthMonitor';
 import { createStorageAdapter, type StorageAdapter } from './server/storage/StorageAdapter';
 import { createRuntimeCacheAndBus, type RuntimeCacheAndBus } from './server/storage/redisRuntime';
@@ -170,7 +173,7 @@ export interface CreateServerOptions {
 
 export async function createServerInstance(options?: CreateServerOptions) {
   const app = express();
-  app.set('trust proxy', 1);
+  app.set('trust proxy', process.env.TRUST_PROXY?.split(',').map(value => value.trim()).filter(Boolean) || 'loopback');
   const httpServer = http.createServer(app);
   const PORT = options?.port ?? parseInt(process.env.PORT || '3000', 10);
 
@@ -222,7 +225,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
   });
 
   // WebSocket Server for Cross-Device Real-Time 1v1 Arena (routed via shared httpServer upgrade)
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   const wsPinRooms = new Map<string, Set<WebSocket>>();
 
   const deliverLocalDuelRoom = (room: ServerDuelRoom) => {
@@ -254,29 +257,23 @@ export async function createServerInstance(options?: CreateServerOptions) {
   };
 
   const extractDuelWsToken = (req: http.IncomingMessage): string | undefined => {
-    const authHeader = req.headers.authorization;
-    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      const t = authHeader.slice(7).trim();
-      if (t) return t;
-    }
-    try {
-      const parsed = new URL(req.url || '/ws/duel', `http://localhost:${PORT}`);
-      const qp = parsed.searchParams.get('token')?.trim();
-      if (qp) return qp;
-    } catch {
-      // Ignore malformed URL
-    }
-    return undefined;
+    return readSessionToken(req.headers);
   };
 
-  wss.on('connection', (ws, req) => {
+  wss.on('connection', async (ws, req) => {
     const wsToken = extractDuelWsToken(req);
-    const authCheck = serverVault.verifyOpaqueAuthToken(wsToken);
+    let authCheck;
+    try { authCheck = await serverVault.verifyAuthTokenAsync(wsToken); }
+    catch { ws.close(1011, 'Authentication unavailable'); return; }
     if (!authCheck.valid || !authCheck.user) {
       ws.close(4001, 'Unauthorized');
       return;
     }
     const authUser = authCheck.user;
+    if (authUser.role === 'STUDENT' && getClassAdmission(authUser, serverVault.getClassrooms()).class_status !== 'approved') {
+      ws.close(4003, 'Class approval required');
+      return;
+    }
     let subscribedPin: string | null = null;
 
     const canAccessDuelRoom = (room: ServerDuelRoom | null): room is ServerDuelRoom => {
@@ -429,7 +426,9 @@ export async function createServerInstance(options?: CreateServerOptions) {
     next();
   });
 
+  app.use(httpSecurity(runtimeBus));
   app.use(express.json({ limit: '5mb' }));
+  app.use(validateUserInput);
 
   app.use('/data', blockPrivateDataMiddleware);
 
@@ -465,6 +464,8 @@ export async function createServerInstance(options?: CreateServerOptions) {
     return requireAuth(req, res, next);
   });
 
+  app.use('/api', sensitiveRateLimit(runtimeBus));
+
   app.get('/api/system/health', async (_req, res) => {
     const [dbOk, cacheOk] = await Promise.all([
       storageAdapter.ping().catch(() => false),
@@ -482,14 +483,10 @@ export async function createServerInstance(options?: CreateServerOptions) {
   });
 
   // Caddy forward_auth endpoint (<1ms, zero PDF/file bytes streamed through Node.js)
-  app.get('/api/internal/authorize-asset', (req, res) => {
-    const rawHeader = req.headers.authorization;
-    const bearer =
-      typeof rawHeader === 'string' && rawHeader.startsWith('Bearer ')
-        ? rawHeader.slice(7).trim()
-        : undefined;
-    const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : undefined;
-    const authCheck = serverVault.verifyOpaqueAuthToken(bearer || queryToken);
+  app.get('/api/internal/authorize-asset', async (req, res) => {
+    let authCheck;
+    try { authCheck = await serverVault.verifyAuthTokenAsync(readSessionToken(req.headers)); }
+    catch { res.status(503).json({ error: 'Authentication unavailable' }); return; }
     if (!authCheck.valid || !authCheck.user) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
@@ -506,11 +503,23 @@ export async function createServerInstance(options?: CreateServerOptions) {
     }
 
     if (kind === 'chat-upload') {
+      const attachment = chatModule.storage.findAttachmentById(path.parse(baseName).name);
+      const room = attachment && chatModule.storage.findRoomById(attachment.roomId);
+      const message = room && chatModule.storage.listRoomMessages(room.id).find(m => m.attachmentId === attachment?.id);
+      const chatUser = chatModule.authProvider.findUserById?.(user.id);
+      if (!attachment || attachment.storedFilename !== baseName || attachment.removedAt || message?.removedAt || !room || !chatUser || !canAccessRoom(chatUser, room)) {
+        res.status(403).json({ error: 'Không có quyền truy cập tệp này.' });
+        return;
+      }
       res.status(204).end();
       return;
     }
 
     if (kind === 'answer-pdf') {
+      if (user.role === 'STUDENT' && getClassAdmission(user, serverVault.getClassrooms()).class_status !== 'approved') {
+        res.status(403).json({ error: 'Cần được duyệt vào lớp.' });
+        return;
+      }
       if (user.role === 'SUPER_ADMIN' || user.role === 'TEACHER') {
         res.status(204).end();
         return;
@@ -569,6 +578,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
 
   httpServer.on('upgrade', (req, socket, head) => {
     try {
+      if(req.headers.origin && !isAllowedOrigin(req.headers.origin)){socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');socket.destroy();return;}
       const parsed = new URL(req.url || '/', `http://localhost:${PORT}`);
       if (parsed.pathname === '/ws/duel') {
         wss.handleUpgrade(req, socket, head, (ws) => {
@@ -699,7 +709,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
             tabSwitchConfig: settings.tabSwitchConfig,
           };
 
-      const pool = serverVault.getMergedQuestions();
+      const pool = serverVault.getQuestionsForUser(authUser);
       const subj = serverVault.getSubjects().find((s) => s.id === effectivePayload.subjectId);
       const clientSafeSession = examSessionStore.createSession(effectivePayload, pool, subj?.name);
       res.json(clientSafeSession);
@@ -736,6 +746,9 @@ export async function createServerInstance(options?: CreateServerOptions) {
         (a) => typeof a.examCode === 'string' && a.examCode.trim().toUpperCase() === code
       );
       if (hit) {
+        if (!canAccessClassroom(requester, cls)) {
+          return { ok: false, status: 403, error: 'Bạn không có quyền truy cập lớp của đề thi này.' };
+        }
         const isPrivilegedOwner =
           requester.role === 'SUPER_ADMIN' ||
           (requester.role === 'TEACHER' && cls.teacherId === requester.id);
@@ -765,13 +778,12 @@ export async function createServerInstance(options?: CreateServerOptions) {
       const isPrivilegedOwner =
         requester.role === 'SUPER_ADMIN' ||
         (requester.role === 'TEACHER' && clsHit.teacherId === requester.id);
-      const isEnrolled = (clsHit.students || []).some((st) => st.userId === requester.id);
-      if (!isPrivilegedOwner && !isEnrolled && !clsHit.autoApproveJoinRequests) {
+      if (!canAccessClassroom(requester, clsHit)) {
         return {
           ok: false,
           status: 403,
           error:
-            'Lớp học này yêu cầu giáo viên duyệt thành viên. Hãy dùng Mã đề kiểm tra (VD: KT-XXXX) hoặc xin tham gia lớp từ Bàn học.',
+            'Bạn cần được giáo viên duyệt vào đúng lớp này trước khi truy cập đề thi.',
         };
       }
       const published = (clsHit.assignments || [])
@@ -886,44 +898,16 @@ export async function createServerInstance(options?: CreateServerOptions) {
         return;
       }
       const asg = match.assignment;
-      // Auto-enroll into open classrooms when entering by code
-      const alreadyEnrolled = (cls.students || []).some((s) => s.userId === authUser.id);
-      if (match.kind === 'classroom' && !alreadyEnrolled && cls.autoApproveJoinRequests && authUser.role === 'STUDENT') {
-        const nextStudents = [
-          ...(cls.students || []),
-          {
-            userId: authUser.id,
-            username: authUser.username,
-            fullName: authUser.fullName,
-            email: authUser.email,
-            groupTeamName: 'Tổ 1',
-            eloRating: authUser.eloRating,
-            xpPoints: authUser.xpPoints,
-            streakDays: authUser.streakDays,
-            trustScore: authUser.trustScore,
-            rosterStatus: 'ACTIVE' as const,
-            assignmentsSubmitted: 0,
-            assignmentsTotal: (cls.assignments || []).length,
-            averageClassScore10: 0,
-            teacherPrivateNote: 'Tham gia thi qua Mã phòng thi.',
-            retakeTokensGranted: 0,
-            joinedAt: new Date().toISOString().slice(0, 10),
-          },
-        ];
-        serverVault.upsertClassroom({ ...cls, students: nextStudents });
-      }
-
       // Cache base question pool for this assignment on Redis/RAM so 1,500 concurrent entries don't hammer DB
-      const templateCacheKey = `exam:template:${asg.id}`;
-      let pool = await runtimeBus.getJson<Question[]>(templateCacheKey);
-      if (!pool || !Array.isArray(pool) || pool.length === 0) {
-        const fullPool = serverVault.getMergedQuestions();
+      // Resolve from the current class and assignment; IDs are not globally trusted cache keys.
+      let pool: Question[];
+      {
+        const fullPool = serverVault.getQuestionsForUser(authUser);
         const filtered =
           Array.isArray(asg.questionIds) && asg.questionIds.length > 0
             ? fullPool.filter((q) => asg.questionIds.includes(q.id))
             : [];
         pool = filtered.length > 0 ? filtered : fullPool;
-        await runtimeBus.setJson(templateCacheKey, pool, 4 * 3600);
       }
 
       const subjectsById = new Map(serverVault.getSubjects().map((s) => [s.id, s]));
@@ -985,6 +969,10 @@ export async function createServerInstance(options?: CreateServerOptions) {
       res.status(403).json({ error: 'Không có quyền lưu nháp cho phiên thi của người khác.' });
       return;
     }
+    if (session.classroomId && !serverVault.getClassrooms().some(room => room.id === session.classroomId && canAccessClassroom(authUser, room))) {
+      res.status(403).json({ error: 'Bạn không còn quyền truy cập lớp của phiên thi này.' });
+      return;
+    }
     const answers =
       req.body?.answers && typeof req.body.answers === 'object'
         ? (req.body.answers as Record<string, unknown>)
@@ -1003,6 +991,11 @@ export async function createServerInstance(options?: CreateServerOptions) {
 
       const authPayload = (req as AuthenticatedRequest).sessionPayload;
       const existingSession = await examSessionStore.resolveSessionAsync(body.sessionId);
+      const authUser = (req as AuthenticatedRequest).authUser!;
+      if (existingSession?.classroomId && !serverVault.getClassrooms().some(room => room.id === existingSession.classroomId && canAccessClassroom(authUser, room))) {
+        res.status(403).json({ error: 'Bạn không còn quyền nộp bài cho lớp này.' });
+        return;
+      }
       if (
         existingSession &&
         authPayload &&
@@ -1063,11 +1056,27 @@ export async function createServerInstance(options?: CreateServerOptions) {
     }
   });
 
-  app.get('/api/exam/sessions/:sessionId/answer-pdf', createAnswerPdfHandler(examSessionStore));
+  app.get('/api/exam/sessions/:sessionId/answer-pdf', async (req, res, next) => {
+    try {
+      const user = (req as AuthenticatedRequest).authUser!;
+      const session = await examSessionStore.resolveSessionAsync(req.params.sessionId);
+      if (session?.classroomId && !serverVault.getClassrooms().some(room => room.id === session.classroomId && canAccessClassroom(user, room))) {
+        res.status(403).json({ error: 'Bạn không còn quyền truy cập lớp này.' });
+        return;
+      }
+      createAnswerPdfHandler(examSessionStore)(req, res);
+    } catch (error) { next(error); }
+  });
 
   // ============================================================================
   // 2. SERVER-SIDE DATABASE VAULT (CROSS-DEVICE TEACHER <-> STUDENT SYNC)
   // ============================================================================
+  const validateAssignmentQuestions = (user: User, assignments: ClassroomGrade10['assignments']) => {
+    if (!Array.isArray(assignments) || assignments.some(a => !a || typeof a.id !== 'string' || !Array.isArray(a.questionIds) || a.questionIds.some(id => typeof id !== 'string'))) return false;
+    if (user.role === 'SUPER_ADMIN') return true;
+    const allowedIds = new Set(serverVault.getMergedQuestions().filter(q => !q.createdByTeacherId || q.createdByTeacherId === user.id).map(q => q.id));
+    return assignments.every(a => a.questionIds.every(id => allowedIds.has(id)));
+  };
   app.get('/api/db/bootstrap', (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
     const snapshot = serverVault.getSnapshotForUser({ sub: authUser.id });
@@ -1102,7 +1111,12 @@ export async function createServerInstance(options?: CreateServerOptions) {
       res.status(403).json({ error: auth.error || 'Forbidden' });
       return;
     }
-    const classrooms = serverVault.syncClassrooms(incoming);
+    if (incoming.some(room => !validateAssignmentQuestions((req as AuthenticatedRequest).authUser!, room.assignments || []))) {
+      res.status(403).json({ error: 'Bài tập chứa câu hỏi không hợp lệ hoặc thuộc giáo viên khác.' });
+      return;
+    }
+    serverVault.syncClassrooms(incoming);
+    const classrooms = serverVault.getSnapshotForUser({ sub: payload!.sub }).classrooms;
     res.json({ success: true, count: classrooms.length, classrooms });
   });
 
@@ -1156,6 +1170,10 @@ export async function createServerInstance(options?: CreateServerOptions) {
       res.status(400).json({ error: 'Thiếu dữ liệu assignment hợp lệ.' });
       return;
     }
+    if (!validateAssignmentQuestions((req as AuthenticatedRequest).authUser!, [incomingAsg])) {
+      res.status(403).json({ error: 'Không có quyền sử dụng câu hỏi trong bài tập này.' });
+      return;
+    }
     const updated = serverVault.upsertClassroom({
       ...target,
       assignments: [incomingAsg, ...(target.assignments || []).filter((a) => a.id !== incomingAsg.id)],
@@ -1188,6 +1206,10 @@ export async function createServerInstance(options?: CreateServerOptions) {
         return;
       }
       const updates = (req.body?.updates || req.body || {}) as Partial<typeof existingAsg>;
+      if (!validateAssignmentQuestions((req as AuthenticatedRequest).authUser!, [{ ...existingAsg, ...updates }])) {
+        res.status(403).json({ error: 'Không có quyền sử dụng câu hỏi trong bài tập này.' });
+        return;
+      }
       const nextAssignments = target.assignments.map((a) =>
         a.id === existingAsg.id ? { ...a, ...updates, id: existingAsg.id, classroomId: target.id } : a
       );
@@ -2024,6 +2046,11 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
       res.json({ explanation: buildSafeFallback(), cached: false, mode: 'fallback' });
     }
   });
+
+  app.use(((error, _req, res, _next) => {
+    const status = error?.type === 'entity.too.large' ? 413 : error instanceof SyntaxError || error?.status === 400 ? 400 : 500;
+    res.status(status).json({ error: status === 413 ? 'Nội dung yêu cầu quá lớn.' : status === 400 ? 'Dữ liệu đầu vào không hợp lệ.' : 'Không xử lý được yêu cầu.' });
+  }) as express.ErrorRequestHandler);
 
   if (options?.attachFrontend !== false) {
     if (process.env.NODE_ENV !== 'production') {

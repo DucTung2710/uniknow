@@ -1,4 +1,4 @@
-import { getActiveSessionToken, getClientAuthHeaders } from '../../utils/securityCrypto';
+import { getClientAuthHeaders } from '../../utils/securityCrypto';
 import type {
   ChatAttachment,
   ChatAuditLogEntry,
@@ -288,8 +288,6 @@ export async function downloadAuthorizedAttachment(url: string, filename: string
 
 export function buildChatWebSocketUrl(): string | null {
   if (typeof window === 'undefined') return null;
-  const token = getActiveSessionToken();
-  if (!token) return null;
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}/ws/chat?token=${encodeURIComponent(token)}`;
+  return `${proto}//${window.location.host}/ws/chat`;
 }

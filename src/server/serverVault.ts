@@ -209,6 +209,7 @@ export class ServerVault {
   private isPostgresBacked = false;
   private pgSyncChain: Promise<void> = Promise.resolve();
   private revokedAfterSecByUser = new Map<string, number>();
+  private revokedSessions = new Map<string, number>();
 
   constructor(options?: ServerVaultOptions) {
     this.filePath = options?.filePath || DEFAULT_VAULT_PATH;
@@ -463,6 +464,7 @@ export class ServerVault {
     const ownedClassrooms = new Set(
       this.data.classrooms.filter((room) => canTeach && room.teacherId === actor.id).map((room) => room.id)
     );
+    const accessibleQuestionIds = new Set(this.getQuestionsForUser(actor).map(question => question.id));
     snapshot.users = snapshot.users
       .filter((user) => user.id === actor.id || !user.isAlumni)
       .map((user) => {
@@ -484,11 +486,22 @@ export class ServerVault {
       .filter((room) => ownedClassrooms.has(room.id) || room.students.some((student) => student.userId === actor.id) || room.pendingJoinStudentIds.includes(actor.id))
       .map((room) => {
         if (ownedClassrooms.has(room.id)) return room;
-        const enrolled = room.students.some((student) => student.userId === actor.id);
+        const enrolled = !room.isArchived && room.students.some((student) => student.userId === actor.id);
+        if (!enrolled) return {
+          id: room.id, className: room.className, teacherId: room.teacherId,
+          teacherFullName: room.teacherFullName, schoolName: room.schoolName,
+          grade: room.grade, academicYear: room.academicYear, textbookSet: room.textbookSet,
+          primarySubjectId: '', createdAt: room.createdAt, isArchived: room.isArchived,
+          inviteCode: '', teacherEmail: '', announcementBanner: '', autoApproveJoinRequests: false,
+          students: [], assignments: [],
+          pendingJoinStudentIds: room.pendingJoinStudentIds.filter(id => id === actor.id),
+          joinRequestSubmittedAt: room.joinRequestSubmittedAt?.[actor.id] ? { [actor.id]: room.joinRequestSubmittedAt[actor.id] } : {},
+        };
         return {
           ...room,
           inviteCode: '',
           teacherEmail: '',
+          announcementBanner: enrolled ? room.announcementBanner : '',
           pendingJoinStudentIds: room.pendingJoinStudentIds.filter((id) => id === actor.id),
           joinRequestSubmittedAt: room.joinRequestSubmittedAt?.[actor.id] ? {[actor.id]:room.joinRequestSubmittedAt[actor.id]} : {},
           students: room.students.filter((student) => student.userId === actor.id)
@@ -499,7 +512,7 @@ export class ServerVault {
           })) : [],
         };
       });
-    snapshot.customQuestions = snapshot.customQuestions.map((question) =>
+    snapshot.customQuestions = snapshot.customQuestions.filter(question => accessibleQuestionIds.has(question.id)).map((question) =>
       canTeach && question.createdByTeacherId === actor.id ? question : redactBootstrapAnswers(question)
     );
     snapshot.examAttempts = snapshot.examAttempts
@@ -560,6 +573,16 @@ export class ServerVault {
       this.data.customQuestions,
       this.data.deletedQuestionIds
     );
+  }
+
+  public getQuestionsForUser(user: Pick<User, 'id' | 'role'>): Question[] {
+    const questions = this.getMergedQuestions();
+    if (user.role === 'SUPER_ADMIN') return questions;
+    const assigned = new Set(this.data.classrooms
+      .filter(room => !room.isArchived && (user.role === 'TEACHER' ? room.teacherId === user.id : room.students.some(s => s.userId === user.id)))
+      .flatMap(room => room.assignments.filter(a => user.role === 'TEACHER' || a.isPublished).flatMap(a => a.questionIds || [])));
+    return questions.filter(question => !question.createdByTeacherId ||
+      (user.role === 'TEACHER' && question.createdByTeacherId === user.id) || assigned.has(question.id));
   }
 
   public bulkImportUsersCsv(
@@ -835,6 +858,8 @@ export class ServerVault {
     if (!token || typeof token !== 'string') {
       return { valid: false, reason: 'MISSING_TOKEN' };
     }
+    for (const [key, expires] of this.revokedSessions) if (expires <= Date.now()) this.revokedSessions.delete(key);
+    if (this.revokedSessions.has(token)) return { valid: false, reason: 'INVALID_SESSION' };
     if (token.includes('.')) {
       const jwtRes = verifyStatelessAccessJwt(token);
       if (!jwtRes.valid || !jwtRes.payload) {
@@ -848,7 +873,7 @@ export class ServerVault {
         return { valid: false, reason: 'INVALID_SESSION' };
       }
       const user = this.data.users.find((u) => u.id === jwtRes.payload!.sub);
-      if (!user) {
+      if (!user || !user.isActive) {
         return { valid: false, reason: 'USER_NOT_FOUND' };
       }
       if (user.isBanned) {
@@ -867,13 +892,35 @@ export class ServerVault {
       return { valid: false, reason: 'SESSION_EXPIRED' };
     }
     const user = this.data.users.find((u) => u.id === record.userId);
-    if (!user) {
+    if (!user || !user.isActive) {
       return { valid: false, reason: 'USER_NOT_FOUND' };
     }
     if (user.isBanned) {
       return { valid: false, user: structuredClone(user), reason: 'USER_BANNED' };
     }
     return { valid: true, user: structuredClone(user) };
+  }
+
+  public async verifyAuthTokenAsync(token: string | undefined | null) {
+    const result = this.verifyOpaqueAuthToken(token);
+    if (!result.valid || !token || !this.runtimeBus) return result;
+    const jwt = verifyStatelessAccessJwt(token);
+    if (jwt.valid && jwt.payload && await this.runtimeBus.isJtiRevoked(jwt.payload.jti)) {
+      return { valid: false, reason: 'INVALID_SESSION' };
+    }
+    return result;
+  }
+
+  public async revokeAuthToken(token: string | undefined) {
+    if (!token) return;
+    const jwt = verifyStatelessAccessJwt(token);
+    if (jwt.valid && jwt.payload) {
+      this.revokedSessions.set(token, jwt.payload.exp * 1000);
+      await this.runtimeBus?.revokeJti(jwt.payload.jti, Math.max(1, jwt.payload.exp - Math.floor(Date.now() / 1000)));
+    } else if (this.data.authSessions?.[token]) {
+      delete this.data.authSessions[token];
+      this.persistToDisk();
+    }
   }
 
   public authenticateWithPassword(
@@ -2844,7 +2891,7 @@ export function isVerifiedTeacherOrAdmin(
   if (!payload) return false;
   if (payload.role === 'SUPER_ADMIN') {
     const storedAdmin = users.find((u) => u.id === payload.sub);
-    return storedAdmin ? !storedAdmin.isBanned && storedAdmin.role === 'SUPER_ADMIN' : true;
+    return Boolean(storedAdmin && !storedAdmin.isBanned && storedAdmin.isActive !== false && storedAdmin.role === 'SUPER_ADMIN');
   }
   if (payload.role !== 'TEACHER') return false;
   const stored = users.find((u) => u.id === payload.sub);
@@ -2874,7 +2921,7 @@ export function authorizeClassroomSync(
     if (existing && existing.teacherId !== payload!.sub) {
       return { allowed: false, error: 'Không được chỉnh sửa lớp học của giáo viên khác.' };
     }
-    if (!existing && inc.teacherId !== payload!.sub) {
+    if (inc.teacherId !== payload!.sub) {
       return { allowed: false, error: 'teacherId lớp học phải khớp tài khoản giáo viên.' };
     }
   }

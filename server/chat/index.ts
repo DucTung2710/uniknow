@@ -31,6 +31,10 @@ export interface MountedChatModule {
  */
 export function createVaultChatAuthProvider(serverVault: ServerVault): ChatAuthProvider {
   return {
+    async authenticateAsync(token: string | undefined): Promise<ChatUser | null> {
+      const check = await serverVault.verifyAuthTokenAsync(token);
+      return check.valid && check.user ? mapUserToChatUser(check.user) : null;
+    },
     authenticate(token: string | undefined): ChatUser | null {
       const check = serverVault.verifyOpaqueAuthToken(token);
       if (!check.valid || !check.user || check.user.isBanned || !check.user.isActive) {

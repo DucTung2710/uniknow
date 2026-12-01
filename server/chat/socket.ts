@@ -1,4 +1,5 @@
 import type http from 'http';
+import {readSessionToken} from '../../src/server/sessionHttp';
 import type stream from 'stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { canAccessRoom, getStudentPostBlockReason } from './rbac';
@@ -26,7 +27,7 @@ export function createChatSocketHub(deps: {
   runtimeBus?: RuntimeCacheAndBus;
 }): ChatSocketHub {
   const { authProvider, storage, runtimeBus } = deps;
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   const userSockets = new Map<string, Set<WebSocket>>();
   const socketToUser = new Map<WebSocket, ChatUser>();
   let unsubBus: (() => void) | null = null;
@@ -159,24 +160,14 @@ export function createChatSocketHub(deps: {
   };
 
   const extractToken = (req: http.IncomingMessage): string | undefined => {
-    const authHeader = req.headers.authorization;
-    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      const t = authHeader.slice(7).trim();
-      if (t) return t;
-    }
-    try {
-      const url = new URL(req.url || '/ws/chat', 'http://localhost');
-      const qp = url.searchParams.get('token')?.trim();
-      if (qp) return qp;
-    } catch {
-      // ignore malformed URL
-    }
-    return undefined;
+    return readSessionToken(req.headers);
   };
 
-  wss.on('connection', (ws, req) => {
+  wss.on('connection', async (ws, req) => {
     const initialToken = extractToken(req);
-    const initialUser = initialToken ? authProvider.authenticate(initialToken) : null;
+    let initialUser: ChatUser | null = null;
+    try { initialUser = initialToken ? await (authProvider.authenticateAsync?.(initialToken) ?? authProvider.authenticate(initialToken)) : null; }
+    catch { ws.close(1011, 'Authentication unavailable'); return; }
 
     if (initialUser) {
       bindAuthenticatedSocket(ws, initialUser);
@@ -194,7 +185,7 @@ export function createChatSocketHub(deps: {
         }, 5000)
       : null;
 
-    ws.on('message', (raw) => {
+    ws.on('message', async (raw) => {
       try {
         const msg = JSON.parse(String(raw)) as {
           type?: string;
@@ -204,7 +195,7 @@ export function createChatSocketHub(deps: {
         };
 
         if (msg.type === 'auth' && msg.token) {
-          const authed = authProvider.authenticate(msg.token);
+          const authed = await (authProvider.authenticateAsync?.(msg.token) ?? authProvider.authenticate(msg.token));
           if (!authed) {
             ws.close(4001, 'Unauthorized');
             return;

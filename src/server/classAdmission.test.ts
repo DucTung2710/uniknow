@@ -1,3 +1,4 @@
+import { readSessionResponse } from '../../server/test/sessionFixture';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +18,7 @@ test('class admission: none/pending/approved, ownership, cancellation, rejection
  const address=instance.httpServer.address();assert.ok(address&&typeof address==='object');
  const api=async(url:string,token='',method='GET',body?:unknown)=>{
   const res=await fetch('http://127.0.0.1:'+address.port+url,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
-  return {status:res.status,data:await res.json() as any};
+  return {status:res.status,data:await readSessionResponse(res) as any};
  };
  try {
   const admin=(await api('/api/auth/login','','POST',{identifier:'fpt_admin',password:'fptttttttttt1'})).data;

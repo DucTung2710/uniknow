@@ -1,7 +1,7 @@
 // Module 6: Arena 1v1 Cross-Device Real-Time Network Sync Engine
 // Supports WebSocket (/ws/duel) + 800ms REST Polling Fallback + local BroadcastChannel mirror
 
-import { getActiveSessionToken, getClientAuthHeaders } from './securityCrypto';
+import { getClientAuthHeaders } from './securityCrypto';
 
 export interface DuelRoomData {
   pin: string;
@@ -436,12 +436,10 @@ export class DuelNetworkEngine {
     if (typeof window === 'undefined' || typeof window.WebSocket === 'undefined') return;
     this.closeWebSocket();
 
-    const token = getActiveSessionToken();
-    if (!token) return;
 
     try {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/ws/duel?pin=${encodeURIComponent(pin)}&token=${encodeURIComponent(token)}`;
+      const wsUrl = `${proto}//${window.location.host}/ws/duel?pin=${encodeURIComponent(pin)}`;
       const sock = new WebSocket(wsUrl);
       this.ws = sock;
 

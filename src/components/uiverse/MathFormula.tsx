@@ -43,9 +43,12 @@ export const MathFormula: React.FC<MathFormulaProps> = ({
         displayMode: isBlock,
         throwOnError: false,
         strict: false,
+        trust: false,
+        maxExpand: 1000,
+        maxSize: 20,
       });
     } catch {
-      return formulaStr;
+      return formulaStr.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
   }, [formulaStr, isBlock]);
 

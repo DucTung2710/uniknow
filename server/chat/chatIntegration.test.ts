@@ -1,3 +1,4 @@
+import { readSessionResponse } from '../test/sessionFixture';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -93,7 +94,7 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
         ? JSON.stringify(options.body)
         : undefined,
     });
-    const data = (await res.json().catch(() => ({}))) as Record<string, any>;
+    const data = (await readSessionResponse(res).catch(() => ({}))) as Record<string, any>;
     return { status: res.status, ok: res.ok, data, headers: res.headers };
   }
 
@@ -493,6 +494,10 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     const outsiderDownload = await api(attUrl, { token: student2Token });
     assert.equal(outsiderDownload.status, 403);
 
+    const assetAuthUrl = '/api/internal/authorize-asset?kind=chat-upload&path=' + encodeURIComponent('/chat-uploads/' + pngRes.data.attachment.storedFilename);
+    assert.equal((await api(assetAuthUrl, { token: student2Token })).status, 403);
+    assert.equal((await api(assetAuthUrl, { token: studentToken })).status, 204);
+
     // Member can download
     const memberDownload = await fetch(`${baseUrl}${attUrl}`, {
       headers: { Authorization: `Bearer ${studentToken}` },
@@ -596,7 +601,7 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
 
   it('6. Keeps authenticated /ws/duel 1v1 WebSocket working alongside /ws/chat', async () => {
     // Unauthorized /ws/chat and /ws/duel close with 4001
-    const badWs = new WebSocket(`${wsBaseUrl}/ws/chat?token=invalid_token`);
+    const badWs = new WebSocket(`${wsBaseUrl}/ws/chat`, { headers: { Cookie: "uniknow_session=invalid_token" } });
     const badCloseCode = await new Promise<number>((resolve) => {
       badWs.once('close', (code) => resolve(code));
     });
@@ -618,19 +623,15 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     assert.equal(unauthDuelCode, 4001);
 
     // Non-participant user cannot subscribe to someone else's duel room -> 4003
-    const intruderDuelWs = new WebSocket(
-      `${wsBaseUrl}/ws/duel?pin=${pin}&token=${encodeURIComponent(student2Token)}`
-    );
+    const intruderDuelWs = new WebSocket(`${wsBaseUrl}/ws/duel?pin=${pin}`, { headers: { Cookie: 'uniknow_session=' + encodeURIComponent(student2Token) } });
     const intruderCode = await new Promise<number>((resolve) => {
       intruderDuelWs.once('close', (code) => resolve(code));
     });
     assert.equal(intruderCode, 4003);
 
-    const duelWs = new WebSocket(
-      `${wsBaseUrl}/ws/duel?pin=${pin}&token=${encodeURIComponent(studentToken)}`
-    );
-    const chatWsTeacher = new WebSocket(`${wsBaseUrl}/ws/chat?token=${encodeURIComponent(teacherToken)}`);
-    const chatWsStudent = new WebSocket(`${wsBaseUrl}/ws/chat?token=${encodeURIComponent(studentToken)}`);
+    const duelWs = new WebSocket(`${wsBaseUrl}/ws/duel?pin=${pin}`, { headers: { Cookie: 'uniknow_session=' + encodeURIComponent(studentToken) } });
+    const chatWsTeacher = new WebSocket(`${wsBaseUrl}/ws/chat`, { headers: { Cookie: 'uniknow_session=' + encodeURIComponent(teacherToken) } });
+    const chatWsStudent = new WebSocket(`${wsBaseUrl}/ws/chat`, { headers: { Cookie: 'uniknow_session=' + encodeURIComponent(studentToken) } });
 
     await Promise.all([
       waitForWsOpen(duelWs),
@@ -751,7 +752,7 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     );
 
     // WS re-authentication removes previous user's socket from userSockets
-    const ws = new WebSocket(`${wsBaseUrl}/ws/chat?token=${encodeURIComponent(studentToken)}`);
+    const ws = new WebSocket(`${wsBaseUrl}/ws/chat`, { headers: { Cookie: 'uniknow_session=' + encodeURIComponent(studentToken) } });
     const firstConnected = await waitForWsMessage(ws, (m) => m.type === 'connected');
     assert.equal(firstConnected.userId, studentId);
 
@@ -861,7 +862,7 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     assert.equal(meCookieRes.status, 200);
     const meCookieBody = (await meCookieRes.json()) as { user?: { id?: string }; token?: string };
     assert.equal(meCookieBody.user?.id, studentId);
-    assert.equal(meCookieBody.token, studentToken);
+    assert.equal(meCookieBody.token, undefined);
 
     const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
       method: 'POST',
@@ -873,7 +874,7 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     assert.equal(logoutRes.status, 200);
     const setCookieHeader = logoutRes.headers.get('set-cookie') || '';
     assert.ok(setCookieHeader.includes('uniknow_session=;'));
-    assert.ok(setCookieHeader.includes('Domain=.ap.vn'));
+    assert.ok(setCookieHeader.includes('Domain=.ap.vn'), 'expire the legacy shared cookie');
     assert.ok(setCookieHeader.includes('HttpOnly'));
     assert.ok(setCookieHeader.includes('SameSite=Lax'));
   });

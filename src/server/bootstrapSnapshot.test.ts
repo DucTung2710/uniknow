@@ -23,7 +23,7 @@ function fixture() {
     statementsRules: [{ conditionExpression: 'secret', explanationWhenTrue: 'secret' }],
     statementsPayload: [{ id: 'a', text: 'Mệnh đề đúng', isTrue: true, explanation: 'secret tf explanation' }],
   }] as unknown as Question[];
-  const assignments = [{ id: 'published', isPublished: true, submissions: [
+  const assignments = [{ id: 'published', isPublished: true, questionIds: ['q'], submissions: [
     { id: 'own', studentUserId: 'student' }, { id: 'other', studentUserId: 'other' },
   ] }, { id: 'draft', isPublished: false, submissions: [] }];
   data.classrooms = [
@@ -77,7 +77,7 @@ test('verified teacher sees owned classroom submissions and own question keys on
     assert.equal(snapshot.classrooms[0].assignments[0].submissions.length, 2);
     assert.equal(snapshot.classrooms[0].students[0].teacherPrivateNote, 'private teaching note');
     assert.equal(snapshot.customQuestions[0].answerFormula, 'secret');
-    assert.equal(snapshot.customQuestions[1].answerFormula, undefined);
+    assert.equal(snapshot.customQuestions.some(q => q.id === 'other-question'), false);
     assert.equal(snapshot.teacherApplications.length, 1);
     assert.equal(snapshot.examAttempts.length, 0);
     assert.equal(snapshot.appeals.length, 0);
