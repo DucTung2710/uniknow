@@ -32,6 +32,15 @@ read_env_var() {
 }
 
 TARGET_REPLICAS="$(read_env_var "APP_REPLICAS" "3")"
+CLOUDFLARE_ENABLED="$(read_env_var "CLOUDFLARE_ENABLED" "false")"
+COMPOSE=(docker compose)
+PROXY_SERVICES=(caddy pg-backup)
+if [ "${CLOUDFLARE_ENABLED}" = "true" ]; then
+  COMPOSE+=(-f docker-compose.yml -f docker-compose.cloudflare.yml)
+  PROXY_SERVICES+=(cloudflared)
+fi
+# Validate the effective config without printing database passwords or tunnel tokens.
+"${COMPOSE[@]}" config --quiet
 
 echo "[deploy] Fetching latest git commits & tags in ${REPO_DIR}..."
 git fetch --all --tags --prune
@@ -48,10 +57,10 @@ CURRENT_SHA="$(git rev-parse --short HEAD)"
 echo "[deploy] Deploying commit ${CURRENT_SHA} (target app replicas: ${TARGET_REPLICAS})..."
 
 echo "[deploy] Ensuring PostgreSQL & Redis are running..."
-docker compose up -d postgres redis
+"${COMPOSE[@]}" up -d postgres redis
 
 echo "[deploy] Building updated app image..."
-docker compose build --pull app
+"${COMPOSE[@]}" build --pull app
 
 wait_for_container_health() {
   local cid="$1"
@@ -71,25 +80,25 @@ wait_for_container_health() {
   return 1
 }
 
-mapfile -t OLD_IDS < <(docker compose ps -q app | sed '/^$/d')
+mapfile -t OLD_IDS < <("${COMPOSE[@]}" ps -q app | sed '/^$/d')
 
 if [ "${#OLD_IDS[@]}" -eq 0 ]; then
   echo "[deploy] No running app containers found; starting initial ${TARGET_REPLICAS} replica(s)..."
-  APP_REPLICAS="${TARGET_REPLICAS}" docker compose up -d --no-deps app
-  mapfile -t INITIAL_IDS < <(docker compose ps -q app | sed '/^$/d')
+  APP_REPLICAS="${TARGET_REPLICAS}" "${COMPOSE[@]}" up -d --no-deps app
+  mapfile -t INITIAL_IDS < <("${COMPOSE[@]}" ps -q app | sed '/^$/d')
   for cid in "${INITIAL_IDS[@]}"; do
     wait_for_container_health "${cid}"
   done
 else
   echo "[deploy] Performing zero-downtime rolling update across ${#OLD_IDS[@]} existing app container(s)..."
   for old_cid in "${OLD_IDS[@]}"; do
-    mapfile -t BEFORE_IDS < <(docker compose ps -q app | sed '/^$/d')
+    mapfile -t BEFORE_IDS < <("${COMPOSE[@]}" ps -q app | sed '/^$/d')
     SURGE_COUNT=$(( ${#BEFORE_IDS[@]} + 1 ))
 
     echo "[deploy] Scaling app to ${SURGE_COUNT} to launch replacement for ${old_cid:0:12}..."
-    APP_REPLICAS="${SURGE_COUNT}" docker compose up -d --no-deps --no-recreate app
+    APP_REPLICAS="${SURGE_COUNT}" "${COMPOSE[@]}" up -d --no-deps --no-recreate app
 
-    mapfile -t AFTER_IDS < <(docker compose ps -q app | sed '/^$/d')
+    mapfile -t AFTER_IDS < <("${COMPOSE[@]}" ps -q app | sed '/^$/d')
     NEW_CIDS=()
     for candidate in "${AFTER_IDS[@]}"; do
       is_old=0
@@ -122,15 +131,15 @@ else
     docker rm -f "${old_cid}" >/dev/null
   done
 
-  APP_REPLICAS="${TARGET_REPLICAS}" docker compose up -d --no-deps --no-recreate app
-  mapfile -t FINAL_IDS < <(docker compose ps -q app | sed '/^$/d')
+  APP_REPLICAS="${TARGET_REPLICAS}" "${COMPOSE[@]}" up -d --no-deps --no-recreate app
+  mapfile -t FINAL_IDS < <("${COMPOSE[@]}" ps -q app | sed '/^$/d')
   for cid in "${FINAL_IDS[@]}"; do
     wait_for_container_health "${cid}"
   done
 fi
 
 echo "[deploy] Ensuring Caddy & pg-backup services are up to date..."
-docker compose up -d --no-deps caddy pg-backup
+"${COMPOSE[@]}" up -d --no-deps "${PROXY_SERVICES[@]}"
 
 echo "[deploy] Pruning dangling Docker images..."
 docker image prune -f

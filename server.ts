@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import {httpSecurity,sensitiveRateLimit,validateUserInput,isAllowedOrigin} from './server/security/httpSecurity';
+import { mountTurnstileProtection, readTurnstileConfig } from './server/security/turnstile';
 import {readSessionToken} from './src/server/sessionHttp';
 import { mountClassAdmissionRoutes } from './src/server/classAdmissionRoutes';
 import { canAccessClassroom, getClassAdmission } from './src/server/classAdmission';
@@ -173,6 +174,7 @@ export interface CreateServerOptions {
 }
 
 export async function createServerInstance(options?: CreateServerOptions) {
+  const turnstileConfig = readTurnstileConfig();
   const app = express();
   app.set('trust proxy', process.env.TRUST_PROXY?.split(',').map(value => value.trim()).filter(Boolean) || 'loopback');
   const httpServer = http.createServer(app);
@@ -422,7 +424,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net;"
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: https://challenges.cloudflare.com; object-src 'self' blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net;"
     );
     next();
   });
@@ -430,6 +432,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
   app.use(httpSecurity(runtimeBus));
   app.use(express.json({ limit: '5mb' }));
   app.use(validateUserInput);
+  mountTurnstileProtection(app, turnstileConfig);
 
   app.use('/data', blockPrivateDataMiddleware);
 

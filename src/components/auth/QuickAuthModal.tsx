@@ -8,6 +8,7 @@ import {
   UiverseSvgCheckbox,
 } from '../uiverse';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { useTurnstile } from './TurnstileChallenge';
 
 interface QuickAuthModalProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const turnstile = useTurnstile('login');
   const [mathAns, setMathAns] = useState('');
   const [lockSecsLeft, setLockSecsLeft] = useState<number>(() =>
     lockoutUntilMs > Date.now() ? Math.ceil((lockoutUntilMs - Date.now()) / 1000) : 0
@@ -63,6 +65,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
 
   const handleQuickSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || !turnstile.ready) return;
     setError('');
 
     if (lockSecsLeft > 0) {
@@ -81,8 +84,9 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
     }
 
     setLoading(true);
-    const res = await login(loginId, password, remember, mathAns);
+    const res = await login(loginId, password, remember, mathAns, turnstile.token);
     setLoading(false);
+    turnstile.reset();
 
     if (res.success) {
       setLoginId('');
@@ -253,12 +257,13 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
                 </button>
               </div>
 
+              {turnstile.challenge}
               <div className="pt-2">
                 <UiverseMagicButton
                   type="submit"
                   size="md"
                   className="w-full"
-                  disabled={loading || lockSecsLeft > 0}
+                  disabled={loading || lockSecsLeft > 0 || !turnstile.ready}
                 >
                   {lockSecsLeft > 0
                     ? `🔒 Đang khóa (${lockSecsLeft}s)`

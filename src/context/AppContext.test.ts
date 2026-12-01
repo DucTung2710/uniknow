@@ -66,13 +66,22 @@ describe('AppProvider vault hydration resilience', () => {
     assert.equal(context!.currentUser, null);
     assert.equal(localStorage.getItem('g10_universe_active_session'), null);
     const user = SEED_USERS.find(user => user.role === 'STUDENT')!;
-    globalThis.fetch = (async () => Response.json({ success: true, user: { ...user, password: undefined, class_status: 'none' } })) as typeof fetch;
+    globalThis.fetch = (async (_input, init) => {
+      assert.equal(JSON.parse(String(init?.body)).turnstileToken, 'browser-proof');
+      return Response.json({ success: true, user: { ...user, password: undefined, class_status: 'none' } });
+    }) as typeof fetch;
     try {
-      const result = await context!.login(user.username, 'valid-server-password', true);
+      const result = await context!.login(user.username, 'valid-server-password', true, undefined, 'browser-proof');
       assert.equal(result.success, true);
       assert.equal(result.user?.id, user.id);
       assert.equal(localStorage.getItem('g10_universe_active_session'), null);
       assert.equal(sessionStorage.getItem('g10_universe_active_session'), null);
+      for (const status of [403, 503]) {
+        globalThis.fetch = (async () => Response.json({ error: 'Cloudflare verification denied' }, { status })) as typeof fetch;
+        const rejected = await context!.login(user.username, 'Hocsinh123!', true, undefined, 'bad-proof');
+        assert.equal(rejected.success, false);
+        assert.equal(rejected.error, 'Cloudflare verification denied');
+      }
       globalThis.fetch = (async () => { throw new Error('server offline'); }) as typeof fetch;
       assert.equal((await context!.login(user.username, 'Hocsinh123!')).success, false);
     } finally { globalThis.fetch = originalFetch; }
@@ -164,5 +173,25 @@ describe('AppProvider vault hydration resilience', () => {
     assert.equal(userMatchesIdentifier({ email: undefined, username: undefined } as unknown as User, 'a@b.vn'), false);
     assert.equal(normalizeHydratedUser(null), null);
     assert.equal(normalizeHydratedUser({ fullName: 'Missing ID' }), null);
+  });
+
+  it('clears stale teacher status and Admin queue metadata when the server demotes or dequeues a user', () => {
+    const base = SEED_USERS.find((u) => u.id === 'u_teacher_demo')!;
+    const queued: User = {
+      ...base,
+      pendingAdminPromotion: true,
+      adminQueueRequestedAt: '2026-12-01T00:00:00.000Z',
+      adminQueueRequestedBy: 'admin@x.vn',
+      adminQueueNote: 'note',
+    };
+    const [demoted] = mergeHydratedUsers([queued], [
+      { id: base.id, role: 'STUDENT', pendingAdminPromotion: false },
+    ]).filter((u) => u.id === base.id);
+    assert.equal(demoted.role, 'STUDENT');
+    assert.equal(demoted.teacherStatus, undefined);
+    assert.equal(demoted.pendingAdminPromotion, false);
+    assert.equal(demoted.adminQueueRequestedAt, undefined);
+    assert.equal(demoted.adminQueueRequestedBy, undefined);
+    assert.equal(demoted.adminQueueNote, undefined);
   });
 });

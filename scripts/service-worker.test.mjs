@@ -47,8 +47,9 @@ test('PWA upgrades do not reload an open exam or discard unsaved work', async ()
 
 test('PWA never intercepts backend, source, or non-GET requests', () => {
   const app = worker();
-  for (const pathname of ['/api/auth/me', '/src/main.tsx', '/@vite/client', '/node_modules/react/index.js', '/sw.js']) {
+  for (const pathname of ['/api/auth/me', '/auth/google/callback', '/cdn-cgi/challenge-platform/test', '/src/main.tsx', '/@vite/client', '/node_modules/react/index.js', '/sw.js']) {
     app.handlers.fetch({ request: { method: 'GET', url: `https://school.test${pathname}` }, respondWith() { assert.fail(pathname); } });
   }
+  app.handlers.fetch({ request: { method: 'GET', url: 'https://challenges.cloudflare.com/turnstile/v0/api.js' }, respondWith() { assert.fail('Turnstile intercepted'); } });
   app.handlers.fetch({ request: { method: 'POST' }, respondWith() { assert.fail('POST intercepted'); } });
 });

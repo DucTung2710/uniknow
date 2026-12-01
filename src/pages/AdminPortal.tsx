@@ -666,6 +666,9 @@ export const AdminPortal: React.FC = () => {
   const pendingTeacherAppsCount = teacherApplications.filter(
     (a) => a.status === 'PENDING_REVIEW' || a.status === 'NEEDS_MORE_INFO'
   ).length;
+  const pendingAdminQueueCount = users.filter(
+    (u) => Boolean(u.pendingAdminPromotion) && u.role !== 'SUPER_ADMIN' && !u.isImmutableRoot
+  ).length;
   const fairnessIndex =
     studentUsers.length > 0
       ? Number(
@@ -812,7 +815,7 @@ export const AdminPortal: React.FC = () => {
                 4. Hồ Sơ Chờ Xử Lý
               </div>
               <div className="font-mono text-3xl font-extrabold text-[#D97706] dark:text-[#FBBF24] mt-2 tabular-nums">
-                {flaggedAttempts.length + pendingAppeals.length + pendingTeacherAppsCount} Hồ sơ
+                {flaggedAttempts.length + pendingAppeals.length + pendingTeacherAppsCount + pendingAdminQueueCount} Hồ sơ
               </div>
               <div className="flex gap-3 mt-1 text-xs font-bold">
                 <button
@@ -828,6 +831,13 @@ export const AdminPortal: React.FC = () => {
                   className="text-[#059669] dark:text-[#34D399] hover:underline cursor-pointer"
                 >
                   Duyệt GV ({pendingTeacherAppsCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('users')}
+                  className="text-[#B45309] dark:text-[#FBBF24] hover:underline cursor-pointer"
+                >
+                  Chờ Admin ({pendingAdminQueueCount})
                 </button>
               </div>
             </UiverseSpotlightBentoCard>

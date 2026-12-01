@@ -7,7 +7,8 @@ export interface AuthContextValue {
     identifier: string,
     password: string,
     rememberDevice?: boolean,
-    mathChallengeAnswer?: string
+    mathChallengeAnswer?: string,
+    turnstileToken?: string
   ) => Promise<{
     success: boolean;
     error?: string;
@@ -19,6 +20,7 @@ export interface AuthContextValue {
   }>;
   logout: () => void;
   registerStudent: (payload: {
+    turnstileToken?: string;
     fullName: string;
     username: string;
     email: string;
@@ -29,6 +31,7 @@ export interface AuthContextValue {
     selectedSubjects: string[];
   }) => Promise<{ success: boolean; error?: string; user?: ClientUser }>;
   registerTeacherCanvaFlow: (payload: {
+    turnstileToken?: string;
     fullName: string;
     username: string;
     email: string;

@@ -110,6 +110,18 @@ export function stripUserPassword(user: User): ClientUser {
   return structuredClone(safe);
 }
 
+/** Omit admin-only approval queue metadata so non-admin clients never see admin emails or notes. */
+export function stripAdminQueueMeta(user: ClientUser): ClientUser {
+  const {
+    pendingAdminPromotion: _pending,
+    adminQueueRequestedAt: _requestedAt,
+    adminQueueRequestedBy: _requestedBy,
+    adminQueueNote: _note,
+    ...clean
+  } = user;
+  return clean;
+}
+
 const BOOTSTRAP_ANSWER_FIELDS = new Set([
   'answerFormula', 'correctShortAnswer', 'expectedNumericAnswer', 'correctOptionLabel',
   'sealedAnswer', 'isCorrect', 'isTrue', 'conditionExpression', 'explanationWhenTrue',
@@ -485,7 +497,7 @@ export class ServerVault {
     snapshot.users = snapshot.users
       .filter((user) => user.id === actor.id || !user.isAlumni)
       .map((user) => {
-        if (user.id === actor.id) return user;
+        if (user.id === actor.id) return stripAdminQueueMeta(user);
         // Only the public leaderboard identity and totals are shared across accounts.
         return {
           id: user.id,
@@ -696,6 +708,7 @@ export class ServerVault {
         isRankedEligible: role === 'STUDENT',
         isActive: true,
         isImmutableRoot: false,
+        authProvider: 'PASSWORD',
         createdAt: new Date().toISOString(),
         subjectMastery: {},
         eloHistory: [{ date: new Date().toISOString().slice(0, 10), elo: 1200, label: 'Khởi tạo CSV' }],
@@ -977,7 +990,12 @@ export class ServerVault {
     }
 
     const token = this.createAuthSession(user.id);
-    return { ok: true, user: stripUserPassword(user), token };
+    const safeUser = stripUserPassword(user);
+    return {
+      ok: true,
+      user: user.role === 'SUPER_ADMIN' ? safeUser : stripAdminQueueMeta(safeUser),
+      token,
+    };
   }
 
   public authenticateOrRegisterGoogleUser(profile: {
@@ -1003,7 +1021,7 @@ export class ServerVault {
           ok: false,
           status: 403,
           isBanned: true,
-          bannedUser: stripUserPassword(existing),
+          bannedUser: stripAdminQueueMeta(stripUserPassword(existing)),
           error: existing.banReason || 'Tài khoản đã bị khóa do vi phạm Quy tắc Công bằng.',
         };
       }
@@ -1011,6 +1029,10 @@ export class ServerVault {
         const beforeRole = existing.role;
         existing.role = 'SUPER_ADMIN';
         existing.isRankedEligible = false;
+        existing.pendingAdminPromotion = false;
+        existing.adminQueueRequestedAt = undefined;
+        existing.adminQueueRequestedBy = undefined;
+        existing.adminQueueNote = undefined;
         this.appendAuditLog({
           actorEmail: emailClean,
           actionType: 'GRANT_GOOGLE_ADMIN',
@@ -1020,7 +1042,13 @@ export class ServerVault {
         });
       }
       const token = this.createAuthSession(existing.id);
-      return { ok: true, user: stripUserPassword(existing), token, isNewUser: false };
+      const safeExisting = stripUserPassword(existing);
+      return {
+        ok: true,
+        user: existing.role === 'SUPER_ADMIN' ? safeExisting : stripAdminQueueMeta(safeExisting),
+        token,
+        isNewUser: false,
+      };
     }
 
     const localPart = emailClean.split('@')[0]?.replace(/[^a-z0-9_]/g, '_') || 'google_user';
@@ -1041,6 +1069,7 @@ export class ServerVault {
       fullName: displayName,
       friendCode: this.allocateUniqueFriendCode(),
       password: hashPasswordWithSalt(randomPassword),
+      authProvider: 'GOOGLE',
       role: isAdmin ? 'SUPER_ADMIN' : 'STUDENT',
       grade: 10,
       schoolName: 'THPT Chuẩn Quốc Gia',
@@ -1069,7 +1098,13 @@ export class ServerVault {
       afterValue: `${newUser.fullName} (Google sub=${profile.sub || 'oauth'})`,
     });
     const token = this.createAuthSession(newUser.id);
-    return { ok: true, user: stripUserPassword(newUser), token, isNewUser: true };
+    const safeNewUser = stripUserPassword(newUser);
+    return {
+      ok: true,
+      user: newUser.role === 'SUPER_ADMIN' ? safeNewUser : stripAdminQueueMeta(safeNewUser),
+      token,
+      isNewUser: true,
+    };
   }
 
   public registerStudentAccount(payload: {
@@ -1115,6 +1150,7 @@ export class ServerVault {
       friendCode: this.allocateUniqueFriendCode(),
       ...(schoolStudentCode ? { schoolStudentCode } : {}),
       password: hashPasswordWithSalt(payload.password),
+      authProvider: 'PASSWORD',
       role: 'STUDENT',
       grade: Number(payload.grade) || 10,
       schoolName: payload.schoolName?.trim() || 'THPT Chuẩn Quốc Gia',
@@ -1208,6 +1244,7 @@ export class ServerVault {
       fullName: payload.fullName.trim(),
       friendCode: this.allocateUniqueFriendCode(),
       password: hashPasswordWithSalt(payload.password),
+      authProvider: 'PASSWORD',
       role: 'TEACHER',
       grade: 10,
       schoolName: payload.schoolName?.trim() || 'THPT FPT',
@@ -1351,6 +1388,7 @@ export class ServerVault {
       friendCode: this.allocateUniqueFriendCode(),
       ...(schoolStudentCode ? { schoolStudentCode } : {}),
       password: hashPasswordWithSalt(payload.password),
+      authProvider: 'PASSWORD',
       role,
       grade: Number(payload.grade) || 10,
       schoolName: payload.schoolName?.trim() || 'THPT FPT',
@@ -1407,6 +1445,8 @@ export class ServerVault {
         | 'isActive'
         | 'isRankedEligible'
         | 'teacherStatus'
+        | 'pendingAdminPromotion'
+        | 'adminQueueNote'
       >
     > & { eloDelta?: number }
   ): { ok: true; user: ClientUser; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
@@ -1421,9 +1461,34 @@ export class ServerVault {
         error: 'Không thể sửa hồ sơ, vai trò, ELO hoặc khóa tài khoản Immutable Root Admin.',
       };
     }
+    if (
+      updates.role !== undefined &&
+      !(['STUDENT', 'TEACHER', 'SUPER_ADMIN'] as UserRole[]).includes(updates.role)
+    ) {
+      return { ok: false, status: 400, error: 'Vai trò không hợp lệ.' };
+    }
     if (userId === actorUserId) {
       if ((updates.role && updates.role !== 'SUPER_ADMIN') || updates.isBanned === true) {
         return { ok: false, status: 400, error: 'Không thể tự hạ vai trò hoặc tự khóa chính tài khoản đang đăng nhập.' };
+      }
+    }
+
+    const nextRole = updates.role || target.role;
+    const nextIsBanned =
+      updates.isBanned !== undefined ? Boolean(updates.isBanned) : Boolean(target.isBanned);
+    if (
+      target.role === 'SUPER_ADMIN' &&
+      nextRole !== 'SUPER_ADMIN' &&
+      this.data.users.filter((u) => u.role === 'SUPER_ADMIN' && u.id !== userId).length === 0
+    ) {
+      return { ok: false, status: 400, error: 'Hệ thống phải giữ tối thiểu 1 tài khoản SUPER_ADMIN.' };
+    }
+    if (updates.pendingAdminPromotion === true) {
+      if (nextRole === 'SUPER_ADMIN') {
+        return { ok: false, status: 400, error: 'Tài khoản này đã là SUPER_ADMIN.' };
+      }
+      if (nextIsBanned) {
+        return { ok: false, status: 400, error: 'Không thể đưa tài khoản đang bị khóa vào hàng chờ Admin.' };
       }
     }
 
@@ -1452,8 +1517,28 @@ export class ServerVault {
       return { ok: false, status: 409, error: 'Mã số học sinh này đã được gán cho tài khoản khác.' };
     }
 
-    const beforeSummary = `role=${target.role}, Trust=${target.trustScore}%, ELO=${target.eloRating}, XP=${target.xpPoints}, Banned=${!!target.isBanned}`;
-    const nextRole = updates.role || target.role;
+    const beforeSummary = `role=${target.role}, Trust=${target.trustScore}%, ELO=${target.eloRating}, XP=${target.xpPoints}, Banned=${!!target.isBanned}, AdminQueue=${Boolean(target.pendingAdminPromotion)}`;
+    const nextPendingAdmin =
+      nextRole === 'SUPER_ADMIN' || nextIsBanned
+        ? false
+        : updates.pendingAdminPromotion !== undefined
+        ? Boolean(updates.pendingAdminPromotion)
+        : Boolean(target.pendingAdminPromotion);
+    const nextQueueRequestedAt = nextPendingAdmin
+      ? target.pendingAdminPromotion && target.adminQueueRequestedAt
+        ? target.adminQueueRequestedAt
+        : new Date().toISOString()
+      : undefined;
+    const nextQueueRequestedBy = nextPendingAdmin
+      ? target.pendingAdminPromotion && target.adminQueueRequestedBy
+        ? target.adminQueueRequestedBy
+        : actorEmail
+      : undefined;
+    const nextQueueNote = nextPendingAdmin
+      ? updates.adminQueueNote !== undefined
+        ? String(updates.adminQueueNote).trim().slice(0, 240) || undefined
+        : target.adminQueueNote
+      : undefined;
     const nextElo =
       updates.eloRating !== undefined
         ? Math.max(0, Math.round(Number(updates.eloRating)))
@@ -1484,7 +1569,7 @@ export class ServerVault {
         updates.trustScore !== undefined
           ? Math.max(0, Math.min(100, Math.round(Number(updates.trustScore))))
           : target.trustScore,
-      isBanned: updates.isBanned !== undefined ? Boolean(updates.isBanned) : target.isBanned,
+      isBanned: nextIsBanned,
       banReason:
         updates.isBanned === false
           ? undefined
@@ -1504,22 +1589,35 @@ export class ServerVault {
           : nextRole === 'TEACHER'
           ? target.teacherStatus || 'VERIFIED_EDUCATOR'
           : undefined,
+      pendingAdminPromotion: nextPendingAdmin,
+      adminQueueRequestedAt: nextQueueRequestedAt,
+      adminQueueRequestedBy: nextQueueRequestedBy,
+      adminQueueNote: nextQueueNote,
       isImmutableRoot: false,
     };
 
     this.data.users[idx] = updated;
-    if (updated.isBanned || updates.role !== undefined) {
+    const roleChanged = updates.role !== undefined && updates.role !== target.role;
+    if (updated.isBanned || roleChanged) {
       this.revokeUserAuthSessions(updated.id);
     } else if (updates.isBanned === false && this.runtimeBus) {
       void this.runtimeBus.setUserBanned(updated.id, false);
     }
 
+    const actionType =
+      target.pendingAdminPromotion && nextRole === 'SUPER_ADMIN'
+        ? 'ADMIN_APPROVE_ADMIN_QUEUE'
+        : !target.pendingAdminPromotion && nextPendingAdmin
+        ? 'ADMIN_ADD_TO_ADMIN_QUEUE'
+        : target.pendingAdminPromotion && !nextPendingAdmin && !roleChanged
+        ? 'ADMIN_REMOVE_FROM_ADMIN_QUEUE'
+        : 'ADMIN_UPDATE_USER';
     const auditLog = this.appendAuditLog({
       actorEmail,
-      actionType: 'ADMIN_UPDATE_USER',
+      actionType,
       targetId: updated.email,
       beforeValue: beforeSummary,
-      afterValue: `role=${updated.role}, Trust=${updated.trustScore}%, ELO=${updated.eloRating}, XP=${updated.xpPoints}, Banned=${!!updated.isBanned}`,
+      afterValue: `role=${updated.role}, Trust=${updated.trustScore}%, ELO=${updated.eloRating}, XP=${updated.xpPoints}, Banned=${!!updated.isBanned}, AdminQueue=${Boolean(updated.pendingAdminPromotion)}`,
     });
     return { ok: true, user: stripUserPassword(updated), auditLog };
   }

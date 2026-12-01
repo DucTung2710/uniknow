@@ -42,6 +42,9 @@ self.addEventListener('fetch', (event) => {
 
   // Never intercept Vite dev modules, source files, private protected routes, or backend API calls
   if (
+    url.hostname === 'challenges.cloudflare.com' ||
+    url.pathname.startsWith('/cdn-cgi/') ||
+    url.pathname.startsWith('/auth/') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/answer-pdfs/') ||
     url.pathname.startsWith('/chat-uploads/') ||

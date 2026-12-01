@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { createServerInstance } from '../../server';
+import type { ServerVault } from './serverVault';
 import { AuthoritativeExamSessionStore } from './authoritativeExamEngine';
 import { buildIsomorphicExamPacket } from '../utils/fairnessEngine';
 import {
@@ -24,6 +25,7 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
   let adminToken = '';
   let studentToken = '';
   let teacherToken = '';
+  let serverVaultRef: ServerVault;
 
   async function api(
     endpoint: string,
@@ -52,6 +54,7 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
     });
 
     enrollFixtureStudent(instance.serverVault);
+    serverVaultRef = instance.serverVault;
     await new Promise<void>((resolve) => {
       instance.httpServer.listen(0, '127.0.0.1', () => resolve());
     });
@@ -340,6 +343,147 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
       token: adminToken,
     });
     assert.equal(delRes.status, 200);
+  });
+
+  it('3b. Promotes/demotes Google & password accounts and runs the Admin approval queue', async () => {
+    const pwCreate = await api('/api/admin/users', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        fullName: 'Học Sinh Mật Khẩu',
+        username: 'hs_queue_pw',
+        email: 'hs.queue.pw@thpt-fpt.edu.vn',
+        password: 'QueuePass123!',
+        role: 'STUDENT',
+      },
+    });
+    assert.equal(pwCreate.status, 201);
+    assert.equal(pwCreate.data.item.authProvider, 'PASSWORD');
+    const pwId = pwCreate.data.item.id as string;
+
+    const gg = serverVaultRef.authenticateOrRegisterGoogleUser({
+      email: 'gv.google@gmail.com',
+      fullName: 'Thầy Google',
+      emailVerified: true,
+      sub: 'sub_gg_1',
+    });
+    assert.ok(gg.ok);
+    const ggId = gg.user.id;
+    assert.equal(gg.user.authProvider, 'GOOGLE');
+
+    // Promote both to TEACHER
+    for (const id of [pwId, ggId]) {
+      const up = await api(`/api/admin/users/${id}`, {
+        method: 'PATCH',
+        token: adminToken,
+        body: { role: 'TEACHER', teacherStatus: 'VERIFIED_EDUCATOR' },
+      });
+      assert.equal(up.status, 200);
+      assert.equal(up.data.item.role, 'TEACHER');
+      assert.equal(up.data.item.teacherStatus, 'VERIFIED_EDUCATOR');
+      assert.equal(up.data.item.isRankedEligible, false);
+    }
+
+    // Demote Google teacher back to STUDENT
+    const down = await api(`/api/admin/users/${ggId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'STUDENT' },
+    });
+    assert.equal(down.status, 200);
+    assert.equal(down.data.item.role, 'STUDENT');
+    assert.equal(down.data.item.teacherStatus, undefined);
+    assert.equal(down.data.item.isRankedEligible, true);
+
+    // Demote password teacher to student, log in, then queue (session must survive)
+    assert.equal(
+      (await api(`/api/admin/users/${pwId}`, { method: 'PATCH', token: adminToken, body: { role: 'STUDENT' } })).status,
+      200
+    );
+    // Session revocation cutoff has 1s granularity; wait so the fresh login token is accepted.
+    await new Promise((r) => setTimeout(r, 1100));
+    const pwLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: 'hs_queue_pw', password: 'QueuePass123!' },
+    });
+    assert.equal(pwLogin.status, 200);
+    const pwToken = pwLogin.data.token as string;
+
+    const queued = await api(`/api/admin/users/${pwId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { pendingAdminPromotion: true, adminQueueNote: 'Phó hiệu trưởng' },
+    });
+    assert.equal(queued.status, 200);
+    assert.equal(queued.data.item.pendingAdminPromotion, true);
+    assert.equal(queued.data.item.adminQueueNote, 'Phó hiệu trưởng');
+    assert.ok(queued.data.item.adminQueueRequestedAt);
+    assert.ok(queued.data.item.adminQueueRequestedBy);
+    assert.equal(queued.data.auditLog.actionType, 'ADMIN_ADD_TO_ADMIN_QUEUE');
+
+    const me = await api('/api/auth/me', { token: pwToken });
+    assert.equal(me.status, 200);
+    assert.equal(me.data.user.pendingAdminPromotion, undefined);
+    assert.equal(me.data.user.adminQueueRequestedBy, undefined);
+    assert.equal(me.data.user.adminQueueNote, undefined);
+
+    // Non-admins cannot touch the queue
+    const forbidden = await api(`/api/admin/users/${pwId}`, {
+      method: 'PATCH',
+      token: studentToken,
+      body: { role: 'SUPER_ADMIN' },
+    });
+    assert.equal(forbidden.status, 403);
+
+    // Remove from queue
+    const removed = await api(`/api/admin/users/${pwId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { pendingAdminPromotion: false },
+    });
+    assert.equal(removed.status, 200);
+    assert.equal(removed.data.item.pendingAdminPromotion, false);
+    assert.equal(removed.data.item.adminQueueNote, undefined);
+    assert.equal(removed.data.auditLog.actionType, 'ADMIN_REMOVE_FROM_ADMIN_QUEUE');
+
+    // Re-queue and approve to SUPER_ADMIN
+    await api(`/api/admin/users/${pwId}`, { method: 'PATCH', token: adminToken, body: { pendingAdminPromotion: true } });
+    const approved = await api(`/api/admin/users/${pwId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'SUPER_ADMIN', pendingAdminPromotion: false },
+    });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.data.item.role, 'SUPER_ADMIN');
+    assert.equal(approved.data.item.pendingAdminPromotion, false);
+    assert.equal(approved.data.auditLog.actionType, 'ADMIN_APPROVE_ADMIN_QUEUE');
+
+    // Cannot queue an existing SUPER_ADMIN; invalid role rejected
+    const queueAdmin = await api(`/api/admin/users/${pwId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { pendingAdminPromotion: true },
+    });
+    assert.equal(queueAdmin.status, 400);
+    const badRole = await api(`/api/admin/users/${pwId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'GOD' },
+    });
+    assert.equal(badRole.status, 400);
+
+    // Demote the non-root admin back down
+    const demoteAdmin = await api(`/api/admin/users/${pwId}`, {
+      method: 'PATCH',
+      token: adminToken,
+      body: { role: 'TEACHER', teacherStatus: 'VERIFIED_EDUCATOR' },
+    });
+    assert.equal(demoteAdmin.status, 200);
+    assert.equal(demoteAdmin.data.item.role, 'TEACHER');
+
+    for (const id of [pwId, ggId]) {
+      assert.equal((await api(`/api/admin/users/${id}`, { method: 'DELETE', token: adminToken })).status, 200);
+    }
   });
 
   it('4. Full CRUD for 4-format Questions, Subjects, Flashcards, Classrooms, Attempts, Feedback & Tournaments', async () => {

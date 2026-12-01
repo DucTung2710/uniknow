@@ -23,6 +23,7 @@ import {
 import { KienMascot } from '../components/mascot/KienMascot';
 import { FptBrandBadge, FptSchoolLogo } from '../components/branding/FptBrandMark';
 import { GoogleSignInButton } from '../components/auth/GoogleSignInButton';
+import { useTurnstile } from '../components/auth/TurnstileChallenge';
 import { TeacherProofUploadField } from '../components/teacher/TeacherProofUploadField';
 import { PrivacyPolicyModal } from '../components/layout/PrivacyPolicyModal';
 import { parseTeacherClassTags, removeTeacherClassTag } from '../utils/uiHelpers';
@@ -99,6 +100,9 @@ export const AuthPage: React.FC = () => {
   const [forgotInfoMessage, setForgotInfoMessage] = useState('');
   const [devOtpPreview, setDevOtpPreview] = useState('');
   const [resetSuccessBanner, setResetSuccessBanner] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const turnstile = useTurnstile(mode === 'teacher_register' ? 'register_teacher' : mode === 'register' ? 'register' : 'login');
+  const forgotTurnstile = useTurnstile(forgotStep === 1 ? 'forgot_password' : 'reset_password');
 
   const openForgotModal = () => {
     setForgotError('');
@@ -107,6 +111,7 @@ export const AuthPage: React.FC = () => {
     setForgotOtp('');
     setForgotNewPassword('');
     setForgotStep(1);
+    forgotTurnstile.reset();
     if (loginId.trim().includes('@')) {
       setForgotEmail(loginId.trim());
     }
@@ -115,6 +120,7 @@ export const AuthPage: React.FC = () => {
 
   const handleRequestOtpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (forgotBusy || !forgotTurnstile.ready) return;
     setForgotError('');
     const cleanEmail = forgotEmail.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -126,7 +132,7 @@ export const AuthPage: React.FC = () => {
       const resp = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail }),
+        body: JSON.stringify({ email: cleanEmail, turnstileToken: forgotTurnstile.token }),
       });
       const data = (await resp.json().catch(() => ({}))) as {
         success?: boolean;
@@ -150,11 +156,13 @@ export const AuthPage: React.FC = () => {
       setForgotError('Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối mạng.');
     } finally {
       setForgotBusy(false);
+      forgotTurnstile.reset();
     }
   };
 
   const handleConfirmResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (forgotBusy || !forgotTurnstile.ready) return;
     setForgotError('');
     const cleanEmail = forgotEmail.trim();
     const cleanOtp = forgotOtp.trim();
@@ -175,6 +183,7 @@ export const AuthPage: React.FC = () => {
           email: cleanEmail,
           otp: cleanOtp,
           newPassword: forgotNewPassword,
+          turnstileToken: forgotTurnstile.token,
         }),
       });
       const data = (await resp.json().catch(() => ({}))) as {
@@ -200,6 +209,7 @@ export const AuthPage: React.FC = () => {
       setForgotError('Không thể kết nối máy chủ để đặt lại mật khẩu.');
     } finally {
       setForgotBusy(false);
+      forgotTurnstile.reset();
     }
   };
 
@@ -234,6 +244,7 @@ export const AuthPage: React.FC = () => {
 
   const handleTeacherRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (authBusy || !turnstile.ready) return;
     setTError('');
     if (tFullName.trim().split(/\s+/).length < 2) {
       setTError('Vui lòng nhập họ và tên Giáo viên có ít nhất 2 từ.');
@@ -256,7 +267,9 @@ export const AuthPage: React.FC = () => {
       return;
     }
 
+    setAuthBusy(true);
     const res = await registerTeacherCanvaFlow({
+      turnstileToken: turnstile.token,
       fullName: tFullName,
       username: tUsername,
       email: tEmail,
@@ -274,6 +287,8 @@ export const AuthPage: React.FC = () => {
       proofImageDataUrl: tProofImageDataUrl,
       portfolioOrNote: tNote,
     });
+    setAuthBusy(false);
+    turnstile.reset();
 
     if (!res.success && res.error) {
       setTError(res.error);
@@ -282,6 +297,7 @@ export const AuthPage: React.FC = () => {
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (authBusy || !turnstile.ready) return;
     setLoginError('');
     setResetSuccessBanner('');
     if (lockSecsLeft > 0) {
@@ -301,7 +317,10 @@ export const AuthPage: React.FC = () => {
       return;
     }
 
-    const res = await login(loginId, loginPass, rememberDevice, mathAns);
+    setAuthBusy(true);
+    const res = await login(loginId, loginPass, rememberDevice, mathAns, turnstile.token);
+    setAuthBusy(false);
+    turnstile.reset();
     if (!res.success) {
       setMathAns('');
       if (res.isBanned && res.bannedUser) {
@@ -342,12 +361,15 @@ export const AuthPage: React.FC = () => {
   };
 
   const handleCompleteRegister = async () => {
+    if (authBusy || !turnstile.ready) return;
     setRegError('');
     if (!honorPledge) {
       setRegError('Bạn cần tích chọn đồng ý tuân thủ Luật Công Bằng của Deep Learning.');
       return;
     }
+    setAuthBusy(true);
     const res = await registerStudent({
+      turnstileToken: turnstile.token,
       fullName,
       username,
       email,
@@ -358,6 +380,8 @@ export const AuthPage: React.FC = () => {
       textbookSet,
       selectedSubjects,
     });
+    setAuthBusy(false);
+    turnstile.reset();
     if (!res.success) {
       setRegError(res.error || 'Không thể đăng ký tài khoản.');
     }
@@ -598,11 +622,12 @@ export const AuthPage: React.FC = () => {
                     </button>
                   </div>
 
+                  {turnstile.challenge}
                   <div className="pt-1 flex flex-wrap items-center gap-3">
                     <UiverseMagicButton
                       type="submit"
                       size="lg"
-                      disabled={lockSecsLeft > 0}
+                      disabled={lockSecsLeft > 0 || authBusy || !turnstile.ready}
                       className="w-full sm:w-auto"
                     >
                       {lockSecsLeft > 0
@@ -788,8 +813,9 @@ export const AuthPage: React.FC = () => {
                   errorSetter={setTError}
                 />
 
+                {turnstile.challenge}
                 <div className="flex justify-end pt-2">
-                  <UiverseMagicButton type="submit" variant="emerald" size="lg">
+                  <UiverseMagicButton type="submit" variant="emerald" size="lg" disabled={authBusy || !turnstile.ready}>
                     Tạo tài khoản giáo viên
                   </UiverseMagicButton>
                 </div>
@@ -925,6 +951,7 @@ export const AuthPage: React.FC = () => {
 
                 {regStep === 3 && (
                   <div className="space-y-4">
+                    {turnstile.challenge}
                     <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A]/70 border border-[#F97316]/40 space-y-2.5 text-xs text-[#3F3B36] dark:text-[#D4D4D8] leading-relaxed">
                       <div className="font-bold text-sm text-[#F97316] dark:text-[#FB923C]">
                         📜 Bản Cam Kết Danh Dự &amp; Liêm Chính Học Thuật (Academic Integrity Pledge)
@@ -957,7 +984,7 @@ export const AuthPage: React.FC = () => {
                       >
                         ← Quay lại Bước 2
                       </UiverseNeoBrutalButton>
-                      <UiverseMagicButton variant="emerald" onClick={handleCompleteRegister}>
+                      <UiverseMagicButton variant="emerald" onClick={handleCompleteRegister} disabled={authBusy || !turnstile.ready}>
                         ✨ Tạo tài khoản học sinh
                       </UiverseMagicButton>
                     </div>
@@ -998,6 +1025,7 @@ export const AuthPage: React.FC = () => {
 
           {forgotStep === 1 ? (
             <form onSubmit={handleRequestOtpSubmit} className="space-y-4">
+              {forgotTurnstile.challenge}
               <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
                 Nhập địa chỉ Email đã đăng ký với nhà trường để nhận mã xác thực OTP 6 chữ số (hiệu lực 10 phút). Nếu quên cả Email, học sinh có thể nhờ Giáo viên phụ trách lớp cấp lại mật khẩu trực tiếp trên lớp.
               </p>
@@ -1017,13 +1045,14 @@ export const AuthPage: React.FC = () => {
                 >
                   Hủy
                 </button>
-                <UiverseMagicButton type="submit" size="sm" disabled={forgotBusy}>
+                <UiverseMagicButton type="submit" size="sm" disabled={forgotBusy || !forgotTurnstile.ready}>
                   {forgotBusy ? '⏳ Đang gửi mã...' : '📨 Gửi mã xác thực OTP'}
                 </UiverseMagicButton>
               </div>
             </form>
           ) : (
             <form onSubmit={handleConfirmResetSubmit} className="space-y-4">
+              {forgotTurnstile.challenge}
               {forgotInfoMessage && (
                 <div className="p-3 rounded-xl bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-700/60 text-xs text-[#047857] dark:text-[#34D399]">
                   📧 {forgotInfoMessage}
@@ -1097,7 +1126,7 @@ export const AuthPage: React.FC = () => {
                   type="submit"
                   variant="emerald"
                   size="sm"
-                  disabled={forgotBusy}
+                  disabled={forgotBusy || !forgotTurnstile.ready}
                 >
                   {forgotBusy ? '⏳ Đang xác nhận...' : '✓ Xác nhận đặt lại mật khẩu'}
                 </UiverseMagicButton>

@@ -73,6 +73,12 @@ export interface User {
   isAlumni?: boolean;
   graduationYear?: number;
   mustChangePassword?: boolean;
+  authProvider?: 'GOOGLE' | 'PASSWORD';
+  /** Admin-only: account is waiting in the "Hàng chờ tài khoản Admin" queue. */
+  pendingAdminPromotion?: boolean;
+  adminQueueRequestedAt?: string;
+  adminQueueRequestedBy?: string;
+  adminQueueNote?: string;
 }
 
 export type ClientUser = Omit<User, 'password'>;

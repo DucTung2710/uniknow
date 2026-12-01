@@ -31,7 +31,21 @@ jobs:
           cache: "npm"
 
       - name: Install, lint, test, and build
-        run: npm ci && npm run lint && npm test && npm run test:pwa && npm run test:server && npm run build
+        run: npm ci && npm run lint && npm test && npm run test:pwa && npm run test:security && npm run test:server && npm run build
+
+      - name: Validate Cloudflare deployment configuration
+        env:
+          CLOUDFLARE_TUNNEL_TOKEN: ci-placeholder-not-a-real-token
+          TURNSTILE_SITE_KEY: ci-public-site-key
+          TURNSTILE_SECRET_KEY: ci-placeholder-not-a-real-secret
+          TURNSTILE_ALLOWED_HOSTNAMES: ci.example.com
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml config --quiet
+          docker run --rm \
+            -e DOMAIN_NAME=:80 \
+            -e CADDY_TRUSTED_PROXIES=172.31.254.2/32 \
+            -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   deploy:
     name: Rolling Deploy to VPS

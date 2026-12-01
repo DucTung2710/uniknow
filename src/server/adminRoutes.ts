@@ -6,7 +6,7 @@ import path from 'path';
 import dotenv from 'dotenv';
 import express from 'express';
 import { DuelRoomManager } from './duelRoomManager';
-import { ServerVault, stripUserPassword } from './serverVault';
+import { ServerVault, stripAdminQueueMeta, stripUserPassword } from './serverVault';
 import { isTeacherVerifiedStatus } from '../utils/fairnessEngine';
 import { getClassAdmission } from './classAdmission';
 import { getSystemOpsMetrics, type HealthMonitor } from '../../server/ops/healthMonitor';
@@ -695,9 +695,11 @@ export function mountAuthAndAdminRoutes(
 
   app.get('/api/auth/me', requireAuth, (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
+    const baseUser = stripUserPassword(authUser);
+    const safeUser = authUser.role === 'SUPER_ADMIN' ? baseUser : stripAdminQueueMeta(baseUser);
     res.json({
       success: true,
-      user: { ...stripUserPassword(authUser), ...getClassAdmission(authUser, serverVault.getClassrooms()) },
+      user: { ...safeUser, ...getClassAdmission(authUser, serverVault.getClassrooms()) },
       ...getClassAdmission(authUser, serverVault.getClassrooms()),
       });
   });

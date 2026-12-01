@@ -212,7 +212,8 @@ interface AppContextValue {
     identifier: string,
     password: string,
     rememberDevice?: boolean,
-    mathChallengeAnswer?: string
+    mathChallengeAnswer?: string,
+    turnstileToken?: string
   ) => Promise<{
     success: boolean;
     error?: string;
@@ -223,6 +224,7 @@ interface AppContextValue {
     lockedSecondsRemaining?: number;
   }>;
   registerStudent: (payload: {
+    turnstileToken?: string;
     fullName: string;
     username: string;
     email: string;
@@ -319,9 +321,12 @@ interface AppContextValue {
         | 'isActive'
         | 'isRankedEligible'
         | 'teacherStatus'
+        | 'pendingAdminPromotion'
+        | 'adminQueueNote'
       >
     > & { eloDelta?: number }
   ) => Promise<{ success: boolean; error?: string }>;
+  adminRefreshUsers: () => Promise<boolean>;
   adminDeleteUser: (userId: string) => Promise<{ success: boolean; error?: string }>;
   adminResetUserPassword: (
     userId: string,
@@ -406,6 +411,7 @@ interface AppContextValue {
   classrooms: ClassroomGrade10[];
   refreshClassrooms: () => Promise<void>;
   registerTeacherCanvaFlow: (payload: {
+    turnstileToken?: string;
     fullName: string;
     username: string;
     email: string;
@@ -1570,7 +1576,8 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     identifier: string,
     password: string,
     rememberDevice: boolean = true,
-    mathChallengeAnswer?: string
+    mathChallengeAnswer?: string,
+    turnstileToken?: string
   ) => {
     const now = Date.now();
     if (lockoutUntilMs > now) {
@@ -1608,7 +1615,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
-          body: JSON.stringify({ identifier, password }),
+          body: JSON.stringify({ identifier, password, turnstileToken }),
         });
         const data = (await res.json().catch(() => null)) as {
           success?: boolean;
@@ -1645,6 +1652,9 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
               bannedUser: data.bannedUser,
               error: data.error || 'Tài khoản đã bị khóa do vi phạm Quy tắc Công bằng.',
             };
+          }
+          if (!res.ok && res.status !== 401 && res.status !== 400) {
+            return { success: false, error: data.error || 'Không thể xác thực với máy chủ. Vui lòng thử lại.' };
           }
           if (res.status === 401 || res.status === 400) {
             return recordFailedLoginAttempt(cleanId);
@@ -2713,11 +2723,27 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     if (apiRes.ok) {
       mergeReturnedUser(apiRes.data.item);
       appendServerAudit(apiRes.data.auditLog);
-      addToast('success', 'Đã cập nhật hồ sơ người dùng', apiRes.data.item.fullName);
+      const toastTitle =
+        updates.role === 'SUPER_ADMIN'
+          ? 'Đã duyệt lên Admin'
+          : updates.role === 'TEACHER'
+          ? 'Đã nâng lên Giáo viên'
+          : updates.role === 'STUDENT'
+          ? 'Đã hạ cấp xuống Học sinh'
+          : updates.pendingAdminPromotion === true
+          ? 'Đã thêm vào hàng chờ Admin'
+          : updates.pendingAdminPromotion === false
+          ? 'Đã gỡ khỏi hàng chờ Admin'
+          : 'Đã cập nhật hồ sơ người dùng';
+      addToast('success', toastTitle, apiRes.data.item.fullName);
       return { success: true };
     }
 
     const nextRole = updates.role ?? targetUser.role;
+    const nextPending =
+      nextRole === 'SUPER_ADMIN'
+        ? false
+        : updates.pendingAdminPromotion ?? Boolean(targetUser.pendingAdminPromotion);
     setUsers((prev) =>
       prev.map((u) => {
         if (u.id !== userId) return u;
@@ -2731,6 +2757,17 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           ...u,
           ...updates,
           role: nextRole,
+          teacherStatus:
+            updates.teacherStatus ??
+            (nextRole === 'TEACHER' ? u.teacherStatus || 'VERIFIED_EDUCATOR' : undefined),
+          pendingAdminPromotion: nextPending,
+          adminQueueRequestedAt: nextPending
+            ? u.adminQueueRequestedAt || new Date().toISOString()
+            : undefined,
+          adminQueueRequestedBy: nextPending
+            ? u.adminQueueRequestedBy || currentUser?.email
+            : undefined,
+          adminQueueNote: nextPending ? updates.adminQueueNote ?? u.adminQueueNote : undefined,
           isRankedEligible:
             updates.isRankedEligible !== undefined
               ? updates.isRankedEligible
@@ -2758,6 +2795,20 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     });
     addToast('success', 'Đã cập nhật hồ sơ người dùng', `Đã lưu thay đổi cho ${targetUser.fullName}.`);
     return { success: true };
+  };
+
+  const adminRefreshUsers: AppContextValue['adminRefreshUsers'] = async () => {
+    if (!verifyActiveAdminSession()) return false;
+    const apiRes = await adminApiRequest<{ items: User[] }>('/api/admin/users', 'GET');
+    if (apiRes.ok && Array.isArray(apiRes.data?.items)) {
+      setUsers(mergeHydratedUsers([], apiRes.data.items, hashPasswordWithSalt('server-verified')));
+      addToast('success', 'Đã tải lại danh sách tài khoản', `${apiRes.data.items.length} tài khoản.`);
+      return true;
+    }
+    if (!apiRes.ok && !apiRes.offline) {
+      addToast('error', 'Không thể tải danh sách tài khoản', apiRes.error);
+    }
+    return false;
   };
 
   const adminDeleteUser: AppContextValue['adminDeleteUser'] = async (userId) => {
@@ -5308,6 +5359,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
               adminDeleteFlashcard,
               adminCreateUser,
               adminUpdateUser,
+              adminRefreshUsers,
               adminDeleteUser,
               adminResetUserPassword,
               adminResolveAttemptFlag,

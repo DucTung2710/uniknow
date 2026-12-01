@@ -186,14 +186,18 @@ export function normalizeHydratedUser(
   const num = (val: unknown, fallback: number): number =>
     typeof val === 'number' && Number.isFinite(val) ? val : fallback;
 
-  return {
+  const nextRole = merged.role || 'STUDENT';
+  const nextPendingAdmin = nextRole === 'SUPER_ADMIN' ? false : Boolean(merged.pendingAdminPromotion);
+
+  const result: User = {
     ...merged,
     id: candidate.id.trim(),
     email: str(merged.email),
     username: str(merged.username),
     fullName: str(merged.fullName, 'Học viên'),
     password: str(merged.password, defaultPassword),
-    role: merged.role || 'STUDENT',
+    role: nextRole,
+    pendingAdminPromotion: nextPendingAdmin,
     grade: num(merged.grade, 10),
     schoolName: str(merged.schoolName),
     className: str(merged.className),
@@ -212,6 +216,14 @@ export function normalizeHydratedUser(
       merged.subjectMastery && typeof merged.subjectMastery === 'object' ? merged.subjectMastery : {},
     eloHistory: Array.isArray(merged.eloHistory) ? merged.eloHistory : [],
   };
+  // Server JSON drops undefined keys, so stale fallback values must be cleared explicitly.
+  if (nextRole !== 'TEACHER') delete result.teacherStatus;
+  if (!nextPendingAdmin) {
+    delete result.adminQueueRequestedAt;
+    delete result.adminQueueRequestedBy;
+    delete result.adminQueueNote;
+  }
+  return result;
 }
 
 /** Merge incoming server users atop existing user state without wiping preserved fields with undefined. */

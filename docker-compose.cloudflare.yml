@@ -1,0 +1,46 @@
+# Docker Compose v2.24.4+; merge with docker-compose.yml (do not run alone).
+# See docs/cloudflare-vps.md. No inbound web ports are published in this mode.
+services:
+  app:
+    environment:
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?Set the Cloudflare Turnstile site key}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?Set the Cloudflare Turnstile secret key}
+      TURNSTILE_ALLOWED_HOSTNAMES: ${TURNSTILE_ALLOWED_HOSTNAMES:?Set exact Turnstile hostnames}
+
+  caddy:
+    ports: !reset []
+    environment:
+      # TLS terminates at Cloudflare; this listener is only on Docker networks.
+      DOMAIN_NAME: ":80"
+      CADDY_TRUSTED_PROXIES: "172.31.254.2/32"
+    networks:
+      default: {}
+      cloudflare_edge:
+        ipv4_address: 172.31.254.3
+
+  cloudflared:
+    image: ${CLOUDFLARED_IMAGE:-cloudflare/cloudflared:latest}
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set the remotely managed Cloudflare Tunnel token}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      caddy:
+        condition: service_started
+    networks:
+      cloudflare_edge:
+        ipv4_address: 172.31.254.2
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+networks:
+  cloudflare_edge:
+    ipam:
+      config:
+        - subnet: 172.31.254.0/29

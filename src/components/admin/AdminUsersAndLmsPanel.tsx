@@ -18,14 +18,59 @@ export const AdminUsersPanel: React.FC = () => {
     users,
     adminCreateUser,
     adminUpdateUser,
+    adminRefreshUsers,
     adminDeleteUser,
     adminResetUserPassword,
     setRoute,
   } = useApp();
 
   const [userSearch, setUserSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'ALL' | UserRole>('ALL');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | UserRole | 'ADMIN_QUEUE'>('ALL');
   const [banFilter, setBanFilter] = useState<'ALL' | 'ACTIVE' | 'BANNED'>('ALL');
+
+  // Quick assign existing (Google / password) account + Admin queue
+  const [quickLookup, setQuickLookup] = useState('');
+  const [quickNote, setQuickNote] = useState('');
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [refreshingUsers, setRefreshingUsers] = useState(false);
+
+  const isGoogleAccount = (u: Pick<ClientUser, 'id' | 'authProvider'>) =>
+    u.authProvider === 'GOOGLE' || u.id.startsWith('usr_google_');
+
+  const runUserAction = async (userId: string, updates: Parameters<typeof adminUpdateUser>[1]) => {
+    setBusyUserId(userId);
+    try {
+      return await adminUpdateUser(userId, updates);
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
+  const adminQueueUsers = useMemo(
+    () =>
+      users
+        .filter((u) => Boolean(u.pendingAdminPromotion) && u.role !== 'SUPER_ADMIN' && !u.isImmutableRoot)
+        .sort((a, b) => (b.adminQueueRequestedAt || '').localeCompare(a.adminQueueRequestedAt || '')),
+    [users]
+  );
+
+  const quickMatches = useMemo(() => {
+    const q = quickLookup.trim().toLowerCase();
+    if (!q) return [];
+    const exact = (u: ClientUser) =>
+      u.email.toLowerCase() === q ||
+      u.username.toLowerCase() === q ||
+      (u.friendCode || '').toLowerCase() === q;
+    return users
+      .filter(
+        (u) =>
+          !u.isImmutableRoot &&
+          u.id !== currentUser?.id &&
+          `${u.email} ${u.username} ${u.friendCode || ''} ${u.fullName}`.toLowerCase().includes(q)
+      )
+      .sort((a, b) => Number(exact(b)) - Number(exact(a)))
+      .slice(0, 5);
+  }, [users, quickLookup, currentUser?.id]);
 
   // Create User Panel
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -65,7 +110,9 @@ export const AdminUsersPanel: React.FC = () => {
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return users.filter((u) => {
-      if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
+      if (roleFilter === 'ADMIN_QUEUE') {
+        if (!u.pendingAdminPromotion || u.role === 'SUPER_ADMIN' || u.isImmutableRoot) return false;
+      } else if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
       if (banFilter === 'ACTIVE' && u.isBanned) return false;
       if (banFilter === 'BANNED' && !u.isBanned) return false;
       if (!q) return true;
@@ -236,6 +283,178 @@ export const AdminUsersPanel: React.FC = () => {
           </form>
         )}
 
+        {/* Quick assign existing Google / password account */}
+        <div className="p-4 rounded-2xl bg-[#F0F9FF] dark:bg-[#0EA5E9]/10 border border-[#BAE6FD] dark:border-[#0EA5E9]/30 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-sm font-bold text-[#0369A1] dark:text-[#38BDF8]">
+                ➕ Thêm &amp; Phân Quyền Tài Khoản Đã Đăng Nhập (Google / Email-MK)
+              </div>
+              <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
+                Nhập Email, Username hoặc Mã TK của người đã đăng nhập, rồi nâng lên Giáo viên hoặc đưa vào hàng chờ Admin.
+              </p>
+            </div>
+            <UiverseNeoBrutalButton
+              accent="cyan"
+              size="sm"
+              disabled={refreshingUsers}
+              onClick={async () => {
+                setRefreshingUsers(true);
+                try {
+                  await adminRefreshUsers();
+                } finally {
+                  setRefreshingUsers(false);
+                }
+              }}
+            >
+              🔄 Tải lại DS
+            </UiverseNeoBrutalButton>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <UiverseFloatingInput
+              label="Email / Username / Mã TK người đã đăng nhập"
+              value={quickLookup}
+              onChange={(e) => setQuickLookup(e.target.value)}
+            />
+            <UiverseFloatingInput
+              label="Ghi chú khi đưa vào hàng chờ Admin (tùy chọn)"
+              value={quickNote}
+              onChange={(e) => setQuickNote(e.target.value)}
+            />
+          </div>
+          {quickLookup.trim() && quickMatches.length === 0 && (
+            <div className="text-xs text-[#78716C] border border-dashed rounded-xl p-3">
+              Không tìm thấy tài khoản. Người đó cần đăng nhập Google hoặc đăng ký Email/Mật khẩu trước, sau đó bấm “🔄 Tải lại DS”.
+            </div>
+          )}
+          {quickMatches.map((u) => (
+            <div
+              key={u.id}
+              className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A]"
+            >
+              <div className="text-xs space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-bold text-sm">{u.fullName}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono font-bold text-[10px]">{u.role}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-mono font-bold text-[10px]">
+                    {isGoogleAccount(u) ? 'Google' : 'Email/MK'}
+                  </span>
+                  {u.pendingAdminPromotion && u.role !== 'SUPER_ADMIN' && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono font-bold text-[10px]">⏳ Chờ Admin</span>
+                  )}
+                </div>
+                <div className="text-[#57534E] dark:text-[#A1A1AA]">
+                  {u.email} (@{u.username}){u.friendCode ? ` · ${u.friendCode}` : ''}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(u.role !== 'TEACHER' || u.teacherStatus !== 'VERIFIED_EDUCATOR') && u.role !== 'SUPER_ADMIN' && (
+                  <UiverseNeoBrutalButton
+                    accent="emerald"
+                    size="sm"
+                    disabled={busyUserId === u.id}
+                    onClick={() => void runUserAction(u.id, { role: 'TEACHER', teacherStatus: 'VERIFIED_EDUCATOR' })}
+                  >
+                    ⬆️ Nâng lên Giáo viên
+                  </UiverseNeoBrutalButton>
+                )}
+                {u.role !== 'SUPER_ADMIN' && !u.pendingAdminPromotion && !u.isBanned && (
+                  <UiverseNeoBrutalButton
+                    accent="amber"
+                    size="sm"
+                    disabled={busyUserId === u.id}
+                    onClick={async () => {
+                      const res = await runUserAction(u.id, {
+                        pendingAdminPromotion: true,
+                        adminQueueNote: quickNote.trim() || undefined,
+                      });
+                      if (res.success) setQuickNote('');
+                    }}
+                  >
+                    🕒 Thêm vào Hàng chờ Admin
+                  </UiverseNeoBrutalButton>
+                )}
+                {u.role === 'SUPER_ADMIN' && (
+                  <UiverseNeoBrutalButton
+                    accent="amber"
+                    size="sm"
+                    disabled={busyUserId === u.id}
+                    onClick={() => void runUserAction(u.id, { role: 'TEACHER', teacherStatus: 'VERIFIED_EDUCATOR' })}
+                  >
+                    ⬇️ Hạ xuống Giáo viên
+                  </UiverseNeoBrutalButton>
+                )}
+                {u.role !== 'STUDENT' && (
+                  <UiverseNeoBrutalButton
+                    accent="rose"
+                    size="sm"
+                    disabled={busyUserId === u.id}
+                    onClick={() => void runUserAction(u.id, { role: 'STUDENT' })}
+                  >
+                    ⬇️ Hạ xuống Học sinh
+                  </UiverseNeoBrutalButton>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Admin account queue */}
+        <div className="p-4 rounded-2xl bg-[#FFFBEB] dark:bg-[#F59E0B]/10 border border-[#FDE68A] dark:border-[#F59E0B]/30 space-y-3">
+          <div className="text-sm font-bold text-[#B45309] dark:text-[#FBBF24]">
+            ⏳ Hàng Chờ Tài Khoản Admin ({adminQueueUsers.length})
+          </div>
+          {adminQueueUsers.length === 0 ? (
+            <div className="text-xs text-[#78716C] border border-dashed rounded-xl p-3">
+              Chưa có tài khoản nào. Thêm bằng ô tìm kiếm phía trên hoặc nút “🕒 Chờ Admin” trên từng dòng người dùng.
+            </div>
+          ) : (
+            adminQueueUsers.map((u) => (
+              <div
+                key={u.id}
+                className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-[#18181B] border border-[#E6E0D4] dark:border-[#27272A]"
+              >
+                <div className="text-xs space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-sm">{u.fullName}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono font-bold text-[10px]">{u.role}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-mono font-bold text-[10px]">
+                      {isGoogleAccount(u) ? 'Google' : 'Email/MK'}
+                    </span>
+                  </div>
+                  <div className="text-[#57534E] dark:text-[#A1A1AA]">
+                    {u.email} (@{u.username}){u.friendCode ? ` · Mã TK: ${u.friendCode}` : ''}
+                  </div>
+                  <div className="text-[#78716C]">
+                    Yêu cầu bởi {u.adminQueueRequestedBy || '—'}
+                    {u.adminQueueRequestedAt ? ` · ${u.adminQueueRequestedAt.slice(0, 16).replace('T', ' ')}` : ''}
+                    {u.adminQueueNote ? ` · “${u.adminQueueNote}”` : ''}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <UiverseMagicButton
+                    type="button"
+                    variant="emerald"
+                    size="sm"
+                    disabled={busyUserId === u.id}
+                    onClick={() => void runUserAction(u.id, { role: 'SUPER_ADMIN', pendingAdminPromotion: false })}
+                  >
+                    ✅ Duyệt lên Admin
+                  </UiverseMagicButton>
+                  <UiverseNeoBrutalButton
+                    accent="rose"
+                    size="sm"
+                    disabled={busyUserId === u.id}
+                    onClick={() => void runUserAction(u.id, { pendingAdminPromotion: false })}
+                  >
+                    ✕ Gỡ khỏi hàng chờ
+                  </UiverseNeoBrutalButton>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex-1 min-w-[200px]">
@@ -248,13 +467,14 @@ export const AdminUsersPanel: React.FC = () => {
           <select
             aria-label="Lọc theo vai trò"
             value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value as 'ALL' | UserRole)}
+            onChange={(e) => setRoleFilter(e.target.value as 'ALL' | UserRole | 'ADMIN_QUEUE')}
             className="h-11 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 text-xs font-semibold"
           >
             <option value="ALL">Mọi vai trò</option>
             <option value="STUDENT">Học sinh (STUDENT)</option>
             <option value="TEACHER">Giáo viên (TEACHER)</option>
             <option value="SUPER_ADMIN">Quản trị (SUPER_ADMIN)</option>
+            <option value="ADMIN_QUEUE">⏳ Hàng chờ Admin ({adminQueueUsers.length})</option>
           </select>
           <select
             aria-label="Lọc theo trạng thái khóa"
@@ -356,8 +576,21 @@ export const AdminUsersPanel: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-sm text-[#1C1917] dark:text-[#F4F4F5]">{u.fullName}</span>
                       <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-mono font-bold">
-                        {u.role}
+                      {u.role}
                       </span>
+                      <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950/50 border border-sky-300/60 text-[10px] font-mono font-bold text-sky-800 dark:text-sky-300">
+                        {isGoogleAccount(u) ? 'Google' : 'Email/MK'}
+                      </span>
+                      {u.role === 'TEACHER' && (
+                        <span className="px-2 py-0.5 rounded bg-emerald-100 border border-emerald-300 text-[10px] font-mono font-bold text-emerald-800">
+                          {u.teacherStatus === 'VERIFIED_EDUCATOR' ? 'GV Đã xác minh' : `GV ${u.teacherStatus || 'PENDING_REVIEW'}`}
+                        </span>
+                      )}
+                      {u.pendingAdminPromotion && u.role !== 'SUPER_ADMIN' && (
+                        <span className="px-2 py-0.5 rounded bg-amber-100 border border-amber-300 text-[10px] font-mono font-bold text-amber-800">
+                          ⏳ Chờ duyệt Admin
+                        </span>
+                      )}
                       {u.friendCode && (
                         <span className="px-2 py-0.5 rounded bg-orange-100 dark:bg-orange-950/50 border border-orange-300/60 dark:border-orange-700/50 text-[10px] font-mono font-bold text-[#C2410C] dark:text-[#FB923C]">
                           Mã TK: {u.friendCode}
@@ -394,6 +627,66 @@ export const AdminUsersPanel: React.FC = () => {
                       </UiverseNeoBrutalButton>
                     ) : (
                       <>
+                        {!isSelf && u.role === 'STUDENT' && (
+                          <UiverseNeoBrutalButton
+                            accent="emerald"
+                            size="sm"
+                            disabled={busyUserId === u.id}
+                            onClick={() => void runUserAction(u.id, { role: 'TEACHER', teacherStatus: 'VERIFIED_EDUCATOR' })}
+                          >
+                            ⬆️ Lên GV
+                          </UiverseNeoBrutalButton>
+                        )}
+                        {!isSelf && u.role === 'TEACHER' && u.teacherStatus !== 'VERIFIED_EDUCATOR' && (
+                          <UiverseNeoBrutalButton
+                            accent="emerald"
+                            size="sm"
+                            disabled={busyUserId === u.id}
+                            onClick={() => void runUserAction(u.id, { role: 'TEACHER', teacherStatus: 'VERIFIED_EDUCATOR' })}
+                          >
+                            ✅ Kích hoạt GV
+                          </UiverseNeoBrutalButton>
+                        )}
+                        {!isSelf && u.role === 'TEACHER' && (
+                          <UiverseNeoBrutalButton
+                            accent="amber"
+                            size="sm"
+                            disabled={busyUserId === u.id}
+                            onClick={() => void runUserAction(u.id, { role: 'STUDENT' })}
+                          >
+                            ⬇️ Hạ xuống HS
+                          </UiverseNeoBrutalButton>
+                        )}
+                        {!isSelf && u.role === 'SUPER_ADMIN' && (
+                          <>
+                            <UiverseNeoBrutalButton
+                              accent="amber"
+                              size="sm"
+                              disabled={busyUserId === u.id}
+                              onClick={() => void runUserAction(u.id, { role: 'TEACHER', teacherStatus: 'VERIFIED_EDUCATOR' })}
+                            >
+                              ⬇️ Hạ xuống GV
+                            </UiverseNeoBrutalButton>
+                            <UiverseNeoBrutalButton
+                              accent="rose"
+                              size="sm"
+                              disabled={busyUserId === u.id}
+                              onClick={() => void runUserAction(u.id, { role: 'STUDENT' })}
+                            >
+                              ⬇️ Hạ xuống HS
+                            </UiverseNeoBrutalButton>
+                          </>
+                        )}
+                        {!isSelf && u.role !== 'SUPER_ADMIN' && !u.pendingAdminPromotion && !u.isBanned && (
+                          <UiverseNeoBrutalButton
+                            accent="indigo"
+                            size="sm"
+                            disabled={busyUserId === u.id}
+                            onClick={() => void runUserAction(u.id, { pendingAdminPromotion: true })}
+                          >
+                            🕒 Chờ Admin
+                          </UiverseNeoBrutalButton>
+                        )}
                         <UiverseNeoBrutalButton accent="cyan" size="sm" onClick={() => startEdit(u)}>
                           ✏️ Sửa / Phân quyền
                         </UiverseNeoBrutalButton>
