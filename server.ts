@@ -168,6 +168,7 @@ export interface CreateServerOptions {
 
 export async function createServerInstance(options?: CreateServerOptions) {
   const app = express();
+  app.set('trust proxy', 1);
   const httpServer = http.createServer(app);
   const PORT = options?.port ?? parseInt(process.env.PORT || '3000', 10);
 

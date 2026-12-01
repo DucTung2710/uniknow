@@ -130,8 +130,10 @@ export function mountAuthAndAdminRoutes(
       fileEnv.GOOGLE_REDIRECT_URI ||
       ''
     ).trim();
-    const host = req?.get('x-forwarded-host') || req?.get('host') || 'localhost:3000';
-    const proto = req?.get('x-forwarded-proto') || req?.protocol || 'http';
+    const rawHost = req?.get('x-forwarded-host') || req?.get('host') || 'localhost:3000';
+    const rawProto = req?.get('x-forwarded-proto') || req?.protocol || 'http';
+    const host = rawHost.split(',')[0].trim();
+    const proto = rawProto.split(',')[0].trim();
     const redirectUri = configuredRedirect || `${proto}://${host}/api/auth/google/callback`;
     return {
       configured: Boolean(clientId && clientSecret),
@@ -456,6 +458,7 @@ export function mountAuthAndAdminRoutes(
         error_description?: string;
       } | null;
       if (!tokenRes.ok || !tokenJson?.access_token) {
+        console.error('[Google OAuth] Token exchange failed:', tokenRes.status, tokenJson);
         res.redirect(
           `/#google_error=${encodeURIComponent(
             tokenJson?.error_description || 'Không đổi được mã xác thực Google.'

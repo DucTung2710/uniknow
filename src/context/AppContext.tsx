@@ -1681,6 +1681,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
 
     if (googleError) {
       addToast('error', 'Đăng nhập Google không thành công', googleError);
+      navigateRoute('auth', false);
       return;
     }
 
