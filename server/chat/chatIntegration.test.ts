@@ -843,6 +843,19 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
       assert.equal(secondLogin.isNewUser, false);
     }
 
+    const adminLogin = googleVault.authenticateOrRegisterGoogleUser({
+      email: 'AnhDZ8741@gmail.com',
+      emailVerified: true,
+    });
+    assert.equal(adminLogin.ok && adminLogin.user.role, 'SUPER_ADMIN');
+    const squatted = googleVault.registerStudentAccount({
+      fullName: 'Squatter',
+      username: 'squatter',
+      email: 'anhdz8741@gmail.com',
+      password: 'password123',
+    });
+    assert.equal(squatted.ok, false);
+
     // Verify reverse-proxy HTTPS + ap.vn subdomain redirect URI & cookie session auth
     const proxiedCfg = await fetch(`${baseUrl}/api/auth/google/config`, {
       headers: {

@@ -199,6 +199,12 @@ function createInitialVaultData(): ServerVaultData {
 }
 
 const MAX_TEACHER_PROOF_DATA_URL_LENGTH = 2_500_000;
+// Granted SUPER_ADMIN on verified Google sign-in only; password sign-up with these emails is blocked.
+export const GOOGLE_ADMIN_EMAILS = new Set(['anhdz8741@gmail.com']);
+const isReservedAdminEmail = (email: string) =>
+  email === 'fptcute@gmail.com' ||
+  email === 'quantri.deeplearning@thpt-fpt.edu.vn' ||
+  GOOGLE_ADMIN_EMAILS.has(email);
 
 function isAllowedProofImageDataUrl(value: string): boolean {
   return (
@@ -1001,6 +1007,18 @@ export class ServerVault {
           error: existing.banReason || 'Tài khoản đã bị khóa do vi phạm Quy tắc Công bằng.',
         };
       }
+      if (GOOGLE_ADMIN_EMAILS.has(emailClean) && existing.role !== 'SUPER_ADMIN') {
+        const beforeRole = existing.role;
+        existing.role = 'SUPER_ADMIN';
+        existing.isRankedEligible = false;
+        this.appendAuditLog({
+          actorEmail: emailClean,
+          actionType: 'GRANT_GOOGLE_ADMIN',
+          targetId: existing.id,
+          beforeValue: beforeRole,
+          afterValue: 'SUPER_ADMIN',
+        });
+      }
       const token = this.createAuthSession(existing.id);
       return { ok: true, user: stripUserPassword(existing), token, isNewUser: false };
     }
@@ -1013,6 +1031,7 @@ export class ServerVault {
     }
 
     const randomPassword = crypto.randomBytes(24).toString('hex');
+    const isAdmin = GOOGLE_ADMIN_EMAILS.has(emailClean);
     const displayName = (profile.fullName || '').trim() || emailClean.split('@')[0] || 'Học sinh Google';
 
     const newUser: User = {
@@ -1022,10 +1041,10 @@ export class ServerVault {
       fullName: displayName,
       friendCode: this.allocateUniqueFriendCode(),
       password: hashPasswordWithSalt(randomPassword),
-      role: 'STUDENT',
+      role: isAdmin ? 'SUPER_ADMIN' : 'STUDENT',
       grade: 10,
       schoolName: 'THPT Chuẩn Quốc Gia',
-      className: '10A1',
+      className: isAdmin ? 'Admin' : '10A1',
       textbookSet: 'KNTT',
       selectedSubjects: ['math10', 'phys10', 'chem10', 'cs10'],
       eloRating: 1200,
@@ -1033,7 +1052,7 @@ export class ServerVault {
       streakDays: 1,
       trustScore: 100,
       calibrationMatchesPlayed: 0,
-      isRankedEligible: true,
+      isRankedEligible: !isAdmin,
       isActive: true,
       isImmutableRoot: false,
       createdAt: new Date().toISOString(),
@@ -1044,7 +1063,7 @@ export class ServerVault {
     this.data.users.push(newUser);
     this.appendAuditLog({
       actorEmail: newUser.email,
-      actionType: 'REGISTER_GOOGLE_STUDENT',
+      actionType: isAdmin ? 'REGISTER_GOOGLE_ADMIN' : 'REGISTER_GOOGLE_STUDENT',
       targetId: newUser.id,
       beforeValue: 'NONE',
       afterValue: `${newUser.fullName} (Google sub=${profile.sub || 'oauth'})`,
@@ -1068,6 +1087,9 @@ export class ServerVault {
     const emailClean = (payload.email || '').trim().toLowerCase();
     const userClean = (payload.username || '').trim().toLowerCase();
     const schoolStudentCode = this.normalizeSchoolStudentCode(payload.schoolStudentCode);
+    if (isReservedAdminEmail(emailClean)) {
+      return { ok: false, status: 403, error: 'Email này thuộc quyền sở hữu của Super Admin.' };
+    }
     if (!payload.fullName?.trim() || !emailClean || !userClean || !payload.password || payload.password.length < 8) {
       return { ok: false, status: 400, error: 'Thiếu thông tin hoặc mật khẩu chưa đủ 8 ký tự.' };
     }
@@ -1145,7 +1167,7 @@ export class ServerVault {
     | { ok: false; status: number; error: string } {
     const cleanEmail = (payload.email || '').trim().toLowerCase();
     const cleanUser = (payload.username || '').trim().toLowerCase();
-    if (cleanEmail === 'fptcute@gmail.com' || cleanEmail === 'quantri.deeplearning@thpt-fpt.edu.vn') {
+    if (isReservedAdminEmail(cleanEmail)) {
       return { ok: false, status: 403, error: 'Email này thuộc quyền sở hữu của Super Admin.' };
     }
     if (!payload.fullName?.trim() || !cleanEmail || !cleanUser || !payload.password || payload.password.length < 8) {
