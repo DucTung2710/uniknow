@@ -134,6 +134,7 @@ export class ChatStorage {
   private readonly auditPath: string;
   private readonly reportsPath: string;
   private readonly friendsPath: string;
+  private readonly blocksPath: string;
 
   private nextSequence: number;
   private rooms: ChatRoom[];
@@ -143,6 +144,7 @@ export class ChatStorage {
   private auditLogs: ChatAuditLogEntry[];
   private reports: ChatReport[];
   private friendRequests: ChatFriendRequest[];
+  private blocks: Array<{ blockerId: string; blockedId: string; createdAt: string }>;
 
   constructor(options?: ChatStorageOptions) {
     this.dataDir = options?.dataDir || path.resolve(process.cwd(), 'data', 'chat');
@@ -152,6 +154,7 @@ export class ChatStorage {
     this.auditPath = path.join(this.dataDir, 'audit.log.json');
     this.reportsPath = path.join(this.dataDir, 'reports.json');
     this.friendsPath = path.join(this.dataDir, 'friends.json');
+    this.blocksPath = path.join(this.dataDir, 'blocks.json');
 
     fs.mkdirSync(this.uploadsDir, { recursive: true });
 
@@ -177,6 +180,7 @@ export class ChatStorage {
     this.auditLogs = readJsonSafe<ChatAuditLogEntry[]>(this.auditPath, []);
     this.reports = readJsonSafe<ChatReport[]>(this.reportsPath, []);
     this.friendRequests = readJsonSafe<ChatFriendRequest[]>(this.friendsPath, []);
+    this.blocks = readJsonSafe<typeof this.blocks>(this.blocksPath, []);
 
     if (!hasRooms) this.saveRooms();
     if (!hasMessages) this.saveMessages();
@@ -621,5 +625,42 @@ export class ChatStorage {
       return true;
     }
     return false;
+  }
+
+  public listBlockedIds(blockerId: string): string[] {
+    return this.blocks.filter((b) => b.blockerId === blockerId).map((b) => b.blockedId);
+  }
+
+  /** True if either user has blocked the other. */
+  public isBlockedBetween(userA: string, userB: string): boolean {
+    return this.blocks.some(
+      (b) =>
+        (b.blockerId === userA && b.blockedId === userB) ||
+        (b.blockerId === userB && b.blockedId === userA)
+    );
+  }
+
+  public blockUser(blockerId: string, blockedId: string): void {
+    if (!this.blocks.some((b) => b.blockerId === blockerId && b.blockedId === blockedId)) {
+      this.blocks.push({ blockerId, blockedId, createdAt: new Date().toISOString() });
+      writeJsonAtomic(this.blocksPath, this.blocks);
+    }
+    this.removeFriend(blockerId, blockedId);
+    const before = this.friendRequests.length;
+    this.friendRequests = this.friendRequests.filter(
+      (fr) =>
+        !(
+          fr.status === 'pending' &&
+          ((fr.fromUserId === blockerId && fr.toUserId === blockedId) ||
+            (fr.fromUserId === blockedId && fr.toUserId === blockerId))
+        )
+    );
+    if (this.friendRequests.length !== before) this.saveFriendRequests();
+  }
+
+  public unblockUser(blockerId: string, blockedId: string): void {
+    const before = this.blocks.length;
+    this.blocks = this.blocks.filter((b) => !(b.blockerId === blockerId && b.blockedId === blockedId));
+    if (this.blocks.length !== before) writeJsonAtomic(this.blocksPath, this.blocks);
   }
 }

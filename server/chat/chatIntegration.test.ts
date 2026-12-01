@@ -1025,4 +1025,34 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     assert.equal(lookupAssigned.status, 200);
     assert.equal(lookupAssigned.data.user.id, studentId);
   });
+
+  it('13. Blocking stops DMs and friend requests both ways until unblocked', async () => {
+    const dm = await api('/api/chat/rooms/direct', {
+      method: 'POST',
+      token: student2Token,
+      body: { targetUserId: studentId },
+    });
+    const roomId = dm.data.room.id;
+    const send = (token: string) =>
+      api(`/api/chat/rooms/${roomId}/messages`, { method: 'POST', token, body: { text: 'hi' } });
+
+    const blocked = await api(`/api/chat/blocks/${student2Id}`, { method: 'POST', token: studentToken });
+    assert.equal(blocked.status, 200);
+    assert.deepEqual(blocked.data.blockedUserIds, [student2Id]);
+    assert.equal((await send(studentToken)).status, 403);
+    assert.equal((await send(student2Token)).status, 403);
+    const fr = await api('/api/chat/friends/request', {
+      method: 'POST',
+      token: student2Token,
+      body: { targetUserId: studentId },
+    });
+    assert.equal(fr.status, 403);
+    assert.equal((await api(`/api/chat/blocks/${studentId}`, { method: 'POST', token: studentToken })).status, 400);
+
+    const boot = await api('/api/chat/bootstrap', { token: studentToken });
+    assert.deepEqual(boot.data.blockedUserIds, [student2Id]);
+
+    assert.equal((await api(`/api/chat/blocks/${student2Id}`, { method: 'DELETE', token: studentToken })).status, 200);
+    assert.equal((await send(student2Token)).status, 201);
+  });
 });

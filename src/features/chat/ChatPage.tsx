@@ -50,6 +50,7 @@ export const ChatPage: React.FC = () => {
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [friends, setFriends] = useState<string[]>([]);
   const [friendRequests, setFriendRequests] = useState<ChatFriendRequest[]>([]);
+  const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [messagesByRoom, setMessagesByRoom] = useState<Record<string, ChatMessage[]>>({});
   const [typingByRoom, setTypingByRoom] = useState<Record<string, ChatTypingState | null>>({});
@@ -139,6 +140,7 @@ export const ChatPage: React.FC = () => {
       setRooms(boot.rooms);
       setFriends(boot.friends || []);
       setFriendRequests(boot.friendRequests || []);
+      setBlockedUserIds(boot.blockedUserIds || []);
       dispatchUnreadCount(boot.totalUnread);
 
       setActiveRoomId((prev) => {
@@ -297,8 +299,13 @@ export const ChatPage: React.FC = () => {
     activeRoom && (activeRoom.kind === 'direct' || canManageActiveGroup)
   );
 
+  const directPartnerId =
+    activeRoom?.kind === 'direct' ? activeRoom.memberIds.find((id) => id !== chatUser?.id) : undefined;
+  const isPartnerBlocked = Boolean(directPartnerId && blockedUserIds.includes(directPartnerId));
+
   const inputLockReason = useMemo(() => {
     if (!chatUser || !activeRoom) return null;
+    if (isPartnerBlocked) return 'Bạn đã chặn người này. Bỏ chặn để tiếp tục nhắn tin.';
     if (activeRoom.kind !== 'group' || activeRoom.groupType !== 'class') return null;
     if (chatUser.role !== 'student') return null;
     if (activeRoom.announcementOnly || activeRoom.announcementMode) {
@@ -308,7 +315,7 @@ export const ChatPage: React.FC = () => {
       return `Đang trong giờ giới nghiêm (${activeRoom.quietHours?.start} – ${activeRoom.quietHours?.end}). Học sinh tạm thời không thể gửi tin nhắn.`;
     }
     return null;
-  }, [chatUser, activeRoom]);
+  }, [chatUser, activeRoom, isPartnerBlocked]);
 
   const handleStartDirectMessage = async (target: ChatUser) => {
     try {
@@ -439,6 +446,20 @@ export const ChatPage: React.FC = () => {
       }
     } catch (err) {
       addToast('error', 'Không thể xử lý lời mời', err instanceof Error ? err.message : 'Vui lòng thử lại.');
+    }
+  };
+
+  const handleToggleBlock = async () => {
+    if (!directPartnerId) return;
+    const name = users.find((u) => u.id === directPartnerId)?.fullName || 'người này';
+    if (!isPartnerBlocked && !window.confirm(`Chặn ${name}? Hai bạn sẽ không nhắn tin hay kết bạn được với nhau.`)) return;
+    try {
+      const res = await chatApi.setBlocked(directPartnerId, !isPartnerBlocked);
+      setBlockedUserIds(res.blockedUserIds);
+      await loadBootstrap(true);
+      addToast('warning', isPartnerBlocked ? 'Đã bỏ chặn' : 'Đã chặn', name);
+    } catch (err) {
+      addToast('error', 'Không thể cập nhật chặn', err instanceof Error ? err.message : 'Vui lòng thử lại.');
     }
   };
 
@@ -678,6 +699,8 @@ export const ChatPage: React.FC = () => {
           onClose={() => setIsDetailsOpen(false)}
           onOpenImage={(url, name) => setPreviewImage({ url, name })}
           onStartDirectMessage={(u) => void handleStartDirectMessage(u)}
+          isPartnerBlocked={isPartnerBlocked}
+          onToggleBlock={() => void handleToggleBlock()}
           onRenameGroup={async (name) => {
             await chatApi.updateRoom(activeRoom.id, { name });
             await loadBootstrap(true);

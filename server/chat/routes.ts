@@ -179,6 +179,7 @@ export function createChatRouter(deps: {
       totalUnread,
       friends: storage.getAcceptedFriendIds(actor.id),
       friendRequests: storage.listFriendRequestsForUser(actor.id),
+      blockedUserIds: storage.listBlockedIds(actor.id),
     };
   };
 
@@ -455,6 +456,12 @@ export function createChatRouter(deps: {
       if (!room) throw new ChatError(404, 'Không tìm thấy phòng chat.');
 
       assertCanSendMessage(actor, room);
+      if (room.kind === 'direct') {
+        const otherId = room.memberIds.find((id) => id !== actor.id);
+        if (otherId && storage.isBlockedBetween(actor.id, otherId)) {
+          throw new ChatError(403, 'Không thể gửi tin nhắn: một trong hai người đã chặn người kia.');
+        }
+      }
 
       const text = sanitizeChatText(req.body?.text ?? '');
       const attachmentId = req.body?.attachmentId
@@ -872,6 +879,7 @@ export function createChatRouter(deps: {
     res.json({
       friends: storage.getAcceptedFriendIds(actor.id),
       friendRequests: storage.listFriendRequestsForUser(actor.id),
+      blockedUserIds: storage.listBlockedIds(actor.id),
     });
   });
 
@@ -929,6 +937,9 @@ export function createChatRouter(deps: {
       if (!map.has(targetUserId)) {
         throw new ChatError(404, 'Không tìm thấy người dùng muốn kết bạn.');
       }
+      if (storage.isBlockedBetween(actor.id, targetUserId)) {
+        throw new ChatError(403, 'Không thể gửi lời mời kết bạn tới người dùng này.');
+      }
       const result = storage.sendFriendRequest(actor.id, targetUserId);
       socketHub.publishRoomChange('friends', [actor.id, targetUserId], 'friend_updated');
       res.status(result.autoAccepted ? 200 : 201).json(result);
@@ -966,6 +977,33 @@ export function createChatRouter(deps: {
       storage.removeFriend(actor.id, friendUserId);
       socketHub.publishRoomChange('friends', [actor.id, friendUserId], 'friend_updated');
       res.json({ success: true });
+    })
+  );
+
+  router.post(
+    '/blocks/:userId',
+    wrapAsync((req, res) => {
+      const actor = (req as ChatAuthedRequest).chatUser!;
+      const targetId = String(req.params.userId || '').trim();
+      if (!targetId || targetId === actor.id) {
+        throw new ChatError(400, 'Không thể chặn tài khoản này.');
+      }
+      if (!buildUsersMap().map.has(targetId)) {
+        throw new ChatError(404, 'Không tìm thấy người dùng cần chặn.');
+      }
+      storage.blockUser(actor.id, targetId);
+      socketHub.publishRoomChange('friends', [actor.id, targetId], 'friend_updated');
+      res.json({ success: true, blockedUserIds: storage.listBlockedIds(actor.id) });
+    })
+  );
+
+  router.delete(
+    '/blocks/:userId',
+    wrapAsync((req, res) => {
+      const actor = (req as ChatAuthedRequest).chatUser!;
+      storage.unblockUser(actor.id, String(req.params.userId || '').trim());
+      socketHub.publishRoomChange('friends', [actor.id], 'friend_updated');
+      res.json({ success: true, blockedUserIds: storage.listBlockedIds(actor.id) });
     })
   );
 

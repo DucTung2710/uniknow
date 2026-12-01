@@ -220,6 +220,7 @@ export function createChatSocketHub(deps: {
           const room = storage.findRoomById(msg.roomId);
           if (!room || !canAccessRoom(actor, room)) return;
           if (msg.isTyping && getStudentPostBlockReason(actor, room)) return;
+          if (room.kind === 'direct' && room.memberIds.some((id) => id !== actor.id && storage.isBlockedBetween(actor.id, id))) return;
 
           const frame = JSON.stringify({
             type: 'user_typing',

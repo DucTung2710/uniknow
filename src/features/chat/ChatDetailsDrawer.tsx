@@ -8,6 +8,7 @@ import {
   Flag,
   GraduationCap,
   Image as ImageIcon,
+  Ban,
   Lock,
   Search,
   ShieldAlert,
@@ -51,6 +52,8 @@ interface ChatDetailsDrawerProps {
   }) => Promise<void>;
   onAddMembers: (userIds: string[]) => Promise<void>;
   onRemoveMember: (userId: string) => Promise<void>;
+  isPartnerBlocked?: boolean;
+  onToggleBlock?: () => void;
 }
 
 export const ChatDetailsDrawer: React.FC<ChatDetailsDrawerProps> = ({
@@ -71,6 +74,8 @@ export const ChatDetailsDrawer: React.FC<ChatDetailsDrawerProps> = ({
   onUpdateClassPolicy,
   onAddMembers,
   onRemoveMember,
+  isPartnerBlocked,
+  onToggleBlock,
 }) => {
   const [activeTab, setActiveTab] = useState<'members' | 'media' | 'files' | 'moderation'>('members');
   const [editingName, setEditingName] = useState(false);
@@ -295,6 +300,23 @@ export const ChatDetailsDrawer: React.FC<ChatDetailsDrawerProps> = ({
                     <Search className="w-4 h-4" />
                   </span>
                   <span>Tìm tin nhắn</span>
+                </button>
+              )}
+
+              {onToggleBlock && room.kind === 'direct' && (
+                <button
+                  type="button"
+                  onClick={onToggleBlock}
+                  className="flex flex-col items-center gap-1 text-[11px] cursor-pointer group"
+                  style={{ color: 'var(--chat-sub)' }}
+                >
+                  <span
+                    className="w-9 h-9 rounded-full border flex items-center justify-center group-hover:border-rose-500 transition"
+                    style={{ backgroundColor: 'var(--chat-surface-elevated)', borderColor: 'var(--chat-border)' }}
+                  >
+                    <Ban className={`w-4 h-4 ${isPartnerBlocked ? 'text-rose-500' : ''}`} />
+                  </span>
+                  <span>{isPartnerBlocked ? 'Bỏ chặn' : 'Chặn'}</span>
                 </button>
               )}
 

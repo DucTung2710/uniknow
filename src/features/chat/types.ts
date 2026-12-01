@@ -137,4 +137,5 @@ export interface ChatBootstrapResponse {
   totalUnread: number;
   friends?: string[];
   friendRequests?: ChatFriendRequest[];
+  blockedUserIds?: string[];
 }

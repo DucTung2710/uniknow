@@ -253,6 +253,12 @@ export const chatApi = {
     });
   },
 
+  setBlocked(userId: string, blocked: boolean): Promise<{ success: boolean; blockedUserIds: string[] }> {
+    return chatFetch(`/api/chat/blocks/${encodeURIComponent(userId)}`, {
+      method: blocked ? 'POST' : 'DELETE',
+    });
+  },
+
   updateAvatar(avatarUrl: string | null): Promise<{ user: ChatBootstrapResponse['currentUser'] }> {
     return chatFetch('/api/chat/profile/avatar', {
       method: 'POST',
