@@ -831,6 +831,41 @@ describe('Uniknow Internal Chat — RBAC, Uploads, Audit/Reports & Dual WebSocke
     if (secondLogin.ok) {
       assert.equal(secondLogin.isNewUser, false);
     }
+
+    // Verify reverse-proxy HTTPS + ap.vn subdomain redirect URI & cookie session auth
+    const proxiedCfg = await fetch(`${baseUrl}/api/auth/google/config`, {
+      headers: {
+        'x-forwarded-host': 'deeplearning.ap.vn',
+        'x-forwarded-proto': 'https',
+      },
+    });
+    const proxiedData = (await proxiedCfg.json()) as { redirectUri?: string };
+    assert.equal(proxiedCfg.status, 200);
+    assert.equal(proxiedData.redirectUri, 'https://deeplearning.ap.vn/api/auth/google/callback');
+
+    const meCookieRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: {
+        cookie: `uniknow_session=${encodeURIComponent(studentToken)}`,
+      },
+    });
+    assert.equal(meCookieRes.status, 200);
+    const meCookieBody = (await meCookieRes.json()) as { user?: { id?: string }; token?: string };
+    assert.equal(meCookieBody.user?.id, studentId);
+    assert.equal(meCookieBody.token, studentToken);
+
+    const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: {
+        'x-forwarded-host': 'deeplearning.ap.vn',
+        'x-forwarded-proto': 'https',
+      },
+    });
+    assert.equal(logoutRes.status, 200);
+    const setCookieHeader = logoutRes.headers.get('set-cookie') || '';
+    assert.ok(setCookieHeader.includes('uniknow_session=;'));
+    assert.ok(setCookieHeader.includes('Domain=.ap.vn'));
+    assert.ok(setCookieHeader.includes('HttpOnly'));
+    assert.ok(setCookieHeader.includes('SameSite=Lax'));
   });
 
   it('10. Validates and persists user profile avatar updates inside Tin nhắn', async () => {

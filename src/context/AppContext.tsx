@@ -649,9 +649,31 @@ function readEncryptedMasterVault(): {
   }
 }
 
+function parseGoogleOAuthFromLocation(): { code: string | null; error: string | null } {
+  if (typeof window === 'undefined' || !window.location) {
+    return { code: null, error: null };
+  }
+  const rawHash = typeof window.location.hash === 'string' ? window.location.hash : '';
+  const rawSearch = typeof window.location.search === 'string' ? window.location.search : '';
+
+  // Support both `#google_code=...` / `#/landing?google_code=...` and `?google_code=...`.
+  const hashQuery = rawHash.includes('?') ? rawHash.slice(rawHash.indexOf('?') + 1) : rawHash.replace(/^#\/?/, '');
+  const hashParams = new URLSearchParams(hashQuery);
+  const searchParams = new URLSearchParams(rawSearch.replace(/^\?/, ''));
+
+  return {
+    code: hashParams.get('google_code') || searchParams.get('google_code'),
+    error: hashParams.get('google_error') || searchParams.get('google_error'),
+  };
+}
+
 const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { addToast, removeToast } = useToastActions();
   const [initialVault] = useState(() => readEncryptedMasterVault());
+  // Capture Google OAuth callback hash/query synchronously before route normalization rewrites URL hash.
+  const initialGoogleOAuthRef = React.useRef<{ code: string | null; error: string | null }>(
+    parseGoogleOAuthFromLocation()
+  );
   const pendingHashRouteRef = React.useRef<AppRoute | null>(null);
   const [route, setRouteState] = useState<AppRoute>(() => {
     if (typeof window !== 'undefined') {
@@ -1192,8 +1214,11 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+    // Wait until pending Google OAuth callback exchange completes before validating session.
+    if (initialGoogleOAuthRef.current.code || initialGoogleOAuthRef.current.error) return;
     const authHeaders = getClientAuthHeaders();
-    if (!authHeaders.Authorization) return;
+    const canProbeCookieSession = typeof window.history !== 'undefined';
+    if (!authHeaders.Authorization && !canProbeCookieSession) return;
     let cancelled = false;
 
     const clearStaleSession = () => {
@@ -1211,15 +1236,31 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     const hydrateAuthenticatedSession = async () => {
       if (!currentUserAuthId) {
         try {
-          const meRes = await fetch('/api/auth/me', { headers: authHeaders });
+          const meRes = await fetch('/api/auth/me', {
+            headers: authHeaders,
+            credentials: 'same-origin',
+          });
           if (meRes.status === 401) {
-            clearStaleSession();
+            if (authHeaders.Authorization) clearStaleSession();
             return;
           }
           if (!meRes.ok) return;
-          const data = (await meRes.json()) as { user?: User } | null;
+          const data = (await meRes.json()) as { user?: User; token?: string } | null;
           if (cancelled || !data?.user) return;
           const hydratedClientUser = toClientUser(data.user);
+          if (data.token) {
+            setActiveSessionToken(data.token);
+            try {
+              localStorage.setItem(
+                SESSION_KEY,
+                JSON.stringify({
+                  userId: hydratedClientUser.id,
+                  token: data.token,
+                  loggedAt: new Date().toISOString(),
+                })
+              );
+            } catch {}
+          }
           setCurrentUser(hydratedClientUser);
           setUsers((prev) => mergeHydratedUsers(prev, [data.user!]));
           if (pendingHashRouteRef.current) {
@@ -1238,13 +1279,26 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
                 ? 'teacher'
                 : 'dashboard';
             navigateRoute(isAllowedTarget ? pendingTarget : fallbackRoute, false);
+          } else if (route === 'landing' || route === 'auth') {
+            const fallbackRoute: AppRoute =
+              hydratedClientUser.role === 'SUPER_ADMIN'
+                ? 'admin'
+                : hydratedClientUser.role === 'TEACHER'
+                ? 'teacher'
+                : 'dashboard';
+            navigateRoute(fallbackRoute, false);
           }
         } catch {
           return;
         }
       }
 
-      fetch('/api/db/bootstrap', { headers: authHeaders })
+      if (!authHeaders.Authorization && !getClientAuthHeaders().Authorization) return;
+
+      fetch('/api/db/bootstrap', {
+        headers: getClientAuthHeaders(),
+        credentials: 'same-origin',
+      })
         .then((res) => (res.ok ? res.json() : null))
       .then(
         (
@@ -1372,6 +1426,12 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   }, [currentUser]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const currentHash = window.location.hash || '';
+      if (currentHash.includes('google_code=') || currentHash.includes('google_error=')) {
+        return;
+      }
+    }
     if (!currentUser && isProtectedRoute(route)) {
       pendingHashRouteRef.current = route;
       navigateRoute('auth', false);
@@ -1668,18 +1728,29 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   // Complete Google OAuth 2.0 callback handoff (#google_code=... or #google_error=...)
   useEffect(() => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
-    const rawHash = window.location.hash || '';
-    if (!rawHash.includes('google_code=') && !rawHash.includes('google_error=')) return;
+    const live = parseGoogleOAuthFromLocation();
+    const googleCode = initialGoogleOAuthRef.current.code || live.code;
+    const googleError = initialGoogleOAuthRef.current.error || live.error;
+    if (!googleCode && !googleError) return;
 
-    const params = new URLSearchParams(rawHash.replace(/^#/, ''));
-    const googleCode = params.get('google_code');
-    const googleError = params.get('google_error');
+    initialGoogleOAuthRef.current = { code: null, error: null };
 
     try {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      const cleanParams = new URLSearchParams(
+        typeof window.location.search === 'string' ? window.location.search : ''
+      );
+      cleanParams.delete('google_code');
+      cleanParams.delete('google_error');
+      const nextSearch = cleanParams.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname || '/'}${nextSearch ? `?${nextSearch}` : ''}`
+      );
     } catch {}
 
     if (googleError) {
+      console.error('[Google OAuth] Callback returned error:', googleError);
       addToast('error', 'Đăng nhập Google không thành công', googleError);
       navigateRoute('auth', false);
       return;
@@ -1691,6 +1762,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     fetch('/api/auth/google/exchange', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify({ code: googleCode }),
     })
       .then(async (res) => {
@@ -1703,11 +1775,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         } | null;
         if (cancelled) return;
         if (!res.ok || !data?.success || !data.user || !data.token) {
+          console.error('[Google OAuth] Exchange failed:', res.status, data);
           addToast(
             'error',
             'Xác thực Google thất bại',
             data?.error || 'Phiên đăng nhập Google đã hết hạn, vui lòng thử lại.'
           );
+          navigateRoute('auth', false);
           return;
         }
         const serverUser: User = {
@@ -1733,9 +1807,11 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           );
         }
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error('[Google OAuth] Exchange network error:', err);
         if (!cancelled) {
           addToast('error', 'Lỗi kết nối', 'Không thể hoàn tất đăng nhập bằng Google.');
+          navigateRoute('auth', false);
         }
       });
 
@@ -1857,6 +1933,9 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setActiveSessionToken(null);
     setCurrentUser(null);
     pendingHashRouteRef.current = null;
+    if (typeof fetch !== 'undefined') {
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    }
     try {
       localStorage.removeItem(SESSION_KEY);
       sessionStorage.removeItem(SESSION_KEY);

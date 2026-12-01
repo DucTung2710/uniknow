@@ -29,6 +29,75 @@ function getClientIp(req: express.Request): string {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
+const SESSION_COOKIE_NAME = 'uniknow_session';
+
+function parseCookieHeader(cookieHeader?: string): Record<string, string> {
+  if (!cookieHeader) return {};
+  const out: Record<string, string> = {};
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function extractRequestToken(req: express.Request): string | undefined {
+  const bearer = req.headers.authorization?.split(' ')[1]?.trim();
+  if (bearer) return bearer;
+  const cookies = parseCookieHeader(req.headers.cookie);
+  return cookies[SESSION_COOKIE_NAME]?.trim() || undefined;
+}
+
+function getRequestOriginContext(req?: express.Request) {
+  const rawHost = (req?.get('x-forwarded-host') || req?.get('host') || 'localhost:3000')
+    .split(',')[0]
+    .trim();
+  const rawProto = (req?.get('x-forwarded-proto') || req?.protocol || 'http')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const hostname = rawHost.split(':')[0].toLowerCase();
+  const isHttps = rawProto === 'https' || Boolean(req?.secure);
+  return { host: rawHost, proto: rawProto, hostname, isHttps };
+}
+
+function buildSessionCookieOptions(req: express.Request): express.CookieOptions {
+  const { hostname, isHttps } = getRequestOriginContext(req);
+  // Share session cookie across ap.vn and subdomains (e.g. deeplearning.ap.vn).
+  const cookieDomain = hostname === 'ap.vn' || hostname.endsWith('.ap.vn') ? '.ap.vn' : undefined;
+  return {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: isHttps,
+    maxAge: 10 * 60 * 60 * 1000,
+    ...(cookieDomain ? { domain: cookieDomain } : {}),
+  };
+}
+
+function setSessionCookie(req: express.Request, res: express.Response, token: string): void {
+  res.cookie(SESSION_COOKIE_NAME, token, buildSessionCookieOptions(req));
+}
+
+function clearSessionCookie(req: express.Request, res: express.Response): void {
+  const opts = buildSessionCookieOptions(req);
+  res.clearCookie(SESSION_COOKIE_NAME, {
+    httpOnly: opts.httpOnly,
+    sameSite: opts.sameSite,
+    path: opts.path,
+    secure: opts.secure,
+    ...(opts.domain ? { domain: opts.domain } : {}),
+  });
+}
+
 export interface AuthenticatedRequest extends express.Request {
   authUser?: User;
   sessionPayload?: SignedSessionPayload;
@@ -36,7 +105,7 @@ export interface AuthenticatedRequest extends express.Request {
 
 export function createRequireAuthMiddleware(serverVault: ServerVault) {
   return (req: express.Request, res: express.Response, next: express.NextFunction): void => {
-    const token = req.headers.authorization?.split(' ')[1];
+    const token = extractRequestToken(req);
     const check = serverVault.verifyOpaqueAuthToken(token);
     if (!check.valid || !check.user) {
       if (check.reason === 'USER_BANNED') {
@@ -176,6 +245,7 @@ export function mountAuthAndAdminRoutes(
       });
       return;
     }
+    setSessionCookie(req, res, outcome.token);
     res.json({ success: true, user: outcome.user, token: outcome.token });
   };
 
@@ -337,6 +407,62 @@ export function mountAuthAndAdminRoutes(
     res.json({ success: true, message: 'Đã đặt lại mật khẩu thành công!' });
   };
 
+  const saveOAuthState = async (state: string, redirectUri: string) => {
+    const record = { redirectUri, expiresAtMs: Date.now() + 5 * 60_000 };
+    if (runtimeBus) {
+      await runtimeBus.setJson(`auth:gg_state:${state}`, record, 300);
+    }
+    googleOauthStates.set(state, record);
+  };
+
+  const consumeOAuthState = async (state: string) => {
+    if (!state) return null;
+    if (runtimeBus) {
+      const fromBus = await runtimeBus.getJson<{ redirectUri: string; expiresAtMs: number }>(
+        `auth:gg_state:${state}`
+      );
+      if (fromBus) {
+        await runtimeBus.del(`auth:gg_state:${state}`);
+        googleOauthStates.delete(state);
+        return fromBus;
+      }
+    }
+    const mem = googleOauthStates.get(state) || null;
+    googleOauthStates.delete(state);
+    return mem;
+  };
+
+  const saveExchangeCode = async (
+    exchangeCode: string,
+    payload: { user: ClientUser; token: string; isNewUser: boolean }
+  ) => {
+    const record = { ...payload, expiresAtMs: Date.now() + 60_000 };
+    if (runtimeBus) {
+      await runtimeBus.setJson(`auth:gg_exchange:${exchangeCode}`, record, 60);
+    }
+    googleExchangeCodes.set(exchangeCode, record);
+  };
+
+  const consumeExchangeCode = async (code: string) => {
+    if (!code) return null;
+    if (runtimeBus) {
+      const fromBus = await runtimeBus.getJson<{
+        user: ClientUser;
+        token: string;
+        isNewUser: boolean;
+        expiresAtMs: number;
+      }>(`auth:gg_exchange:${code}`);
+      if (fromBus) {
+        await runtimeBus.del(`auth:gg_exchange:${code}`);
+        googleExchangeCodes.delete(code);
+        return fromBus;
+      }
+    }
+    const mem = googleExchangeCodes.get(code) || null;
+    googleExchangeCodes.delete(code);
+    return mem;
+  };
+
   const handleRegister: express.RequestHandler = (req, res) => {
     const body = req.body || {};
     if (body.accountType === 'TEACHER') {
@@ -345,6 +471,7 @@ export function mountAuthAndAdminRoutes(
         res.status(outcome.status).json({ error: outcome.error });
         return;
       }
+      setSessionCookie(req, res, outcome.token);
       res.status(201).json({
         success: true,
         user: outcome.user,
@@ -358,11 +485,19 @@ export function mountAuthAndAdminRoutes(
       res.status(outcome.status).json({ error: outcome.error });
       return;
     }
+    setSessionCookie(req, res, outcome.token);
     res.status(201).json({ success: true, user: outcome.user, token: outcome.token });
+  };
+
+  const handleLogout: express.RequestHandler = (req, res) => {
+    clearSessionCookie(req, res);
+    res.json({ success: true });
   };
 
   app.post('/api/auth/login', handleLogin);
   app.post('/auth/login', handleLogin);
+  app.post('/api/auth/logout', handleLogout);
+  app.post('/auth/logout', handleLogout);
   app.post('/api/auth/forgot-password', handleForgotPassword);
   app.post('/auth/forgot-password', handleForgotPassword);
   app.post('/api/auth/reset-password', handleResetPassword);
@@ -379,9 +514,10 @@ export function mountAuthAndAdminRoutes(
     });
   });
 
-  app.get('/api/auth/google/start', (req, res) => {
+  app.get('/api/auth/google/start', async (req, res) => {
     const cfg = getGoogleOAuthConfig(req);
     if (!cfg.configured) {
+      console.error('[Google OAuth] /start blocked: missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET');
       res.redirect(
         `/#google_error=${encodeURIComponent(
           'Máy chủ chưa cấu hình GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET trong .env.'
@@ -396,10 +532,7 @@ export function mountAuthAndAdminRoutes(
     }
 
     const state = crypto.randomBytes(24).toString('hex');
-    googleOauthStates.set(state, {
-      redirectUri: cfg.redirectUri,
-      expiresAtMs: now + 5 * 60_000,
-    });
+    await saveOAuthState(state, cfg.redirectUri);
 
     const params = new URLSearchParams({
       client_id: cfg.clientId,
@@ -412,9 +545,10 @@ export function mountAuthAndAdminRoutes(
     res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
   });
 
-  app.get('/api/auth/google/callback', async (req, res) => {
+  const handleGoogleCallback: express.RequestHandler = async (req, res) => {
     const oauthErr = String(req.query.error || '').trim();
     if (oauthErr) {
+      console.warn('[Google OAuth] Callback returned error from Google:', oauthErr, req.query.error_description || '');
       res.redirect(
         `/#google_error=${encodeURIComponent('Bạn đã hủy đăng nhập Google hoặc quyền truy cập bị từ chối.')}`
       );
@@ -423,10 +557,14 @@ export function mountAuthAndAdminRoutes(
 
     const code = String(req.query.code || '').trim();
     const state = String(req.query.state || '').trim();
-    const stateRecord = googleOauthStates.get(state);
-    googleOauthStates.delete(state);
+    const stateRecord = await consumeOAuthState(state);
 
     if (!code || !stateRecord || stateRecord.expiresAtMs < Date.now()) {
+      console.error('[Google OAuth] Invalid or expired state:', {
+        hasCode: Boolean(code),
+        hasStateRecord: Boolean(stateRecord),
+        expired: stateRecord ? stateRecord.expiresAtMs < Date.now() : null,
+      });
       res.redirect(
         `/#google_error=${encodeURIComponent('Phiên xác thực Google không hợp lệ hoặc đã hết hạn.')}`
       );
@@ -435,6 +573,7 @@ export function mountAuthAndAdminRoutes(
 
     const cfg = getGoogleOAuthConfig(req);
     if (!cfg.configured) {
+      console.error('[Google OAuth] Callback missing server GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET');
       res.redirect(
         `/#google_error=${encodeURIComponent('Thiếu cấu hình Google OAuth trên máy chủ.')}`
       );
@@ -455,13 +594,18 @@ export function mountAuthAndAdminRoutes(
       });
       const tokenJson = (await tokenRes.json().catch(() => null)) as {
         access_token?: string;
+        error?: string;
         error_description?: string;
       } | null;
       if (!tokenRes.ok || !tokenJson?.access_token) {
-        console.error('[Google OAuth] Token exchange failed:', tokenRes.status, tokenJson);
+        console.error('[Google OAuth] Token exchange failed:', {
+          status: tokenRes.status,
+          redirectUriUsed: stateRecord.redirectUri,
+          tokenJson,
+        });
         res.redirect(
           `/#google_error=${encodeURIComponent(
-            tokenJson?.error_description || 'Không đổi được mã xác thực Google.'
+            tokenJson?.error_description || tokenJson?.error || 'Không đổi được mã xác thực Google.'
           )}`
         );
         return;
@@ -477,6 +621,7 @@ export function mountAuthAndAdminRoutes(
         name?: string;
       } | null;
       if (!userInfoRes.ok || !userInfo?.email) {
+        console.error('[Google OAuth] Userinfo fetch failed:', userInfoRes.status, userInfo);
         res.redirect(
           `/#google_error=${encodeURIComponent('Không lấy được thông tin email từ tài khoản Google.')}`
         );
@@ -490,38 +635,49 @@ export function mountAuthAndAdminRoutes(
         emailVerified: userInfo.email_verified,
       });
       if (!outcome.ok) {
+        console.warn('[Google OAuth] Vault auth rejected user:', userInfo.email, outcome.error);
         res.redirect(`/#google_error=${encodeURIComponent(outcome.error)}`);
         return;
       }
+
+      // Persist HttpOnly session cookie (with Domain=.ap.vn on *.ap.vn) right on callback redirect.
+      setSessionCookie(req, res, outcome.token);
 
       const now = Date.now();
       for (const [k, v] of googleExchangeCodes.entries()) {
         if (v.expiresAtMs < now) googleExchangeCodes.delete(k);
       }
       const exchangeCode = crypto.randomBytes(24).toString('hex');
-      googleExchangeCodes.set(exchangeCode, {
+      await saveExchangeCode(exchangeCode, {
         user: outcome.user,
         token: outcome.token,
         isNewUser: outcome.isNewUser,
-        expiresAtMs: now + 60_000,
       });
 
       res.redirect(`/#google_code=${encodeURIComponent(exchangeCode)}`);
-    } catch {
+    } catch (err) {
+      console.error('[Google OAuth] Unexpected error during callback:', err);
       res.redirect(
         `/#google_error=${encodeURIComponent('Lỗi kết nối tới máy chủ Google OAuth. Vui lòng thử lại.')}`
       );
     }
-  });
+  };
 
-  app.post('/api/auth/google/exchange', (req, res) => {
+  app.get('/api/auth/google/callback', handleGoogleCallback);
+  app.get('/auth/callback', handleGoogleCallback);
+
+  app.post('/api/auth/google/exchange', async (req, res) => {
     const code = String(req.body?.code || '').trim();
-    const record = googleExchangeCodes.get(code);
-    googleExchangeCodes.delete(code);
+    const record = await consumeExchangeCode(code);
     if (!code || !record || record.expiresAtMs < Date.now()) {
+      console.warn('[Google OAuth] /exchange invalid or expired code:', {
+        hasCode: Boolean(code),
+        found: Boolean(record),
+      });
       res.status(400).json({ error: 'Mã xác thực Google đã hết hạn hoặc không hợp lệ.' });
       return;
     }
+    setSessionCookie(req, res, record.token);
     res.json({
       success: true,
       user: record.user,
@@ -536,6 +692,7 @@ export function mountAuthAndAdminRoutes(
       res.status(outcome.status).json({ error: outcome.error });
       return;
     }
+    setSessionCookie(req, res, outcome.token);
     res.status(201).json({
       success: true,
       user: outcome.user,
@@ -546,7 +703,11 @@ export function mountAuthAndAdminRoutes(
 
   app.get('/api/auth/me', requireAuth, (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
-    res.json({ success: true, user: stripUserPassword(authUser) });
+    res.json({
+      success: true,
+      user: stripUserPassword(authUser),
+      token: extractRequestToken(req),
+    });
   });
 
   app.post('/api/auth/teacher-resubmit', requireAuth, (req, res) => {
