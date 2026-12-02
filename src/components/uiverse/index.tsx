@@ -1020,25 +1020,20 @@ export const UiverseCodeTerminal: React.FC<CodeTerminalProps> = ({
       (d: PythonDiagnosticItem) => d.severity === 'FAIRNESS_GUARD'
     );
     if (hasFairnessGuard) {
-      try {
-        const baseRes = evaluatePythonCodeSubmission(code, functionName, testCases);
-        setEvalOutput({
-          ...baseRes,
-          passedCount: 0,
-          caseResults: baseRes.caseResults.map((c) => ({
-            ...c,
-            passed: false,
-            actualOutput: 'Bị chặn bởi FAIRNESS_GUARD (Hardcode)',
-          })),
-        });
-      } catch (err) {
-        setEvalOutput({
-          passedCount: 0,
-          totalCount: testCases.length,
-          syntaxError: err instanceof Error ? err.message : String(err),
-          caseResults: [],
-        });
-      }
+      setEvalOutput({
+        passedCount: 0,
+        totalCount: testCases.length,
+        caseResults: testCases.map((tc) => ({
+          id: tc.id,
+          description: tc.description,
+          input: tc.input,
+          passed: false,
+          actualOutput: 'Bị chặn bởi FAIRNESS_GUARD (Hardcode)',
+          expectedOutput: tc.expectedOutput,
+          executionMs: 1,
+          isHidden: tc.isHidden,
+        })),
+      });
       return;
     }
 

@@ -237,6 +237,7 @@ export const ChatDetailsDrawer: React.FC<ChatDetailsDrawerProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleSaveName()}
+                    aria-label="Lưu tên nhóm"
                     className="p-1.5 rounded-lg bg-[var(--chat-accent)] text-white cursor-pointer"
                     title="Lưu tên nhóm"
                   >
@@ -250,6 +251,7 @@ export const ChatDetailsDrawer: React.FC<ChatDetailsDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => setEditingName(true)}
+                      aria-label="Đổi tên nhóm"
                       className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
                       title="Đổi tên nhóm"
                     >

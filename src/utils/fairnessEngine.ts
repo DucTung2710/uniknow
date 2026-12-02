@@ -149,6 +149,18 @@ function tokenizeSafeExpression(input: string): AstToken[] {
           break;
         }
       }
+      if (j < input.length && (input[j] === 'e' || input[j] === 'E')) {
+        let expIdx = j + 1;
+        if (expIdx < input.length && (input[expIdx] === '+' || input[expIdx] === '-')) {
+          expIdx++;
+        }
+        if (expIdx < input.length && /\d/.test(input[expIdx])) {
+          while (expIdx < input.length && /\d/.test(input[expIdx])) {
+            expIdx++;
+          }
+          j = expIdx;
+        }
+      }
       const num = Number(input.slice(i, j));
       if (!Number.isFinite(num)) {
         throw new Error(`Số không hợp lệ: ${input.slice(i, j)}`);
@@ -394,7 +406,8 @@ export function evaluateSafeMath(
   // 3. Strict security whitelist check: remove permitted math function tokens, then allow only numeric/operator chars
   const strippedForCheck = expr
     .replace(/\bMath\.(sin|cos|tan|sqrt|abs|round|max|min|PI|pow|floor|ceil)\b/g, '')
-    .replace(/\b(sin_deg|cos_deg|tan_deg|sin|cos|tan|sqrt|abs|round|max|min|PI)\b/g, '');
+    .replace(/\b(sin_deg|cos_deg|tan_deg|sin|cos|tan|sqrt|abs|round|max|min|PI)\b/g, '')
+    .replace(/(?:\d+(?:\.\d+)?|\.\d+)[eE][+-]?\d+/g, '0');
 
   const safeMathRegex = /^[\d\s\+\-\*\/\%\(\)\.\,]+$/;
   if (!safeMathRegex.test(strippedForCheck)) {
@@ -471,7 +484,8 @@ export function evaluateSafeCondition(
 
   const stripped = cond
     .replace(/\bMath\.(abs|sqrt|round|max|min)\b/g, '')
-    .replace(/\b(abs|sqrt|round|max|min|true|false)\b/g, '');
+    .replace(/\b(abs|sqrt|round|max|min|true|false)\b/g, '')
+    .replace(/(?:\d+(?:\.\d+)?|\.\d+)[eE][+-]?\d+/g, '0');
 
   if (!/^[\d\s\+\-\*\/\%\(\)\.\,\>\<\=\!\&\|]+$/.test(stripped)) {
     throw new Error(`Điều kiện logic không hợp lệ: ${condition}`);

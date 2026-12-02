@@ -72,7 +72,7 @@ export interface ClassroomContextValue {
       tabSwitchCount?: number;
       timeSpentSeconds?: number;
     }
-  ) => void;
+  ) => Promise<boolean>;
 }
 
 const ClassroomContext = createContext<ClassroomContextValue | null>(null);

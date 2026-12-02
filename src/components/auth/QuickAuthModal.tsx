@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Lock, X, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -39,6 +39,8 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const turnstile = useTurnstile('login');
   const [mathAns, setMathAns] = useState('');
   const [lockSecsLeft, setLockSecsLeft] = useState<number>(() =>
@@ -58,16 +60,42 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !dialogRef.current.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !dialogRef.current.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      if (opener?.isConnected) opener.focus();
+    };
   }, [isOpen, onClose]);
 
   const handleQuickSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loading || !turnstile.ready) return;
+    if (submittingRef.current || loading || !turnstile.ready) return;
     setError('');
 
     if (lockSecsLeft > 0) {
@@ -85,10 +113,16 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
       return;
     }
 
+    submittingRef.current = true;
     setLoading(true);
-    const res = await login(loginId, password, remember, mathAns, turnstile.token);
-    setLoading(false);
-    turnstile.reset();
+    let res: Awaited<ReturnType<typeof login>>;
+    try {
+      res = await login(loginId, password, remember, mathAns, turnstile.token);
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
+      turnstile.reset();
+    }
 
     if (res.success) {
       setLoginId('');
@@ -122,6 +156,7 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-md"
         >
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="quick-auth-title"
@@ -175,7 +210,10 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
             {/* FORM ĐĂNG NHẬP CHÍNH */}
             <form onSubmit={handleQuickSubmit} className="space-y-4 pt-1">
               {error && (
-                <div className="p-3 rounded-xl bg-[#FFF1F2] dark:bg-[#E11D48]/15 border border-[#FECDD3] dark:border-[#E11D48]/35 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] leading-relaxed">
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-[#FFF1F2] dark:bg-[#E11D48]/15 border border-[#FECDD3] dark:border-[#E11D48]/35 text-xs font-semibold text-[#BE123C] dark:text-[#FDA4AF] leading-relaxed"
+                >
                   ⚠️ {error}
                 </div>
               )}

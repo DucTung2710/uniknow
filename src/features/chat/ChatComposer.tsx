@@ -276,6 +276,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           <button
             type="button"
             onClick={onCancelReply}
+            aria-label="Hủy trả lời"
             className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -306,6 +307,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               onCancelEdit();
               setText('');
             }}
+            aria-label="Hủy chỉnh sửa"
             className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -343,6 +345,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           <button
             type="button"
             onClick={() => setAttachment(null)}
+            aria-label="Bỏ tệp đính kèm"
             className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
             title="Bỏ tệp đính kèm"
           >

@@ -136,7 +136,10 @@ import {
   parseRouteFromHash,
   formatRouteHash,
   isProtectedRoute,
+  canAccessRouteForRole,
+  getDefaultRouteForRole,
 } from '../utils/hashRouter';
+import { countDistinctSubmittedAssignments } from '../utils/examSessionRecovery';
 
 export type AppRoute =
   | 'not-found'
@@ -604,7 +607,7 @@ interface AppContextValue {
       tabSwitchCount?: number;
       timeSpentSeconds?: number;
     }
-  ) => void;
+  ) => Promise<boolean>;
   // Autonomous Self-Diagnostics & Security Hardening Center
   diagnosticResults: DiagnosticCheckResult[];
   runSelfDiagnosticsAndAutoFix: () => DiagnosticCheckResult[];
@@ -1269,27 +1272,14 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           if (pendingHashRouteRef.current) {
             const pendingTarget = pendingHashRouteRef.current;
             pendingHashRouteRef.current = null;
-            const isAllowedTarget =
-              (pendingTarget !== 'admin' && pendingTarget !== 'teacher') ||
-              (pendingTarget === 'admin' && hydratedClientUser.role === 'SUPER_ADMIN') ||
-              (pendingTarget === 'teacher' &&
-                (hydratedClientUser.role === 'TEACHER' ||
-                  hydratedClientUser.role === 'SUPER_ADMIN'));
-            const fallbackRoute: AppRoute =
-              hydratedClientUser.role === 'SUPER_ADMIN'
-                ? 'admin'
-                : hydratedClientUser.role === 'TEACHER'
-                ? 'teacher'
-                : 'dashboard';
+            const isAllowedTarget = canAccessRouteForRole(
+              pendingTarget,
+              hydratedClientUser.role
+            );
+            const fallbackRoute = getDefaultRouteForRole(hydratedClientUser.role);
             navigateRoute(isAllowedTarget ? pendingTarget : fallbackRoute, false);
           } else if (route === 'landing' || route === 'auth') {
-            const fallbackRoute: AppRoute =
-              hydratedClientUser.role === 'SUPER_ADMIN'
-                ? 'admin'
-                : hydratedClientUser.role === 'TEACHER'
-                ? 'teacher'
-                : 'dashboard';
-            navigateRoute(fallbackRoute, false);
+            navigateRoute(getDefaultRouteForRole(hydratedClientUser.role), false);
           }
         } catch {
           return;
@@ -1308,7 +1298,32 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         headers: getClientAuthHeaders(),
         credentials: 'same-origin',
       })
-        .then((res) => (res.ok ? res.json() : null))
+        .then((res) => {
+          if (res.status === 401) {
+            if (!cancelled && currentUserAuthId) {
+              clearStaleSession();
+              setCurrentUser(null);
+              navigateRoute('auth', false);
+              addToast(
+                'warning',
+                'Phiên đăng nhập đã hết hạn',
+                'Phiên làm việc đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.'
+              );
+            }
+            return null;
+          }
+          if (!res.ok) {
+            if (!cancelled && currentUserAuthId) {
+              addToast(
+                'warning',
+                'Không thể tải dữ liệu mới nhất',
+                `Máy chủ tạm thời không phản hồi (mã ${res.status}). Đang hiển thị dữ liệu lưu cục bộ.`
+              );
+            }
+            return null;
+          }
+          return res.json();
+        })
       .then(
         (
           snapshot: {
@@ -1384,7 +1399,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         }
       )
         .catch(() => {
-          // Offline / local mode continues smoothly
+          if (!cancelled && currentUserAuthId) {
+            addToast(
+              'warning',
+              'Mất kết nối máy chủ',
+              'Không thể đồng bộ dữ liệu trực tuyến lúc này. Kiểm tra lại kết nối mạng của bạn.'
+            );
+          }
         });
     };
 
@@ -1392,7 +1413,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     return () => {
       cancelled = true;
     };
-  }, [currentUserAuthId, toClientUser, navigateRoute]);
+  }, [currentUserAuthId, toClientUser, navigateRoute, addToast]);
 
   // Enforce Auth Gate on protected routes & sync URL hash
   const setRoute = useCallback(
@@ -1405,6 +1426,15 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           'Vui lòng đăng nhập tài khoản để mở khóa không gian học tập và thi đấu Deep Learning.'
         );
         navigateRoute('auth');
+        return;
+      }
+      if (currentUser && !canAccessRouteForRole(nextRoute, currentUser.role)) {
+        addToast(
+          'warning',
+          'Không đủ quyền truy cập',
+          'Tài khoản của bạn không có quyền mở trang này.'
+        );
+        navigateRoute(getDefaultRouteForRole(currentUser.role), false);
         return;
       }
       navigateRoute(nextRoute);
@@ -1423,6 +1453,15 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         setRouteState('auth');
         return;
       }
+      if (currentUser && !canAccessRouteForRole(parsed, currentUser.role)) {
+        addToast(
+          'warning',
+          'Không đủ quyền truy cập',
+          'Tài khoản của bạn không có quyền mở trang này.'
+        );
+        navigateRoute(getDefaultRouteForRole(currentUser.role), false);
+        return;
+      }
       setRouteState(parsed);
     };
 
@@ -1432,7 +1471,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       window.removeEventListener('hashchange', syncFromWindowHash);
       window.removeEventListener('popstate', syncFromWindowHash);
     };
-  }, [currentUser]);
+  }, [currentUser, addToast, navigateRoute]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -1444,6 +1483,8 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     if (!currentUser && isProtectedRoute(route)) {
       pendingHashRouteRef.current = route;
       navigateRoute('auth', false);
+    } else if (currentUser && !canAccessRouteForRole(route, currentUser.role)) {
+      navigateRoute(getDefaultRouteForRole(currentUser.role), false);
     } else if (typeof window !== 'undefined') {
       const expectedHash = formatRouteHash(route);
       if (window.location.hash !== expectedHash) {
@@ -5045,12 +5086,12 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     }
   };
 
-  const studentSubmitAssignment: AppContextValue['studentSubmitAssignment'] = (
+  const studentSubmitAssignment: AppContextValue['studentSubmitAssignment'] = async (
     classroomId,
     assignmentId,
     payload
   ) => {
-    if (!currentUser) return;
+    if (!currentUser) return false;
     const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
     const seedSig = `SEED-CLS-${currentUser.id.slice(-4).toUpperCase()}-${Date.now()
       .toString(36)
@@ -5087,48 +5128,85 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       xpBonusAwarded: hasAuthoritativeAutoScore ? 40 : 0,
     };
 
+    let savedSub = newSub;
+    // Sync student homework submission to server vault so Teacher on Device A can view & grade it
+    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      try {
+        const res = await fetch('/api/db/submissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            classroomId,
+            assignmentId,
+            submission: newSub,
+          }),
+        });
+        if (res.status === 401) {
+          addToast(
+            'warning',
+            'Phiên đăng nhập đã hết hạn',
+            'Vui lòng đăng nhập lại để nộp bài tập. Bản nháp đã được giữ trên thiết bị.'
+          );
+          return false;
+        }
+        if (!res.ok) {
+          const errData = (await res.json().catch(() => ({}))) as { error?: string };
+          addToast(
+            'error',
+            'Không thể nộp bài tập',
+            errData?.error || 'Máy chủ từ chối bài nộp. Vui lòng thử lại.'
+          );
+          return false;
+        }
+        const data = (await res.json().catch(() => ({}))) as {
+          submission?: StudentHomeworkSubmission;
+        };
+        if (data?.submission) {
+          savedSub = data.submission;
+        }
+      } catch {
+        addToast(
+          'error',
+          'Không thể nộp bài (mất kết nối)',
+          'Bản nháp của bạn vẫn được giữ an toàn trên thiết bị. Hãy kiểm tra mạng và nộp lại.'
+        );
+        return false;
+      }
+    }
+
     setClassrooms((prev) =>
       prev.map((cls) => {
         if (cls.id !== classroomId) return cls;
+        const nextAssignments = cls.assignments.map((asg) => {
+          if (asg.id !== assignmentId) return asg;
+          const otherSubs = asg.submissions.filter(
+            (s) => s.studentUserId !== currentUser.id
+          );
+          return {
+            ...asg,
+            submissions: [savedSub, ...otherSubs],
+          };
+        });
+        const submittedCount = countDistinctSubmittedAssignments(nextAssignments, currentUser.id);
         return {
           ...cls,
-          assignments: cls.assignments.map((asg) => {
-            if (asg.id !== assignmentId) return asg;
-            const otherSubs = asg.submissions.filter(
-              (s) => s.studentUserId !== currentUser.id
-            );
-            return {
-              ...asg,
-              submissions: [newSub, ...otherSubs],
-            };
-          }),
+          assignments: nextAssignments,
           students: cls.students.map((st) =>
             st.userId === currentUser.id
-              ? { ...st, assignmentsSubmitted: st.assignmentsSubmitted + 1 }
+              ? { ...st, assignmentsSubmitted: submittedCount }
               : st
           ),
         };
       })
     );
 
-    // Sync student homework submission to server vault so Teacher on Device A can view & grade it
-    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-      void fetch('/api/db/submissions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
-        body: JSON.stringify({
-          classroomId,
-          assignmentId,
-          submission: newSub,
-        }),
-      }).catch(() => {});
-    }
-
     addToast(
       'success',
       'Đã nộp bài tập thành công!',
-      `Mã định danh bài làm của bạn: ${seedSig}.`
+      `Mã định danh bài làm của bạn: ${savedSub.seedSignatureUsed || seedSig}.`
     );
+    return true;
   };
 
   const runSelfDiagnosticsAndAutoFix = useCallback((): DiagnosticCheckResult[] => {

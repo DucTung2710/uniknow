@@ -63,3 +63,15 @@ export function parseRouteFromHash(rawHash: string): HashAppRoute | null {
 export function formatRouteHash(route: HashAppRoute): string {
   return `#/${route}`;
 }
+
+export function canAccessRouteForRole(route: HashAppRoute, role?: string | null): boolean {
+  if (route === 'admin') return role === 'SUPER_ADMIN';
+  if (route === 'teacher') return role === 'TEACHER' || role === 'SUPER_ADMIN';
+  return true;
+}
+
+export function getDefaultRouteForRole(role?: string | null): HashAppRoute {
+  if (role === 'SUPER_ADMIN') return 'admin';
+  if (role === 'TEACHER') return 'teacher';
+  return 'dashboard';
+}

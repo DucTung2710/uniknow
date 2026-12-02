@@ -1,7 +1,6 @@
 import { transpilePythonFunctionToJs } from './fairnessEngine';
 import { sanitizeCodeAndFormulaFirewall } from './securityCrypto';
 import {
-  PYTHON_BUILTIN_NAMES,
   PYTHON_WORKER_BUILTINS_SOURCE,
   createPythonBuiltinsMap,
 } from './pythonRuntimeHelpers';
@@ -257,25 +256,34 @@ export async function executeCodeInWorker(
       typeof URL.createObjectURL === 'function';
 
     if (isBrowserWorkerAvailable) {
-      const builtinArgNamesJson = JSON.stringify(Array.from(PYTHON_BUILTIN_NAMES));
-      const builtinValuesList = PYTHON_BUILTIN_NAMES.join(', ');
+      const safeParamNames = paramNames.filter((p) => /^[A-Za-z_]\w*$/.test(p));
+      if (safeParamNames.length !== paramNames.length) {
+        resolve({
+          success: false,
+          error: 'SyntaxError: Tên tham số hàm không hợp lệ.',
+          executionMs: Math.max(1, Math.round(performance.now() - startMs)),
+          runtimeEngine: 'ISOLATED_WORKER_JS',
+        });
+        return;
+      }
+
+      const runnerDeclaration =
+        safeParamNames.length > 0
+          ? `const __userRunner = function(${safeParamNames.join(', ')}) {\n${transpiledCode}\n};`
+          : `const __userRunner = function() {\n${transpiledCode}\n};`;
 
       const workerCode = `
         self.onmessage = function(e) {
-          const { code, paramNames, argsJson } = e.data;
+          const { argsJson } = e.data;
           try {
             ${PYTHON_WORKER_BUILTINS_SOURCE}
             const parsedArgs = JSON.parse('[' + argsJson + ']');
-            const builtinNames = ${builtinArgNamesJson};
-            const builtinValues = [${builtinValuesList}];
-
+            ${runnerDeclaration}
             let res;
-            if (Array.isArray(paramNames) && paramNames.length > 0) {
-              const fn = new Function(...builtinNames, ...paramNames, code);
-              res = fn(...builtinValues, ...parsedArgs);
+            if (${safeParamNames.length > 0 ? 'true' : 'false'}) {
+              res = __userRunner(...parsedArgs);
             } else {
-              const fn = new Function(...builtinNames, code);
-              const maybeFn = fn(...builtinValues);
+              const maybeFn = __userRunner();
               res = typeof maybeFn === 'function' ? maybeFn(...parsedArgs) : maybeFn;
             }
             self.postMessage({ success: true, result: res });
@@ -343,9 +351,6 @@ export async function executeCodeInWorker(
       };
 
       worker.postMessage({
-        code: transpiledCode,
-        paramNames,
-        fnName,
         argsJson,
       });
       return;

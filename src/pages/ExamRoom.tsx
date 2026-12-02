@@ -52,6 +52,12 @@ import {
 import { installSourceGuard } from '../utils/sourceGuard';
 import { getClientAuthHeaders } from '../utils/securityCrypto';
 import { accumulateQuestionElapsedMs } from '../utils/uiHelpers';
+import {
+  clearActiveExamSnapshot,
+  computeRemainingSeconds,
+  loadActiveExamSnapshot,
+  saveActiveExamSnapshot,
+} from '../utils/examSessionRecovery';
 import { playWarningBuzzer } from '../utils/soundEffects';
 import { KienMascot } from '../components/mascot/KienMascot';
 import { FptBrandBadge } from '../components/branding/FptBrandMark';
@@ -177,6 +183,8 @@ export const ExamRoom: React.FC = () => {
   const [timeSpentMsByQuestion, setTimeSpentMsByQuestion] = useState<Record<string, number>>({});
   const questionStartRef = useRef<number>(Date.now());
   const examStartRef = useRef<number>(Date.now());
+  const examDeadlineAtMsRef = useRef<number | null>(null);
+  const restoredExamUserRef = useRef<string | null>(null);
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const flaggedIdsRef = useRef(flaggedIds);
@@ -451,6 +459,7 @@ export const ExamRoom: React.FC = () => {
     setMistakeExplanations({});
     setFlaggedIds([]);
     const secs = req.durationMinutes * 60;
+    examDeadlineAtMsRef.current = Date.now() + secs * 1000;
     setRemainingSeconds(secs);
     setTotalSeconds(secs);
     setTabSwitchCount(0);
@@ -588,6 +597,7 @@ export const ExamRoom: React.FC = () => {
     setMistakeExplanations({});
     setFlaggedIds([]);
     const secs = durationMinutes * 60;
+    examDeadlineAtMsRef.current = Date.now() + secs * 1000;
     setRemainingSeconds(secs);
     setTotalSeconds(secs);
     setTabSwitchCount(0);
@@ -797,6 +807,7 @@ export const ExamRoom: React.FC = () => {
       setAnswers(restoredAnswers);
       setMistakeExplanations({});
       setFlaggedIds(restoredFlaggedIds);
+      examDeadlineAtMsRef.current = Date.now() + secs * 1000;
       setRemainingSeconds(secs);
       setTotalSeconds(secs);
       setTabSwitchCount(0);
@@ -1044,20 +1055,121 @@ export const ExamRoom: React.FC = () => {
   }, [examPhase, addToast]);
 
   useEffect(() => {
+    if (examPhase !== 'setup') return;
+    if (restoredExamUserRef.current === actor.id) return;
+    if (noctoriumExamRequest) return;
+    let hasPendingCode = false;
+    try {
+      hasPendingCode = Boolean((sessionStorage.getItem('uniknow_pending_exam_code') || '').trim());
+    } catch {
+      hasPendingCode = false;
+    }
+    if (hasPendingCode) return;
+
+    restoredExamUserRef.current = actor.id;
+    const snap = loadActiveExamSnapshot(actor.id);
+    if (!snap) return;
+
+    serverSessionIdRef.current = snap.serverSessionId;
+    isTeacherCodeSessionRef.current = snap.isTeacherCodeSession;
+    setIsTeacherCodeSession(snap.isTeacherCodeSession);
+    teacherExamPolicyRef.current = snap.teacherExamPolicy;
+    setTeacherExamPolicy(snap.teacherExamPolicy);
+    setServerAuthoritativeMode(snap.serverAuthoritativeMode);
+    setSelectedSubject(snap.selectedSubject);
+    setDurationMinutes(snap.durationMinutes);
+    setSeedSignature(snap.seedSignature);
+    setActiveTournamentTitle(snap.activeTournamentTitle);
+    setActiveNoctoriumReq(snap.activeNoctoriumReq);
+    setExamQuestions(snap.examQuestions);
+    setCurrentIndex(
+      Math.max(0, Math.min(snap.examQuestions.length - 1, Number(snap.currentIndex || 0)))
+    );
+    setAnswers(snap.answers || {});
+    setFlaggedIds(Array.isArray(snap.flaggedIds) ? snap.flaggedIds : []);
+    setTabSwitchCount(Number(snap.tabSwitchCount || 0));
+    setTimeSpentMsByQuestion(snap.timeSpentMsByQuestion || {});
+    setTimelineEvents(Array.isArray(snap.timelineEvents) ? snap.timelineEvents : []);
+    setTotalSeconds(snap.totalSeconds);
+    examDeadlineAtMsRef.current = snap.deadlineAtMs;
+    setRemainingSeconds(computeRemainingSeconds(snap.deadlineAtMs));
+    examStartRef.current = snap.startedAtMs || Date.now();
+    questionStartRef.current = Date.now();
+    autoSubmittedRef.current = false;
+    setIsSubmittingExam(false);
+    setExamPhase('active');
+    addToast(
+      'success',
+      'Đã khôi phục phiên thi đang làm dở',
+      'Tiến độ làm bài và đồng hồ đã được khôi phục sau khi tải lại trang.'
+    );
+  }, [examPhase, actor.id, noctoriumExamRequest, addToast]);
+
+  useEffect(() => {
+    if (examPhase !== 'active' || examQuestions.length === 0) return;
+    const deadlineAtMs =
+      examDeadlineAtMsRef.current ?? Date.now() + Math.max(0, remainingSeconds) * 1000;
+    examDeadlineAtMsRef.current = deadlineAtMs;
+    saveActiveExamSnapshot(actor.id, {
+      userId: actor.id,
+      savedAtMs: Date.now(),
+      startedAtMs: examStartRef.current,
+      deadlineAtMs,
+      totalSeconds,
+      durationMinutes,
+      selectedSubject,
+      seedSignature,
+      serverSessionId: serverSessionIdRef.current,
+      serverAuthoritativeMode,
+      isTeacherCodeSession,
+      teacherExamPolicy,
+      activeTournamentTitle,
+      activeNoctoriumReq,
+      examQuestions,
+      currentIndex,
+      answers,
+      flaggedIds,
+      tabSwitchCount,
+      timeSpentMsByQuestion,
+      timelineEvents,
+    });
+  }, [
+    examPhase,
+    actor.id,
+    totalSeconds,
+    durationMinutes,
+    selectedSubject,
+    seedSignature,
+    serverAuthoritativeMode,
+    isTeacherCodeSession,
+    teacherExamPolicy,
+    activeTournamentTitle,
+    activeNoctoriumReq,
+    examQuestions,
+    currentIndex,
+    answers,
+    flaggedIds,
+    tabSwitchCount,
+    timeSpentMsByQuestion,
+    timelineEvents,
+  ]);
+
+  useEffect(() => {
     if (examPhase !== 'active') return;
-    const timer = setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          if (!autoSubmittedRef.current) {
-            setTimeout(() => handleSubmitRef.current(), 0);
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
+    if (examDeadlineAtMsRef.current === null) {
+      examDeadlineAtMsRef.current = Date.now() + Math.max(0, remainingSeconds) * 1000;
+    }
+    const tick = () => {
+      const deadlineAtMs = examDeadlineAtMsRef.current ?? Date.now();
+      const next = computeRemainingSeconds(deadlineAtMs, Date.now());
+      setRemainingSeconds(next);
+      if (next <= 0 && !autoSubmittedRef.current) {
+        clearInterval(timer);
+        setTimeout(() => handleSubmitRef.current(), 0);
+      }
       setBlurPenaltySeconds((b) => (b > 0 ? b - 1 : 0));
-    }, 1000);
+    };
+    const timer = setInterval(tick, 1000);
 
     return () => clearInterval(timer);
   }, [examPhase]);
@@ -1167,6 +1279,7 @@ export const ExamRoom: React.FC = () => {
 
     // 1. Primary path: Server-Authoritative Grading (/api/exam/grade-authoritative)
     const activeSessionId = serverSessionIdRef.current;
+    let lastServerStatus: number | null = null;
     if (activeSessionId) {
       const retryDelays = [
         600 + Math.random() * 400,
@@ -1189,11 +1302,13 @@ export const ExamRoom: React.FC = () => {
             }),
           });
           res = attemptRes;
+          lastServerStatus = attemptRes.status;
           if (attemptRes.ok || attemptRes.status < 500) {
             break;
           }
         } catch {
           res = null;
+          lastServerStatus = null;
         }
         if (attempt < retryDelays.length) {
           await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
@@ -1239,6 +1354,8 @@ export const ExamRoom: React.FC = () => {
         setViolationModal({ open: false, count: 0, message: '' });
         setIsSubmittingExam(false);
         serverSessionIdRef.current = null;
+        examDeadlineAtMsRef.current = null;
+        clearActiveExamSnapshot(actor.id);
         try {
           localStorage.removeItem(`uniknow_exam_draft_${activeSessionId}`);
         } catch {}
@@ -1252,26 +1369,32 @@ export const ExamRoom: React.FC = () => {
       }
     }
 
-    if (isTeacherCodeSessionRef.current) {
-      if (activeSessionId) {
-        try {
-          localStorage.setItem(
-            `uniknow_exam_draft_${activeSessionId}`,
-            JSON.stringify({
-              answers: latestAnswers,
-              flaggedIds: latestFlagged,
-              updatedAt: Date.now(),
-            })
-          );
-        } catch {}
-      }
+    if (activeSessionId) {
+      try {
+        localStorage.setItem(
+          `uniknow_exam_draft_${activeSessionId}`,
+          JSON.stringify({
+            answers: latestAnswers,
+            flaggedIds: latestFlagged,
+            updatedAt: Date.now(),
+          })
+        );
+      } catch {}
       autoSubmittedRef.current = false;
       setIsSubmittingExam(false);
-      addToast(
-        'warning',
-        'Mạng trường đang chập chờn — Đã lưu bài an toàn',
-        'Đáp án của em đã được lưu nháp trên thiết bị. Hãy kiểm tra Wi-Fi và bấm Nộp Bài lại trong thời gian ân hạn!'
-      );
+      if (lastServerStatus === 401) {
+        addToast(
+          'warning',
+          'Phiên đăng nhập đã hết hạn — Đã lưu nháp bài thi',
+          'Đáp án của em đã được lưu nháp trên thiết bị. Hãy đăng nhập lại rồi nộp bài!'
+        );
+      } else {
+        addToast(
+          'warning',
+          'Mạng trường đang chập chờn — Đã lưu bài an toàn',
+          'Đáp án của em đã được lưu nháp trên thiết bị. Hãy kiểm tra Wi-Fi và bấm Nộp Bài lại trong thời gian ân hạn!'
+        );
+      }
       return;
     }
 
@@ -1375,6 +1498,8 @@ export const ExamRoom: React.FC = () => {
     setCompletedServerSessionId(null);
     setViolationModal({ open: false, count: 0, message: '' });
     setIsSubmittingExam(false);
+    examDeadlineAtMsRef.current = null;
+    clearActiveExamSnapshot(actor.id);
     if (activeSessionId) {
       serverSessionIdRef.current = null;
       try {
@@ -2175,6 +2300,7 @@ export const ExamRoom: React.FC = () => {
                     <button
                       key={q.instanceId}
                       type="button"
+                      aria-label={`Câu ${idx + 1}${isAnswered ? ', đã trả lời' : ', chưa trả lời'}`}
                       onClick={() => {
                         recordCurrentQuestionTime();
                         setCurrentIndex(idx);
@@ -2398,9 +2524,10 @@ export const ExamRoom: React.FC = () => {
                     <UiverseMagicButton
                       variant="emerald"
                       size="sm"
+                      disabled={isSubmittingExam}
                       onClick={() => handleSubmitExam()}
                     >
-                      ✓ Hoàn Tất & Nộp Bài Thi
+                      {isSubmittingExam ? 'Đang nộp...' : '✓ Hoàn Tất & Nộp Bài Thi'}
                     </UiverseMagicButton>
                   )}
                 </div>
@@ -2460,6 +2587,7 @@ export const ExamRoom: React.FC = () => {
                               <button
                                 key={q.instanceId}
                                 type="button"
+                                aria-label={`Câu ${idx + 1}${isAnswered ? ', đã trả lời' : ', chưa trả lời'}${isFlag ? ', đã cắm cờ' : ''}`}
                                 onClick={() => {
                                   recordCurrentQuestionTime();
                                   setCurrentIndex(idx);
@@ -2496,6 +2624,7 @@ export const ExamRoom: React.FC = () => {
                       <button
                         key={q.instanceId}
                         type="button"
+                        aria-label={`Câu ${idx + 1}${isAnswered ? ', đã trả lời' : ', chưa trả lời'}${isFlag ? ', đã cắm cờ' : ''}`}
                         onClick={() => {
                           recordCurrentQuestionTime();
                           setCurrentIndex(idx);
@@ -2752,6 +2881,7 @@ export const ExamRoom: React.FC = () => {
                         requestId: `retry_${Date.now()}`,
                       });
                     } else {
+                      clearActiveExamSnapshot(actor.id);
                       setExamPhase('setup');
                     }
                   }}

@@ -1,4 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+
+function getHomeworkDraftKey(userId: string, classroomId: string, assignmentId: string): string {
+  return `uniknow_hw_draft_${userId}_${classroomId}_${assignmentId}`;
+}
 import { getStudentClassrooms, getStudentSubmission, getSubmissionLabel } from './studentAssignments';
 import './student.css';
 import { useApp, type AppRoute } from '../context/AppContext';
@@ -67,7 +71,29 @@ export const StudentDashboard: React.FC = () => {
   } | null>(null);
   const [homeworkWrittenText, setHomeworkWrittenText] = useState('');
   const [homeworkPythonCode, setHomeworkPythonCode] = useState('');
+  const [isSubmittingHomework, setIsSubmittingHomework] = useState(false);
+  const submittingHomeworkRef = useRef(false);
   const homeworkOpenedAtRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    if (!currentUser || !activeHomeworkModal) return;
+    try {
+      localStorage.setItem(
+        getHomeworkDraftKey(
+          currentUser.id,
+          activeHomeworkModal.classroomId,
+          activeHomeworkModal.assignmentId
+        ),
+        JSON.stringify({
+          written: homeworkWrittenText,
+          python: homeworkPythonCode,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [currentUser, activeHomeworkModal, homeworkWrittenText, homeworkPythonCode]);
 
   if (!currentUser) {
     return (
@@ -322,8 +348,22 @@ export const StudentDashboard: React.FC = () => {
                     >Mở phòng thi</button>
                   ) : (
                     <button type="button" className="student-task-action" onClick={() => {
-                      setHomeworkWrittenText('');
-                      setHomeworkPythonCode('');
+                      let draftWritten = '';
+                      let draftPython = '';
+                      try {
+                        const raw = localStorage.getItem(
+                          getHomeworkDraftKey(activeProfile.id, cls.id, asg.id)
+                        );
+                        if (raw) {
+                          const parsed = JSON.parse(raw) as { written?: string; python?: string };
+                          if (typeof parsed?.written === 'string') draftWritten = parsed.written;
+                          if (typeof parsed?.python === 'string') draftPython = parsed.python;
+                        }
+                      } catch {}
+                      setHomeworkWrittenText(draftWritten);
+                      setHomeworkPythonCode(draftPython);
+                      setIsSubmittingHomework(false);
+                      submittingHomeworkRef.current = false;
                       homeworkOpenedAtRef.current = Date.now();
                       setActiveHomeworkModal({ classroomId: cls.id, assignmentId: asg.id, title: asg.title, description: asg.description, deliveryMode: asg.deliveryMode, attachmentPreview: asg.attachments[0]?.previewContentOrDataUrl });
                     }}>Xem đề & nộp bài</button>
@@ -1047,7 +1087,9 @@ export const StudentDashboard: React.FC = () => {
             <div className="flex justify-end gap-2">
               <UiverseMagicButton
                 variant="emerald"
+                disabled={isSubmittingHomework}
                 onClick={() => {
+                  if (submittingHomeworkRef.current) return;
                   if (!homeworkWrittenText.trim() && !(activeHomeworkModal.deliveryMode === 'CODING_LAB_PYTHON10' && homeworkPythonCode.trim())) {
                     addToast('warning', 'Chưa có bài làm', 'Nhập lời giải hoặc mã Python trước khi nộp.');
                     return;
@@ -1061,11 +1103,27 @@ export const StudentDashboard: React.FC = () => {
                       tabSwitchCount: 0,
                       timeSpentSeconds: Math.max(1, Math.round((Date.now() - homeworkOpenedAtRef.current) / 1000)),
                     }
-                  );
-                  setActiveHomeworkModal(null);
+                  ).then((ok) => {
+                    submittingHomeworkRef.current = false;
+                    setIsSubmittingHomework(false);
+                    if (ok) {
+                      try {
+                        localStorage.removeItem(
+                          getHomeworkDraftKey(
+                            activeProfile.id,
+                            activeHomeworkModal.classroomId,
+                            activeHomeworkModal.assignmentId
+                          )
+                        );
+                      } catch {}
+                      setActiveHomeworkModal(null);
+                    }
+                  });
+                  submittingHomeworkRef.current = true;
+                  setIsSubmittingHomework(true);
                 }}
               >
-                Nộp bài cho giáo viên
+                {isSubmittingHomework ? 'Đang nộp bài...' : 'Nộp bài cho giáo viên'}
               </UiverseMagicButton>
             </div>
           </div>

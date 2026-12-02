@@ -1131,6 +1131,7 @@ export const AppShell: React.FC<{
               <button
                 type="button"
                 onClick={() => handleNavClick('landing')}
+                aria-label="Về trang chủ Deep Learning"
                 className="flex items-center gap-2 min-w-0 cursor-pointer group"
                 title="Về trang chủ Deep Learning"
               >
@@ -1277,6 +1278,7 @@ export const AppShell: React.FC<{
                   <button
                     type="button"
                     onClick={() => handleNavClick('admin')}
+                    aria-label="Quản trị hệ thống"
                     title="Quản trị hệ thống"
                     className={`w-full flex items-center ${
                       isCollapsed ? 'justify-center px-2 py-2.5' : 'gap-2.5 px-3 py-2.5'
@@ -1539,18 +1541,18 @@ export const AppShell: React.FC<{
               <div className="text-[11px] font-semibold tracking-wide text-[#78716C] dark:text-[#A1A1AA]">
                 Hệ sinh thái
               </div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-[13px]">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[13px]">
                 <button
                   type="button"
                   onClick={() => handleNavClick('leaderboard')}
-                  className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#F97316] dark:hover:text-[#FB923C] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
+                  className="min-h-[40px] py-2 inline-flex items-center text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#F97316] dark:hover:text-[#FB923C] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
                 >
                   Bảng xếp hạng
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavClick('feedback')}
-                  className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#F97316] dark:hover:text-[#FB923C] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
+                  className="min-h-[40px] py-2 inline-flex items-center text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#F97316] dark:hover:text-[#FB923C] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
                 >
                   Góp ý &amp; hỗ trợ
                 </button>
@@ -1560,7 +1562,7 @@ export const AppShell: React.FC<{
                     playMechanicalClick();
                     setPrivacyOpen(true);
                   }}
-                  className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#059669] dark:hover:text-[#34D399] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
+                  className="min-h-[40px] py-2 inline-flex items-center text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#059669] dark:hover:text-[#34D399] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
                 >
                   🛡️ Bảo mật dữ liệu (NĐ 13/2023)
                 </button>
@@ -1568,7 +1570,7 @@ export const AppShell: React.FC<{
                   type="button"
                   onClick={() => handleNavClick('admin')}
                   hidden={currentUser?.role !== 'SUPER_ADMIN'}
-                  className="text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#B45309] dark:hover:text-[#FBBF24] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
+                  className="min-h-[40px] py-2 inline-flex items-center text-left font-medium text-[#44403C] dark:text-[#D4D4D8] hover:text-[#B45309] dark:hover:text-[#FBBF24] hover:underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap w-fit"
                 >
                   Quản trị hệ thống
                 </button>

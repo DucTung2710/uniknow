@@ -799,6 +799,7 @@ export const ChatPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setReportingMsg(null)}
+                aria-label="Đóng cửa sổ báo cáo tin nhắn"
                 className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
               >
                 <X className="w-4 h-4" />

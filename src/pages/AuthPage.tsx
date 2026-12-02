@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck,
   Sparkles,
@@ -87,6 +87,7 @@ export const AuthPage: React.FC = () => {
     return () => clearInterval(timer);
   }, [lockoutUntilMs]);
 
+  const submittingRef = useRef(false);
   const [bannedModalUser, setBannedModalUser] = useState<ClientUser | null>(null);
   const [appealReason, setAppealReason] = useState('');
 
@@ -246,7 +247,7 @@ export const AuthPage: React.FC = () => {
 
   const handleTeacherRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (authBusy || !turnstile.ready) return;
+    if (submittingRef.current || authBusy || !turnstile.ready) return;
     setTError('');
     if (tFullName.trim().split(/\s+/).length < 2) {
       setTError('Vui lòng nhập họ và tên Giáo viên có ít nhất 2 từ.');
@@ -269,28 +270,34 @@ export const AuthPage: React.FC = () => {
       return;
     }
 
+    submittingRef.current = true;
     setAuthBusy(true);
-    const res = await registerTeacherCanvaFlow({
-      turnstileToken: turnstile.token,
-      fullName: tFullName,
-      username: tUsername,
-      email: tEmail,
-      password: tPassword,
-      phoneNumber: '0900000000',
-      schoolName: tSchoolName,
-      provinceCity: tProvince,
-      primarySubjectId: tPrimarySubject,
-      assignedClassNames: tClassesInput
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      yearsOfExperience: tExpYears,
-      proofDocType: tProofDocType,
-      proofImageDataUrl: tProofImageDataUrl,
-      portfolioOrNote: tNote,
-    });
-    setAuthBusy(false);
-    turnstile.reset();
+    let res: Awaited<ReturnType<typeof registerTeacherCanvaFlow>>;
+    try {
+      res = await registerTeacherCanvaFlow({
+        turnstileToken: turnstile.token,
+        fullName: tFullName,
+        username: tUsername,
+        email: tEmail,
+        password: tPassword,
+        phoneNumber: '0900000000',
+        schoolName: tSchoolName,
+        provinceCity: tProvince,
+        primarySubjectId: tPrimarySubject,
+        assignedClassNames: tClassesInput
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        yearsOfExperience: tExpYears,
+        proofDocType: tProofDocType,
+        proofImageDataUrl: tProofImageDataUrl,
+        portfolioOrNote: tNote,
+      });
+    } finally {
+      submittingRef.current = false;
+      setAuthBusy(false);
+      turnstile.reset();
+    }
 
     if (!res.success && res.error) {
       setTError(res.error);
@@ -299,7 +306,7 @@ export const AuthPage: React.FC = () => {
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (authBusy || !turnstile.ready) return;
+    if (submittingRef.current || authBusy || !turnstile.ready) return;
     setLoginError('');
     setResetSuccessBanner('');
     if (lockSecsLeft > 0) {
@@ -319,10 +326,16 @@ export const AuthPage: React.FC = () => {
       return;
     }
 
+    submittingRef.current = true;
     setAuthBusy(true);
-    const res = await login(loginId, loginPass, rememberDevice, mathAns, turnstile.token);
-    setAuthBusy(false);
-    turnstile.reset();
+    let res: Awaited<ReturnType<typeof login>>;
+    try {
+      res = await login(loginId, loginPass, rememberDevice, mathAns, turnstile.token);
+    } finally {
+      submittingRef.current = false;
+      setAuthBusy(false);
+      turnstile.reset();
+    }
     if (!res.success) {
       setMathAns('');
       if (res.isBanned && res.bannedUser) {
@@ -363,27 +376,33 @@ export const AuthPage: React.FC = () => {
   };
 
   const handleCompleteRegister = async () => {
-    if (authBusy || !turnstile.ready) return;
+    if (submittingRef.current || authBusy || !turnstile.ready) return;
     setRegError('');
     if (!honorPledge) {
       setRegError('Bạn cần tích chọn đồng ý tuân thủ Luật Công Bằng của Deep Learning.');
       return;
     }
+    submittingRef.current = true;
     setAuthBusy(true);
-    const res = await registerStudent({
-      turnstileToken: turnstile.token,
-      fullName,
-      username,
-      email,
-      password,
-      schoolName,
-      className,
-      schoolStudentCode: schoolStudentCode.trim() || undefined,
-      textbookSet,
-      selectedSubjects,
-    });
-    setAuthBusy(false);
-    turnstile.reset();
+    let res: Awaited<ReturnType<typeof registerStudent>>;
+    try {
+      res = await registerStudent({
+        turnstileToken: turnstile.token,
+        fullName,
+        username,
+        email,
+        password,
+        schoolName,
+        className,
+        schoolStudentCode: schoolStudentCode.trim() || undefined,
+        textbookSet,
+        selectedSubjects,
+      });
+    } finally {
+      submittingRef.current = false;
+      setAuthBusy(false);
+      turnstile.reset();
+    }
     if (!res.success) {
       setRegError(res.error || 'Không thể đăng ký tài khoản.');
     }

@@ -78,7 +78,20 @@ function TurnstileChallenge({ action, revision, onToken, onReady }: {
         'error-callback': () => { invalidate(); if (!cancelled) setError('Không thể xác minh Cloudflare. Vui lòng thử lại.'); },
       });
     })().catch(reason => {
-      if (!cancelled) { invalidate(); setError(reason instanceof Error && reason.name !== 'AbortError' ? reason.message : 'Kết nối Cloudflare quá chậm. Vui lòng thử lại.'); }
+      if (!cancelled) {
+        invalidate();
+        const rawMsg = reason instanceof Error ? reason.message : '';
+        const isNetworkFail =
+          reason instanceof TypeError ||
+          /failed to fetch|load failed|networkerror/i.test(rawMsg);
+        const friendlyMsg =
+          reason instanceof Error && reason.name === 'AbortError'
+            ? 'Kết nối Cloudflare quá chậm. Vui lòng thử lại.'
+            : isNetworkFail
+              ? 'Không kết nối được tới máy chủ. Vui lòng kiểm tra mạng hoặc thử lại sau.'
+              : rawMsg || 'Kết nối Cloudflare quá chậm. Vui lòng thử lại.';
+        setError(friendlyMsg);
+      }
     });
     return () => {
       cancelled = true;

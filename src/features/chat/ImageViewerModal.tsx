@@ -40,6 +40,7 @@ export const ImageViewerModal: React.FC<ImageViewerModalProps> = ({
           <button
             type="button"
             onClick={() => setScale((s) => Math.min(s + 0.25, 3))}
+            aria-label="Phóng to"
             className="p-2 rounded-xl hover:bg-white/10 text-zinc-300 hover:text-white transition cursor-pointer"
             title="Phóng to"
           >
@@ -48,6 +49,7 @@ export const ImageViewerModal: React.FC<ImageViewerModalProps> = ({
           <button
             type="button"
             onClick={() => setScale((s) => Math.max(s - 0.25, 0.5))}
+            aria-label="Thu nhỏ"
             className="p-2 rounded-xl hover:bg-white/10 text-zinc-300 hover:text-white transition cursor-pointer"
             title="Thu nhỏ"
           >
@@ -56,6 +58,7 @@ export const ImageViewerModal: React.FC<ImageViewerModalProps> = ({
           <button
             type="button"
             onClick={() => setRotation((r) => (r + 90) % 360)}
+            aria-label="Xoay 90°"
             className="p-2 rounded-xl hover:bg-white/10 text-zinc-300 hover:text-white transition cursor-pointer"
             title="Xoay 90°"
           >
@@ -64,6 +67,7 @@ export const ImageViewerModal: React.FC<ImageViewerModalProps> = ({
           <button
             type="button"
             onClick={handleDownload}
+            aria-label="Tải ảnh gốc"
             className="p-2 rounded-xl hover:bg-emerald-500/20 text-emerald-400 transition cursor-pointer"
             title="Tải ảnh gốc"
           >
@@ -72,6 +76,7 @@ export const ImageViewerModal: React.FC<ImageViewerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Đóng trình xem ảnh"
             className="p-2 rounded-xl hover:bg-rose-500/20 text-zinc-300 hover:text-rose-400 transition ml-1 cursor-pointer"
             title="Đóng"
           >

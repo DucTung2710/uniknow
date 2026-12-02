@@ -1,5 +1,7 @@
 # Bảo vệ UniKnow trên VPS bằng Cloudflare
 
+> Nếu chỉ được cấp subdomain và không quản lý DNS domain gốc, dùng Turnstile độc lập theo [hướng dẫn deeplearning.ap.vn trên Ubuntu](cloudflare-ubuntu-deeplearning.ap.vn.md). Giữ `CLOUDFLARE_ENABLED=false`; chỉ dùng Tunnel khi bên quản lý tên miền phối hợp.
+
 Mã đã hỗ trợ hai lớp: Cloudflare Tunnel đưa web qua Cloudflare và Turnstile kiểm tra bot trước khi đăng nhập, đăng ký học sinh/giáo viên, gửi OTP và đặt lại mật khẩu. Việc bật DNS, Tunnel và WAF trong tài khoản Cloudflare phải thực hiện với domain thật. Thêm file vào repository chưa có nghĩa VPS đang được bảo vệ.
 
 Luồng kết nối:

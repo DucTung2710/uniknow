@@ -1295,6 +1295,7 @@ export const AdminTeacherLmsPanel: React.FC = () => {
                             </span>
                             <button
                               type="button"
+                              aria-label={`Gỡ phân công ${st.teacherFullName}`}
                               onClick={() => setEClsStaff((prev) => prev.filter((_, i) => i !== idx))}
                               className="text-rose-600 font-bold cursor-pointer"
                             >

@@ -212,6 +212,7 @@ export const ContactsWorkspace: React.FC<ContactsWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setSearchText('')}
+                  aria-label="Xóa từ khóa tìm kiếm"
                   className="cursor-pointer"
                   style={{ color: 'var(--chat-muted)' }}
                 >

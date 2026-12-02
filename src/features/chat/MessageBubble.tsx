@@ -213,6 +213,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         <button
           type="button"
           onClick={() => setShowEmojiPicker((v) => !v)}
+          aria-label="Thả cảm xúc"
           className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           title="Thả cảm xúc"
         >
@@ -230,6 +231,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               <button
                 key={emoji}
                 type="button"
+                aria-label={`Thả cảm xúc ${emoji}`}
                 onClick={() => {
                   onReact(message.id, emoji);
                   setShowEmojiPicker(false);
@@ -250,6 +252,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           onReply(message);
           setActionsOpen(false);
         }}
+        aria-label="Trả lời"
         className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
         title="Trả lời"
       >
@@ -263,6 +266,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             handleCopy();
             setActionsOpen(false);
           }}
+          aria-label="Sao chép"
           className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           title="Sao chép"
         >
@@ -281,6 +285,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             onPin(message.id);
             setActionsOpen(false);
           }}
+          aria-label={isPinned ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
           className={`p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer ${
             isPinned ? 'text-[var(--chat-accent)]' : ''
           }`}
@@ -297,6 +302,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             onEdit(message);
             setActionsOpen(false);
           }}
+          aria-label="Chỉnh sửa"
           className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           title="Chỉnh sửa"
         >
@@ -311,6 +317,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             onDelete(message.id);
             setActionsOpen(false);
           }}
+          aria-label={isOutgoing ? 'Xóa tin nhắn' : 'Gỡ tin nhắn học sinh'}
           className="p-1.5 rounded-lg hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 cursor-pointer"
           title={isOutgoing ? 'Xóa tin nhắn' : 'Gỡ tin nhắn học sinh'}
         >
@@ -325,6 +332,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             onReport(message);
             setActionsOpen(false);
           }}
+          aria-label="Báo cáo tin nhắn"
           className="p-1.5 rounded-lg hover:bg-amber-500/15 text-amber-600 dark:text-amber-400 cursor-pointer"
           title="Báo cáo tin nhắn"
         >

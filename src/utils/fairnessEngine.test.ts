@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   scoreTrueFalseCluster,
   calculateArenaQuestionScore,
@@ -784,7 +786,17 @@ test('Security 7: evaluateSafeMath and evaluateSafeCondition run strictly zero-e
     assert.equal(evaluateSafeCondition('delta >= 0 && a > 0', { a: 1, b: -4, c: 3 }), true);
     assert.equal(evaluateSafeCondition('a === 2 || b !== 3', { a: 1, b: 3 }), false);
     assert.equal(evaluateSafeCondition('!(a < 0)', { a: 2 }), true);
+    assert.equal(evaluateSafeMath('1.5e2 + 5e-1', {}), 150.5);
+    assert.equal(evaluateSafeMath('2e3 / 1e2', {}), 20);
+    assert.equal(evaluateSafeCondition('1e-3 < 1e-2', {}), true);
+    assert.throws(() => evaluateSafeMath('1e', {}));
   } finally {
     globalThis.Function = originalFunction;
   }
+
+  const workerSource = fs.readFileSync(
+    path.join(process.cwd(), 'src', 'utils', 'pythonWorkerSandbox.ts'),
+    'utf8'
+  );
+  assert.equal(workerSource.includes('new Function'), false);
 });
