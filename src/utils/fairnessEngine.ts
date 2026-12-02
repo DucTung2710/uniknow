@@ -71,6 +71,298 @@ export function createSeededRandom(seed: number): () => number {
   };
 }
 
+const SAFE_MATH_CONSTANTS: Record<string, number> = {
+  PI: Math.PI,
+  'Math.PI': Math.PI,
+};
+
+const SAFE_MATH_FUNCTIONS: Record<string, (...args: number[]) => number> = {
+  sin_deg: (d: number) => Math.sin((d * Math.PI) / 180),
+  cos_deg: (d: number) => Math.cos((d * Math.PI) / 180),
+  tan_deg: (d: number) => {
+    const rad = (d * Math.PI) / 180;
+    const c = Math.cos(rad);
+    return Math.abs(c) < 1e-12 ? NaN : Math.sin(rad) / c;
+  },
+  sin: Math.sin,
+  'Math.sin': Math.sin,
+  cos: Math.cos,
+  'Math.cos': Math.cos,
+  tan: Math.tan,
+  'Math.tan': Math.tan,
+  sqrt: (x: number) => (x < 0 ? NaN : Math.sqrt(x)),
+  'Math.sqrt': (x: number) => (x < 0 ? NaN : Math.sqrt(x)),
+  abs: Math.abs,
+  'Math.abs': Math.abs,
+  round: Math.round,
+  'Math.round': Math.round,
+  floor: Math.floor,
+  'Math.floor': Math.floor,
+  ceil: Math.ceil,
+  'Math.ceil': Math.ceil,
+  pow: Math.pow,
+  'Math.pow': Math.pow,
+  max: Math.max,
+  'Math.max': Math.max,
+  min: Math.min,
+  'Math.min': Math.min,
+};
+
+type AstToken =
+  | { type: 'num'; value: number }
+  | { type: 'bool'; value: boolean }
+  | { type: 'ident'; value: string }
+  | { type: 'op'; value: string }
+  | { type: 'paren'; value: '(' | ')' }
+  | { type: 'comma' };
+
+function tokenizeSafeExpression(input: string): AstToken[] {
+  const tokens: AstToken[] = [];
+  let i = 0;
+  while (i < input.length) {
+    const ch = input[i];
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
+    }
+    if (ch === '(' || ch === ')') {
+      tokens.push({ type: 'paren', value: ch });
+      i++;
+      continue;
+    }
+    if (ch === ',') {
+      tokens.push({ type: 'comma' });
+      i++;
+      continue;
+    }
+    if (/\d/.test(ch) || (ch === '.' && i + 1 < input.length && /\d/.test(input[i + 1]))) {
+      let j = i;
+      let seenDot = false;
+      while (j < input.length) {
+        const c = input[j];
+        if (/\d/.test(c)) {
+          j++;
+        } else if (c === '.' && !seenDot) {
+          seenDot = true;
+          j++;
+        } else {
+          break;
+        }
+      }
+      const num = Number(input.slice(i, j));
+      if (!Number.isFinite(num)) {
+        throw new Error(`Số không hợp lệ: ${input.slice(i, j)}`);
+      }
+      tokens.push({ type: 'num', value: num });
+      i = j;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      let j = i;
+      while (j < input.length && /[A-Za-z0-9_.]/.test(input[j])) j++;
+      const ident = input.slice(i, j);
+      if (ident === 'true') tokens.push({ type: 'bool', value: true });
+      else if (ident === 'false') tokens.push({ type: 'bool', value: false });
+      else tokens.push({ type: 'ident', value: ident });
+      i = j;
+      continue;
+    }
+    const threeChar = input.slice(i, i + 3);
+    if (threeChar === '===' || threeChar === '!==') {
+      tokens.push({ type: 'op', value: threeChar });
+      i += 3;
+      continue;
+    }
+    const twoChar = input.slice(i, i + 2);
+    if (
+      twoChar === '**' ||
+      twoChar === '>=' ||
+      twoChar === '<=' ||
+      twoChar === '==' ||
+      twoChar === '!=' ||
+      twoChar === '&&' ||
+      twoChar === '||'
+    ) {
+      tokens.push({ type: 'op', value: twoChar });
+      i += 2;
+      continue;
+    }
+    if ('+-*/%><!'.includes(ch)) {
+      tokens.push({ type: 'op', value: ch });
+      i++;
+      continue;
+    }
+    throw new Error(`Ký tự không hợp lệ '${ch}'`);
+  }
+  return tokens;
+}
+
+/**
+ * Pure zero-eval recursive-descent evaluator so math/condition checks never violate strict CSP (`script-src` without `'unsafe-eval'`).
+ */
+function evaluateAstExpression(input: string, allowBooleanOps: boolean): number | boolean {
+  const tokens = tokenizeSafeExpression(input);
+  let pos = 0;
+
+  const peek = (): AstToken | undefined => tokens[pos];
+  const consume = (): AstToken | undefined => tokens[pos++];
+  const matchOp = (...ops: string[]): string | null => {
+    const tok = peek();
+    if (tok?.type === 'op' && ops.includes(tok.value)) {
+      pos++;
+      return tok.value;
+    }
+    return null;
+  };
+
+  const parseOr = (): number | boolean => {
+    let left = parseAnd();
+    while (allowBooleanOps && matchOp('||')) {
+      const right = parseAnd();
+      left = Boolean(left) || Boolean(right);
+    }
+    return left;
+  };
+
+  const parseAnd = (): number | boolean => {
+    let left = parseEquality();
+    while (allowBooleanOps && matchOp('&&')) {
+      const right = parseEquality();
+      left = Boolean(left) && Boolean(right);
+    }
+    return left;
+  };
+
+  const parseEquality = (): number | boolean => {
+    let left = parseRelational();
+    while (allowBooleanOps) {
+      const op = matchOp('===', '==', '!==', '!=');
+      if (!op) break;
+      const right = parseRelational();
+      if (op === '===' || op === '==') left = left === right;
+      else left = left !== right;
+    }
+    return left;
+  };
+
+  const parseRelational = (): number | boolean => {
+    let left = parseAdditive();
+    while (allowBooleanOps) {
+      const op = matchOp('>=', '<=', '>', '<');
+      if (!op) break;
+      const right = parseAdditive();
+      const lNum = Number(left);
+      const rNum = Number(right);
+      if (op === '>=') left = lNum >= rNum;
+      else if (op === '<=') left = lNum <= rNum;
+      else if (op === '>') left = lNum > rNum;
+      else left = lNum < rNum;
+    }
+    return left;
+  };
+
+  const parseAdditive = (): number | boolean => {
+    let left = parseMultiplicative();
+    while (true) {
+      const op = matchOp('+', '-');
+      if (!op) break;
+      const right = parseMultiplicative();
+      left = op === '+' ? Number(left) + Number(right) : Number(left) - Number(right);
+    }
+    return left;
+  };
+
+  const parseMultiplicative = (): number | boolean => {
+    let left = parseUnary();
+    while (true) {
+      const op = matchOp('*', '/', '%');
+      if (!op) break;
+      const right = parseUnary();
+      if (op === '*') left = Number(left) * Number(right);
+      else if (op === '/') left = Number(left) / Number(right);
+      else left = Number(left) % Number(right);
+    }
+    return left;
+  };
+
+  const parseUnary = (): number | boolean => {
+    const op = matchOp('+', '-', '!');
+    if (op === '+') return +Number(parseUnary());
+    if (op === '-') return -Number(parseUnary());
+    if (op === '!') {
+      if (!allowBooleanOps) throw new Error('Toán tử ! không được phép trong biểu thức số học');
+      return !Boolean(parseUnary());
+    }
+    return parsePower();
+  };
+
+  const parsePower = (): number | boolean => {
+    const base = parsePrimary();
+    if (matchOp('**')) {
+      const exp = parseUnary();
+      return Number(base) ** Number(exp);
+    }
+    return base;
+  };
+
+  const parsePrimary = (): number | boolean => {
+    const tok = consume();
+    if (!tok) {
+      throw new Error('Biểu thức kết thúc đột ngột');
+    }
+    if (tok.type === 'num') return tok.value;
+    if (tok.type === 'bool') {
+      if (!allowBooleanOps) throw new Error('Giá trị boolean không hợp lệ trong biểu thức số học');
+      return tok.value;
+    }
+    if (tok.type === 'paren' && tok.value === '(') {
+      const val = parseOr();
+      const close = consume();
+      if (close?.type !== 'paren' || close.value !== ')') {
+        throw new Error('Thiếu dấu ngoặc đóng )');
+      }
+      return val;
+    }
+    if (tok.type === 'ident') {
+      const next = peek();
+      if (next?.type === 'paren' && next.value === '(') {
+        consume();
+        const fn = SAFE_MATH_FUNCTIONS[tok.value];
+        if (!fn) {
+          throw new Error(`Hàm '${tok.value}' không được hỗ trợ`);
+        }
+        const args: number[] = [];
+        if (peek()?.type !== 'paren' || (peek() as { type: 'paren'; value: '(' | ')' }).value !== ')') {
+          while (true) {
+            args.push(Number(parseOr()));
+            if (peek()?.type === 'comma') {
+              consume();
+            } else {
+              break;
+            }
+          }
+        }
+        const close = consume();
+        if (close?.type !== 'paren' || close.value !== ')') {
+          throw new Error(`Thiếu dấu ngoặc đóng ) sau lời gọi hàm '${tok.value}'`);
+        }
+        return fn(...args);
+      }
+      if (tok.value in SAFE_MATH_CONSTANTS) {
+        return SAFE_MATH_CONSTANTS[tok.value];
+      }
+      throw new Error(`Biến hoặc hằng số '${tok.value}' chưa được định nghĩa`);
+    }
+    throw new Error('Token không hợp lệ trong biểu thức');
+  };
+
+  const result = parseOr();
+  if (pos < tokens.length) {
+    throw new Error('Dư token ở cuối biểu thức');
+  }
+  return result;
+}
+
 /**
  * MODULE 2: Safe Arithmetic & Trigonometric Expression Evaluator (Zero-Eval AST Whitelist)
  * Supports +, -, *, /, %, **, ^, sqrt, abs, round, max, min, sin, cos, tan, sin_deg, cos_deg, tan_deg, PI
@@ -109,45 +401,10 @@ export function evaluateSafeMath(
     throw new Error(`Biểu thức chứa ký tự toán học không hợp lệ hoặc không an toàn: ${expression}`);
   }
 
-  // 4. Execute with safe bounded math helpers
-  const sin_deg = (d: number) => Math.sin((d * Math.PI) / 180);
-  const cos_deg = (d: number) => Math.cos((d * Math.PI) / 180);
-  const tan_deg = (d: number) => {
-    const rad = (d * Math.PI) / 180;
-    const c = Math.cos(rad);
-    if (Math.abs(c) < 1e-12) return NaN;
-    return Math.sin(rad) / c;
-  };
-  const sin = Math.sin;
-  const cos = Math.cos;
-  const tan = Math.tan;
-  const sqrt = (x: number) => (x < 0 ? NaN : Math.sqrt(x));
-  const abs = Math.abs;
-  const round = Math.round;
-  const max = Math.max;
-  const min = Math.min;
-  const PI = Math.PI;
-
+  // 4. Execute with zero-eval recursive-descent AST evaluator (CSP-safe)
   let result: number;
   try {
-    const calculate = new Function(
-      'sin_deg',
-      'cos_deg',
-      'tan_deg',
-      'sin',
-      'cos',
-      'tan',
-      'sqrt',
-      'abs',
-      'round',
-      'max',
-      'min',
-      'PI',
-      `return (${expr});`
-    );
-    result = Number(
-      calculate(sin_deg, cos_deg, tan_deg, sin, cos, tan, sqrt, abs, round, max, min, PI)
-    );
+    result = Number(evaluateAstExpression(expr, false));
   } catch (err: any) {
     throw new Error(`Lỗi cú pháp khi giải biểu thức '${expression}': ${err?.message || ''}`);
   }
@@ -220,14 +477,7 @@ export function evaluateSafeCondition(
     throw new Error(`Điều kiện logic không hợp lệ: ${condition}`);
   }
 
-  const abs = Math.abs;
-  const sqrt = Math.sqrt;
-  const round = Math.round;
-  const max = Math.max;
-  const min = Math.min;
-
-  const fn = new Function('abs', 'sqrt', 'round', 'max', 'min', `return Boolean(${cond});`);
-  return Boolean(fn(abs, sqrt, round, max, min));
+  return Boolean(evaluateAstExpression(cond, true));
 }
 
 /**

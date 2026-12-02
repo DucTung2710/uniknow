@@ -51,6 +51,8 @@ import type {
 import { DEFAULT_SYSTEM_SETTINGS } from '../types';
 import { NOCTORIUM_MATH_QUESTIONS } from '../data/noctoriumMathQuestions';
 import { MATH_CORE_PDF_QUESTIONS } from '../data/mathCoreQuestions';
+import { GDPT2018_QUESTION_BANK } from '../data/gdpt2018QuestionBank';
+import { GDPT2018_FLASHCARDS, upgradePlaceholderSubjects } from '../data/gdpt2018Curriculum';
 import {
   SEED_USERS,
   SEED_SUBJECTS,
@@ -627,6 +629,7 @@ const BASE_QUESTION_BANK: Question[] = [
   ...MULTI_SUBJECT_QUESTIONS,
   ...NOCTORIUM_MATH_QUESTIONS,
   ...MATH_CORE_PDF_QUESTIONS,
+  ...GDPT2018_QUESTION_BANK,
 ];
 
 const EMPTY_TOASTS: ToastMessage[] = [];
@@ -839,7 +842,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   const [subjects, setSubjects] = useState<Subject[]>(() => {
     const parsed = initialVault.parsed;
     if (parsed && Array.isArray(parsed.subjects) && parsed.subjects.length > 0) {
-      return parsed.subjects as Subject[];
+      return upgradePlaceholderSubjects(parsed.subjects as Subject[], SEED_SUBJECTS);
     }
     return SEED_SUBJECTS;
   });
@@ -865,10 +868,10 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   });
   const [flashcards, setFlashcards] = useState<FlashcardItem[]>(() => {
     const parsed = initialVault.parsed;
-    if (parsed && Array.isArray(parsed.flashcards)) {
+    if (parsed && Array.isArray(parsed.flashcards) && parsed.flashcards.length > 0) {
       return parsed.flashcards as FlashcardItem[];
     }
-    return SEED_FLASHCARDS;
+    return GDPT2018_FLASHCARDS.length > 0 ? GDPT2018_FLASHCARDS : SEED_FLASHCARDS;
   });
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => {
     const parsed = initialVault.parsed;

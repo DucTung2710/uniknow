@@ -67,6 +67,8 @@ import {
 } from '../data/seedData';
 import { NOCTORIUM_MATH_QUESTIONS } from '../data/noctoriumMathQuestions';
 import { MATH_CORE_PDF_QUESTIONS } from '../data/mathCoreQuestions';
+import { GDPT2018_QUESTION_BANK } from '../data/gdpt2018QuestionBank';
+import { GDPT2018_FLASHCARDS, upgradePlaceholderSubjects } from '../data/gdpt2018Curriculum';
 
 export interface ServerAuthSessionRecord {
   userId: string;
@@ -210,7 +212,7 @@ function createInitialVaultData(): ServerVaultData {
     customQuestions: [],
     deletedQuestionIds: [],
     subjects: structuredClone(SEED_SUBJECTS),
-    flashcards: structuredClone(SEED_FLASHCARDS),
+    flashcards: structuredClone(GDPT2018_FLASHCARDS.length > 0 ? GDPT2018_FLASHCARDS : SEED_FLASHCARDS),
     examAttempts: structuredClone(SEED_EXAM_ATTEMPTS),
     appeals: structuredClone(SEED_APPEALS),
     auditLogs: structuredClone(SEED_AUDIT_LOGS),
@@ -284,10 +286,20 @@ export class ServerVault {
       if (remoteSnap && Array.isArray(remoteSnap.users) && remoteSnap.users.length > 0) {
         const seed = createInitialVaultData();
         const { users } = this.normalizeLoadedUsers(remoteSnap.users, seed.users);
+        const rawSubjects =
+          Array.isArray(remoteSnap.subjects) && remoteSnap.subjects.length > 0
+            ? (remoteSnap.subjects as Subject[])
+            : seed.subjects;
+        const rawFlashcards =
+          Array.isArray(remoteSnap.flashcards) && remoteSnap.flashcards.length > 0
+            ? (remoteSnap.flashcards as FlashcardItem[])
+            : seed.flashcards;
         this.data = {
           ...seed,
           ...(remoteSnap as Partial<ServerVaultData>),
           users,
+          subjects: upgradePlaceholderSubjects(rawSubjects, seed.subjects),
+          flashcards: rawFlashcards,
           systemSettings: normalizeSystemSettings(remoteSnap.systemSettings),
         };
       } else {
@@ -418,8 +430,11 @@ export class ServerVault {
           deletedQuestionIds: Array.isArray(parsed.deletedQuestionIds)
             ? parsed.deletedQuestionIds.filter((id): id is string => typeof id === 'string')
             : [],
-          subjects: Array.from(subjectsById.values()),
-          flashcards: Array.isArray(parsed.flashcards) ? parsed.flashcards : seed.flashcards,
+          subjects: upgradePlaceholderSubjects(Array.from(subjectsById.values()), seed.subjects),
+          flashcards:
+            Array.isArray(parsed.flashcards) && parsed.flashcards.length > 0
+              ? parsed.flashcards
+              : seed.flashcards,
           examAttempts: Array.isArray(parsed.examAttempts) ? parsed.examAttempts : seed.examAttempts,
           appeals: Array.isArray(parsed.appeals) ? parsed.appeals : seed.appeals,
           auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : seed.auditLogs,
@@ -656,7 +671,13 @@ export class ServerVault {
 
   public getMergedQuestions(): Question[] {
     return mergeQuestionBank(
-      [...SEED_QUESTIONS, ...MULTI_SUBJECT_QUESTIONS, ...NOCTORIUM_MATH_QUESTIONS, ...MATH_CORE_PDF_QUESTIONS],
+      [
+        ...SEED_QUESTIONS,
+        ...MULTI_SUBJECT_QUESTIONS,
+        ...NOCTORIUM_MATH_QUESTIONS,
+        ...MATH_CORE_PDF_QUESTIONS,
+        ...GDPT2018_QUESTION_BANK,
+      ],
       this.data.customQuestions,
       this.data.deletedQuestionIds
     );

@@ -236,6 +236,7 @@ export const ExamHub: React.FC = () => {
   const [examYearFilter, setExamYearFilter] = useState<string>('ALL');
   const [examSourceFilter, setExamSourceFilter] = useState<UnifiedExamSourceFilter>('ALL');
   const [onlyMixable, setOnlyMixable] = useState<boolean>(false);
+  const [hideLegacy2006, setHideLegacy2006] = useState<boolean>(false);
   const [examPage, setExamPage] = useState(1);
   const [previewExam, setPreviewExam] = useState<NoctoriumExamCatalogEntry | null>(null);
   const [previewKhoDe, setPreviewKhoDe] = useState<KhoDePdfEntry | null>(null);
@@ -246,19 +247,27 @@ export const ExamHub: React.FC = () => {
   const [patternPage, setPatternPage] = useState(1);
 
   const examSubjectOptions = useMemo<CustomDropdownOption[]>(() => {
-    const seen = new Map<string, string>();
+    const seen = new Map<string, { label: string; count: number }>();
     for (const item of KHO_DE_PDF_CATALOG) {
-      if (!seen.has(item.subjectKey)) seen.set(item.subjectKey, item.subjectLabel);
+      const prev = seen.get(item.subjectKey);
+      seen.set(item.subjectKey, {
+        label: item.subjectLabel,
+        count: (prev?.count ?? 0) + 1,
+      });
     }
+    const totalAll = (exams.length || 1642) + KHO_DE_PDF_CATALOG.length;
     return [
-      { value: 'ALL', label: 'Tất cả 8 môn (1.882)', icon: <BookOpen className="w-3.5 h-3.5" /> },
-      ...Array.from(seen.entries()).map(([key, label]) => ({
+      { value: 'ALL', label: `Tất cả 8 môn (${totalAll.toLocaleString('vi-VN')})`, icon: <BookOpen className="w-3.5 h-3.5" /> },
+      ...Array.from(seen.entries()).map(([key, info]) => ({
         value: key,
-        label: key === 'Toan_Hoc' ? `${label} (1.672)` : `${label} (30 PDF)`,
+        label:
+          key === 'Toan'
+            ? `${info.label} (${((exams.length || 1642) + info.count).toLocaleString('vi-VN')})`
+            : `${info.label} (${info.count} PDF)`,
         icon: <FileText className="w-3.5 h-3.5" />,
       })),
     ];
-  }, []);
+  }, [exams.length]);
 
   useEffect(() => {
     if (cachedExams && cachedPatterns) {
@@ -312,7 +321,7 @@ export const ExamHub: React.FC = () => {
       examSourceFilter === 'pdf_suu_tam' ||
       examSourceFilter === 'pdf_bien_soan';
     if (isPdfOnlySource) return [];
-    if (examSubjectFilter !== 'ALL' && examSubjectFilter !== 'Toan_Hoc') return [];
+    if (examSubjectFilter !== 'ALL' && examSubjectFilter !== 'Toan' && examSubjectFilter !== 'Toan_Hoc') return [];
     return filterNoctoriumExams(exams, {
       gradeFilter: examGradeFilter,
       yearFilter: examYearFilter,
@@ -335,13 +344,14 @@ export const ExamHub: React.FC = () => {
       if (examSubjectFilter !== 'ALL' && item.subjectKey !== examSubjectFilter) return false;
       if (examSourceFilter === 'pdf_suu_tam' && item.category !== 'Sưu tầm') return false;
       if (examSourceFilter === 'pdf_bien_soan' && item.category !== 'Biên soạn') return false;
+      if (hideLegacy2006 && item.curriculumTag === 'LEGACY_2006') return false;
       if (q) {
         const hay = `${item.title} ${item.subjectLabel} ${item.fileName} lop ${item.grade}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [examGradeFilter, examSubjectFilter, examYearFilter, examSourceFilter, onlyMixable, examSearch]);
+  }, [examGradeFilter, examSubjectFilter, examYearFilter, examSourceFilter, onlyMixable, hideLegacy2006, examSearch]);
 
   const unifiedFilteredExams = useMemo<UnifiedExamCard[]>(() => {
     const origCards: UnifiedExamCard[] = filteredExams.map((exam) => ({
@@ -934,6 +944,19 @@ export const ExamHub: React.FC = () => {
                   <span>Chỉ hiển thị đề đủ ma trận chuẩn để trộn Đề Đẳng Cấu</span>
                 </label>
 
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#3F3B36] dark:text-[#D4D4D8] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={hideLegacy2006}
+                    onChange={(e) => {
+                      setHideLegacy2006(e.target.checked);
+                      setExamPage(1);
+                    }}
+                    className={`w-4 h-4 rounded accent-[#059669] cursor-pointer ${FOCUS_RING}`}
+                  />
+                  <span>Chỉ hiển thị đề chuẩn GDPT 2018 (ẩn đề tham khảo CT cũ 2006)</span>
+                </label>
+
                 <div className="flex items-center gap-3 ml-auto">
                   <span className="font-mono text-xs text-[#57534E] dark:text-[#A1A1AA] tabular-nums">
                     <strong className="text-[#1C1917] dark:text-[#F4F4F5]">
@@ -990,6 +1013,15 @@ export const ExamHub: React.FC = () => {
                             {item.subjectLabel} {item.grade}
                           </span>
                           <div className="flex items-center gap-1.5 font-mono text-[10.5px] font-bold tabular-nums">
+                            <span
+                              className={`px-2 py-0.5 rounded-md ${
+                                item.curriculumTag === 'LEGACY_2006'
+                                  ? 'bg-[#FFFBEB] dark:bg-amber-950/60 text-[#B45309] dark:text-[#FBBF24]'
+                                  : 'bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#047857] dark:text-[#34D399]'
+                              }`}
+                            >
+                              {item.curriculumTag === 'LEGACY_2006' ? 'Tham khảo CT cũ 2006' : 'Chuẩn GDPT 2018'}
+                            </span>
                             <span
                               className={`px-2 py-0.5 rounded-md ${
                                 item.category === 'Biên soạn'

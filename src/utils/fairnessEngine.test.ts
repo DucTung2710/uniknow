@@ -765,3 +765,26 @@ test('Security 6: Node VM Python sandbox blocks global/this escapes and terminat
     );
   }
 });
+
+
+test('Security 7: evaluateSafeMath and evaluateSafeCondition run strictly zero-eval (CSP-safe without unsafe-eval)', () => {
+  const originalFunction = globalThis.Function;
+  (globalThis as unknown as { Function: FunctionConstructor }).Function = function blockedCspEval() {
+    throw new Error('CSP blocked unsafe-eval');
+  } as unknown as FunctionConstructor;
+
+  try {
+    assert.equal(evaluateSafeMath('a', { a: 5 }), 5);
+    assert.equal(evaluateSafeMath('a^2 + 2*b - 1', { a: -3, b: 4 }), 16);
+    assert.equal(evaluateSafeMath('sin_deg(30) + Math.max(1, 2, 3) + round(PI)', {}), 6.5);
+    assert.equal(evaluateSafeMath('-2^2', {}), -4);
+    assert.equal(evaluateSafeMath('(-2)^2', {}), 4);
+    assert.throws(() => evaluateSafeMath('1 / 0', {}));
+    assert.throws(() => evaluateSafeMath('1 + * 2', {}));
+    assert.equal(evaluateSafeCondition('delta >= 0 && a > 0', { a: 1, b: -4, c: 3 }), true);
+    assert.equal(evaluateSafeCondition('a === 2 || b !== 3', { a: 1, b: 3 }), false);
+    assert.equal(evaluateSafeCondition('!(a < 0)', { a: 2 }), true);
+  } finally {
+    globalThis.Function = originalFunction;
+  }
+});

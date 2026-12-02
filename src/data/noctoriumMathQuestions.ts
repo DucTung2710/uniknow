@@ -10,7 +10,7 @@ export const NOCTORIUM_MATH_QUESTIONS: NoctoriumQuestionItem[] = [
     id: 'noc_math10_01',
     subjectId: 'math10',
     grade: 10,
-    chapterNumber: 1,
+    chapterNumber: 6,
     topicName: 'Hàm số bậc hai',
     maDang: 'K68-HS2-01',
     baiHoc: 'Đỉnh Parabol',

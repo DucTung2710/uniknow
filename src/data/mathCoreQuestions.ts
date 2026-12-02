@@ -332,7 +332,7 @@ export const MATH_CORE_PDF_QUESTIONS: Question[] = [
     textbookSet: 'KNTT',
     isParameterized: false,
     contentTemplate:
-      'Cho hình chóp $S.ABCD$ có đáy $ABCD$ là hình vuông cạnh bằng $4$, cạnh bên $SA$ vuông góc với mặt phẳng đáy và $SA = 3$. Tính khoảng cách từ điểm $A$ đến mặt phẳng $(SBD)$ (làm tròn đến hàng phần trăm nếu cần, hoặc nhập phân số tối giản / số thập phân). Biết hình chiếu vuông góc trên trường hợp rút gọn cho $S.AB$: nếu xét khoảng cách từ $A$ đến đường thẳng $SB$ trong tam giác vuông $SAB$, giá trị bằng bao nhiêu?',
+      'Cho hình chóp $S.ABCD$ có đáy $ABCD$ là hình vuông cạnh bằng $4$, cạnh bên $SA$ vuông góc với mặt phẳng đáy và $SA = 3$. Tính khoảng cách từ điểm $A$ đến cạnh bên $SB$ trong tam giác vuông $SAB$.',
     correctShortAnswer: 2.4,
     shortAnswerTolerance: 0.05,
     explanationText:
