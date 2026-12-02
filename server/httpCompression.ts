@@ -43,7 +43,7 @@ export function createCompressionMiddleware(): RequestHandler {
 
     const decide = (firstChunk: unknown, chunkEncoding?: BufferEncoding, isSingleEnd?: boolean) => {
       decided = true;
-      if (res.statusCode < 200 || res.statusCode >= 300 || res.getHeader('content-encoding')) {
+      if (res.headersSent || res.statusCode < 200 || res.statusCode >= 300 || res.getHeader('content-encoding')) {
         return;
       }
       if (!isCompressibleContentType(res.getHeader('content-type'))) {
@@ -75,6 +75,9 @@ export function createCompressionMiddleware(): RequestHandler {
       compressor.on('data', (chunk: Buffer) => {
         rawWrite(chunk);
       });
+      compressor.on('drain', () => {
+        res.emit('drain');
+      });
       compressor.on('end', () => {
         rawEnd();
       });
@@ -82,6 +85,11 @@ export function createCompressionMiddleware(): RequestHandler {
         compressor = null;
         if (!res.writableEnded) {
           rawEnd();
+        }
+      });
+      res.on('close', () => {
+        if (compressor && !compressor.destroyed) {
+          compressor.destroy();
         }
       });
     };

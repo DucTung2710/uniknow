@@ -466,48 +466,51 @@ describe('QA audit regressions', () => {
     });
 
     const server = http.createServer(app);
+    const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniknow-compress-'));
+    const largeJs = `console.log("${'a'.repeat(500 * 1024)}");`;
+    fs.writeFileSync(path.join(staticDir, 'large.js'), largeJs, 'utf8');
+    app.use('/static', express.static(staticDir));
+
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const addr = server.address() as { port: number };
     try {
-      const bigRes = await new Promise<{ headers: Record<string, string | string[] | undefined>; body: Buffer }>(
-        (resolve, reject) => {
-          http
-            .get(
-              `http://127.0.0.1:${addr.port}/big`,
-              { headers: { 'Accept-Encoding': 'gzip' } },
-              (res) => {
-                const chunks: Buffer[] = [];
-                res.on('data', (c) => chunks.push(c));
-                res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
-              }
-            )
-            .on('error', reject);
-        }
-      );
+      const fetchPath = (reqPath: string, acceptEncoding: string) =>
+        new Promise<{ headers: Record<string, string | string[] | undefined>; body: Buffer }>(
+          (resolve, reject) => {
+            http
+              .get(
+                `http://127.0.0.1:${addr.port}${reqPath}`,
+                { headers: { 'Accept-Encoding': acceptEncoding } },
+                (res) => {
+                  const chunks: Buffer[] = [];
+                  res.on('data', (c) => chunks.push(c));
+                  res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+                }
+              )
+              .on('error', reject);
+          }
+        );
+
+      const bigRes = await fetchPath('/big', 'gzip');
       assert.equal(bigRes.headers['content-encoding'], 'gzip');
       assert.ok(String(bigRes.headers['vary'] || '').toLowerCase().includes('accept-encoding'));
       const decoded = JSON.parse(zlib.gunzipSync(bigRes.body).toString('utf8'));
       assert.equal(decoded.payload.length, 2048);
 
-      const smallRes = await new Promise<{ headers: Record<string, string | string[] | undefined>; body: Buffer }>(
-        (resolve, reject) => {
-          http
-            .get(
-              `http://127.0.0.1:${addr.port}/small`,
-              { headers: { 'Accept-Encoding': 'gzip' } },
-              (res) => {
-                const chunks: Buffer[] = [];
-                res.on('data', (c) => chunks.push(c));
-                res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
-              }
-            )
-            .on('error', reject);
-        }
-      );
+      const smallRes = await fetchPath('/small', 'gzip');
       assert.equal(smallRes.headers['content-encoding'], undefined);
       assert.deepEqual(JSON.parse(smallRes.body.toString('utf8')), { ok: true });
+
+      const brStaticRes = await fetchPath('/static/large.js', 'br');
+      assert.equal(brStaticRes.headers['content-encoding'], 'br');
+      assert.equal(zlib.brotliDecompressSync(brStaticRes.body).toString('utf8'), largeJs);
+
+      const gzipStaticRes = await fetchPath('/static/large.js', 'gzip');
+      assert.equal(gzipStaticRes.headers['content-encoding'], 'gzip');
+      assert.equal(zlib.gunzipSync(gzipStaticRes.body).toString('utf8'), largeJs);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      fs.rmSync(staticDir, { recursive: true, force: true });
     }
   });
 });
