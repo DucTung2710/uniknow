@@ -1,4 +1,5 @@
 import type { Express, RequestHandler } from 'express';
+import { isAllowedOrigin } from './httpSecurity';
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const AUTH_PATH = /^\/(?:api\/)?auth\/(login|register|register-teacher|forgot-password|reset-password)\/?$/i;
@@ -58,10 +59,25 @@ export function createTurnstileProtection(config: TurnstileConfig | null, verify
   };
 }
 
-export function mountTurnstileProtection(app: Express, config: TurnstileConfig | null): void {
-  app.get('/api/security/turnstile', (_req, res) => {
+// Public, static configuration must not wait for Redis or other request quotas.
+// Keep the auth guard below the JSON parser and rate limiter when mounting it.
+export function mountTurnstileConfigRoute(app: Express, config: TurnstileConfig | null): void {
+  app.get('/api/security/turnstile', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    res.vary('Origin');
+    const origin = req.get('origin');
+    if (origin && !isAllowedOrigin(origin)) {
+      res.status(403).json({ error: 'Origin không được phép.' });
+      return;
+    }
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+    }
     res.json({ enabled: config !== null, siteKey: config?.siteKey || '' });
   });
+}
+
+export function mountTurnstileProtection(app: Express, config: TurnstileConfig | null): void {
   app.use(createTurnstileProtection(config));
 }

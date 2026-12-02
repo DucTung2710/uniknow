@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import {httpSecurity,sensitiveRateLimit,validateUserInput,isAllowedOrigin} from './server/security/httpSecurity';
-import { mountTurnstileProtection, readTurnstileConfig } from './server/security/turnstile';
+import { mountTurnstileConfigRoute, mountTurnstileProtection, readTurnstileConfig } from './server/security/turnstile';
 import {readSessionToken} from './src/server/sessionHttp';
 import { mountClassAdmissionRoutes } from './src/server/classAdmissionRoutes';
 import {
@@ -448,6 +448,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
     next();
   });
 
+  mountTurnstileConfigRoute(app, turnstileConfig);
   app.use(httpSecurity(runtimeBus));
   app.use(express.json({ limit: '5mb' }));
   app.use(validateUserInput);

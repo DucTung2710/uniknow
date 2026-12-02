@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createServerInstance } from '../../server';
 import { createTurnstileProtection, readTurnstileConfig, type TurnstileConfig } from './turnstile';
+import { InMemoryCacheAndBus, type RateLimitResult } from '../storage/redisRuntime';
 
 const config: TurnstileConfig = { siteKey: 'public-site-key', secretKey: 'server-secret', hostnames: ['school.example'] };
 type Context = { after(fn: () => void | Promise<void>): void };
@@ -25,6 +26,46 @@ async function fixture(t: Context, verify: typeof fetch, active: TurnstileConfig
     headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.88' },
     body: method === 'POST' ? JSON.stringify({ identifier: 'student', password: 'password', turnstileToken: token }) : undefined,
   });
+}
+
+async function publicConfigFixture(t: Context) {
+  const settings = {
+    TURNSTILE_SITE_KEY: config.siteKey,
+    TURNSTILE_SECRET_KEY: config.secretKey,
+    TURNSTILE_ALLOWED_HOSTNAMES: config.hostnames.join(','),
+  };
+  const previous = Object.fromEntries(Object.keys(settings).map(key => [key, process.env[key]]));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'turnstile-public-config-'));
+  const runtimeBus = new InMemoryCacheAndBus('turnstile-public-config-test');
+  let instance: Awaited<ReturnType<typeof createServerInstance>> | undefined;
+  t.after(async () => {
+    try {
+      if (instance) {
+        await new Promise<void>(resolve => instance!.wss.close(() => resolve()));
+        instance.httpServer.closeAllConnections();
+        await new Promise<void>(resolve => instance!.httpServer.close(() => resolve()));
+        await instance.storageAdapter.close();
+      }
+    } finally {
+      await runtimeBus.close();
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      }
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+  Object.assign(process.env, settings);
+  instance = await createServerInstance({
+    vaultFilePath: path.join(directory, 'vault.json'),
+    chatDataDir: path.join(directory, 'chat'),
+    attachFrontend: false,
+    port: 0,
+    runtimeBus,
+  });
+  await new Promise<void>(resolve => instance!.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = instance.httpServer.address();
+  assert.ok(address && typeof address === 'object');
+  return { base: `http://127.0.0.1:${address.port}`, runtimeBus };
 }
 
 test('Turnstile is optional only when all settings are absent; partial or wildcard configuration fails startup', () => {
@@ -146,4 +187,103 @@ test('real app exposes only the public site key and guards auth routes before is
     assert.equal(denied.headers.get('set-cookie'), null);
   }
   assert.equal((await fetch(base + '/api/system/health')).status, 200);
+});
+
+test('public config stays responsive during a stalled rate limiter while auth keeps its rate and Turnstile gates', async t => {
+  const { base, runtimeBus } = await publicConfigFixture(t);
+  let calls = 0;
+  let releaseGate!: (result: RateLimitResult) => void;
+  let enterGate!: () => void;
+  const gate = new Promise<RateLimitResult>(resolve => { releaseGate = resolve; });
+  const entered = new Promise<void>(resolve => { enterGate = resolve; });
+  runtimeBus.checkRateLimit = async () => {
+    calls++;
+    enterGate();
+    return gate;
+  };
+
+  try {
+    const configResponse = await fetch(base + '/api/security/turnstile', { signal: AbortSignal.timeout(2000) });
+    assert.equal(configResponse.status, 200);
+    assert.equal(configResponse.headers.get('cache-control'), 'no-store');
+    assert.equal(configResponse.headers.get('x-content-type-options'), 'nosniff');
+    assert.deepEqual(await configResponse.json(), { enabled: true, siteKey: config.siteKey });
+    assert.equal(calls, 0, 'Public configuration must not depend on Redis rate limiting');
+
+    let authSettled = false;
+    const auth = fetch(base + '/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(5000),
+    }).then(response => { authSettled = true; return response; });
+    await Promise.race([
+      entered,
+      auth.then(() => { throw new Error('Auth responded before reaching its rate gate'); }),
+    ]);
+    assert.equal(calls, 1);
+    assert.equal(authSettled, false, 'Auth must wait for its existing rate-limit decision');
+
+    const concurrent = await fetch(base + '/api/security/turnstile', {
+      headers: { Origin: 'https://deeplearning.ap.vn' },
+      signal: AbortSignal.timeout(2000),
+    });
+    assert.equal(concurrent.status, 200);
+    assert.equal(concurrent.headers.get('cache-control'), 'no-store');
+    assert.equal(concurrent.headers.get('access-control-allow-origin'), 'https://deeplearning.ap.vn');
+    assert.equal(concurrent.headers.get('access-control-allow-credentials'), 'true');
+    assert.ok(concurrent.headers.get('vary')?.includes('Origin'));
+    assert.deepEqual(await concurrent.json(), { enabled: true, siteKey: config.siteKey });
+
+    const deniedOrigin = await fetch(base + '/api/security/turnstile', {
+      headers: { Origin: 'https://evil.example' },
+      signal: AbortSignal.timeout(2000),
+    });
+    assert.equal(deniedOrigin.status, 403);
+    assert.equal(deniedOrigin.headers.get('access-control-allow-origin'), null);
+    assert.equal((await deniedOrigin.text()).includes(config.secretKey), false);
+    assert.equal(calls, 1, 'Neither public nor rejected-origin configuration reads may enter the rate gate');
+    assert.equal(authSettled, false);
+
+    releaseGate({ allowed: true, remaining: 179, retryAfterSeconds: 0 });
+    const deniedAuth = await auth;
+    assert.equal(deniedAuth.status, 403);
+    assert.equal((await deniedAuth.json()).code, 'TURNSTILE_REQUIRED');
+    assert.equal(deniedAuth.headers.get('set-cookie'), null);
+  } finally {
+    releaseGate({ allowed: true, remaining: 179, retryAfterSeconds: 0 });
+  }
+});
+
+test('public config survives a failed rate limiter while auth still fails closed', async t => {
+  const { base, runtimeBus } = await publicConfigFixture(t);
+  let calls = 0;
+  runtimeBus.checkRateLimit = async () => {
+    calls++;
+    throw new Error('Simulated Redis outage');
+  };
+
+  const response = await fetch(base + '/api/security/turnstile', { signal: AbortSignal.timeout(2000) });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { enabled: true, siteKey: config.siteKey });
+  assert.equal(calls, 0);
+
+  const deniedOrigin = await fetch(base + '/api/security/turnstile', {
+    headers: { Origin: 'https://ap.vn.evil.example' },
+    signal: AbortSignal.timeout(2000),
+  });
+  assert.equal(deniedOrigin.status, 403);
+  assert.equal(deniedOrigin.headers.get('access-control-allow-origin'), null);
+  await deniedOrigin.arrayBuffer();
+  assert.equal(calls, 0);
+
+  const deniedAuth = await fetch(base + '/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    signal: AbortSignal.timeout(2000),
+  });
+  assert.equal(deniedAuth.status, 503);
+  assert.equal(calls, 1);
+  assert.equal(deniedAuth.headers.get('set-cookie'), null);
+  assert.equal((await deniedAuth.text()).includes('Simulated Redis outage'), false);
 });

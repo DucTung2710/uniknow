@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createTurnstileConfigLoader, getTurnstileWidgetError } from '../../utils/turnstileClient';
 
 export type TurnstileAction = 'login' | 'register' | 'register_teacher' | 'forgot_password' | 'reset_password';
 type TurnstileApi = {
@@ -8,26 +9,46 @@ type TurnstileApi = {
 declare global { interface Window { turnstile?: TurnstileApi } }
 
 let scriptPromise: Promise<TurnstileApi> | undefined;
-function loadTurnstile(): Promise<TurnstileApi> {
+let scriptAttempt = 0;
+const loadConfig = createTurnstileConfigLoader();
+export function loadTurnstile(): Promise<TurnstileApi> {
   if (window.turnstile) return Promise.resolve(window.turnstile);
   if (scriptPromise) return scriptPromise;
   scriptPromise = new Promise<TurnstileApi>((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    // A unique, supported onload callback also separates retries from a stalled
+    // in-flight script request that the browser may keep after removing its tag.
+    const callbackName = `__uniknowTurnstileReady${++scriptAttempt}`;
+    const callbacks = window as unknown as Record<string, unknown>;
+    script.src = `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=${callbackName}`;
     script.async = true;
     script.defer = true;
-    const timer = window.setTimeout(() => fail(), 15000);
-    const fail = () => {
+    let settled = false;
+    const timer = window.setTimeout(() => fail('Tải mã xác minh Cloudflare quá lâu. Kiểm tra kết nối rồi thử lại.'), 30000);
+    const fail = (message: string) => {
+      if (settled) return;
+      settled = true;
       window.clearTimeout(timer);
+      script.onload = null;
+      script.onerror = null;
+      callbacks[callbackName] = () => {}; // Ignore a timed-out script arriving late.
       script.remove();
-      reject(new Error('Không tải được xác minh Cloudflare. Kiểm tra kết nối hoặc trình chặn nội dung.'));
+      reject(new Error(message));
     };
-    script.onerror = fail;
-    script.onload = () => {
+    script.onerror = () => fail('Không tải được mã xác minh Cloudflare. Kiểm tra kết nối hoặc trình chặn nội dung rồi thử lại.');
+    const loaded = () => {
+      if (settled) return;
       window.clearTimeout(timer);
-      if (window.turnstile) resolve(window.turnstile);
-      else fail();
+      if (window.turnstile) {
+        settled = true;
+        script.onload = null;
+        script.onerror = null;
+        delete callbacks[callbackName];
+        resolve(window.turnstile);
+      } else fail('Mã xác minh Cloudflare chưa sẵn sàng. Vui lòng thử lại.');
     };
+    callbacks[callbackName] = loaded;
+    script.onload = loaded;
     document.head.appendChild(script);
   }).catch(error => { scriptPromise = undefined; throw error; });
   return scriptPromise;
@@ -38,7 +59,7 @@ function TurnstileChallenge({ action, revision, onToken, onReady }: {
   onToken: (token: string) => void; onReady: (ready: boolean) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState('Đang tải xác minh Cloudflare…');
+  const [status, setStatus] = useState('Đang tải cấu hình xác minh từ máy chủ…');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [enabled, setEnabled] = useState<boolean>();
@@ -47,22 +68,18 @@ function TurnstileChallenge({ action, revision, onToken, onReady }: {
     let cancelled = false;
     let widgetId: string | undefined;
     let api: TurnstileApi | undefined;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 10000);
     onToken('');
     onReady(false);
+    setEnabled(undefined);
     setError('');
-    setStatus('Đang tải xác minh Cloudflare…');
+    setStatus('Đang tải cấu hình xác minh từ máy chủ…');
     const invalidate = () => { if (!cancelled) { onToken(''); onReady(false); } };
     void (async () => {
-      const response = await fetch('/api/security/turnstile', { cache: 'no-store', signal: controller.signal });
-      if (!response.ok) throw new Error('Không tải được cấu hình bảo vệ. Vui lòng thử lại.');
-      const config = await response.json() as { enabled: boolean; siteKey: string };
-      if (typeof config.enabled !== 'boolean' || (config.enabled && !config.siteKey)) throw new Error('Cấu hình Cloudflare không hợp lệ.');
-      window.clearTimeout(timer);
+      const config = await loadConfig();
       if (cancelled) return;
       setEnabled(config.enabled);
       if (!config.enabled) { onReady(true); return; }
+      setStatus('Đang tải mã xác minh Cloudflare…');
       api = await loadTurnstile();
       if (cancelled || !container.current) return;
       setStatus('Vui lòng hoàn tất xác minh Cloudflare.');
@@ -75,29 +92,20 @@ function TurnstileChallenge({ action, revision, onToken, onReady }: {
         },
         'expired-callback': () => { invalidate(); if (!cancelled) setStatus('Phiên xác minh hết hạn. Đang xác minh lại…'); },
         'timeout-callback': () => { invalidate(); if (!cancelled) setError('Hết thời gian xác minh. Vui lòng thử lại.'); },
-        'error-callback': () => { invalidate(); if (!cancelled) setError('Không thể xác minh Cloudflare. Vui lòng thử lại.'); },
+        'error-callback': (code: string) => { invalidate(); if (!cancelled) setError(getTurnstileWidgetError(code)); },
       });
     })().catch(reason => {
       if (!cancelled) {
         invalidate();
-        const rawMsg = reason instanceof Error ? reason.message : '';
-        const isNetworkFail =
-          reason instanceof TypeError ||
-          /failed to fetch|load failed|networkerror/i.test(rawMsg);
-        const friendlyMsg =
-          reason instanceof Error && reason.name === 'AbortError'
-            ? 'Kết nối Cloudflare quá chậm. Vui lòng thử lại.'
-            : isNetworkFail
-              ? 'Không kết nối được tới máy chủ. Vui lòng kiểm tra mạng hoặc thử lại sau.'
-              : rawMsg || 'Kết nối Cloudflare quá chậm. Vui lòng thử lại.';
-        setError(friendlyMsg);
+        setError(reason instanceof Error ? reason.message : 'Không tải được xác minh. Vui lòng thử lại.');
       }
     });
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
-      controller.abort();
-      if (widgetId !== undefined) api?.remove(widgetId);
+      // Config requests are shared with other mounted forms and own their timeout.
+      if (widgetId !== undefined) {
+        try { api?.remove(widgetId); } catch { /* The widget may already have been removed. */ }
+      }
     };
   }, [action, revision, retry, onToken, onReady]);
 
