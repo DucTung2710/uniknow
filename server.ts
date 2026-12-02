@@ -3,7 +3,14 @@ import {httpSecurity,sensitiveRateLimit,validateUserInput,isAllowedOrigin} from 
 import { mountTurnstileProtection, readTurnstileConfig } from './server/security/turnstile';
 import {readSessionToken} from './src/server/sessionHttp';
 import { mountClassAdmissionRoutes } from './src/server/classAdmissionRoutes';
-import { canAccessClassroom, getClassAdmission } from './src/server/classAdmission';
+import {
+  canAccessClassroom,
+  canManageClassroomSubject,
+  canTeachClassroom,
+  getClassAdmission,
+  isClassroomHomeroomOwner,
+  isVerifiedActiveTeacher,
+} from './src/server/classAdmission';
 import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
@@ -33,7 +40,7 @@ import {
   type GradeAuthoritativePayload,
 } from './src/server/authoritativeExamEngine';
 import { DuelRoomManager, type ServerDuelRoom } from './src/server/duelRoomManager';
-import { mountChatModule } from './server/chat';
+import { mountChatModule, type MountedChatModule } from './server/chat';
 import { canAccessRoom } from './server/chat/rbac';
 import { createHealthMonitor } from './server/ops/healthMonitor';
 import { createStorageAdapter, type StorageAdapter } from './server/storage/StorageAdapter';
@@ -523,6 +530,10 @@ export async function createServerInstance(options?: CreateServerOptions) {
     }
 
     if (kind === 'chat-upload') {
+      if (!chatModule) {
+        res.status(503).json({ error: 'Dịch vụ chat chưa sẵn sàng.' });
+        return;
+      }
       const attachment = chatModule.storage.findAttachmentById(path.parse(baseName).name);
       const room = attachment && chatModule.storage.findRoomById(attachment.roomId);
       const message = room && chatModule.storage.listRoomMessages(room.id).find(m => m.attachmentId === attachment?.id);
@@ -540,7 +551,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
         res.status(403).json({ error: 'Cần được duyệt vào lớp.' });
         return;
       }
-      if (user.role === 'SUPER_ADMIN' || user.role === 'TEACHER') {
+      if (user.role === 'SUPER_ADMIN' || isVerifiedActiveTeacher(user)) {
         res.status(204).end();
         return;
       }
@@ -567,18 +578,26 @@ export async function createServerInstance(options?: CreateServerOptions) {
     });
   });
 
+  let chatModule: MountedChatModule | null = null;
   mountAuthAndAdminRoutes(app, {
     serverVault,
     duelRoomManager,
     requireAuth,
     runtimeBus,
     healthMonitor,
+    onTeacherHandover: (fromTeacherId, toTeacherId) => {
+      chatModule?.storage.transferRoomsOwner(fromTeacherId, toTeacherId);
+    },
   });
 
   mountClassAdmissionRoutes(app, serverVault);
-  // Recheck live server membership on every academic API call.
+  // Recheck live server membership & verified teacher status on every academic API call.
   app.use(['/api/exam', '/api/duel', '/api/gemini'], (req, res, next) => {
     const user = (req as AuthenticatedRequest).authUser;
+    if (user?.role === 'TEACHER' && !isVerifiedActiveTeacher(user)) {
+      res.status(403).json({ error: 'Tài khoản giáo viên chưa được phê duyệt để sử dụng chức năng học thuật.' });
+      return;
+    }
     if (user?.role === 'STUDENT') {
       const admission = getClassAdmission(user, serverVault.getClassrooms());
       if (admission.class_status !== 'approved') {
@@ -589,7 +608,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
     next();
   });
 
-  const chatModule = mountChatModule({
+  chatModule = mountChatModule({
     app,
     serverVault,
     runtimeBus,
@@ -770,8 +789,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
           return { ok: false, status: 403, error: 'Bạn không có quyền truy cập lớp của đề thi này.' };
         }
         const isPrivilegedOwner =
-          requester.role === 'SUPER_ADMIN' ||
-          (requester.role === 'TEACHER' && cls.teacherId === requester.id);
+          requester.role === 'SUPER_ADMIN' || canTeachClassroom(requester, cls);
         if (!hit.isPublished && !isPrivilegedOwner) {
           return {
             ok: false,
@@ -796,8 +814,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
     );
     if (clsHit) {
       const isPrivilegedOwner =
-        requester.role === 'SUPER_ADMIN' ||
-        (requester.role === 'TEACHER' && clsHit.teacherId === requester.id);
+        requester.role === 'SUPER_ADMIN' || canTeachClassroom(requester, clsHit);
       if (!canAccessClassroom(requester, clsHit)) {
         return {
           ok: false,
@@ -1142,16 +1159,18 @@ export async function createServerInstance(options?: CreateServerOptions) {
 
   // Granular PATCH/POST/DELETE endpoints (eliminating full-classroom-array resyncs)
   app.patch('/api/db/classrooms/:id', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
     const payload = (req as AuthenticatedRequest).sessionPayload;
     const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
     if (!target) {
       res.status(404).json({ error: 'Không tìm thấy lớp học.' });
       return;
     }
-    if (
-      !isVerifiedTeacherOrAdmin(payload, serverVault.getUsers()) ||
-      (payload?.role !== 'SUPER_ADMIN' && target.teacherId !== payload?.sub)
-    ) {
+    if (target.isArchived && payload?.role !== 'SUPER_ADMIN') {
+      res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
+      return;
+    }
+    if (!isClassroomHomeroomOwner(authUser, target)) {
       res.status(403).json({ error: 'Không có quyền chỉnh sửa lớp học này.' });
       return;
     }
@@ -1160,15 +1179,13 @@ export async function createServerInstance(options?: CreateServerOptions) {
       ...target,
       ...(typeof patch.className === 'string' ? { className: patch.className.trim() || target.className } : {}),
       ...(typeof patch.announcementBanner === 'string' ? { announcementBanner: patch.announcementBanner } : {}),
-      ...(typeof patch.autoApproveJoinRequests === 'boolean'
-        ? { autoApproveJoinRequests: patch.autoApproveJoinRequests }
-        : {}),
+      autoApproveJoinRequests: false,
     });
     res.json({ success: true, classroom: updated });
   });
 
   app.post('/api/db/classrooms/:id/assignments', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
-    const payload = (req as AuthenticatedRequest).sessionPayload;
+    const authUser = (req as AuthenticatedRequest).authUser!;
     const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
     if (!target) {
       res.status(404).json({ error: 'Không tìm thấy lớp học.' });
@@ -1178,19 +1195,16 @@ export async function createServerInstance(options?: CreateServerOptions) {
       res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
       return;
     }
-    if (
-      !isVerifiedTeacherOrAdmin(payload, serverVault.getUsers()) ||
-      (payload?.role !== 'SUPER_ADMIN' && target.teacherId !== payload?.sub)
-    ) {
-      res.status(403).json({ error: 'Không có quyền giao bài cho lớp học này.' });
-      return;
-    }
     const incomingAsg = req.body?.assignment as ClassroomGrade10['assignments'][number] | undefined;
     if (!incomingAsg || !incomingAsg.id || !incomingAsg.title) {
       res.status(400).json({ error: 'Thiếu dữ liệu assignment hợp lệ.' });
       return;
     }
-    if (!validateAssignmentQuestions((req as AuthenticatedRequest).authUser!, [incomingAsg])) {
+    if (!canManageClassroomSubject(authUser, target, incomingAsg.subjectId)) {
+      res.status(403).json({ error: 'Không có quyền giao bài cho lớp hoặc môn học này.' });
+      return;
+    }
+    if (!validateAssignmentQuestions(authUser, [incomingAsg])) {
       res.status(403).json({ error: 'Không có quyền sử dụng câu hỏi trong bài tập này.' });
       return;
     }
@@ -1207,17 +1221,15 @@ export async function createServerInstance(options?: CreateServerOptions) {
     '/api/db/classrooms/:id/assignments/:assignmentId',
     requireRole('TEACHER', 'SUPER_ADMIN'),
     (req, res) => {
+      const authUser = (req as AuthenticatedRequest).authUser!;
       const payload = (req as AuthenticatedRequest).sessionPayload;
       const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
       if (!target) {
         res.status(404).json({ error: 'Không tìm thấy lớp học.' });
         return;
       }
-      if (
-        !isVerifiedTeacherOrAdmin(payload, serverVault.getUsers()) ||
-        (payload?.role !== 'SUPER_ADMIN' && target.teacherId !== payload?.sub)
-      ) {
-        res.status(403).json({ error: 'Không có quyền cập nhật bài tập của lớp này.' });
+      if (target.isArchived && payload?.role !== 'SUPER_ADMIN') {
+        res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
         return;
       }
       const existingAsg = (target.assignments || []).find((a) => a.id === req.params.assignmentId);
@@ -1226,6 +1238,15 @@ export async function createServerInstance(options?: CreateServerOptions) {
         return;
       }
       const rawUpdates = req.body?.updates || req.body || {};
+      const nextSubjectId =
+        typeof rawUpdates.subjectId === 'string' ? rawUpdates.subjectId : undefined;
+      if (
+        !canManageClassroomSubject(authUser, target, existingAsg.subjectId) ||
+        (nextSubjectId !== undefined && !canManageClassroomSubject(authUser, target, nextSubjectId))
+      ) {
+        res.status(403).json({ error: 'Không có quyền cập nhật bài tập của lớp hoặc môn học này.' });
+        return;
+      }
       const assignmentFields = ['attachments', 'rubricCriteria', 'title', 'description', 'subjectId', 'questionIds', 'dueDate', 'durationMinutes', 'chapterNumber', 'deliveryMode', 'allowLateSubmission', 'strictAntiCheat', 'allowFormulaSheet', 'matrixConfig', 'isPublished', 'lastReminderSentAt'];
       if (Object.keys(rawUpdates).some(key => !assignmentFields.includes(key)) || Object.values(rawUpdates).some(value => Array.isArray(value) && value.length > 200) || (rawUpdates.questionIds !== undefined && (!Array.isArray(rawUpdates.questionIds) || rawUpdates.questionIds.some((id: unknown) => typeof id !== 'string' || id.length > 200))) || JSON.stringify(rawUpdates).length > 1000000) {
         res.status(400).json({ error: 'Trường cập nhật hoặc kích thước danh sách không hợp lệ.' }); return;
@@ -1264,16 +1285,18 @@ export async function createServerInstance(options?: CreateServerOptions) {
   });
 
   app.delete('/api/db/classrooms/:id', requireRole('TEACHER', 'SUPER_ADMIN'), (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
     const payload = (req as AuthenticatedRequest).sessionPayload;
     const target = serverVault.getClassrooms().find((c) => c.id === req.params.id);
     if (!target) {
       res.status(404).json({ error: 'Không tìm thấy lớp học.' });
       return;
     }
-    if (
-      !isVerifiedTeacherOrAdmin(payload, serverVault.getUsers()) ||
-      (payload?.role !== 'SUPER_ADMIN' && target.teacherId !== payload?.sub)
-    ) {
+    if (target.isArchived && payload?.role !== 'SUPER_ADMIN') {
+      res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
+      return;
+    }
+    if (!isClassroomHomeroomOwner(authUser, target)) {
       res.status(403).json({ error: 'Không có quyền xóa lớp học này.' });
       return;
     }
@@ -1286,6 +1309,20 @@ export async function createServerInstance(options?: CreateServerOptions) {
     requireRole('TEACHER', 'SUPER_ADMIN'),
     (req, res) => {
       const authUser = (req as AuthenticatedRequest).authUser!;
+      const cls = serverVault.getClassrooms().find((c) => c.id === req.params.id);
+      if (cls?.isArchived) {
+        res.status(403).json({ error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' });
+        return;
+      }
+      if (
+        authUser.role !== 'SUPER_ADMIN' &&
+        examSessionStore.hasActiveSessionForUser(req.params.studentId)
+      ) {
+        res.status(409).json({
+          error: 'Học sinh đang làm bài thi trực tuyến, không thể đặt lại mật khẩu lúc này.',
+        });
+        return;
+      }
       const tempPassword =
         typeof req.body?.tempPassword === 'string' ? req.body.tempPassword : undefined;
       const outcome = serverVault.teacherResetStudentPassword(
@@ -1467,7 +1504,8 @@ export async function createServerInstance(options?: CreateServerOptions) {
       payload,
       serverVault.getUsers(),
       serverVault.getClassrooms(),
-      body.classroomId
+      body.classroomId,
+      body.assignmentId
     );
     if (!auth.allowed) {
       res.status(403).json({ error: auth.error || 'Forbidden' });

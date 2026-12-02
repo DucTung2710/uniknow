@@ -258,6 +258,26 @@ export class ChatStorage {
     return structuredClone(this.rooms);
   }
 
+  public transferRoomsOwner(fromUserId: string, toUserId: string): number {
+    if (!fromUserId || !toUserId || fromUserId === toUserId) return 0;
+    let transferred = 0;
+    const nowIso = new Date().toISOString();
+    for (const room of this.rooms) {
+      if (room.kind === 'group' && room.groupType === 'class' && room.ownerId === fromUserId) {
+        room.ownerId = toUserId;
+        if (!room.memberIds.includes(toUserId)) {
+          room.memberIds.push(toUserId);
+        }
+        room.updatedAt = nowIso;
+        transferred += 1;
+      }
+    }
+    if (transferred > 0) {
+      this.saveRooms();
+    }
+    return transferred;
+  }
+
   public findRoomById(roomId: string): ChatRoom | undefined {
     const found = this.rooms.find((r) => r.id === roomId);
     return found ? structuredClone(found) : undefined;

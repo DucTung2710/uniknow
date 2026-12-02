@@ -69,10 +69,16 @@ export function createChatRouter(deps: {
 
   // Ensure every /api/chat route is strictly authenticated
   router.use((req, res, next) => {
-    const existingAuthUser = (req as { authUser?: { id: string } }).authUser;
+    const existingAuthUser = (req as { authUser?: { id: string; role?: string } }).authUser;
     let chatUser: ChatUser | null = null;
     if (existingAuthUser?.id && authProvider.findUserById) {
       chatUser = authProvider.findUserById(existingAuthUser.id);
+      if (!chatUser && existingAuthUser.role === 'TEACHER') {
+        res.status(403).json({
+          error: 'Tài khoản giáo viên cần được phê duyệt trước khi sử dụng Tin nhắn.',
+        });
+        return;
+      }
     }
     if (!chatUser) {
       chatUser = authProvider.authenticate(getBearerToken(req));
@@ -156,11 +162,41 @@ export function createChatRouter(deps: {
     };
   };
 
+  const filterDirectoryUsers = (
+    actor: ChatUser,
+    allUsers: ChatUser[],
+    accessibleRooms: ChatRoom[]
+  ): ChatUser[] => {
+    const roomMemberIds = new Set<string>();
+    for (const r of accessibleRooms) {
+      for (const id of r.memberIds) roomMemberIds.add(id);
+    }
+    const friendIds = new Set<string>(storage.getAcceptedFriendIds(actor.id));
+    for (const fr of storage.listFriendRequestsForUser(actor.id)) {
+      friendIds.add(fr.fromUserId);
+      friendIds.add(fr.toUserId);
+    }
+    const visibleIds = authProvider.getVisibleUserIds
+      ? authProvider.getVisibleUserIds(actor, roomMemberIds, friendIds)
+      : null;
+
+    return allUsers
+      .filter((u) => !visibleIds || visibleIds.has(u.id))
+      .map((u) => {
+        if (authProvider.canViewStudentCode && !authProvider.canViewStudentCode(actor, u.id)) {
+          const { schoolStudentCode: _omitted, ...rest } = u;
+          return rest;
+        }
+        return u;
+      });
+  };
+
   const getBootstrapPayload = (actor: ChatUser) => {
-    const { users, map, onlineSet } = buildUsersMap();
-    const rooms = storage
+    const { users: allUsers, map, onlineSet } = buildUsersMap();
+    const accessibleRooms = storage
       .listRooms()
-      .filter((r) => canAccessRoom(actor, r))
+      .filter((r) => canAccessRoom(actor, r));
+    const rooms = accessibleRooms
       .map((r) => enrichRoom(r, actor, map, onlineSet))
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
@@ -173,7 +209,7 @@ export function createChatRouter(deps: {
 
     return {
       currentUser: map.get(actor.id) || actor,
-      users,
+      users: filterDirectoryUsers(actor, allUsers, accessibleRooms),
       rooms,
       unreadByRoom,
       totalUnread,
@@ -197,9 +233,11 @@ export function createChatRouter(deps: {
   });
 
   // GET /api/chat/users
-  router.get('/users', (_req, res) => {
-    const { users } = buildUsersMap();
-    res.json({ users });
+  router.get('/users', (req, res) => {
+    const actor = (req as ChatAuthedRequest).chatUser!;
+    const { users: allUsers } = buildUsersMap();
+    const accessibleRooms = storage.listRooms().filter((r) => canAccessRoom(actor, r));
+    res.json({ users: filterDirectoryUsers(actor, allUsers, accessibleRooms) });
   });
 
   // GET /api/chat/rooms
@@ -311,17 +349,33 @@ export function createChatRouter(deps: {
       const hasAnnouncementUpdate =
         body.announcementMode !== undefined || body.announcementOnly !== undefined;
       const hasQuietHoursUpdate = body.quietHours !== undefined;
+      const hasModeratorUpdate = body.moderatorIds !== undefined;
       const hasMetaUpdate = body.name !== undefined || body.description !== undefined;
 
-      if (hasAnnouncementUpdate || hasQuietHoursUpdate) {
+      if (hasAnnouncementUpdate || hasQuietHoursUpdate || hasModeratorUpdate) {
         assertCanManageClassRoom(actor, room);
       }
       if (hasMetaUpdate) {
         assertCanManageGroupRoom(actor, room);
       }
-      if (!hasAnnouncementUpdate && !hasQuietHoursUpdate && !hasMetaUpdate) {
+      if (!hasAnnouncementUpdate && !hasQuietHoursUpdate && !hasModeratorUpdate && !hasMetaUpdate) {
         throw new ChatError(400, 'Không có trường dữ liệu cần cập nhật.');
       }
+
+      const { map, onlineSet } = buildUsersMap();
+      const nextModeratorIds: string[] | undefined = hasModeratorUpdate
+        ? Array.from(
+            new Set<string>(
+              (Array.isArray(body.moderatorIds) ? body.moderatorIds : [])
+                .map((id: unknown) => String(id || '').trim())
+                .filter((id: string) => {
+                  if (!id || !room.memberIds.includes(id) || id === room.ownerId) return false;
+                  const member = map.get(id);
+                  return Boolean(member && isClassManager(member));
+                })
+            )
+          )
+        : room.moderatorIds;
 
       const nextName = body.name !== undefined ? sanitizeRoomName(body.name) : room.name;
       const nextDesc =
@@ -344,9 +398,9 @@ export function createChatRouter(deps: {
         announcementOnly: nextAnnouncement,
         announcementMode: nextAnnouncement,
         quietHours: nextQuietHours,
+        ...(hasModeratorUpdate ? { moderatorIds: nextModeratorIds } : {}),
       }))!;
 
-      const { map, onlineSet } = buildUsersMap();
       socketHub.publishRoomChange(updated.id, updated.memberIds, 'room_updated');
       res.json({ room: enrichRoom(updated, actor, map, onlineSet) });
     })

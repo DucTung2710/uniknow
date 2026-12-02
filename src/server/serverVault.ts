@@ -1,7 +1,14 @@
 import { DEVELOPMENT_SEED_PASSWORDS } from './seedCredentials';
 import { MULTI_SUBJECT_QUESTIONS } from '../data/multiSubjectQuestions';
 import crypto from 'crypto';
-import { getClassAdmission } from './classAdmission';
+import {
+  canManageClassroomSubject,
+  canTeachClassroom,
+  getClassAdmission,
+  isActiveSuperAdmin,
+  isClassroomHomeroomOwner,
+  isVerifiedActiveTeacher,
+} from './classAdmission';
 import fs from 'fs';
 import path from 'path';
 import type { SignedSessionPayload } from '../utils/securityCrypto';
@@ -521,9 +528,14 @@ export class ServerVault {
     if (actor.role === 'SUPER_ADMIN') return this.getSnapshot(true);
 
     const snapshot = this.getSnapshot(false);
-    const canTeach = actor.role === 'TEACHER' && isTeacherVerifiedStatus(actor.teacherStatus);
-    const ownedClassrooms = new Set(
-      this.data.classrooms.filter((room) => canTeach && room.teacherId === actor.id).map((room) => room.id)
+    const canTeach = isVerifiedActiveTeacher(actor);
+    const homeroomClassrooms = new Set(
+      this.data.classrooms.filter((room) => canTeach && isClassroomHomeroomOwner(actor, room)).map((room) => room.id)
+    );
+    const staffClassrooms = new Set(
+      this.data.classrooms
+        .filter((room) => canTeach && !homeroomClassrooms.has(room.id) && canTeachClassroom(actor, room))
+        .map((room) => room.id)
     );
     const accessibleQuestionIds = new Set(this.getQuestionsForUser(actor).map(question => question.id));
     snapshot.users = snapshot.users
@@ -544,9 +556,20 @@ export class ServerVault {
         } as ClientUser;
       });
     snapshot.classrooms = snapshot.classrooms
-      .filter((room) => ownedClassrooms.has(room.id) || room.students.some((student) => student.userId === actor.id) || room.pendingJoinStudentIds.includes(actor.id))
+      .filter((room) => homeroomClassrooms.has(room.id) || staffClassrooms.has(room.id) || room.students.some((student) => student.userId === actor.id) || room.pendingJoinStudentIds.includes(actor.id))
       .map((room) => {
-        if (ownedClassrooms.has(room.id)) return room;
+        if (homeroomClassrooms.has(room.id)) return room;
+        if (staffClassrooms.has(room.id)) {
+          return {
+            ...room,
+            pendingJoinStudentIds: [],
+            joinRequestSubmittedAt: {},
+            students: room.students.map((student) => ({ ...student, teacherPrivateNote: '' })),
+            assignments: room.assignments.filter((assignment) =>
+              canManageClassroomSubject(actor, room, assignment.subjectId)
+            ),
+          };
+        }
         const enrolled = !room.isArchived && room.students.some((student) => student.userId === actor.id);
         if (!enrolled) return {
           id: room.id, className: room.className, teacherId: room.teacherId,
@@ -586,7 +609,10 @@ export class ServerVault {
       ...tournament,
       liveLeaderboard: tournament.liveLeaderboard.filter((entry) => entry.userId === actor.id),
     }));
-    if (actor.role === 'STUDENT' && getClassAdmission(actor, this.data.classrooms).class_status !== 'approved') {
+    if (
+      (actor.role === 'STUDENT' && getClassAdmission(actor, this.data.classrooms).class_status !== 'approved') ||
+      (actor.role === 'TEACHER' && !canTeach)
+    ) {
       snapshot.customQuestions = [];
       snapshot.subjects = [];
       snapshot.flashcards = [];
@@ -636,11 +662,14 @@ export class ServerVault {
     );
   }
 
-  public getQuestionsForUser(user: Pick<User, 'id' | 'role'>): Question[] {
+  public getQuestionsForUser(
+    user: Pick<User, 'id' | 'role'> & Partial<Pick<User, 'teacherStatus' | 'isActive' | 'isBanned'>>
+  ): Question[] {
     const questions = this.getMergedQuestions();
     if (user.role === 'SUPER_ADMIN') return questions;
+    if (user.role === 'TEACHER' && !isVerifiedActiveTeacher(user)) return [];
     const assigned = new Set(this.data.classrooms
-      .filter(room => !room.isArchived && (user.role === 'TEACHER' ? room.teacherId === user.id : room.students.some(s => s.userId === user.id)))
+      .filter(room => !room.isArchived && (user.role === 'TEACHER' ? canTeachClassroom(user, room) : room.students.some(s => s.userId === user.id)))
       .flatMap(room => room.assignments.filter(a => user.role === 'TEACHER' || a.isPublished).flatMap(a => a.questionIds || [])));
     return questions.filter(question => !question.createdByTeacherId ||
       (user.role === 'TEACHER' && question.createdByTeacherId === user.id) || assigned.has(question.id));
@@ -1590,7 +1619,7 @@ export class ServerVault {
         | 'pendingAdminPromotion'
         | 'adminQueueNote'
       >
-    > & { eloDelta?: number }
+    > & { eloDelta?: number; transferToTeacherId?: string }
   ): { ok: true; user: ClientUser; auditLog: AuditLogEntry } | { ok: false; status: number; error: string } {
     const idx = this.data.users.findIndex((u) => u.id === userId);
     if (idx < 0) return { ok: false, status: 404, error: 'Không tìm thấy người dùng.' };
@@ -1624,6 +1653,25 @@ export class ServerVault {
       this.data.users.filter((u) => u.role === 'SUPER_ADMIN' && u.id !== userId).length === 0
     ) {
       return { ok: false, status: 400, error: 'Hệ thống phải giữ tối thiểu 1 tài khoản SUPER_ADMIN.' };
+    }
+    if (target.role === 'TEACHER' && nextRole !== 'TEACHER' && nextRole !== 'SUPER_ADMIN') {
+      const activeOwned = this.data.classrooms.filter((c) => !c.isArchived && c.teacherId === target.id);
+      if (activeOwned.length > 0) {
+        if (updates.transferToTeacherId) {
+          const transferRes = this.adminTransferTeacherClassrooms(
+            actorEmail,
+            target.id,
+            updates.transferToTeacherId
+          );
+          if (!transferRes.ok) return transferRes;
+        } else {
+          return {
+            ok: false,
+            status: 409,
+            error: `Giáo viên đang phụ trách ${activeOwned.length} lớp hoạt động. Vui lòng bàn giao lớp trước khi hạ quyền.`,
+          };
+        }
+      }
     }
     if (updates.pendingAdminPromotion === true) {
       if (nextRole === 'SUPER_ADMIN') {
@@ -1740,7 +1788,9 @@ export class ServerVault {
 
     this.data.users[idx] = updated;
     const roleChanged = updates.role !== undefined && updates.role !== target.role;
-    if (updated.isBanned || roleChanged) {
+    const teacherRevoked =
+      isTeacherVerifiedStatus(target.teacherStatus) && !isTeacherVerifiedStatus(updated.teacherStatus);
+    if (updated.isBanned || updated.isActive === false || roleChanged || teacherRevoked) {
       this.revokeUserAuthSessions(updated.id);
     } else if (updates.isBanned === false && this.runtimeBus) {
       void this.runtimeBus.setUserBanned(updated.id, false);
@@ -1783,6 +1833,20 @@ export class ServerVault {
     ) {
       return { ok: false, status: 400, error: 'Hệ thống phải giữ tối thiểu 1 tài khoản SUPER_ADMIN.' };
     }
+    const activeOwned = this.data.classrooms.filter((c) => !c.isArchived && c.teacherId === userId);
+    if (activeOwned.length > 0) {
+      return {
+        ok: false,
+        status: 409,
+        error: `Giáo viên đang phụ trách ${activeOwned.length} lớp hoạt động. Vui lòng bàn giao lớp sang giáo viên khác trước khi xóa tài khoản.`,
+      };
+    }
+
+    for (const room of this.data.classrooms) {
+      if (Array.isArray(room.staffAssignments) && room.staffAssignments.some((s) => s.teacherId === userId)) {
+        room.staffAssignments = room.staffAssignments.filter((s) => s.teacherId !== userId);
+      }
+    }
 
     this.data.users = this.data.users.filter((u) => u.id !== userId);
     this.revokeUserAuthSessions(userId);
@@ -1794,6 +1858,56 @@ export class ServerVault {
       afterValue: 'DELETED',
     });
     return { ok: true, deletedId: userId, auditLog };
+  }
+
+  public adminTransferTeacherClassrooms(
+    actorEmail: string,
+    fromTeacherId: string,
+    toTeacherId: string,
+    classroomIds?: string[]
+  ):
+    | { ok: true; transferredIds: string[]; classrooms: ClassroomGrade10[]; auditLog: AuditLogEntry }
+    | { ok: false; status: number; error: string } {
+    if (!fromTeacherId || !toTeacherId || fromTeacherId === toTeacherId) {
+      return { ok: false, status: 400, error: 'Giáo viên bàn giao và giáo viên nhận phải khác nhau.' };
+    }
+    const toTeacher = this.data.users.find((u) => u.id === toTeacherId);
+    if (!toTeacher || (!isActiveSuperAdmin(toTeacher) && !isVerifiedActiveTeacher(toTeacher))) {
+      return { ok: false, status: 400, error: 'Giáo viên nhận bàn giao phải là tài khoản giáo viên đã duyệt hoặc Admin.' };
+    }
+    const filterSet = Array.isArray(classroomIds) && classroomIds.length > 0 ? new Set(classroomIds) : null;
+    const targets = this.data.classrooms.filter(
+      (c) => !c.isArchived && c.teacherId === fromTeacherId && (!filterSet || filterSet.has(c.id))
+    );
+    if (targets.length === 0) {
+      return { ok: false, status: 404, error: 'Không có lớp hoạt động nào cần bàn giao.' };
+    }
+
+    const transferredIds: string[] = [];
+    for (const room of targets) {
+      room.teacherId = toTeacher.id;
+      room.teacherFullName = toTeacher.fullName;
+      room.teacherEmail = toTeacher.email;
+      if (Array.isArray(room.staffAssignments)) {
+        room.staffAssignments = room.staffAssignments.filter((s) => s.teacherId !== toTeacher.id);
+      }
+      transferredIds.push(room.id);
+    }
+
+    this.persistToDisk();
+    const auditLog = this.appendAuditLog({
+      actorEmail,
+      actionType: 'ADMIN_TRANSFER_CLASSROOMS',
+      targetId: `${fromTeacherId}->${toTeacherId}`,
+      beforeValue: `count=${transferredIds.length}`,
+      afterValue: transferredIds.join(','),
+    });
+    return {
+      ok: true,
+      transferredIds,
+      classrooms: structuredClone(targets),
+      auditLog,
+    };
   }
 
   public adminResetUserPassword(
@@ -1886,15 +2000,11 @@ export class ServerVault {
     if (!classroom) {
       return { ok: false, status: 404, error: 'Không tìm thấy lớp học.' };
     }
+    if (classroom.isArchived) {
+      return { ok: false, status: 403, error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' };
+    }
 
-    const isSuperAdmin = teacherActor.role === 'SUPER_ADMIN' && !teacherActor.isBanned;
-    const isOwningVerifiedTeacher =
-      teacherActor.role === 'TEACHER' &&
-      !teacherActor.isBanned &&
-      isTeacherVerifiedStatus(teacherActor.teacherStatus) &&
-      classroom.teacherId === teacherActor.id;
-
-    if (!isSuperAdmin && !isOwningVerifiedTeacher) {
+    if (!isClassroomHomeroomOwner(teacherActor, classroom)) {
       return {
         ok: false,
         status: 403,
@@ -1981,15 +2091,11 @@ export class ServerVault {
     if (!classroom) {
       return { ok: false, status: 404, error: 'Không tìm thấy lớp học.' };
     }
+    if (classroom.isArchived) {
+      return { ok: false, status: 403, error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' };
+    }
 
-    const isSuperAdmin = teacherActor.role === 'SUPER_ADMIN' && !teacherActor.isBanned;
-    const isOwningVerifiedTeacher =
-      teacherActor.role === 'TEACHER' &&
-      !teacherActor.isBanned &&
-      isTeacherVerifiedStatus(teacherActor.teacherStatus) &&
-      classroom.teacherId === teacherActor.id;
-
-    if (!isSuperAdmin && !isOwningVerifiedTeacher) {
+    if (!isClassroomHomeroomOwner(teacherActor, classroom)) {
       return {
         ok: false,
         status: 403,
@@ -2055,13 +2161,10 @@ export class ServerVault {
     if (!classroom) {
       return { ok: false, status: 404, error: 'Không tìm thấy lớp học.' };
     }
-    const isSuperAdmin = teacherActor.role === 'SUPER_ADMIN' && !teacherActor.isBanned;
-    const isOwningVerifiedTeacher =
-      teacherActor.role === 'TEACHER' &&
-      !teacherActor.isBanned &&
-      isTeacherVerifiedStatus(teacherActor.teacherStatus) &&
-      classroom.teacherId === teacherActor.id;
-    if (!isSuperAdmin && !isOwningVerifiedTeacher) {
+    if (classroom.isArchived) {
+      return { ok: false, status: 403, error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' };
+    }
+    if (!isClassroomHomeroomOwner(teacherActor, classroom)) {
       return { ok: false, status: 403, error: 'Bạn không có quyền cấp mã số học sinh hàng loạt cho lớp này.' };
     }
 
@@ -2238,9 +2341,13 @@ export class ServerVault {
 
     const user = this.data.users.find((u) => u.id === app.teacherUserId);
     if (user && !user.isImmutableRoot) {
+      const wasVerified = isTeacherVerifiedStatus(user.teacherStatus);
       user.teacherStatus = payload.status;
       if (payload.status === 'VERIFIED_EDUCATOR' && prevStatus !== 'VERIFIED_EDUCATOR') {
         user.xpPoints += 200;
+      }
+      if (wasVerified && !isTeacherVerifiedStatus(payload.status)) {
+        this.revokeUserAuthSessions(user.id);
       }
     }
 
@@ -3220,18 +3327,11 @@ export function isVerifiedTeacherOrAdmin(
   users: User[]
 ): boolean {
   if (!payload) return false;
-  if (payload.role === 'SUPER_ADMIN') {
-    const storedAdmin = users.find((u) => u.id === payload.sub);
-    return Boolean(storedAdmin && !storedAdmin.isBanned && storedAdmin.isActive !== false && storedAdmin.role === 'SUPER_ADMIN');
-  }
-  if (payload.role !== 'TEACHER') return false;
   const stored = users.find((u) => u.id === payload.sub);
   if (!stored) return false;
-  return (
-    !stored.isBanned &&
-    stored.role === 'TEACHER' &&
-    isTeacherVerifiedStatus(stored.teacherStatus)
-  );
+  if (payload.role === 'SUPER_ADMIN') return isActiveSuperAdmin(stored);
+  if (payload.role !== 'TEACHER') return false;
+  return isVerifiedActiveTeacher(stored);
 }
 
 /** Authorize classroom creation or update so teachers only mutate their own classrooms. */
@@ -3245,15 +3345,25 @@ export function authorizeClassroomSync(
     return { allowed: false, error: 'Tài khoản chưa được cấp quyền Giáo viên LMS đã duyệt.' };
   }
   if (payload!.role === 'SUPER_ADMIN') return { allowed: true };
+  const storedUser = users.find((u) => u.id === payload!.sub);
 
   for (const inc of incomingClassrooms) {
     if (!inc || !inc.id) continue;
     const existing = existingClassrooms.find((c) => c.id === inc.id);
-    if (existing && existing.teacherId !== payload!.sub) {
-      return { allowed: false, error: 'Không được chỉnh sửa lớp học của giáo viên khác.' };
+    if (existing?.isArchived || Boolean(inc.isArchived) !== Boolean(existing?.isArchived)) {
+      return { allowed: false, error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' };
     }
-    if (inc.teacherId !== payload!.sub) {
+    if (existing && !isClassroomHomeroomOwner(storedUser, existing)) {
+      return { allowed: false, error: 'Chỉ giáo viên chủ nhiệm lớp mới được đồng bộ thay đổi lớp này.' };
+    }
+    if (existing && JSON.stringify(inc.staffAssignments || []) !== JSON.stringify(existing.staffAssignments || [])) {
+      return { allowed: false, error: 'Chỉ quản trị viên mới được thay đổi danh sách phân công giảng dạy.' };
+    }
+    if (!existing && inc.teacherId !== payload!.sub) {
       return { allowed: false, error: 'teacherId lớp học phải khớp tài khoản giáo viên.' };
+    }
+    if (existing && inc.teacherId !== existing.teacherId) {
+      return { allowed: false, error: 'Không thể tự chuyển giáo viên chủ nhiệm qua đồng bộ lớp.' };
     }
     const enrolledStudentIds = new Set((existing?.students || []).map((s) => s.userId));
     const incomingStudents = Array.isArray(inc.students) ? inc.students : [];
@@ -3272,17 +3382,29 @@ export function authorizeSubmissionGrading(
   payload: SignedSessionPayload | null | undefined,
   users: User[],
   classrooms: ClassroomGrade10[],
-  classroomId?: string
+  classroomId?: string,
+  assignmentId?: string
 ): { allowed: boolean; error?: string } {
   if (!isVerifiedTeacherOrAdmin(payload, users)) {
     return { allowed: false, error: 'Chỉ giáo viên đã duyệt hoặc Admin mới được chấm bài.' };
   }
   if (payload!.role === 'SUPER_ADMIN') return { allowed: true };
+  const storedUser = users.find((u) => u.id === payload!.sub);
   const cls = classrooms.find((c) => c.id === classroomId);
-  if (!cls || cls.teacherId !== payload!.sub) {
+  if (!cls) {
     return { allowed: false, error: 'Không có quyền chấm bài của lớp giáo viên khác.' };
   }
-  return { allowed: true };
+  if (cls.isArchived) {
+    return { allowed: false, error: 'Lớp học thuộc năm học cũ đã đóng lưu trữ chỉ đọc.' };
+  }
+  if (isClassroomHomeroomOwner(storedUser, cls)) return { allowed: true };
+  if (assignmentId) {
+    const asg = (cls.assignments || []).find((a) => a.id === assignmentId);
+    if (asg && canManageClassroomSubject(storedUser, cls, asg.subjectId)) {
+      return { allowed: true };
+    }
+  }
+  return { allowed: false, error: 'Không có quyền chấm bài môn/lớp này.' };
 }
 
 /** Enforce question bank boundaries: teachers edit/delete only their own unlocked questions. */

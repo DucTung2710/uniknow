@@ -178,9 +178,21 @@ export function assertCanManageGroupRoom(user: ChatUser, room: ChatRoom): void {
   }
 }
 
+export function isClassRoomModerator(user: ChatUser, room: ChatRoom): boolean {
+  if (user.role === 'admin') return true;
+  if (!isClassManager(user)) return false;
+  return room.ownerId === user.id || Boolean(room.moderatorIds?.includes(user.id));
+}
+
 export function assertCanPinMessage(user: ChatUser, room: ChatRoom): void {
   assertRoomAccess(user, room);
   if (room.kind === 'direct') {
+    return;
+  }
+  if (room.groupType === 'class') {
+    if (!isClassRoomModerator(user, room)) {
+      throw new ChatError(403, 'Chỉ giáo viên phụ trách hoặc điều phối lớp mới được ghim tin nhắn.');
+    }
     return;
   }
   assertCanManageGroupRoom(user, room);
@@ -252,7 +264,7 @@ export function resolveDeletePermission(
     if (actor.role === 'admin') {
       return 'moderator_remove';
     }
-    if (actor.role === 'teacher' && actor.canManageClasses) {
+    if (isClassRoomModerator(actor, room)) {
       if (senderRole === 'student') {
         return 'moderator_remove';
       }

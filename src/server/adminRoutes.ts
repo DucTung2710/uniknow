@@ -8,13 +8,15 @@ import express from 'express';
 import { DuelRoomManager } from './duelRoomManager';
 import { ServerVault, stripAdminQueueMeta, stripUserPassword } from './serverVault';
 import { isTeacherVerifiedStatus } from '../utils/fairnessEngine';
-import { getClassAdmission } from './classAdmission';
+import { getClassAdmission, isActiveSuperAdmin, isVerifiedActiveTeacher } from './classAdmission';
 import { getSystemOpsMetrics, type HealthMonitor } from '../../server/ops/healthMonitor';
 import { isSmtpConfigured, sendSystemEmail } from '../../server/ops/mailer';
 import type { RuntimeCacheAndBus } from '../../server/storage/redisRuntime';
 import type {
   AuditLogEntry,
   ClassroomGrade10,
+  ClassroomStaffAssignment,
+  ClassroomStaffRole,
   ClientUser,
   FlashcardItem,
   LiveTournament,
@@ -148,6 +150,7 @@ export function mountAuthAndAdminRoutes(
     requireAuth: express.RequestHandler;
     runtimeBus?: RuntimeCacheAndBus;
     healthMonitor?: HealthMonitor;
+    onTeacherHandover?: (fromTeacherId: string, toTeacherId: string) => void;
   }
 ): void {
   const { serverVault, duelRoomManager, requireAuth, runtimeBus, healthMonitor } = deps;
@@ -789,7 +792,41 @@ export function mountAuthAndAdminRoutes(
       res.status(outcome.status).json({ error: outcome.error });
       return;
     }
+    if (req.body?.transferToTeacherId) {
+      deps.onTeacherHandover?.(req.params.id, String(req.body.transferToTeacherId));
+    }
     res.json({ item: outcome.user, auditLog: outcome.auditLog });
+  });
+
+  adminRouter.post('/teachers/:id/transfer-classrooms', (req, res) => {
+    const actor = (req as AuthenticatedRequest).authUser!;
+    const toTeacherId = typeof req.body?.toTeacherId === 'string' ? req.body.toTeacherId.trim() : '';
+    const classroomIds = Array.isArray(req.body?.classroomIds)
+      ? req.body.classroomIds.map((id: unknown) => String(id || '').trim()).filter(Boolean)
+      : undefined;
+    const outcome = serverVault.adminTransferTeacherClassrooms(
+      actor.email,
+      req.params.id,
+      toTeacherId,
+      classroomIds
+    );
+    if (!outcome.ok) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+    if (
+      !serverVault
+        .getClassrooms()
+        .some((c) => !c.isArchived && c.teacherId === req.params.id)
+    ) {
+      deps.onTeacherHandover?.(req.params.id, toTeacherId);
+    }
+    res.json({
+      success: true,
+      transferredIds: outcome.transferredIds,
+      classrooms: outcome.classrooms,
+      auditLog: outcome.auditLog,
+    });
   });
 
   adminRouter.delete('/users/:id', (req, res) => {
@@ -876,7 +913,7 @@ export function mountAuthAndAdminRoutes(
       teacherEmail: body.teacherEmail || assignedTeacher.email,
       announcementBanner:
         body.announcementBanner || 'Lớp học được khởi tạo từ Trung tâm Quản trị Hệ thống.',
-      autoApproveJoinRequests: body.autoApproveJoinRequests ?? true,
+      autoApproveJoinRequests: false,
       pendingJoinStudentIds: [],
       students: Array.isArray(body.students) ? body.students : [],
       assignments: Array.isArray(body.assignments) ? body.assignments : [],
@@ -904,8 +941,8 @@ export function mountAuthAndAdminRoutes(
     let teacherPatch: Partial<ClassroomGrade10> = {};
     if (updates.teacherId && updates.teacherId !== existing.teacherId) {
       const nextTeacher = serverVault.findUserById(updates.teacherId);
-      if (!nextTeacher) {
-        res.status(404).json({ error: 'Không tìm thấy giáo viên phụ trách mới.' });
+      if (!nextTeacher || (!isActiveSuperAdmin(nextTeacher) && !isVerifiedActiveTeacher(nextTeacher))) {
+        res.status(400).json({ error: 'Giáo viên phụ trách mới phải là giáo viên đã duyệt hoặc Admin.' });
         return;
       }
       teacherPatch = {
@@ -914,12 +951,77 @@ export function mountAuthAndAdminRoutes(
         teacherEmail: nextTeacher.email,
       };
     }
+
+    let staffPatch: Partial<ClassroomGrade10> = {};
+    if (updates.staffAssignments !== undefined) {
+      if (!Array.isArray(updates.staffAssignments)) {
+        res.status(400).json({ error: 'staffAssignments phải là danh sách hợp lệ.' });
+        return;
+      }
+      const allowedStaffRoles: ClassroomStaffRole[] = ['HOMEROOM', 'SUBJECT_TEACHER', 'CO_TEACHER'];
+      const normalizedStaff: ClassroomStaffAssignment[] = [];
+      for (const rawItem of updates.staffAssignments) {
+        if (!rawItem || typeof rawItem !== 'object') {
+          res.status(400).json({ error: 'Bản ghi phân công giáo viên không hợp lệ.' });
+          return;
+        }
+        const item = rawItem as Partial<ClassroomStaffAssignment>;
+        const staffTeacherId = typeof item.teacherId === 'string' ? item.teacherId.trim() : '';
+        const staffRole = item.role as ClassroomStaffRole;
+        if (!staffTeacherId || !allowedStaffRoles.includes(staffRole)) {
+          res.status(400).json({ error: 'Thiếu teacherId hoặc vai trò phân công không hợp lệ.' });
+          return;
+        }
+        const staffUser = serverVault.findUserById(staffTeacherId);
+        if (!staffUser || (!isActiveSuperAdmin(staffUser) && !isVerifiedActiveTeacher(staffUser))) {
+          res.status(400).json({ error: `Giáo viên phân công (${staffTeacherId}) chưa được phê duyệt.` });
+          return;
+        }
+        const subjectId = typeof item.subjectId === 'string' ? item.subjectId.trim() : undefined;
+        if (staffRole === 'SUBJECT_TEACHER' && !subjectId) {
+          res.status(400).json({ error: 'Giáo viên bộ môn (SUBJECT_TEACHER) bắt buộc chọn môn học.' });
+          return;
+        }
+        const effectiveUntil =
+          typeof item.effectiveUntil === 'string' && item.effectiveUntil.trim()
+            ? item.effectiveUntil.trim()
+            : undefined;
+        if (effectiveUntil && !/^\d{4}-\d{2}-\d{2}$/.test(effectiveUntil)) {
+          res.status(400).json({ error: 'Ngày hết hạn dạy thay phải có định dạng YYYY-MM-DD.' });
+          return;
+        }
+        normalizedStaff.push({
+          teacherId: staffUser.id,
+          teacherFullName: staffUser.fullName,
+          teacherEmail: staffUser.email,
+          role: staffRole,
+          ...(subjectId ? { subjectId } : {}),
+          assignedAt:
+            typeof item.assignedAt === 'string' && item.assignedAt.trim()
+              ? item.assignedAt.trim()
+              : new Date().toISOString().slice(0, 10),
+          ...(effectiveUntil ? { effectiveUntil } : {}),
+        });
+      }
+      staffPatch = { staffAssignments: normalizedStaff };
+    }
+
     const updated = serverVault.upsertClassroom({
       ...existing,
       ...updates,
       ...teacherPatch,
+      ...staffPatch,
       id: existing.id,
     });
+    if (
+      teacherPatch.teacherId &&
+      teacherPatch.teacherId !== existing.teacherId &&
+      !serverVault
+        .getClassrooms()
+        .some((c) => !c.isArchived && c.teacherId === existing.teacherId)
+    ) {
+      deps.onTeacherHandover?.(existing.teacherId, teacherPatch.teacherId);
+    }
     const auditLog = serverVault.appendAuditLog({
       actorEmail: actor.email,
       actionType: 'ADMIN_UPDATE_CLASSROOM',

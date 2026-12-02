@@ -28,6 +28,12 @@ export interface ChatAuthProvider {
   listUsers(): ChatUser[];
   findUserById?(id: string): ChatUser | null;
   updateUserAvatar?(userId: string, avatarUrl?: string | null): ChatUser | null;
+  getVisibleUserIds?(
+    actor: ChatUser,
+    roomMemberIds: Set<string>,
+    friendAndRequestUserIds: Set<string>
+  ): Set<string> | null;
+  canViewStudentCode?(actor: ChatUser, targetUserId: string): boolean;
 }
 
 export interface ChatRoom {
@@ -37,6 +43,7 @@ export interface ChatRoom {
   name: string;
   description?: string;
   ownerId: string;
+  moderatorIds?: string[];
   memberIds: string[];
   announcementOnly: boolean;
   announcementMode?: boolean;

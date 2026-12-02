@@ -108,7 +108,6 @@ export const TeacherPortal: React.FC<{
     teacherCreateClassroom,
     teacherUpdateClassroom,
     teacherDeleteClassroom,
-    teacherAddStudentToClass,
     teacherRemoveStudentFromClass,
     teacherResolveJoinRequest,
     teacherUpdateStudentRoster,
@@ -125,12 +124,25 @@ export const TeacherPortal: React.FC<{
     addToast,
   } = useApp();
 
-  // Strictly scope classrooms to the signed-in teacher (only SUPER_ADMIN views all)
+  // Strictly scope classrooms to the signed-in teacher (homeroom or assigned staff; SUPER_ADMIN views all)
   const myClassrooms = useMemo(() => {
     if (!currentUser) return [];
     if (currentUser.role === 'SUPER_ADMIN') return classrooms;
-    return classrooms.filter((c) => c.teacherId === currentUser.id);
+    return classrooms.filter(
+      (c) =>
+        c.teacherId === currentUser.id ||
+        c.staffAssignments?.some((s) => s.teacherId === currentUser.id)
+    );
   }, [classrooms, currentUser]);
+
+  const isHomeroomOwnerFor = (cls: (typeof myClassrooms)[number] | null | undefined) =>
+    Boolean(
+      cls &&
+        currentUser &&
+        (currentUser.role === 'SUPER_ADMIN' ||
+          cls.teacherId === currentUser.id ||
+          cls.staffAssignments?.some((s) => s.teacherId === currentUser.id && s.role === 'HOMEROOM'))
+    );
 
   const [selectedClassId, setSelectedClassId] = useState<string>(
     myClassrooms[0]?.id || ''
@@ -142,6 +154,11 @@ export const TeacherPortal: React.FC<{
       myClassrooms[0] ||
       null,
     [myClassrooms, selectedClassId]
+  );
+
+  const isHomeroomOwner = isHomeroomOwnerFor(activeClassroom);
+  const isArchivedReadOnly = Boolean(
+    activeClassroom?.isArchived && currentUser?.role !== 'SUPER_ADMIN'
   );
 
   const handleCopyInviteCode = async () => {
@@ -175,14 +192,11 @@ export const TeacherPortal: React.FC<{
   const [editAnnouncement, setEditAnnouncement] = useState('');
 
 
-  // Tab 2: Student Roster CRM Filter & Add Student State
+  // Tab 2: Student Roster CRM Filter State
   const [rosterFilter, setRosterFilter] = useState<
     'ALL' | 'EXCELLENT' | 'AT_RISK' | 'UNSUBMITTED'
   >('ALL');
   const [rosterSearch, setRosterSearch] = useState('');
-  const [addStuName, setAddStuName] = useState('');
-  const [addStuEmail, setAddStuEmail] = useState('');
-  const [addStuGroup, setAddStuGroup] = useState('Tổ 1');
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [reminderAssignmentId, setReminderAssignmentId] = useState<string>('');
   const [resettingStudentId, setResettingStudentId] = useState<string | null>(null);
@@ -990,8 +1004,18 @@ export const TeacherPortal: React.FC<{
                           MÃ LỚP: {cls.inviteCode} · BỘ SÁCH: {cls.textbookSet} ·{' '}
                           Chờ giáo viên duyệt · Chờ duyệt ({cls.pendingJoinStudentIds?.length || 0})
                         </span>
-                        <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
-                          {cls.className}
+                        <h3 className="font-display text-lg font-extrabold text-[#1C1917] dark:text-[#F4F4F5] flex flex-wrap items-center gap-2">
+                          <span>{cls.className}</span>
+                          {cls.isArchived && (
+                            <span className="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-300">
+                              Chỉ đọc · Lớp lưu trữ
+                            </span>
+                          )}
+                          {!isHomeroomOwnerFor(cls) && (
+                            <span className="px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/50 text-[10px] font-mono font-bold text-sky-800 dark:text-sky-300">
+                              Giáo viên bộ môn
+                            </span>
+                          )}
                         </h3>
                         <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">{cls.schoolName}</p>
                       </div>
@@ -1023,43 +1047,45 @@ export const TeacherPortal: React.FC<{
                       {cls.announcementBanner}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isEditingCls) {
-                            setEditingClassId(null);
-                            return;
-                          }
-                          setEditingClassId(cls.id);
-                          setEditClassName(cls.className);
-                          setEditSchoolName(cls.schoolName);
-                          setEditTextbook(cls.textbookSet);
-                          setEditPrimarySubject(cls.primarySubjectId);
-                          setEditAnnouncement(cls.announcementBanner);
+                    {isHomeroomOwnerFor(cls) && (!cls.isArchived || currentUser?.role === 'SUPER_ADMIN') && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isEditingCls) {
+                              setEditingClassId(null);
+                              return;
+                            }
+                            setEditingClassId(cls.id);
+                            setEditClassName(cls.className);
+                            setEditSchoolName(cls.schoolName);
+                            setEditTextbook(cls.textbookSet);
+                            setEditPrimarySubject(cls.primarySubjectId);
+                            setEditAnnouncement(cls.announcementBanner);
 
-                        }}
-                        className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
-                      >
-                        {isEditingCls ? 'Đóng form sửa' : '✏️ Sửa lớp'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          teacherUpdateClassroom(cls.id, { regenerateInviteCode: true })
-                        }
-                        className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
-                      >
-                        🔄 Đổi mã mời
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => teacherDeleteClassroom(cls.id)}
-                        className="px-3 py-1.5 rounded-lg border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 text-xs font-bold text-[#BE123C] dark:text-[#FB7185] cursor-pointer"
-                      >
-                        🗑️ Xóa lớp
-                      </button>
-                    </div>
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
+                        >
+                          {isEditingCls ? 'Đóng form sửa' : '✏️ Sửa lớp'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            teacherUpdateClassroom(cls.id, { regenerateInviteCode: true })
+                          }
+                          className="px-3 py-1.5 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316] cursor-pointer"
+                        >
+                          🔄 Đổi mã mời
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => teacherDeleteClassroom(cls.id)}
+                          className="px-3 py-1.5 rounded-lg border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 text-xs font-bold text-[#BE123C] dark:text-[#FB7185] cursor-pointer"
+                        >
+                          🗑️ Xóa lớp
+                        </button>
+                      </div>
+                    )}
 
                     {isEditingCls && (
                       <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#F97316]/40 space-y-3">
@@ -1327,53 +1353,36 @@ export const TeacherPortal: React.FC<{
               </div>
             </div>
 
-            {/* Quick Add Student to Class */}
-            <div className="teacher-add-student grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#E6E0D4] dark:border-[#27272A] items-end">
-              <div className="min-w-0">
-                <UiverseFloatingInput
-                  label="Họ và tên"
-                  value={addStuName}
-                  onChange={(e) => setAddStuName(e.target.value)}
-                />
-              </div>
-              <div className="min-w-0">
-                <UiverseFloatingInput
-                  label="Email học sinh"
-                  value={addStuEmail}
-                  onChange={(e) => setAddStuEmail(e.target.value)}
-                />
-              </div>
-              <div className="min-w-0">
-                <select
-                  aria-label="Chọn tổ nhóm cho học sinh mới"
-                  value={addStuGroup}
-                  onChange={(e) => setAddStuGroup(e.target.value)}
-                  className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-3 text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]"
+            {/* Invite Code & Admission Info Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E6E0D4] dark:border-[#27272A]">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-mono font-bold text-[#047857] dark:text-[#34D399]">
+                  Mã mời lớp: {activeClassroom.inviteCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyInviteCode()}
+                  className="px-2.5 py-1 rounded-lg border border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] font-semibold cursor-pointer"
                 >
-                  <option value="Tổ 1">Tổ 1</option>
-                  <option value="Tổ 2">Tổ 2</option>
-                  <option value="Tổ 3">Tổ 3</option>
-                  <option value="Đội tuyển HSG">Đội tuyển HSG</option>
-                </select>
+                  📋 Sao chép mã
+                </button>
+                <span className="text-[#57534E] dark:text-[#A1A1AA]">
+                  · Yêu cầu chờ duyệt: <strong>{activeClassroom.pendingJoinStudentIds?.length || 0}</strong>
+                </span>
+                {isArchivedReadOnly && (
+                  <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[10px] font-mono font-bold">
+                    Chỉ đọc · Lớp lưu trữ
+                  </span>
+                )}
+                {!isHomeroomOwner && (
+                  <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950/50 text-[10px] font-mono font-bold text-sky-800 dark:text-sky-300">
+                    Giáo viên bộ môn
+                  </span>
+                )}
               </div>
-              <div className="min-w-0">
-                <UiverseMagicButton
-                  variant="emerald"
-                  className="w-full whitespace-nowrap"
-                  onClick={() => {
-                    if (!addStuName.trim() || !addStuEmail.trim()) return;
-                    teacherAddStudentToClass(activeClassroom.id, {
-                      fullName: addStuName,
-                      email: addStuEmail,
-                      groupTeamName: addStuGroup,
-                    });
-                    setAddStuName('');
-                    setAddStuEmail('');
-                  }}
-                >
-                  + Thêm
-                </UiverseMagicButton>
-              </div>
+              <span className="text-[11px] text-[#78716C] dark:text-[#A1A1AA]">
+                Học sinh gửi yêu cầu bằng mã mời để GVCN duyệt vào lớp.
+              </span>
             </div>
 
             {/* Search & Unsubmitted Reminder Strip */}
@@ -1386,14 +1395,16 @@ export const TeacherPortal: React.FC<{
                 placeholder="Tìm nhanh học sinh theo tên, email hoặc MSHS..."
                 className="w-full sm:w-80 max-w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs text-[#1C1917] dark:text-[#F4F4F5]"
               />
-              <button
-                type="button"
-                disabled={bulkAssigningCodes}
-                onClick={() => void handleBulkAssignStudentCodes()}
-                className="px-3 py-2 rounded-xl border border-blue-300 dark:border-blue-700/60 bg-blue-50 dark:bg-blue-950/30 text-xs font-bold text-blue-700 dark:text-blue-300 hover:border-blue-500 cursor-pointer disabled:opacity-50"
-              >
-                {bulkAssigningCodes ? '⏳ Đang cấp MSHS...' : '🎓 Cấp MSHS cả lớp'}
-              </button>
+              {isHomeroomOwner && !isArchivedReadOnly && (
+                <button
+                  type="button"
+                  disabled={bulkAssigningCodes}
+                  onClick={() => void handleBulkAssignStudentCodes()}
+                  className="px-3 py-2 rounded-xl border border-blue-300 dark:border-blue-700/60 bg-blue-50 dark:bg-blue-950/30 text-xs font-bold text-blue-700 dark:text-blue-300 hover:border-blue-500 cursor-pointer disabled:opacity-50"
+                >
+                  {bulkAssigningCodes ? '⏳ Đang cấp MSHS...' : '🎓 Cấp MSHS cả lớp'}
+                </button>
+              )}
               {activeClassroom.assignments.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <select
@@ -1570,22 +1581,26 @@ export const TeacherPortal: React.FC<{
                       Cấp lượt thi lại
                     </UiverseNeoBrutalButton>
 
-                    <button
-                      type="button"
-                      disabled={resettingStudentId === st.userId}
-                      onClick={() => handleResetStudentPassword(st.userId, st.fullName)}
-                      className="px-2.5 py-1.5 rounded-lg border border-[#FDE68A] dark:border-amber-700/60 bg-[#FFFBEB] dark:bg-amber-950/40 text-xs font-bold text-[#B45309] dark:text-[#FBBF24] hover:border-[#F97316] disabled:opacity-50 cursor-pointer"
-                    >
-                      {resettingStudentId === st.userId ? '⏳ Đang cấp...' : '🔑 Cấp lại MK'}
-                    </button>
+                    {isHomeroomOwner && !isArchivedReadOnly && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={resettingStudentId === st.userId}
+                          onClick={() => handleResetStudentPassword(st.userId, st.fullName)}
+                          className="px-2.5 py-1.5 rounded-lg border border-[#FDE68A] dark:border-amber-700/60 bg-[#FFFBEB] dark:bg-amber-950/40 text-xs font-bold text-[#B45309] dark:text-[#FBBF24] hover:border-[#F97316] disabled:opacity-50 cursor-pointer"
+                        >
+                          {resettingStudentId === st.userId ? '⏳ Đang cấp...' : '🔑 Cấp lại MK'}
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => teacherRemoveStudentFromClass(activeClassroom.id, st.userId)}
-                      className="px-2.5 py-1.5 rounded-lg border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 text-xs font-bold text-[#BE123C] dark:text-[#FB7185] cursor-pointer"
-                    >
-                      Xóa khỏi lớp
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => teacherRemoveStudentFromClass(activeClassroom.id, st.userId)}
+                          className="px-2.5 py-1.5 rounded-lg border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 text-xs font-bold text-[#BE123C] dark:text-[#FB7185] cursor-pointer"
+                        >
+                          Xóa khỏi lớp
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 

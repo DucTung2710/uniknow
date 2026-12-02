@@ -466,11 +466,17 @@ interface AppContextValue {
         | 'teacherId'
         | 'teacherFullName'
         | 'teacherEmail'
+        | 'staffAssignments'
         | 'announcementBanner'
         | 'autoApproveJoinRequests'
       >
     >
   ) => Promise<boolean>;
+  adminTransferTeacherClassrooms: (
+    fromTeacherId: string,
+    toTeacherId: string,
+    classroomIds?: string[]
+  ) => Promise<{ success: boolean; error?: string; transferredCount?: number }>;
   adminDeleteClassroom: (classroomId: string) => Promise<boolean>;
   adminUpdateAssignment: (
     classroomId: string,
@@ -4261,6 +4267,38 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     return true;
   };
 
+  const adminTransferTeacherClassrooms: AppContextValue['adminTransferTeacherClassrooms'] = async (
+    fromTeacherId,
+    toTeacherId,
+    classroomIds
+  ) => {
+    if (!verifyActiveAdminSession()) {
+      return { success: false, error: 'Cần quyền Quản trị viên.' };
+    }
+    const apiRes = await adminApiRequest<{
+      success: boolean;
+      transferredIds: string[];
+      classrooms: ClassroomGrade10[];
+      auditLog?: AuditLogEntry;
+    }>(`/api/admin/teachers/${encodeURIComponent(fromTeacherId)}/transfer-classrooms`, 'POST', {
+      toTeacherId,
+      ...(classroomIds && classroomIds.length > 0 ? { classroomIds } : {}),
+    });
+    if (!apiRes.ok) {
+      addToast('error', 'Không thể bàn giao lớp học', apiRes.error);
+      return { success: false, error: apiRes.error };
+    }
+    const updatedById = new Map(apiRes.data.classrooms.map((c) => [c.id, c]));
+    setClassrooms((prev) => prev.map((c) => updatedById.get(c.id) || c));
+    appendServerAudit(apiRes.data.auditLog);
+    addToast(
+      'success',
+      `Đã bàn giao ${apiRes.data.transferredIds.length} lớp học`,
+      'Quyền chủ nhiệm và phòng chat lớp đã chuyển sang giáo viên mới.'
+    );
+    return { success: true, transferredCount: apiRes.data.transferredIds.length };
+  };
+
   const adminDeleteClassroom: AppContextValue['adminDeleteClassroom'] = async (classroomId) => {
     if (!verifyActiveAdminSession()) return false;
     const apiRes = await adminApiRequest<{ deletedId: string; auditLog?: AuditLogEntry }>(
@@ -5442,6 +5480,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
               adminReviewTeacherApplication,
               adminCreateClassroom,
               adminUpdateClassroom,
+              adminTransferTeacherClassrooms,
               adminDeleteClassroom,
               adminUpdateAssignment,
               adminDeleteAssignment,

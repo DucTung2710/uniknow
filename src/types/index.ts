@@ -689,6 +689,18 @@ export interface ClassroomAssignment {
   createdAt: string;
 }
 
+export type ClassroomStaffRole = 'HOMEROOM' | 'SUBJECT_TEACHER' | 'CO_TEACHER';
+
+export interface ClassroomStaffAssignment {
+  teacherId: string;
+  teacherFullName: string;
+  teacherEmail: string;
+  role: ClassroomStaffRole;
+  subjectId?: string;
+  assignedAt: string;
+  effectiveUntil?: string;
+}
+
 export interface ClassroomGrade10 {
   id: string;
   inviteCode: string;          // VD: 'FPT-10A5', 'AMS-11A1', 'QG-12A1'
@@ -701,6 +713,7 @@ export interface ClassroomGrade10 {
   teacherId: string;
   teacherFullName: string;
   teacherEmail: string;
+  staffAssignments?: ClassroomStaffAssignment[];
   announcementBanner: string;
   autoApproveJoinRequests: boolean;
   pendingJoinStudentIds: string[];

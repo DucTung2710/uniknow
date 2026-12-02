@@ -13,7 +13,7 @@ test('teacher workspace keeps five tab views and overview-only task cards', () =
   assert.ok(source.includes('id="new-classroom-textbook"'));
   assert.ok(source.includes('id="new-classroom-subject"'));
   assert.ok(source.includes('<UiverseCustomDropdown'));
-  for (const action of ["setActiveTab('gradebook')", "setRosterFilter('AT_RISK')", "setActiveTab('assignments')", 'teacherAddStudentToClass(activeClassroom.id', 'grantRetakeToken: true', 'xpBonusDelta: 30', 'teacherPrivateNote:']) {
+  for (const action of ["setActiveTab('gradebook')", "setRosterFilter('AT_RISK')", "setActiveTab('assignments')", 'activeClassroom.inviteCode', 'grantRetakeToken: true', 'xpBonusDelta: 30', 'teacherPrivateNote:']) {
     assert.ok(source.includes(action), `Missing existing action: ${action}`);
   }
 });

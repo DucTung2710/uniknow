@@ -1,14 +1,14 @@
 import type express from 'express';
 import type { ServerVault } from './serverVault';
 import { requireRole, type AuthenticatedRequest } from './adminRoutes';
-import { getClassAdmission } from './classAdmission';
+import { getClassAdmission, isClassroomHomeroomOwner } from './classAdmission';
 import type { ClassJoinRequest, ClassroomGrade10, User } from '../types';
 
 export function mountClassAdmissionRoutes(app: express.Express, vault: ServerVault) {
   const actor = (req: express.Request) => (req as AuthenticatedRequest).authUser!;
   const admission = (user: User) => getClassAdmission(user, vault.getClassrooms());
   const manageable = (user: User, room: ClassroomGrade10) =>
-    user.role === 'SUPER_ADMIN' || (user.role === 'TEACHER' && room.teacherId === user.id);
+    isClassroomHomeroomOwner(user, room);
   const summary = (room: ClassroomGrade10) => ({
     id: room.id, className: room.className, teacherFullName: room.teacherFullName,
     schoolName: room.schoolName, grade: room.grade, academicYear: room.academicYear,

@@ -7,7 +7,14 @@ import {
   UiverseFloatingInput,
   UiverseTrustShield,
 } from '../uiverse';
-import type { ClientUser, GradeLevel, TextbookSet, UserRole } from '../../types';
+import type {
+  ClassroomStaffAssignment,
+  ClassroomStaffRole,
+  ClientUser,
+  GradeLevel,
+  TextbookSet,
+  UserRole,
+} from '../../types';
 
 // ==============================================================================
 // TAB 4: FULL USER & ROLE MANAGEMENT PANEL
@@ -16,11 +23,13 @@ export const AdminUsersPanel: React.FC = () => {
   const {
     currentUser,
     users,
+    classrooms,
     adminCreateUser,
     adminUpdateUser,
     adminRefreshUsers,
     adminDeleteUser,
     adminResetUserPassword,
+    adminTransferTeacherClassrooms,
     setRoute,
   } = useApp();
 
@@ -103,9 +112,32 @@ export const AdminUsersPanel: React.FC = () => {
   const [eTrust, setETrust] = useState(100);
   const [eBanReason, setEBanReason] = useState('');
 
-  // Password Reset Inline State
+  // Password Reset & Handover Inline State
   const [pwdUserId, setPwdUserId] = useState<string | null>(null);
   const [newPwdValue, setNewPwdValue] = useState('');
+  const [handoverFromId, setHandoverFromId] = useState<string | null>(null);
+  const [handoverToId, setHandoverToId] = useState('');
+
+  const verifiedStaffTargets = useMemo(
+    () =>
+      users.filter(
+        (t) =>
+          !t.isBanned &&
+          t.isActive !== false &&
+          (t.role === 'SUPER_ADMIN' || (t.role === 'TEACHER' && t.teacherStatus === 'VERIFIED_EDUCATOR'))
+      ),
+    [users]
+  );
+
+  const activeOwnedClassCountByTeacher = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of classrooms) {
+      if (!c.isArchived) {
+        map.set(c.teacherId, (map.get(c.teacherId) || 0) + 1);
+      }
+    }
+    return map;
+  }, [classrooms]);
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
@@ -647,6 +679,18 @@ export const AdminUsersPanel: React.FC = () => {
                             ✅ Kích hoạt GV
                           </UiverseNeoBrutalButton>
                         )}
+                        {!isSelf && u.role === 'TEACHER' && (activeOwnedClassCountByTeacher.get(u.id) || 0) > 0 && (
+                          <UiverseNeoBrutalButton
+                            accent="cyan"
+                            size="sm"
+                            onClick={() => {
+                              setHandoverFromId(handoverFromId === u.id ? null : u.id);
+                              setHandoverToId('');
+                            }}
+                          >
+                            🔄 Bàn giao lớp ({activeOwnedClassCountByTeacher.get(u.id)})
+                          </UiverseNeoBrutalButton>
+                        )}
                         {!isSelf && u.role === 'TEACHER' && (
                           <UiverseNeoBrutalButton
                             accent="amber"
@@ -749,6 +793,53 @@ export const AdminUsersPanel: React.FC = () => {
                     </UiverseMagicButton>
                   </div>
                 )}
+
+                {handoverFromId === u.id && !isProtected && (
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E6E0D4] dark:border-[#3F3F46]">
+                    <select
+                      aria-label={`Chọn giáo viên nhận bàn giao từ ${u.fullName}`}
+                      value={handoverToId}
+                      onChange={(e) => setHandoverToId(e.target.value)}
+                      className="flex-1 min-w-[220px] h-9 rounded-lg bg-white dark:bg-[#18181B] border px-3 text-xs font-semibold"
+                    >
+                      <option value="">-- Chọn giáo viên nhận bàn giao --</option>
+                      {verifiedStaffTargets
+                        .filter((t) => t.id !== u.id)
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.fullName} ({t.email})
+                          </option>
+                        ))}
+                    </select>
+                    <UiverseMagicButton
+                      type="button"
+                      size="sm"
+                      disabled={!handoverToId || busyUserId === u.id}
+                      onClick={async () => {
+                        if (!handoverToId) return;
+                        setBusyUserId(u.id);
+                        try {
+                          const res = await adminTransferTeacherClassrooms(u.id, handoverToId);
+                          if (res.success) {
+                            setHandoverFromId(null);
+                            setHandoverToId('');
+                          }
+                        } finally {
+                          setBusyUserId(null);
+                        }
+                      }}
+                    >
+                      ✓ Xác nhận bàn giao
+                    </UiverseMagicButton>
+                    <button
+                      type="button"
+                      onClick={() => setHandoverFromId(null)}
+                      className="text-xs underline cursor-pointer px-2"
+                    >
+                      Hủy
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -797,10 +888,21 @@ export const AdminTeacherLmsPanel: React.FC = () => {
   const [eClsSchool, setEClsSchool] = useState('');
   const [eClsTeacherId, setEClsTeacherId] = useState('');
   const [eClsBanner, setEClsBanner] = useState('');
+  const [eClsStaff, setEClsStaff] = useState<ClassroomStaffAssignment[]>([]);
+  const [newStaffTeacherId, setNewStaffTeacherId] = useState('');
+  const [newStaffRole, setNewStaffRole] = useState<ClassroomStaffRole>('SUBJECT_TEACHER');
+  const [newStaffSubjectId, setNewStaffSubjectId] = useState(subjects[0]?.id || 'math10');
+  const [newStaffUntil, setNewStaffUntil] = useState('');
   const [expandedClsId, setExpandedClsId] = useState<string | null>(null);
 
   const teacherUsers = useMemo(
-    () => users.filter((u) => u.role === 'TEACHER' || u.role === 'SUPER_ADMIN'),
+    () =>
+      users.filter(
+        (u) =>
+          !u.isBanned &&
+          u.isActive !== false &&
+          (u.role === 'SUPER_ADMIN' || (u.role === 'TEACHER' && u.teacherStatus === 'VERIFIED_EDUCATOR'))
+      ),
     [users]
   );
 
@@ -1138,6 +1240,9 @@ export const AdminTeacherLmsPanel: React.FC = () => {
                       setEClsSchool(cls.schoolName);
                       setEClsTeacherId(cls.teacherId);
                       setEClsBanner(cls.announcementBanner);
+                      setEClsStaff(cls.staffAssignments || []);
+                      setNewStaffTeacherId('');
+                      setNewStaffUntil('');
                     }}
                     className="px-2.5 py-1 rounded-lg bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] text-xs font-semibold cursor-pointer"
                   >
@@ -1173,6 +1278,105 @@ export const AdminTeacherLmsPanel: React.FC = () => {
                       </select>
                     </div>
                   </div>
+                  <div className="p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#E6E0D4] dark:border-[#3F3F46] space-y-2">
+                    <div className="text-[11px] font-bold text-[#57534E] dark:text-[#D4D4D8]">
+                      👩‍🏫 Phân công GVBM / Dạy thay (Kiêm nhiệm):
+                    </div>
+                    {eClsStaff.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {eClsStaff.map((st, idx) => (
+                          <span
+                            key={`${st.teacherId}_${st.role}_${st.subjectId || ''}_${idx}`}
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-[#18181B] border text-[11px] font-semibold"
+                          >
+                            <span>
+                              {st.teacherFullName} · {st.role === 'SUBJECT_TEACHER' ? `GVBM (${st.subjectId})` : st.role === 'CO_TEACHER' ? 'Dạy thay / Đồng giảng' : 'GVCN'}
+                              {st.effectiveUntil ? ` · đến ${st.effectiveUntil}` : ''}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setEClsStaff((prev) => prev.filter((_, i) => i !== idx))}
+                              className="text-rose-600 font-bold cursor-pointer"
+                            >
+                              ✕
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center">
+                      <select
+                        aria-label="Chọn giáo viên phân công"
+                        value={newStaffTeacherId}
+                        onChange={(e) => setNewStaffTeacherId(e.target.value)}
+                        className="h-9 rounded-lg bg-white dark:bg-[#18181B] border px-2 text-xs font-semibold sm:col-span-2"
+                      >
+                        <option value="">-- Chọn GV đã duyệt --</option>
+                        {teacherUsers
+                          .filter((t) => t.id !== eClsTeacherId)
+                          .map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.fullName} ({t.email})
+                            </option>
+                          ))}
+                      </select>
+                      <select
+                        aria-label="Vai trò trong lớp"
+                        value={newStaffRole}
+                        onChange={(e) => setNewStaffRole(e.target.value as ClassroomStaffRole)}
+                        className="h-9 rounded-lg bg-white dark:bg-[#18181B] border px-2 text-xs font-semibold"
+                      >
+                        <option value="SUBJECT_TEACHER">GVBM</option>
+                        <option value="CO_TEACHER">Dạy thay / Đồng giảng</option>
+                      </select>
+                      {newStaffRole === 'SUBJECT_TEACHER' ? (
+                        <select
+                          aria-label="Môn học phân công"
+                          value={newStaffSubjectId}
+                          onChange={(e) => setNewStaffSubjectId(e.target.value)}
+                          className="h-9 rounded-lg bg-white dark:bg-[#18181B] border px-2 text-xs font-semibold"
+                        >
+                          {subjects.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              K{s.grade} · {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="date"
+                          aria-label="Hết hạn dạy thay"
+                          value={newStaffUntil}
+                          onChange={(e) => setNewStaffUntil(e.target.value)}
+                          className="h-9 rounded-lg bg-white dark:bg-[#18181B] border px-2 text-xs"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const picked = teacherUsers.find((t) => t.id === newStaffTeacherId);
+                          if (!picked) return;
+                          setEClsStaff((prev) => [
+                            ...prev,
+                            {
+                              teacherId: picked.id,
+                              teacherFullName: picked.fullName,
+                              teacherEmail: picked.email,
+                              role: newStaffRole,
+                              ...(newStaffRole === 'SUBJECT_TEACHER' ? { subjectId: newStaffSubjectId } : {}),
+                              assignedAt: new Date().toISOString().slice(0, 10),
+                              ...(newStaffRole === 'CO_TEACHER' && newStaffUntil ? { effectiveUntil: newStaffUntil } : {}),
+                            },
+                          ]);
+                          setNewStaffTeacherId('');
+                          setNewStaffUntil('');
+                        }}
+                        className="h-9 rounded-lg bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] text-xs font-bold cursor-pointer"
+                      >
+                        + Phân công
+                      </button>
+                    </div>
+                  </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex-1 min-w-[200px]">
                       <UiverseFloatingInput label="Banner thông báo" value={eClsBanner} onChange={(e) => setEClsBanner(e.target.value)} />
@@ -1186,6 +1390,7 @@ export const AdminTeacherLmsPanel: React.FC = () => {
                           schoolName: eClsSchool,
                           teacherId: eClsTeacherId,
                           announcementBanner: eClsBanner,
+                          staffAssignments: eClsStaff,
                         });
                         if (ok) setEditingClsId(null);
                       }}

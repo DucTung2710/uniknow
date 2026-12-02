@@ -337,6 +337,16 @@ export class AuthoritativeExamSessionStore {
     return this.sessions.get(sessionId);
   }
 
+  public hasActiveSessionForUser(userId: string): boolean {
+    const now = Date.now();
+    for (const session of this.sessions.values()) {
+      if (session.userId !== userId || session.submitted) continue;
+      const deadline = session.expiresAtMs + (session.gracePeriodSeconds || 0) * 1000;
+      if (now <= deadline) return true;
+    }
+    return false;
+  }
+
   public async resolveSessionAsync(sessionId: string): Promise<ServerExamSession | undefined> {
     const local = this.sessions.get(sessionId);
     if (local) return local;
