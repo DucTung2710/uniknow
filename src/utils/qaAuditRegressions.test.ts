@@ -20,6 +20,7 @@ import {
   sanitizeSrsMetadataMap,
 } from './fairnessEngine';
 import { DuelRoomManager } from '../server/duelRoomManager';
+import { createCompressionMiddleware, isCompressibleContentType } from '../../server/httpCompression';
 import { clearChatMediaBlobCache, fetchAuthorizedMediaBlobUrl } from '../features/chat/chatApi';
 import type { GeneratedQuestionInstance, SrsCardMetadata } from '../types';
 
@@ -440,6 +441,73 @@ describe('QA audit regressions', () => {
       globalThis.fetch = origFetch;
       URL.createObjectURL = origCreate;
       URL.revokeObjectURL = origRevoke;
+    }
+  });
+
+  it('createCompressionMiddleware compresses >1KB JSON responses with gzip and skips small/binary payloads', async () => {
+    assert.equal(isCompressibleContentType('application/json; charset=utf-8'), true);
+    assert.equal(isCompressibleContentType('application/javascript'), true);
+    assert.equal(isCompressibleContentType('text/css'), true);
+    assert.equal(isCompressibleContentType('image/png'), false);
+    assert.equal(isCompressibleContentType('application/pdf'), false);
+    assert.equal(isCompressibleContentType('text/event-stream'), false);
+
+    const express = (await import('express')).default;
+    const http = await import('node:http');
+    const zlib = await import('node:zlib');
+
+    const app = express();
+    app.use(createCompressionMiddleware());
+    app.get('/big', (_req, res) => {
+      res.json({ payload: 'x'.repeat(2048) });
+    });
+    app.get('/small', (_req, res) => {
+      res.json({ ok: true });
+    });
+
+    const server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address() as { port: number };
+    try {
+      const bigRes = await new Promise<{ headers: Record<string, string | string[] | undefined>; body: Buffer }>(
+        (resolve, reject) => {
+          http
+            .get(
+              `http://127.0.0.1:${addr.port}/big`,
+              { headers: { 'Accept-Encoding': 'gzip' } },
+              (res) => {
+                const chunks: Buffer[] = [];
+                res.on('data', (c) => chunks.push(c));
+                res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+              }
+            )
+            .on('error', reject);
+        }
+      );
+      assert.equal(bigRes.headers['content-encoding'], 'gzip');
+      assert.ok(String(bigRes.headers['vary'] || '').toLowerCase().includes('accept-encoding'));
+      const decoded = JSON.parse(zlib.gunzipSync(bigRes.body).toString('utf8'));
+      assert.equal(decoded.payload.length, 2048);
+
+      const smallRes = await new Promise<{ headers: Record<string, string | string[] | undefined>; body: Buffer }>(
+        (resolve, reject) => {
+          http
+            .get(
+              `http://127.0.0.1:${addr.port}/small`,
+              { headers: { 'Accept-Encoding': 'gzip' } },
+              (res) => {
+                const chunks: Buffer[] = [];
+                res.on('data', (c) => chunks.push(c));
+                res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }));
+              }
+            )
+            .on('error', reject);
+        }
+      );
+      assert.equal(smallRes.headers['content-encoding'], undefined);
+      assert.deepEqual(JSON.parse(smallRes.body.toString('utf8')), { ok: true });
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
 });

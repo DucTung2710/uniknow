@@ -5,7 +5,9 @@ import { AppProvider, useApp } from './context/AppContext';
 import { AppShell } from './components/layout/AppShell';
 import { UiverseToastStack } from './components/layout/ToastStack';
 import { UiverseQuantumLoader } from './components/uiverse';
-import { LandingPage } from './pages/LandingPage';
+const LandingPage = lazy(() =>
+  import('./pages/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
 import { OfflineIndicator } from './components/uiverse/PWAComponents';
 import { PageErrorBoundary } from './components/layout/PageErrorBoundary';
 

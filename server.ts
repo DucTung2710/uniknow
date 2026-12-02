@@ -13,6 +13,7 @@ import {
 } from './src/server/classAdmission';
 import crypto from 'crypto';
 import express from 'express';
+import { createCompressionMiddleware } from './server/httpCompression';
 import { readJetbotLabConfig, jetbotContentSecurityPolicy } from './server/labs/jetbotConfig';
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -431,6 +432,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
   });
 
   app.disable('x-powered-by');
+  app.use(createCompressionMiddleware());
   app.use((req, res, next) => {
     res.on('finish', () => {
       if (res.statusCode >= 500) {
@@ -2283,8 +2285,25 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
       app.use(vite.middlewares);
     } else {
       const distPath = path.join(__dirname, 'dist');
-      app.use(express.static(distPath));
+      app.use(
+        '/assets',
+        express.static(path.join(distPath, 'assets'), {
+          maxAge: '365d',
+          immutable: true,
+        })
+      );
+      app.use(
+        express.static(distPath, {
+          maxAge: '1h',
+          setHeaders(res, filePath) {
+            if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
+              res.setHeader('Cache-Control', 'no-cache');
+            }
+          },
+        })
+      );
       app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(distPath, 'index.html'));
       });
     }
