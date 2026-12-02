@@ -1938,16 +1938,29 @@ export function evaluateAntiCheatTelemetry(params: {
  * 1. SuperMemo-2 (SM-2) Spaced Repetition Algorithm (Spec 4.2)
  * EF' = max(1.3, EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))
  */
+export const MAX_SM2_INTERVAL_DAYS = 365;
+export const MAX_SM2_EASINESS_FACTOR = 3.0;
+
 export function calculateSm2SrsMetadata(
   current: SrsCardMetadata,
   quality: 0 | 1 | 2 | 3 | 4 | 5,
   nowDate: Date = new Date()
 ): SrsCardMetadata {
-  const prevEf = current.easinessFactor || 2.5;
+  const prevEf = Math.min(
+    MAX_SM2_EASINESS_FACTOR,
+    Math.max(1.3, Number(current.easinessFactor) || 2.5)
+  );
   const qDiff = 5 - quality;
-  const nextEf = Math.max(1.3, Number((prevEf + (0.1 - qDiff * (0.08 + qDiff * 0.02))).toFixed(2)));
+  const nextEf = Math.min(
+    MAX_SM2_EASINESS_FACTOR,
+    Math.max(1.3, Number((prevEf + (0.1 - qDiff * (0.08 + qDiff * 0.02))).toFixed(2)))
+  );
 
-  let repetitions = current.repetitions || 0;
+  let repetitions = Math.max(0, Math.floor(Number(current.repetitions) || 0));
+  const prevInterval = Math.min(
+    MAX_SM2_INTERVAL_DAYS,
+    Math.max(1, Math.round(Number(current.intervalDays) || 1))
+  );
   let intervalDays = 1;
 
   if (quality < 3) {
@@ -1960,11 +1973,15 @@ export function calculateSm2SrsMetadata(
     } else if (repetitions === 2) {
       intervalDays = 3;
     } else {
-      intervalDays = Math.max(1, Math.round(current.intervalDays * nextEf));
+      intervalDays = Math.min(
+        MAX_SM2_INTERVAL_DAYS,
+        Math.max(1, Math.round(prevInterval * nextEf))
+      );
     }
   }
 
-  const nextReview = new Date(nowDate.getTime() + intervalDays * 24 * 60 * 60 * 1000);
+  const safeNow = Number.isFinite(nowDate.getTime()) ? nowDate : new Date();
+  const nextReview = new Date(safeNow.getTime() + intervalDays * 24 * 60 * 60 * 1000);
   return {
     flashcardId: current.flashcardId,
     easinessFactor: nextEf,
@@ -1973,6 +1990,45 @@ export function calculateSm2SrsMetadata(
     nextReviewDate: nextReview.toISOString(),
     lastQuality: quality,
   };
+}
+
+export function sanitizeSrsMetadataMap(
+  raw: Record<string, SrsCardMetadata>,
+  nowDate: Date = new Date()
+): Record<string, SrsCardMetadata> {
+  if (!raw || typeof raw !== 'object') return {};
+  const safeNow = Number.isFinite(nowDate.getTime()) ? nowDate : new Date();
+  const clean: Record<string, SrsCardMetadata> = {};
+  for (const [id, item] of Object.entries(raw)) {
+    if (!item || typeof item !== 'object') continue;
+    const intervalDays =
+      typeof item.intervalDays === 'number' && Number.isFinite(item.intervalDays)
+        ? Math.min(MAX_SM2_INTERVAL_DAYS, Math.max(1, Math.round(item.intervalDays)))
+        : 1;
+    const easinessFactor =
+      typeof item.easinessFactor === 'number' && Number.isFinite(item.easinessFactor)
+        ? Math.min(MAX_SM2_EASINESS_FACTOR, Math.max(1.3, Number(item.easinessFactor.toFixed(2))))
+        : 2.5;
+    const repetitions =
+      typeof item.repetitions === 'number' && Number.isFinite(item.repetitions)
+        ? Math.max(0, Math.floor(item.repetitions))
+        : 0;
+    const parsedDate = item.nextReviewDate ? new Date(item.nextReviewDate) : null;
+    const year = parsedDate && Number.isFinite(parsedDate.getTime()) ? parsedDate.getUTCFullYear() : 0;
+    const nextReviewDate =
+      parsedDate && year >= 2020 && year <= 2100
+        ? parsedDate.toISOString()
+        : new Date(safeNow.getTime() + intervalDays * 86400_000).toISOString();
+    clean[id] = {
+      flashcardId: item.flashcardId || id,
+      easinessFactor,
+      intervalDays,
+      repetitions,
+      nextReviewDate,
+      lastQuality: item.lastQuality ?? 3,
+    };
+  }
+  return clean;
 }
 
 /**

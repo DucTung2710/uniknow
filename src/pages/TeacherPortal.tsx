@@ -394,7 +394,13 @@ export const TeacherPortal: React.FC<{
     'ISOMORPHIC_AUTO_EXAM'
   );
   const [asgDuration, setAsgDuration] = useState(45);
-  const [asgDueDate, setAsgDueDate] = useState('2026-11-28 21:00 UTC');
+  const [asgDueDate, setAsgDueDate] = useState(
+    () => new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
+  );
+  const [pendingDeleteClassroom, setPendingDeleteClassroom] = useState<{
+    id: string;
+    className: string;
+  } | null>(null);
   const [asgStrictAntiCheat, setAsgStrictAntiCheat] = useState(true);
   const [asgAllowFormula, setAsgAllowFormula] = useState(true);
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
@@ -1079,7 +1085,9 @@ export const TeacherPortal: React.FC<{
                         </button>
                         <button
                           type="button"
-                          onClick={() => teacherDeleteClassroom(cls.id)}
+                          onClick={() =>
+                            setPendingDeleteClassroom({ id: cls.id, className: cls.className })
+                          }
                           className="px-3 py-1.5 rounded-lg border border-[#FECDD3] dark:border-rose-800 bg-[#FFF1F2] dark:bg-rose-950/40 text-xs font-bold text-[#BE123C] dark:text-[#FB7185] cursor-pointer"
                         >
                           🗑️ Xóa lớp
@@ -2720,6 +2728,45 @@ export const TeacherPortal: React.FC<{
               <UiverseMagicButton size="sm" onClick={() => setTempPassModalData(null)}>
                 Đóng cửa sổ
               </UiverseMagicButton>
+            </div>
+          </div>
+        )}
+      </UiverseGlassModal>
+
+      <UiverseGlassModal
+        isOpen={!!pendingDeleteClassroom}
+        onClose={() => setPendingDeleteClassroom(null)}
+        title="Xác nhận xóa lớp học"
+        maxWidthClass="max-w-md"
+      >
+        {pendingDeleteClassroom && (
+          <div className="space-y-4">
+            <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#D4D4D8] leading-relaxed">
+              Bạn có chắc chắn muốn xóa lớp{' '}
+              <strong className="text-[#1C1917] dark:text-[#F4F4F5]">
+                {pendingDeleteClassroom.className}
+              </strong>
+              ? Toàn bộ danh sách học sinh, bài tập và điểm số trong lớp sẽ bị gỡ bỏ.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteClassroom(null)}
+                className="px-4 py-2 rounded-xl border border-[#DFD7C8] dark:border-[#3F3F46] text-xs font-semibold cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = pendingDeleteClassroom.id;
+                  setPendingDeleteClassroom(null);
+                  teacherDeleteClassroom(id);
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Xác nhận xóa lớp
+              </button>
             </div>
           </div>
         )}

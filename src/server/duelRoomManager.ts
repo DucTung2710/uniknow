@@ -12,6 +12,8 @@ export interface ServerDuelRoom extends DuelRoomData {
   matchDurationSeconds: number;
   /** Server monotonic version counter for conflict-free client reconciliation */
   version: number;
+  /** User IDs that have already settled ELO/XP for this finished room */
+  eloSettledUserIds?: string[];
 }
 
 const DEFAULT_MATCH_DURATION_SECONDS = 180;
@@ -206,6 +208,29 @@ export class DuelRoomManager {
 
   public removeRoom(pin: string): boolean {
     return this.rooms.delete(sanitizeDuelPin(pin));
+  }
+
+  public claimEloSettlement(
+    pin: string,
+    userId: string
+  ): { allowed: boolean; room?: ServerDuelRoom; error?: string } {
+    const clean = sanitizeDuelPin(pin);
+    const room = this.rooms.get(clean);
+    if (!room) {
+      return { allowed: false, error: `Không tìm thấy phòng PIN ${clean}.` };
+    }
+    if (room.status !== 'FINISHED') {
+      return { allowed: false, error: 'Trận đấu chưa kết thúc.' };
+    }
+    if (room.hostUserId !== userId && room.guestUserId !== userId) {
+      return { allowed: false, error: 'Bạn không phải người chơi trong phòng đấu này.' };
+    }
+    const settled = room.eloSettledUserIds || [];
+    if (settled.includes(userId)) {
+      return { allowed: false, error: 'Kết quả ELO cho trận đấu này đã được ghi nhận.' };
+    }
+    room.eloSettledUserIds = [...settled, userId];
+    return { allowed: true, room: structuredClone(room) };
   }
 
   public listRooms(nowMs: number = Date.now()): ServerDuelRoom[] {

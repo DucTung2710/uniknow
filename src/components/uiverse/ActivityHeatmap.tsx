@@ -58,6 +58,7 @@ export const UiverseActivityHeatmap: React.FC<{ days: StudyActivityDay[] }> = ({
           <button
             key={d.date}
             type="button"
+            aria-label={`${d.date}: ${d.questionsSolved} câu hỏi, ${d.flashcardsReviewed} thẻ, ${d.studyMinutes} phút`}
             onMouseEnter={() => setHoveredDay(d)}
             onClick={() => setHoveredDay(d)}
             title={`${d.date}: ${d.questionsSolved} câu hỏi, ${d.flashcardsReviewed} thẻ, ${d.studyMinutes} phút`}

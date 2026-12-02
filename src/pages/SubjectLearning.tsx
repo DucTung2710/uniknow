@@ -605,10 +605,10 @@ export const SubjectLearning: React.FC = () => {
                           EF: <strong className="text-[#1C1917] dark:text-[#F4F4F5]">{meta?.easinessFactor?.toFixed(2) ?? '2.50'}</strong>
                         </span>
                         <span>
-                          Chu kỳ: <strong className="text-[#F97316] dark:text-[#FB923C]">+{meta?.intervalDays ?? 1} ngày</strong>
+                          Chu kỳ: <strong className="text-[#F97316] dark:text-[#FB923C]">+{Math.min(365, Math.max(1, meta?.intervalDays ?? 1))} ngày</strong>
                         </span>
                         <span>
-                          Ôn tiếp: <strong className="text-[#059669] dark:text-[#34D399]">{(meta?.nextReviewDate ?? '2026-11-12').slice(0, 10)}</strong>
+                          Ôn tiếp: <strong className="text-[#059669] dark:text-[#34D399]">{meta?.nextReviewDate ? meta.nextReviewDate.slice(0, 10) : 'Chưa ôn'}</strong>
                         </span>
                       </div>
 
@@ -692,7 +692,7 @@ export const SubjectLearning: React.FC = () => {
                   >
                     📐 Chuyển sang Toán 10
                   </UiverseNeoBrutalButton>
-                  <UiverseNeoBrutalButton accent="emerald" size="sm" onClick={() => setRoute('exam_hub')}>
+                  <UiverseNeoBrutalButton accent="emerald" size="sm" onClick={() => setRoute('exam')}>
                     🏛️ Mở Phòng Thi
                   </UiverseNeoBrutalButton>
                 </div>

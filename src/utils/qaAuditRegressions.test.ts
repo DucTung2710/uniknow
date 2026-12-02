@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { canAccessRouteForRole, getDefaultRouteForRole } from './hashRouter';
 import {
@@ -10,7 +12,15 @@ import {
   saveActiveExamSnapshot,
   type ActiveExamSnapshot,
 } from './examSessionRecovery';
-import type { GeneratedQuestionInstance } from '../types';
+import {
+  calculateSm2SrsMetadata,
+  MAX_SM2_EASINESS_FACTOR,
+  MAX_SM2_INTERVAL_DAYS,
+  sanitizeSrsMetadataMap,
+} from './fairnessEngine';
+import { DuelRoomManager } from '../server/duelRoomManager';
+import { clearChatMediaBlobCache, fetchAuthorizedMediaBlobUrl } from '../features/chat/chatApi';
+import type { GeneratedQuestionInstance, SrsCardMetadata } from '../types';
 
 function installSessionStorageMock() {
   const store = new Map<string, string>();
@@ -167,5 +177,191 @@ describe('QA audit regressions', () => {
     assert.ok(appCtxSource.includes('Phiên đăng nhập đã hết hạn'));
     assert.ok(appCtxSource.includes('canAccessRouteForRole(nextRoute, currentUser.role)'));
     assert.ok(appCtxSource.includes('countDistinctSubmittedAssignments(nextAssignments, currentUser.id)'));
+    assert.ok(!appCtxSource.includes('!apiRes.offline'));
+    assert.ok(!appCtxSource.includes("currentUser?.email || 'fptcute@gmail.com'"));
+  });
+
+  it('SM-2 calculation never overflows beyond 365 days / EF 3.0 and sanitizeSrsMetadataMap repairs corrupt entries', () => {
+    let meta: SrsCardMetadata = {
+      flashcardId: 'fc_overflow_test',
+      easinessFactor: 2.5,
+      intervalDays: 1,
+      repetitions: 0,
+      nextReviewDate: '2026-12-02T12:00:00.000Z',
+      lastQuality: 5,
+    };
+    const now = new Date('2026-12-02T12:00:00.000Z');
+    for (let i = 0; i < 30; i++) {
+      meta = calculateSm2SrsMetadata(meta, 5, now);
+      assert.ok(meta.intervalDays <= MAX_SM2_INTERVAL_DAYS);
+      assert.ok(meta.easinessFactor <= MAX_SM2_EASINESS_FACTOR);
+      assert.ok(new Date(meta.nextReviewDate).getUTCFullYear() <= 2028);
+    }
+
+    const repaired = sanitizeSrsMetadataMap(
+      {
+        fc_bad: {
+          flashcardId: 'fc_bad',
+          easinessFactor: 99,
+          intervalDays: 46684583,
+          repetitions: 40,
+          nextReviewDate: '+129844-11-01T12:00:00.000Z',
+          lastQuality: 5,
+        },
+      },
+      now
+    );
+    assert.equal(repaired.fc_bad.intervalDays, MAX_SM2_INTERVAL_DAYS);
+    assert.equal(repaired.fc_bad.easinessFactor, MAX_SM2_EASINESS_FACTOR);
+    assert.equal(new Date(repaired.fc_bad.nextReviewDate).getUTCFullYear(), 2027);
+  });
+
+  it('StudentDashboard allows RETAKE_GRANTED action buttons and filters subjects by selectedGrade', () => {
+    const dashSource = fs.readFileSync(
+      new URL('../pages/StudentDashboard.tsx', import.meta.url),
+      'utf8'
+    );
+    assert.ok(dashSource.includes("mySub.gradingStatus === 'RETAKE_GRANTED'"));
+    assert.ok(dashSource.includes('gradeFilteredSubjects'));
+  });
+
+  it('DuelRoomManager.claimEloSettlement allows once per finished match and blocks duplicate claims', () => {
+    const manager = new DuelRoomManager();
+    const room = manager.createRoom({
+      hostUserId: 'u_host',
+      hostName: 'Host',
+      hostElo: 1200,
+      subjectId: 'math10',
+    });
+    manager.joinRoom({ pin: room.pin, guestUserId: 'u_guest', guestName: 'Guest', guestElo: 1200 });
+    manager.startMatch(room.pin);
+    assert.equal(manager.claimEloSettlement(room.pin, 'u_host').allowed, false);
+
+    manager.updateProgress(room.pin, 'HOST', { score: 200, questionIndex: 4, lockedRound: 4, finished: true });
+    manager.updateProgress(room.pin, 'GUEST', { score: 150, questionIndex: 4, lockedRound: 4, finished: true });
+
+    assert.equal(manager.claimEloSettlement(room.pin, 'u_stranger').allowed, false);
+    assert.equal(manager.claimEloSettlement(room.pin, 'u_host').allowed, true);
+    assert.equal(manager.claimEloSettlement(room.pin, 'u_host').allowed, false);
+    assert.equal(manager.claimEloSettlement(room.pin, 'u_guest').allowed, true);
+  });
+
+  it('POST /api/db/submissions rejects late submissions when allowLateSubmission is false', async () => {
+    const { createServerInstance } = await import('../../server');
+    const { enrollFixtureStudent } = await import('../../server/test/classAdmissionFixture');
+    const { readSessionResponse } = await import('../../server/test/sessionFixture');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniknow-late-sub-'));
+    let cleanup: (() => Promise<void>) | undefined;
+    try {
+      const inst = await createServerInstance({
+        vaultFilePath: path.join(tmpDir, 'vault.json'),
+        attachFrontend: false,
+        port: 0,
+      });
+      enrollFixtureStudent(inst.serverVault);
+      await new Promise<void>((r) => inst.httpServer.listen(0, '127.0.0.1', () => r()));
+      const addr = inst.httpServer.address() as { port: number };
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+      cleanup = async () => {
+        await new Promise<void>((r) => inst.httpServer.close(() => r()));
+        await Promise.allSettled([inst.runtimeBus.close(), inst.storageAdapter.close()]);
+      };
+
+      const student = inst.serverVault.getUsers().find((u) => u.role === 'STUDENT')!;
+      const cls = inst.serverVault.getClassrooms()[0]!;
+      inst.serverVault.upsertClassroom({
+        ...cls,
+        students: [
+          ...(cls.students || []),
+          {
+            userId: student.id,
+            username: student.username,
+            fullName: student.fullName,
+            email: student.email,
+            groupTeamName: 'Tổ 1',
+            eloRating: student.eloRating,
+            xpPoints: student.xpPoints,
+            streakDays: student.streakDays,
+            trustScore: student.trustScore,
+            rosterStatus: 'ACTIVE',
+            assignmentsSubmitted: 0,
+            assignmentsTotal: 1,
+            averageClassScore10: 0,
+            teacherPrivateNote: '',
+            retakeTokensGranted: 0,
+            joinedAt: '2026-01-01',
+          },
+        ],
+        assignments: [
+          {
+            id: 'asg_no_late',
+            classroomId: cls.id,
+            examCode: 'NOLATE1',
+            title: 'No Late Assignment',
+            description: 'Test',
+            subjectId: 'math10',
+            chapterNumber: 1,
+            deliveryMode: 'HYBRID_WORKSHEET_UPLOAD',
+            durationMinutes: 30,
+            dueDate: '2020-01-01T00:00:00Z',
+            allowLateSubmission: false,
+            strictAntiCheat: false,
+            allowFormulaSheet: true,
+            matrixConfig: { tier1Percent: 25, tier2Percent: 25, tier3Percent: 25, tier4Percent: 25 },
+            questionIds: [],
+            attachments: [],
+            rubricCriteria: [],
+            submissions: [],
+            isPublished: true,
+            createdAt: '2020-01-01',
+          },
+        ],
+      });
+
+      const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: student.username, password: 'Hocsinh123!' }),
+      });
+      const loginData = (await readSessionResponse(loginRes)) as { token?: string };
+      const res = await fetch(`${baseUrl}/api/db/submissions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${loginData.token}`,
+        },
+        body: JSON.stringify({
+          classroomId: cls.id,
+          assignmentId: 'asg_no_late',
+          submission: { writtenWorkLatexOrText: 'late work' },
+        }),
+      });
+      assert.equal(res.status, 403);
+    } finally {
+      if (cleanup) await cleanup();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('clearChatMediaBlobCache revokes cached ObjectURLs', async () => {
+    const origFetch = globalThis.fetch;
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    const revoked: string[] = [];
+    globalThis.fetch = (async () => new Response(new Blob(['img']), { status: 200 })) as typeof fetch;
+    URL.createObjectURL = (() => 'blob:mock-1') as typeof URL.createObjectURL;
+    URL.revokeObjectURL = ((u: string) => {
+      revoked.push(u);
+    }) as typeof URL.revokeObjectURL;
+    try {
+      const url = await fetchAuthorizedMediaBlobUrl('/api/chat/uploads/test-1');
+      assert.equal(url, 'blob:mock-1');
+      clearChatMediaBlobCache();
+      assert.deepEqual(revoked, ['blob:mock-1']);
+    } finally {
+      globalThis.fetch = origFetch;
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    }
   });
 });

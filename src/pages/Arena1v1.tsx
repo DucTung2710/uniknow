@@ -105,6 +105,8 @@ export const Arena1v1: React.FC = () => {
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
   const [duelSecondsLeft, setDuelSecondsLeft] = useState(180);
   const questionStartMsRef = useRef<number>(Date.now());
+  const duelDeadlineAtMsRef = useRef<number | null>(null);
+  const roundAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasRecordedRef = useRef<boolean>(false);
   const [savedMatchSummary, setSavedMatchSummary] = useState<{
     eloDelta: number;
@@ -209,6 +211,7 @@ export const Arena1v1: React.FC = () => {
     setRoundOutcome(null);
     setOpponentLocked(false);
     setLockoutSeconds(0);
+    duelDeadlineAtMsRef.current = Date.now() + 180 * 1000;
     setDuelSecondsLeft(180);
     questionStartMsRef.current = Date.now();
     setPhase('duel');
@@ -242,8 +245,8 @@ export const Arena1v1: React.FC = () => {
         // Synchronize match clock with authoritative server start time
         if (updatedRoom.startedAt) {
           const durationSec = updatedRoom.matchDurationSeconds ?? 180;
-          const elapsedSec = Math.max(0, Math.floor((Date.now() - updatedRoom.startedAt) / 1000));
-          const syncedRemaining = Math.max(0, durationSec - elapsedSec);
+          duelDeadlineAtMsRef.current = updatedRoom.startedAt + durationSec * 1000;
+          const syncedRemaining = Math.max(0, Math.ceil((duelDeadlineAtMsRef.current - Date.now()) / 1000));
           setDuelSecondsLeft(syncedRemaining);
         }
 
@@ -270,6 +273,7 @@ export const Arena1v1: React.FC = () => {
     if (phase === 'finished' && isPinRoomDuel && !hasRecordedRef.current) {
       hasRecordedRef.current = true;
       const recorded = recordArenaMatchResult({
+        pin: activeRoom?.pin,
         opponentName: opponent.name,
         opponentElo: opponent.elo,
         myScore: playerScore,
@@ -413,21 +417,35 @@ export const Arena1v1: React.FC = () => {
     }
   };
 
-  // Duel global countdown & lockout timer
+  // Duel global countdown & lockout timer (wall-clock anchored)
   useEffect(() => {
-    if (phase !== 'duel') return;
+    if (phase !== 'duel') {
+      if (roundAdvanceTimerRef.current) {
+        clearTimeout(roundAdvanceTimerRef.current);
+        roundAdvanceTimerRef.current = null;
+      }
+      return;
+    }
+    if (duelDeadlineAtMsRef.current === null) {
+      duelDeadlineAtMsRef.current = Date.now() + Math.max(0, duelSecondsLeft) * 1000;
+    }
     const interval = setInterval(() => {
-      setDuelSecondsLeft((s) => {
-        if (s <= 1) {
-          clearInterval(interval);
-          setPhase('finished');
-          return 0;
-        }
-        return s - 1;
-      });
+      const deadline = duelDeadlineAtMsRef.current ?? Date.now();
+      const next = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setDuelSecondsLeft(next);
+      if (next <= 0) {
+        clearInterval(interval);
+        setPhase('finished');
+      }
       setLockoutSeconds((l) => (l > 0 ? l - 1 : 0));
     }, 1000);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      if (roundAdvanceTimerRef.current) {
+        clearTimeout(roundAdvanceTimerRef.current);
+        roundAdvanceTimerRef.current = null;
+      }
+    };
   }, [phase]);
 
   // Simulate Radar AI opponent locking in answer
@@ -497,7 +515,11 @@ export const Arena1v1: React.FC = () => {
       }
     }
 
-    setTimeout(() => {
+    if (roundAdvanceTimerRef.current) {
+      clearTimeout(roundAdvanceTimerRef.current);
+    }
+    roundAdvanceTimerRef.current = setTimeout(() => {
+      roundAdvanceTimerRef.current = null;
       if (qIndex < duelQuestions.length - 1) {
         setQIndex((i) => i + 1);
         setPlayerLocked(null);

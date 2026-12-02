@@ -22,6 +22,9 @@ const FocusSession = lazy(() =>
 const SubjectLearning = lazy(() =>
   import('./pages/SubjectLearning').then((m) => ({ default: m.SubjectLearning }))
 );
+const LabPage = lazy(() =>
+  import('./pages/LabPage').then((m) => ({ default: m.LabPage }))
+);
 const ExamHub = lazy(() =>
   import('./pages/ExamHub').then((m) => ({ default: m.ExamHub }))
 );
@@ -72,6 +75,7 @@ const MainRouter: React.FC = () => {
             {route === 'auth' && <AuthPage />}
             {route === 'dashboard' && <StudentDashboard />}
             {route === 'learn' && <SubjectLearning />}
+            {route === 'phong-lab' && <LabPage />}
             {route === 'exam_hub' && <ExamHub />}
             {route === 'exam' && <ExamRoom />}
             {route === 'arena' && <Arena1v1 />}

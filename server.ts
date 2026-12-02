@@ -13,6 +13,7 @@ import {
 } from './src/server/classAdmission';
 import crypto from 'crypto';
 import express from 'express';
+import { readJetbotLabConfig, jetbotContentSecurityPolicy } from './server/labs/jetbotConfig';
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
@@ -40,6 +41,7 @@ import {
   type GradeAuthoritativePayload,
 } from './src/server/authoritativeExamEngine';
 import { DuelRoomManager, type ServerDuelRoom } from './src/server/duelRoomManager';
+import { applyArenaMatchResultToUser } from './src/utils/fairnessEngine';
 import { mountChatModule, type MountedChatModule } from './server/chat';
 import { canAccessRoom } from './server/chat/rbac';
 import { createHealthMonitor } from './server/ops/healthMonitor';
@@ -186,6 +188,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
   app.set('trust proxy', process.env.TRUST_PROXY?.split(',').map(value => value.trim()).filter(Boolean) || 'loopback');
   const httpServer = http.createServer(app);
   const PORT = options?.port ?? parseInt(process.env.PORT || '3000', 10);
+  const jetbotLabConfig = readJetbotLabConfig(process.env.JETBOT_REPORT_WEBHOOK_URL);
 
   const isStrictVpsProd =
     process.env.NODE_ENV === 'production' && !options?.vaultFilePath;
@@ -441,6 +444,14 @@ export async function createServerInstance(options?: CreateServerOptions) {
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    // Only the isolated simulator retains its original Google Sheets connection.
+    // The LMS policy below stays unchanged for all existing pages and APIs.
+    if (req.path.startsWith('/labs/jetbotsim/')) {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Content-Security-Policy', jetbotContentSecurityPolicy(jetbotLabConfig.reportingEnabled));
+      next();
+      return;
+    }
     res.setHeader(
       'Content-Security-Policy',
       "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: https://challenges.cloudflare.com; object-src 'self' blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net;"
@@ -449,6 +460,10 @@ export async function createServerInstance(options?: CreateServerOptions) {
   });
 
   mountTurnstileConfigRoute(app, turnstileConfig);
+  app.get('/api/labs/jetbot-config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(jetbotLabConfig);
+  });
   app.use(httpSecurity(runtimeBus));
   app.use(express.json({ limit: '5mb' }));
   app.use(validateUserInput);
@@ -1444,6 +1459,12 @@ export async function createServerInstance(options?: CreateServerOptions) {
       );
       const dueMs = asg.dueDate ? Date.parse(asg.dueDate) : NaN;
       const isLate = Number.isFinite(dueMs) && Date.now() > dueMs;
+      if (isLate && asg.allowLateSubmission === false) {
+        res.status(403).json({
+          error: 'Bài tập đã quá hạn và giáo viên không cho phép nộp muộn.',
+        });
+        return;
+      }
 
       safeSubmission = {
         id: `sub_${crypto.randomBytes(8).toString('hex')}`,
@@ -1817,6 +1838,43 @@ export async function createServerInstance(options?: CreateServerOptions) {
     const cleanPin = sanitizeDuelPin(req.params.pin);
     if (cleanPin) void runtimeBus.del(`duel:room:${cleanPin}`);
     res.json({ success: true });
+  });
+
+  app.post('/api/duel/rooms/:pin/complete', async (req, res) => {
+    const authUser = (req as AuthenticatedRequest).authUser!;
+    await resolveDuelRoom(req.params.pin);
+    const claim = duelRoomManager.claimEloSettlement(req.params.pin, authUser.id);
+    if (!claim.allowed || !claim.room) {
+      res.status(400).json({ success: false, error: claim.error || 'Không thể ghi nhận kết quả.' });
+      return;
+    }
+    const room = claim.room;
+    const isHost = room.hostUserId === authUser.id;
+    const myScore = isHost ? room.hostScore : room.guestScore;
+    const oppScore = isHost ? room.guestScore : room.hostScore;
+    const opponentName = isHost ? room.guestName || 'Đối thủ' : room.hostName;
+    const opponentElo = isHost ? room.guestElo || 1200 : room.hostElo || 1200;
+
+    const { updatedUser, eloDelta, xpEarned } = applyArenaMatchResultToUser(authUser, {
+      playerScore: myScore,
+      opponentScore: oppScore,
+      opponentName,
+      opponentElo,
+      subjectId: room.subjectId,
+    });
+    serverVault.syncUsers([updatedUser]);
+    const cleanPin = sanitizeDuelPin(req.params.pin);
+    if (cleanPin) {
+      void runtimeBus.setJson(`duel:room:${cleanPin}`, room, 3600);
+    }
+    const { password: _pw, ...safeUser } = updatedUser;
+    res.json({
+      success: true,
+      eloDelta,
+      xpEarned,
+      newElo: updatedUser.eloRating,
+      user: safeUser,
+    });
   });
 
   // ============================================================================
@@ -2211,6 +2269,12 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
   }) as express.ErrorRequestHandler);
 
   if (options?.attachFrontend !== false) {
+    // Serve the standalone document directly in dev too: Vite's HTML/HMR
+    // injection is unnecessary inside the sandbox and can trigger CORS errors.
+    const labRoot = path.join(__dirname, process.env.NODE_ENV === 'production' ? 'dist' : 'public', 'labs', 'jetbotsim');
+    app.use('/labs/jetbotsim', express.static(labRoot), (_req, res) => {
+      res.status(404).type('text/plain').send('Không tìm thấy tài nguyên JetBotSim.');
+    });
     if (process.env.NODE_ENV !== 'production') {
       const vite = await createViteServer({
         server: { middlewareMode: true },

@@ -82,6 +82,7 @@ import {
   sealExamPacketAnswers,
   gradeQuestionInstance,
   generateIsomorphicQuestion,
+  sanitizeSrsMetadataMap,
 } from '../utils/fairnessEngine';
 import {
   ensureParameterRulesForQuestion,
@@ -140,6 +141,7 @@ import {
   getDefaultRouteForRole,
 } from '../utils/hashRouter';
 import { countDistinctSubmittedAssignments } from '../utils/examSessionRecovery';
+import { clearChatMediaBlobCache } from '../features/chat/chatApi';
 
 export type AppRoute =
   | 'not-found'
@@ -149,6 +151,7 @@ export type AppRoute =
   | 'waiting-approval'
   | 'dashboard'
   | 'learn'
+  | 'phong-lab'
   | 'exam_hub'
   | 'exam'
   | 'arena'
@@ -248,6 +251,7 @@ interface AppContextValue {
   rateFlashcardSm2: (flashcardId: string, quality: 1 | 3 | 4 | 5) => void;
   recordExamAttempt: (attempt: ExamAttempt) => void;
   recordArenaMatchResult: (payload: {
+    pin?: string;
     opponentName: string;
     opponentElo: number;
     myScore: number;
@@ -933,8 +937,21 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   });
 
   const [dailyQuests, setDailyQuests] = useState<DailyQuest[]>(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    let storedDate = '';
+    try {
+      storedDate = localStorage.getItem('uniknow_daily_quest_date_v1') || '';
+      if (storedDate !== todayStr) {
+        localStorage.setItem('uniknow_daily_quest_date_v1', todayStr);
+      }
+    } catch {}
     const parsed = initialVault.parsed;
-    if (parsed && Array.isArray(parsed.dailyQuests) && parsed.dailyQuests.length > 0) {
+    if (
+      storedDate === todayStr &&
+      parsed &&
+      Array.isArray(parsed.dailyQuests) &&
+      parsed.dailyQuests.length > 0
+    ) {
       return parsed.dailyQuests as DailyQuest[];
     }
     return SEED_DAILY_QUESTS;
@@ -944,7 +961,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   const [srsMetadata, setSrsMetadata] = useState<Record<string, SrsCardMetadata>>(() => {
     const parsed = initialVault.parsed;
     if (parsed && parsed.srsMetadata && typeof parsed.srsMetadata === 'object') {
-      return parsed.srsMetadata as Record<string, SrsCardMetadata>;
+      return sanitizeSrsMetadataMap(parsed.srsMetadata as Record<string, SrsCardMetadata>);
     }
     return SEED_SRS_METADATA;
   });
@@ -957,21 +974,52 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     return SEED_STUDY_HEATMAP;
   });
 
-  const [knowledgeGaps] = useState<KnowledgeGapItem[]>(SEED_KNOWLEDGE_GAPS);
-  const [liveTournaments, setLiveTournaments] = useState<LiveTournament[]>(() => {
-    const parsed = initialVault.parsed;
-    if (parsed && Array.isArray(parsed.liveTournaments) && parsed.liveTournaments.length > 0) {
-      return parsed.liveTournaments as LiveTournament[];
-    }
-    return SEED_LIVE_TOURNAMENTS;
-  });
-
   const [mistakeNotebook, setMistakeNotebook] = useState<MistakeEntry[]>(() => {
     const parsed = initialVault.parsed;
     if (parsed && Array.isArray(parsed.mistakeNotebook)) {
       return parsed.mistakeNotebook as MistakeEntry[];
     }
     return SEED_MISTAKE_NOTEBOOK;
+  });
+
+  const knowledgeGaps = useMemo<KnowledgeGapItem[]>(() => {
+    if (SEED_KNOWLEDGE_GAPS.length > 0) return SEED_KNOWLEDGE_GAPS;
+    const grouped = new Map<string, KnowledgeGapItem>();
+    for (const m of mistakeNotebook) {
+      if (m.isCleared) continue;
+      const key = `${m.subjectId}:${m.topicName}`;
+      const existing = grouped.get(key);
+      if (existing) {
+        const nextAcc = Math.max(15, existing.accuracyPercent - 10);
+        existing.accuracyPercent = nextAcc;
+        existing.severity = nextAcc < 45 ? 'CRITICAL' : 'MODERATE';
+        if (m.questionId && !existing.recommendedQuestionIds.includes(m.questionId)) {
+          existing.recommendedQuestionIds.push(m.questionId);
+        }
+      } else {
+        const acc = Math.min(80, Math.max(25, 35 + m.redoSuccessCount * 15));
+        grouped.set(key, {
+          subjectId: m.subjectId,
+          subjectName: subjects.find((s) => s.id === m.subjectId)?.name || m.subjectId.toUpperCase(),
+          chapterNumber: 1,
+          topicName: m.topicName,
+          accuracyPercent: acc,
+          avgSolveTimeSeconds: 60,
+          standardSolveTimeSeconds: 45,
+          severity: acc < 45 ? 'CRITICAL' : 'MODERATE',
+          recommendedQuestionIds: m.questionId ? [m.questionId] : [],
+        });
+      }
+    }
+    return Array.from(grouped.values()).slice(0, 6);
+  }, [mistakeNotebook, subjects]);
+
+  const [liveTournaments, setLiveTournaments] = useState<LiveTournament[]>(() => {
+    const parsed = initialVault.parsed;
+    if (parsed && Array.isArray(parsed.liveTournaments) && parsed.liveTournaments.length > 0) {
+      return parsed.liveTournaments as LiveTournament[];
+    }
+    return SEED_LIVE_TOURNAMENTS;
   });
   const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>(() => {
     const parsed = initialVault.parsed;
@@ -1135,8 +1183,14 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify({ users: userList }),
-    }).catch(() => {});
-  }, [currentUser]);
+    })
+      .then((res) => {
+        if (!res.ok) addToast('warning', 'Đồng bộ tài khoản chưa hoàn tất', `Máy chủ trả về mã ${res.status}.`);
+      })
+      .catch(() => {
+        addToast('warning', 'Mất kết nối khi đồng bộ tài khoản', 'Thay đổi chưa được lưu lên máy chủ.');
+      });
+  }, [currentUser, addToast]);
 
   const refreshClassrooms = useCallback(async () => {
     const res = await fetch('/api/db/bootstrap', {credentials:'same-origin',headers:getClientAuthHeaders()});
@@ -1160,8 +1214,14 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify({ classrooms: classroomList }),
-    }).catch(() => {});
-  }, [currentUser]);
+    })
+      .then((res) => {
+        if (!res.ok) addToast('warning', 'Đồng bộ lớp học chưa hoàn tất', `Máy chủ trả về mã ${res.status}.`);
+      })
+      .catch(() => {
+        addToast('warning', 'Mất kết nối khi đồng bộ lớp học', 'Thay đổi lớp học chưa được lưu lên máy chủ.');
+      });
+  }, [currentUser, addToast]);
 
   const syncQuestionsToServer = useCallback((questionList: Question[]) => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
@@ -1171,8 +1231,14 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify({ questions: questionList }),
-    }).catch(() => {});
-  }, [currentUser]);
+    })
+      .then((res) => {
+        if (!res.ok) addToast('warning', 'Đồng bộ câu hỏi chưa hoàn tất', `Máy chủ trả về mã ${res.status}.`);
+      })
+      .catch(() => {
+        addToast('warning', 'Mất kết nối khi đồng bộ câu hỏi', 'Thay đổi câu hỏi chưa được lưu lên máy chủ.');
+      });
+  }, [currentUser, addToast]);
 
   const currentUserAuthId = currentUser?.id ?? null;
 
@@ -1995,6 +2061,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   };
 
   const logout = () => {
+    clearChatMediaBlobCache();
     setActiveSessionToken(null);
     setCurrentUser(null);
     pendingHashRouteRef.current = null;
@@ -2103,14 +2170,66 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     [addToast]
   );
 
+  const upsertTodayHeatmap = (
+    prev: StudyActivityDay[],
+    delta: { questionsSolved?: number; flashcardsReviewed?: number; studyMinutes?: number }
+  ): StudyActivityDay[] => {
+    const today = new Date().toISOString().slice(0, 10);
+    const qAdd = delta.questionsSolved ?? 0;
+    const fAdd = delta.flashcardsReviewed ?? 0;
+    const mAdd = delta.studyMinutes ?? 0;
+    const idx = prev.findIndex((d) => d.date === today);
+    const next = idx >= 0 ? [...prev] : [...prev, { date: today, questionsSolved: 0, flashcardsReviewed: 0, studyMinutes: 0, intensityLevel: 1 as const }];
+    const targetIdx = idx >= 0 ? idx : next.length - 1;
+    const cur = next[targetIdx];
+    const questionsSolved = cur.questionsSolved + qAdd;
+    const flashcardsReviewed = cur.flashcardsReviewed + fAdd;
+    const studyMinutes = cur.studyMinutes + mAdd;
+    const activityScore = questionsSolved + flashcardsReviewed + Math.floor(studyMinutes / 5);
+    const intensityLevel: StudyActivityDay['intensityLevel'] =
+      activityScore >= 12 ? 4 : activityScore >= 6 ? 3 : activityScore >= 2 ? 2 : activityScore >= 1 ? 1 : 0;
+    next[targetIdx] = { date: cur.date, questionsSolved, flashcardsReviewed, studyMinutes, intensityLevel };
+    return next.slice(-84);
+  };
+
+  const advanceDailyQuest = (questId: string, delta: number) => {
+    let earnedXp = 0;
+    let completedTitle = '';
+    setDailyQuests((prev) =>
+      prev.map((q) => {
+        if (q.id !== questId) return q;
+        const nextProgress = Math.min(q.target, q.progress + delta);
+        const nowCompleted = nextProgress >= q.target;
+        if (!q.completed && nowCompleted) {
+          earnedXp = q.xpReward;
+          completedTitle = q.title;
+        }
+        return { ...q, progress: nextProgress, completed: nowCompleted };
+      })
+    );
+    if (earnedXp > 0 && currentUser) {
+      setUsers((prev) =>
+        prev.map((u) => (u.id === currentUser.id ? { ...u, xpPoints: u.xpPoints + earnedXp } : u))
+      );
+      setCurrentUser((prev) => (prev ? { ...prev, xpPoints: prev.xpPoints + earnedXp } : prev));
+      addToast(
+        'success',
+        `Hoàn thành nhiệm vụ: ${completedTitle}!`,
+        `Bạn nhận được +${earnedXp} XP thưởng chuyên cần.`
+      );
+    }
+  };
+
   const updateFlashcardStatus = (
     id: string,
     status: 'FORGOT' | 'VAGUE' | 'MASTERED'
   ) => {
+    const existingCard = flashcards.find((fc) => fc.id === id);
+    const wasAlreadyMastered = existingCard?.status === 'MASTERED';
     setFlashcards((prev) =>
       prev.map((fc) => (fc.id === id ? { ...fc, status } : fc))
     );
-    if (status === 'MASTERED' && currentUser) {
+    if (status === 'MASTERED' && !wasAlreadyMastered && currentUser) {
       setUsers((prev) =>
         prev.map((u) => {
           if (u.id !== currentUser.id) return u;
@@ -2118,17 +2237,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           return applyStreakAndBadgesToUser(base);
         })
       );
-      setDailyQuests((prev) =>
-        prev.map((q) =>
-          q.id === 'dq_1'
-            ? {
-                ...q,
-                progress: Math.min(q.target, q.progress + 1),
-                completed: q.progress + 1 >= q.target,
-              }
-            : q
-        )
-      );
+      advanceDailyQuest('dq_1', 1);
     }
   };
 
@@ -2144,7 +2253,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     const updatedMeta = calculateSm2SrsMetadata(
       existing,
       quality,
-      new Date('2026-11-12T12:00:00Z')
+      new Date()
     );
     setSrsMetadata((prev) => ({ ...prev, [flashcardId]: updatedMeta }));
 
@@ -2152,24 +2261,15 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       quality === 1 ? 'FORGOT' : quality === 3 ? 'VAGUE' : 'MASTERED';
     updateFlashcardStatus(flashcardId, mappedStatus);
 
-    // Update today's study heatmap
     setStudyHeatmap((prev) =>
-      prev.map((d, idx) =>
-        idx === prev.length - 1
-          ? {
-              ...d,
-              flashcardsReviewed: d.flashcardsReviewed + 1,
-              studyMinutes: d.studyMinutes + 2,
-              intensityLevel: 4,
-            }
-          : d
-      )
+      upsertTodayHeatmap(prev, { flashcardsReviewed: 1, studyMinutes: 2 })
     );
 
+    const nextDateLabel = String(updatedMeta.nextReviewDate || '').slice(0, 10);
     addToast(
       'success',
       `Đã lưu chu kỳ SM-2 (+${updatedMeta.intervalDays} ngày)`,
-      `Hệ số nhớ EF = ${updatedMeta.easinessFactor.toFixed(2)} · Ôn tiếp vào ${updatedMeta.nextReviewDate}`
+      `Hệ số nhớ EF = ${updatedMeta.easinessFactor.toFixed(2)} · Ôn tiếp vào ${nextDateLabel}`
     );
   };
 
@@ -2238,12 +2338,15 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         })
       );
 
+      setStudyHeatmap((prev) =>
+        upsertTodayHeatmap(prev, {
+          questionsSolved: Math.max(1, attempt.questions?.length || 1),
+          studyMinutes: 5,
+        })
+      );
+
       if (attempt.integrityStatus === 'CLEAN') {
-        setDailyQuests((prev) =>
-          prev.map((q) =>
-            q.id === 'dq_2' ? { ...q, progress: 1, completed: true } : q
-          )
-        );
+        advanceDailyQuest('dq_2', 1);
       }
     }
   };
@@ -2277,24 +2380,11 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setCurrentUser(toClientUser(finalUser));
 
     if (isWin) {
-      setDailyQuests((prev) =>
-        prev.map((q) =>
-          q.id === 'dq_3' ? { ...q, progress: 1, completed: true } : q
-        )
-      );
+      advanceDailyQuest('dq_3', 1);
     }
 
     setStudyHeatmap((prev) =>
-      prev.map((d, idx) =>
-        idx === prev.length - 1
-          ? {
-              ...d,
-              questionsSolved: d.questionsSolved + 5,
-              studyMinutes: d.studyMinutes + 5,
-              intensityLevel: 4,
-            }
-          : d
-      )
+      upsertTodayHeatmap(prev, { questionsSolved: 5, studyMinutes: 5 })
     );
 
     const outcomeText =
@@ -2310,6 +2400,24 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `Hồ sơ đã cập nhật ELO ${finalUser.eloRating} và cộng +${xpEarned} XP.`
     );
 
+    if (payload.pin && typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      void fetch(`/api/duel/rooms/${encodeURIComponent(payload.pin)}/complete`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: getClientAuthHeaders(),
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const data = (await res.json().catch(() => null)) as { user?: User } | null;
+          if (data?.user) {
+            mergeReturnedUser(data.user);
+          }
+        })
+        .catch(() => {
+          addToast('warning', 'Chưa đồng bộ ELO lên máy chủ', 'Kiểm tra kết nối mạng để lưu kết quả trận đấu.');
+        });
+    }
+
     return {
       eloDelta,
       xpEarned,
@@ -2324,7 +2432,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     studentWrongAnswer: string;
     correctAnswer: string;
   }) => {
-    const uid = currentUser?.id || 'usr_student_minhanh';
+    const uid = currentUser?.id || 'u_guest';
     setMistakeNotebook((prev) => {
       const existing = prev.find(
         (m) => m.userId === uid && m.questionId === payload.questionId
@@ -2426,7 +2534,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({ appeal: newAppeal }),
-        }).catch(() => {});
+        })
+          .then((res) => {
+            if (!res.ok) addToast('warning', 'Chưa lưu khiếu nại lên máy chủ', `Mã lỗi ${res.status}.`);
+          })
+          .catch(() => {
+            addToast('warning', 'Mất kết nối khi gửi khiếu nại', 'Khiếu nại chưa được lưu lên máy chủ.');
+          });
       }
     }
     addToast(
@@ -2508,7 +2622,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'POST',
       payload
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể tạo câu hỏi', apiRes.error);
       return null;
     }
@@ -2522,7 +2636,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       setAuditLogs((prev) => [
         {
           id: `aud_${Date.now()}`,
-          actorEmail: currentUser?.email || 'fptcute@gmail.com',
+          actorEmail: currentUser?.email || 'admin@system.local',
           actionType: 'ADMIN_CREATE_QUESTION',
           targetId: created.id,
           beforeValue: 'NONE',
@@ -2560,7 +2674,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'PATCH',
       merged
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể cập nhật câu hỏi', apiRes.error);
       return false;
     }
@@ -2589,7 +2703,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/questions/${encodeURIComponent(questionId)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xóa câu hỏi', apiRes.error);
       return false;
     }
@@ -2638,7 +2752,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       isEdit ? 'PATCH' : 'POST',
       payload
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Lỗi lưu môn học', apiRes.error);
       return null;
     }
@@ -2672,7 +2786,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/subjects/${encodeURIComponent(subjectId)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xóa môn học', apiRes.error);
       return false;
     }
@@ -2689,7 +2803,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       isEdit ? 'PATCH' : 'POST',
       payload
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Lỗi lưu Flashcard', apiRes.error);
       return null;
     }
@@ -2723,7 +2837,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/flashcards/${encodeURIComponent(flashcardId)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xóa Flashcard', apiRes.error);
       return false;
     }
@@ -2741,7 +2855,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'POST',
       payload
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể tạo người dùng', apiRes.error);
       return { success: false, error: apiRes.error };
     }
@@ -2813,7 +2927,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'PATCH',
       updates
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể cập nhật người dùng', apiRes.error);
       return { success: false, error: apiRes.error };
     }
@@ -2903,7 +3017,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       addToast('success', 'Đã tải lại danh sách tài khoản', `${apiRes.data.items.length} tài khoản.`);
       return true;
     }
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể tải danh sách tài khoản', apiRes.error);
     }
     return false;
@@ -2928,7 +3042,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/users/${encodeURIComponent(userId)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xóa người dùng', apiRes.error);
       return { success: false, error: apiRes.error };
     }
@@ -2969,7 +3083,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'POST',
       { password: newPassword }
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Lỗi đặt lại mật khẩu', apiRes.error);
       return { success: false, error: apiRes.error };
     }
@@ -3010,7 +3124,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       eloDelta: options?.eloDelta,
       trustDelta: options?.trustDelta,
     });
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xử lý phiên thi', apiRes.error);
       return;
     }
@@ -3103,7 +3217,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
 
     appendServerAudit({
       id: `aud_${Date.now()}`,
-      actorEmail: currentUser?.email || 'fptcute@gmail.com',
+      actorEmail: currentUser?.email || 'admin@system.local',
       actionType: `PROCTOR_${decision}`,
       targetId: attemptId,
       beforeValue: `status=${targetAttempt.integrityStatus}`,
@@ -3118,7 +3232,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/attempts/${encodeURIComponent(attemptId)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xóa phiên thi', apiRes.error);
       return false;
     }
@@ -3156,7 +3270,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       eloDelta: options?.eloDelta,
       trustDelta: options?.trustDelta,
     });
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xử lý kháng cáo', apiRes.error);
       return;
     }
@@ -3179,7 +3293,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
               ...a,
               status,
               adminResponse,
-              resolvedBy: currentUser?.email || 'fptcute@gmail.com',
+              resolvedBy: currentUser?.email || 'admin@system.local',
               eloRestored: eloRestore,
             }
           : a
@@ -3210,7 +3324,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
 
     appendServerAudit({
       id: `aud_${Date.now()}`,
-      actorEmail: currentUser?.email || 'fptcute@gmail.com',
+      actorEmail: currentUser?.email || 'admin@system.local',
       actionType: `APPEAL_${status}`,
       targetId: appealId,
       beforeValue: 'PENDING',
@@ -3233,7 +3347,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'POST',
       payload
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể tạo kỳ thi', apiRes.error);
       return null;
     }
@@ -3260,7 +3374,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     if (!apiRes.ok) {
       appendServerAudit({
         id: `aud_${Date.now()}`,
-        actorEmail: currentUser?.email || 'fptcute@gmail.com',
+        actorEmail: currentUser?.email || 'admin@system.local',
         actionType: 'BROADCAST_LIVE_TOURNAMENT',
         targetId: created.id,
         beforeValue: 'NONE',
@@ -3286,7 +3400,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'PATCH',
       updates
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể cập nhật kỳ thi', apiRes.error);
       return false;
     }
@@ -3326,7 +3440,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/tournaments/${encodeURIComponent(tournamentId)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xóa kỳ thi', apiRes.error);
       return false;
     }
@@ -3377,7 +3491,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/duel-rooms/${encodeURIComponent(pin)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể đóng phòng 1v1', apiRes.error);
       return false;
     }
@@ -3422,7 +3536,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         items: Question[];
         auditLog?: AuditLogEntry;
       }>('/api/admin/questions/import', 'POST', { questions: validQuestions });
-      if (!apiRes.ok && !apiRes.offline) {
+      if (!apiRes.ok) {
         return { success: false, count: 0, error: apiRes.error };
       }
 
@@ -3439,7 +3553,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       } else {
         appendServerAudit({
           id: `aud_${Date.now()}`,
-          actorEmail: currentUser?.email || 'fptcute@gmail.com',
+          actorEmail: currentUser?.email || 'admin@system.local',
           actionType: 'IMPORT_QUESTION_BANK_JSON',
           targetId: `batch_${imported.length}_items`,
           beforeValue: `${questions.length} questions`,
@@ -3474,7 +3588,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'PATCH',
       updates
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Cấu hình không hợp lệ', apiRes.error);
       return { success: false, error: apiRes.error };
     }
@@ -3573,7 +3687,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       };
     }>('/api/admin/backup', 'POST', { backup: parsedObj });
 
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Khôi phục thất bại', apiRes.error);
       return { success: false, error: apiRes.error };
     }
@@ -3675,7 +3789,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       (fc) => fc.status === 'MASTERED' || fc.status === 'VAGUE'
     ).length;
     const isVerifiedLearner =
-      currentUser.role === 'SUPER_ADMIN' || hasAttemptedExam || reviewedCardsCount >= 5 || true;
+      currentUser.role === 'SUPER_ADMIN' || hasAttemptedExam || reviewedCardsCount >= 5;
 
     const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
     const newItem: FeedbackItem = {
@@ -3708,7 +3822,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({ item: newItem }),
-        }).catch(() => {});
+        })
+          .then((res) => {
+            if (!res.ok) addToast('warning', 'Chưa lưu góp ý lên máy chủ', `Mã lỗi ${res.status}.`);
+          })
+          .catch(() => {
+            addToast('warning', 'Mất kết nối khi gửi góp ý', 'Góp ý chưa được lưu lên máy chủ.');
+          });
       }
     }
     addToast(
@@ -3741,7 +3861,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         void fetch(`/api/db/feedback/${encodeURIComponent(feedbackId)}/upvote`, {
           method: 'POST',
           headers: authHeaders,
-        }).catch(() => {});
+        })
+          .then((res) => {
+            if (!res.ok) addToast('warning', 'Chưa đồng bộ bình chọn', `Mã lỗi ${res.status}.`);
+          })
+          .catch(() => {
+            addToast('warning', 'Mất kết nối khi bình chọn', 'Lượt bình chọn chưa được lưu lên máy chủ.');
+          });
       }
     }
   };
@@ -3759,7 +3885,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       user?: User;
       auditLog?: AuditLogEntry;
     }>(`/api/admin/feedback/${encodeURIComponent(feedbackId)}`, 'PATCH', updates);
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể cập nhật góp ý', apiRes.error);
       return;
     }
@@ -3853,7 +3979,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/feedback/${encodeURIComponent(feedbackId)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xóa góp ý', apiRes.error);
       return false;
     }
@@ -4055,7 +4181,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         portfolioOrNote: note,
       }
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể gửi lại minh chứng', apiRes.error);
       return;
     }
@@ -4120,7 +4246,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       adminReviewFeedback: feedbackMessage.trim(),
       canvaThreePointCheck: threePointCheck,
     });
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể duyệt hồ sơ giáo viên', apiRes.error);
       return;
     }
@@ -4236,7 +4362,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'POST',
       payload
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể tạo lớp học', apiRes.error);
       return null;
     }
@@ -4278,7 +4404,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'PATCH',
       updates
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể cập nhật lớp học', apiRes.error);
       return false;
     }
@@ -4349,7 +4475,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/classrooms/${encodeURIComponent(classroomId)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xóa lớp học', apiRes.error);
       return false;
     }
@@ -4370,7 +4496,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       'PATCH',
       updates
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể cập nhật bài tập', apiRes.error);
       return false;
     }
@@ -4404,7 +4530,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       `/api/admin/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}`,
       'DELETE'
     );
-    if (!apiRes.ok && !apiRes.offline) {
+    if (!apiRes.ok) {
       addToast('error', 'Không thể xóa bài tập', apiRes.error);
       return false;
     }
@@ -4549,7 +4675,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         void fetch(`/api/db/classrooms/${encodeURIComponent(classroomId)}`, {
           method: 'DELETE',
           headers: authHeaders,
-        }).catch(() => {});
+        })
+          .then((res) => {
+            if (!res.ok) addToast('warning', 'Chưa xóa lớp trên máy chủ', `Mã lỗi ${res.status}.`);
+          })
+          .catch(() => {
+            addToast('warning', 'Mất kết nối khi xóa lớp', 'Thao tác xóa lớp chưa được lưu lên máy chủ.');
+          });
       }
     }
     addToast('success', `Đã xóa lớp học ${owned.className}`, 'Lớp học đã được gỡ khỏi danh sách quản lý.');
@@ -4971,7 +5103,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         void fetch(`/api/db/questions/${encodeURIComponent(questionId)}`, {
           method: 'DELETE',
           headers: authHeaders,
-        }).catch(() => {});
+        })
+          .then((res) => {
+            if (!res.ok) addToast('warning', 'Chưa xóa câu hỏi trên máy chủ', `Mã lỗi ${res.status}.`);
+          })
+          .catch(() => {
+            addToast('warning', 'Mất kết nối khi xóa câu hỏi', 'Thao tác xóa chưa được lưu lên máy chủ.');
+          });
       }
     }
     addToast('success', 'Đã xóa câu hỏi riêng', existing.topicName);
@@ -5048,7 +5186,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
           gradingStatus: nextGradingStatus,
           integrityStatus: payload.integrityStatus,
         }),
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (!res.ok) addToast('warning', 'Chưa lưu điểm chấm lên máy chủ', `Mã lỗi ${res.status}.`);
+        })
+        .catch(() => {
+          addToast('warning', 'Mất kết nối khi chấm bài', 'Điểm chấm chưa được lưu lên máy chủ.');
+        });
     }
 
     addToast(
@@ -5226,22 +5370,26 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     }
 
     const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+    const passedCount = out.results.filter(
+      (r) => r.status === 'PASSED' || r.status === 'AUTO_FIXED'
+    ).length;
+    const totalCount = out.results.length;
     const diagEntry: AuditLogEntry = {
       id: `aud_diag_${Date.now()}`,
-      actorEmail: currentUser?.email || 'fptcute@gmail.com',
+      actorEmail: currentUser?.email || 'admin@system.local',
       actionType: 'RUN_AUTONOMOUS_SELF_DIAGNOSTICS',
-      targetId: '8_SYSTEM_INVARIANT_CHECKS',
+      targetId: `${totalCount}_SYSTEM_INVARIANT_CHECKS`,
       beforeValue: 'RUNTIME_STATE',
-      afterValue: `PASSED 8/8 Checks (Auto-Fixed: ${out.totalAutoFixed})`,
+      afterValue: `PASSED ${passedCount}/${totalCount} Checks (Auto-Fixed: ${out.totalAutoFixed})`,
       timestamp: nowUtc,
     };
     setAuditLogs((prev) => [diagEntry, ...prev]);
     void adminApiRequest('/api/admin/audit', 'POST', diagEntry);
 
     addToast(
-      'success',
+      passedCount === totalCount ? 'success' : 'warning',
       'Hoàn tất Chẩn đoán & Tự sửa lỗi Hệ thống!',
-      `Tất cả 8/8 hạng mục kiểm định (Cấp 3 THPT, KaTeX, Python Sandbox, BXH Công bằng) đều đạt chuẩn 100%.`
+      `Đạt ${passedCount}/${totalCount} hạng mục kiểm định (Đã tự sửa: ${out.totalAutoFixed}).`
     );
 
     return out.results;
@@ -5257,15 +5405,15 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
 
     // 1. Zero plaintext password storage
     const allHashed =
-      SEED_USERS.every((u) => isPbkdf2PasswordHash(u.password)) &&
-      users.every((u) => isPbkdf2PasswordHash(u.password));
+      SEED_USERS.every((u) => !u.password || isPbkdf2PasswordHash(u.password)) &&
+      users.every((u) => !u.password || isPbkdf2PasswordHash(u.password));
     checks.push({
       id: 'SEC_01_PBKDF2',
       title: 'Zero-Plaintext PBKDF2-HMAC-SHA256 Password Storage',
       status: allHashed ? 'PASSED' : 'FAILED',
       detail: allHashed
-        ? `${users.length}/${users.length} tài khoản dùng định dạng băm có Salt $thpt-v2$10000.`
-        : 'Phát hiện mật khẩu chưa được băm PBKDF2.',
+        ? `${users.length}/${users.length} tài khoản không lộ mật khẩu plaintext ở client (server băm PBKDF2 $thpt-v2$10000).`
+        : 'Phát hiện mật khẩu chưa được băm hoặc bị lộ ở client.',
     });
 
     // 2. Encrypted Vault + HMAC Tamper Detection
@@ -5363,7 +5511,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setAuditLogs((prev) => [
       {
         id: `aud_pentest_${Date.now()}`,
-        actorEmail: currentUser?.email || 'fptcute@gmail.com',
+        actorEmail: currentUser?.email || 'admin@system.local',
         actionType: 'SECURITY_PENETRATION_TEST',
         targetId: '5_SECURITY_PILLARS',
         beforeValue: 'RUNTIME_SECURITY_POSTURE',

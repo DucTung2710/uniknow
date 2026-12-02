@@ -47,6 +47,7 @@ export const StudentDashboard: React.FC = () => {
     studentJoinClassroom,
     studentSubmitAssignment,
     setRoute,
+    selectedGrade,
     setActiveSubjectId,
     launchNoctoriumExam,
     addToast,
@@ -128,6 +129,10 @@ export const StudentDashboard: React.FC = () => {
   }
 
   const activeProfile = currentUser;
+  const gradeFilteredSubjects =
+    selectedGrade === 'ALL'
+      ? subjects
+      : subjects.filter((s) => (s.grade ?? 10) === selectedGrade);
   const myClassrooms = getStudentClassrooms(classrooms, activeProfile);
   const assignedCount = myClassrooms.reduce((count, classroom) => count + classroom.assignments.length, 0);
 
@@ -328,7 +333,7 @@ export const StudentDashboard: React.FC = () => {
                       )}
                     </details>
                   </div>
-                  {!mySub && (asg.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' ? (
+                  {(!mySub || mySub.gradingStatus === 'RETAKE_GRANTED') && (asg.deliveryMode === 'ISOMORPHIC_AUTO_EXAM' ? (
                     <button
                       type="button"
                       className="student-task-action"
@@ -378,7 +383,7 @@ export const StudentDashboard: React.FC = () => {
       <section className="student-self-study" aria-labelledby="student-self-study-title">
         <h2 id="student-self-study-title">Tự học</h2>
         <div className="student-subject-links">
-          {subjects.map((subject) => <button key={subject.id} type="button" onClick={() => { setActiveSubjectId(subject.id); setRoute('learn'); }}>{subject.shortName}</button>)}
+          {gradeFilteredSubjects.map((subject) => <button key={subject.id} type="button" onClick={() => { setActiveSubjectId(subject.id); setRoute('learn'); }}>{subject.shortName}</button>)}
         </div>
       </section>
 
@@ -639,7 +644,7 @@ export const StudentDashboard: React.FC = () => {
 
             {/* Quick Subject Jump Strip */}
             <div className="flex flex-wrap gap-2">
-              {subjects.map((subj) => (
+              {gradeFilteredSubjects.map((subj) => (
                 <button
                   key={`jump_${subj.id}`}
                   type="button"
@@ -659,7 +664,7 @@ export const StudentDashboard: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {subjects.map((subj) => {
+              {gradeFilteredSubjects.map((subj) => {
                 const masteryScore = activeProfile.subjectMastery[subj.id] ?? 75;
                 return (
                   <UiverseSpotlightBentoCard

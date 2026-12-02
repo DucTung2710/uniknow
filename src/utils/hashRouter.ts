@@ -6,6 +6,7 @@ export type HashAppRoute =
   | 'waiting-approval'
   | 'dashboard'
   | 'learn'
+  | 'phong-lab'
   | 'exam_hub'
   | 'exam'
   | 'arena'
@@ -23,6 +24,7 @@ export const VALID_APP_ROUTES: readonly HashAppRoute[] = [
   'waiting-approval',
   'dashboard',
   'learn',
+  'phong-lab',
   'exam_hub',
   'exam',
   'arena',
@@ -36,7 +38,7 @@ export const VALID_APP_ROUTES: readonly HashAppRoute[] = [
 const VALID_ROUTE_SET = new Set<string>(VALID_APP_ROUTES);
 
 export function isProtectedRoute(route: HashAppRoute): boolean {
-  return !['landing', 'auth', 'not-found', 'learn', 'exam_hub', 'leaderboard'].includes(route);
+  return !['landing', 'auth', 'not-found', 'learn', 'phong-lab', 'exam_hub', 'leaderboard'].includes(route);
 }
 
 /**

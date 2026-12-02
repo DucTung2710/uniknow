@@ -73,16 +73,6 @@ const EXAM_YEAR_OPTIONS: CustomDropdownOption[] = [
   { value: '2023-2024', label: 'Niên khóa 2023–2024', icon: <Calendar className="w-3.5 h-3.5" /> },
 ];
 
-const EXAM_SOURCE_OPTIONS: CustomDropdownOption[] = [
-  { value: 'ALL', label: 'Tất cả nguồn đề (1.882)', icon: <Building2 className="w-3.5 h-3.5" /> },
-  { value: 'truong', label: 'Trường THPT / Chuyên', icon: <Building2 className="w-3.5 h-3.5" /> },
-  { value: 'so', label: 'Sở GD&ĐT', icon: <Building2 className="w-3.5 h-3.5" /> },
-  { value: 'cum', label: 'Cụm / Liên trường', icon: <Building2 className="w-3.5 h-3.5" /> },
-  { value: 'pdf', label: 'Kho 8 Môn PDF (240)', icon: <FileText className="w-3.5 h-3.5" /> },
-  { value: 'pdf_suu_tam', label: 'PDF Sưu tầm (120)', icon: <FileText className="w-3.5 h-3.5" /> },
-  { value: 'pdf_bien_soan', label: 'PDF Biên soạn (120)', icon: <FileText className="w-3.5 h-3.5" /> },
-];
-
 type UnifiedExamSourceFilter = NoctoriumExamSource | 'ALL' | 'pdf' | 'pdf_suu_tam' | 'pdf_bien_soan';
 type UnifiedExamCard =
   | { kind: 'original'; id: string; exam: NoctoriumExamCatalogEntry }
@@ -245,6 +235,22 @@ export const ExamHub: React.FC = () => {
   const [patternSearch, setPatternSearch] = useState('');
   const [patternGradeFilter, setPatternGradeFilter] = useState<GradeFilterValue>('ALL');
   const [patternPage, setPatternPage] = useState(1);
+
+  const examSourceOptions = useMemo<CustomDropdownOption[]>(() => {
+    const pdfTotal = KHO_DE_PDF_CATALOG.length;
+    const suuTamCount = KHO_DE_PDF_CATALOG.filter((item) => item.category === 'Sưu tầm').length;
+    const bienSoanCount = KHO_DE_PDF_CATALOG.filter((item) => item.category === 'Biên soạn').length;
+    const totalAll = (exams.length || 1642) + pdfTotal;
+    return [
+      { value: 'ALL', label: `Tất cả nguồn đề (${totalAll.toLocaleString('vi-VN')})`, icon: <Building2 className="w-3.5 h-3.5" /> },
+      { value: 'truong', label: 'Trường THPT / Chuyên', icon: <Building2 className="w-3.5 h-3.5" /> },
+      { value: 'so', label: 'Sở GD&ĐT', icon: <Building2 className="w-3.5 h-3.5" /> },
+      { value: 'cum', label: 'Cụm / Liên trường', icon: <Building2 className="w-3.5 h-3.5" /> },
+      { value: 'pdf', label: `Kho 8 Môn PDF (${pdfTotal})`, icon: <FileText className="w-3.5 h-3.5" /> },
+      { value: 'pdf_suu_tam', label: `PDF Sưu tầm (${suuTamCount})`, icon: <FileText className="w-3.5 h-3.5" /> },
+      { value: 'pdf_bien_soan', label: `PDF Biên soạn (${bienSoanCount})`, icon: <FileText className="w-3.5 h-3.5" /> },
+    ];
+  }, [exams.length]);
 
   const examSubjectOptions = useMemo<CustomDropdownOption[]>(() => {
     const seen = new Map<string, { label: string; count: number }>();
@@ -921,7 +927,7 @@ export const ExamHub: React.FC = () => {
                 <UiverseCustomDropdown
                   ariaLabel="Lọc theo nguồn đề"
                   value={examSourceFilter}
-                  options={EXAM_SOURCE_OPTIONS}
+                  options={examSourceOptions}
                   onChange={(next) => {
                     setExamSourceFilter(next as UnifiedExamSourceFilter);
                     setExamPage(1);

@@ -267,7 +267,17 @@ export const chatApi = {
   },
 };
 
+const MAX_BLOB_CACHE_ENTRIES = 60;
 const blobUrlCache = new Map<string, string>();
+
+export function clearChatMediaBlobCache(): void {
+  for (const objUrl of blobUrlCache.values()) {
+    try {
+      URL.revokeObjectURL(objUrl);
+    } catch {}
+  }
+  blobUrlCache.clear();
+}
 
 export async function fetchAuthorizedMediaBlobUrl(url: string): Promise<string> {
   if (url.startsWith('blob:') || url.startsWith('data:')) return url;
@@ -278,6 +288,15 @@ export async function fetchAuthorizedMediaBlobUrl(url: string): Promise<string> 
   if (!res.ok) throw new Error('Không thể tải tệp đính kèm');
   const blob = await res.blob();
   const objUrl = URL.createObjectURL(blob);
+  if (blobUrlCache.size >= MAX_BLOB_CACHE_ENTRIES) {
+    const oldest = blobUrlCache.entries().next().value;
+    if (oldest) {
+      blobUrlCache.delete(oldest[0]);
+      try {
+        URL.revokeObjectURL(oldest[1]);
+      } catch {}
+    }
+  }
   blobUrlCache.set(url, objUrl);
   return objUrl;
 }

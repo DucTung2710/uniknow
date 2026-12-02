@@ -36,8 +36,10 @@ import {
   Users,
   BarChart3,
   MessageCircle,
+  FlaskConical,
 } from 'lucide-react';
 import { useApp, type AppRoute } from '../../context/AppContext';
+import { K12_FORMULAS } from '../../data/k12FormulaCatalog';
 import {
   buildChatWebSocketUrl,
   chatApi,
@@ -82,6 +84,7 @@ const ROUTE_META: Record<AppRoute, { title: string; parent: string }> = {
   'waiting-approval': {title:'Chờ duyệt vào lớp',parent:'Lớp học'},
   dashboard: { title: 'Bàn học', parent: 'Học tập' },
   learn: { title: 'Chuyên đề & công thức', parent: 'Học tập' },
+  'phong-lab': { title: 'Phòng Lab', parent: 'Thực hành' },
   exam_hub: { title: 'Kho đề tham khảo', parent: 'Kiểm tra' },
   exam: { title: 'Phòng thi', parent: 'Kiểm tra' },
   arena: { title: 'Đấu trí 1–1', parent: 'Thi đấu' },
@@ -358,6 +361,7 @@ export const AppShell: React.FC<{
     const results: {
       subjectId: string;
       subjectShort: string;
+      grade: GradeLevel;
       formulaTitle: string;
       note: string;
     }[] = [];
@@ -374,6 +378,7 @@ export const AppShell: React.FC<{
             results.push({
               subjectId: subj.id,
               subjectShort: subj.shortName,
+              grade: subj.grade ?? 10,
               formulaTitle: f.title,
               note: f.note,
             });
@@ -383,6 +388,18 @@ export const AppShell: React.FC<{
     }
     return results.slice(0, 4);
   }, [subjects, paletteGradeFilter, searchQuery]);
+
+  const matchedK12Formulas = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return K12_FORMULAS.filter(
+      (f) =>
+        f.title.toLowerCase().includes(q) ||
+        f.topic.toLowerCase().includes(q) ||
+        f.note.toLowerCase().includes(q) ||
+        f.tex.toLowerCase().includes(q)
+    ).slice(0, 4);
+  }, [searchQuery]);
 
   const filteredQuestions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -457,6 +474,7 @@ export const AppShell: React.FC<{
   const streakDisplay = currentUser?.streakDays ?? 0;
 
   const navItems: NavItemConfig[] = [
+    { id: 'phong-lab', label: 'Phòng Lab', compactLabel: 'Phòng Lab', icon: FlaskConical, section: 'study' },
     {
       id: 'dashboard',
       label: 'Bàn Học',
@@ -531,6 +549,7 @@ export const AppShell: React.FC<{
   ];
 
   const teacherNavItems: NavItemConfig[] = [
+    { id: 'phong-lab', label: 'Phòng Lab', compactLabel: 'Phòng Lab', icon: FlaskConical, section: 'study' },
     { id: 'teacher', teacherTab: 'classrooms', label: 'Quản lý lớp', compactLabel: 'Lớp học', icon: GraduationCap, section: 'manage' },
     { id: 'teacher', teacherTab: 'requests', label: 'Yêu cầu vào lớp', compactLabel: 'Chờ duyệt', icon: Users, section: 'manage' },
     { id: 'teacher', teacherTab: 'roster', label: 'Quản lý học sinh', compactLabel: 'Học sinh', icon: Users, section: 'manage' },
@@ -551,6 +570,7 @@ export const AppShell: React.FC<{
     { id: 'feedback', label: 'Góp ý & hỗ trợ', compactLabel: 'Góp ý', icon: MessageSquareHeart, section: 'study' },
   ];
   const studentNavItems: NavItemConfig[] = [
+    { id: 'phong-lab', label: 'Phòng Lab', compactLabel: 'Phòng Lab', icon: FlaskConical, section: 'study' },
     {
       id: 'dashboard',
       activeRoutes: ['dashboard', 'feedback'],
@@ -1025,6 +1045,13 @@ export const AppShell: React.FC<{
                 aria-label="Điều hướng trang chủ"
                 className="hidden xl:flex items-center min-w-0 max-w-full overflow-hidden gap-0.5 2xl:gap-1 px-1.5 py-1 rounded-full bg-[#F5F1E8]/90 dark:bg-[#27272A]/95 border border-[#DFD7C8] dark:border-[#3F3F46] text-[11px] 2xl:text-xs font-semibold shadow-2xs"
               >
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('phong-lab')}
+                  className="px-2 2xl:px-3 py-1.5 rounded-full text-[#C2410C] dark:text-[#FDBA74] hover:bg-[#FFFDF9] dark:hover:bg-[#18181B] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+                >
+                  <FlaskConical className="w-3.5 h-3.5" /> Phòng Lab
+                </button>
                 <button
                   type="button"
                   onClick={() => scrollToLandingSection('mon-hoc')}
@@ -1904,17 +1931,23 @@ export const AppShell: React.FC<{
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 if (matchedFormulas.length > 0) {
+                  setSelectedGrade(matchedFormulas[0].grade);
                   setActiveSubjectId(matchedFormulas[0].subjectId);
                   setSearchOpen(false);
                   handleNavClick('learn');
                 } else if (filteredQuestions.length > 0) {
+                  if (filteredQuestions[0].grade) setSelectedGrade(filteredQuestions[0].grade);
                   setActiveSubjectId(filteredQuestions[0].subjectId);
                   setSearchOpen(false);
                   handleNavClick('learn');
                 } else if (paletteSubjects.length > 0) {
+                  if (paletteSubjects[0].grade) setSelectedGrade(paletteSubjects[0].grade);
                   setActiveSubjectId(paletteSubjects[0].id);
                   setSearchOpen(false);
                   handleNavClick('learn');
+                } else if (matchedK12Formulas.length > 0) {
+                  setSearchOpen(false);
+                  setFormulaHandbookOpen(true);
                 }
               }
             }}
@@ -1977,6 +2010,7 @@ export const AppShell: React.FC<{
                   key={`${item.subjectId}_${idx}`}
                   type="button"
                   onClick={() => {
+                    setSelectedGrade(item.grade);
                     setActiveSubjectId(item.subjectId);
                     setSearchOpen(false);
                     handleNavClick('learn');
@@ -2009,6 +2043,7 @@ export const AppShell: React.FC<{
                   key={q.id}
                   type="button"
                   onClick={() => {
+                    if (q.grade) setSelectedGrade(q.grade);
                     setActiveSubjectId(q.subjectId);
                     setSearchOpen(false);
                     handleNavClick('learn');
@@ -2025,6 +2060,57 @@ export const AppShell: React.FC<{
               ))}
             </div>
           )}
+
+          {matchedK12Formulas.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-[#E6E0D4] dark:border-[#27272A]">
+              <p className="text-xs text-[#57534E] dark:text-[#A1A1AA]">Sổ tay công thức Lớp 1–12:</p>
+              {matchedK12Formulas.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setSearchOpen(false);
+                    setFormulaHandbookOpen(true);
+                  }}
+                  className="w-full text-left p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] hover:border-[#059669] transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#059669] dark:text-[#34D399]">
+                      {f.title}
+                    </span>
+                    <span className="text-[10px] font-mono text-[#78716C] dark:text-[#A1A1AA]">
+                      {f.gradeRange}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#3F3B36] dark:text-[#D4D4D8] truncate mt-0.5">
+                    {f.note}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {searchQuery.trim() &&
+            paletteSubjects.length === 0 &&
+            matchedFormulas.length === 0 &&
+            filteredQuestions.length === 0 &&
+            matchedK12Formulas.length === 0 && (
+              <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#27272A] border border-dashed border-[#DFD7C8] dark:border-[#3F3F46] text-center space-y-2">
+                <p className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
+                  Không tìm thấy kết quả khớp “{searchQuery.trim()}”.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchOpen(false);
+                    setFormulaHandbookOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F97316] text-white text-xs font-bold cursor-pointer"
+                >
+                  Mở Sổ tay công thức 1–12
+                </button>
+              </div>
+            )}
         </div>
       </UiverseGlassModal>
 

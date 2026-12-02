@@ -67,6 +67,7 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 3000
+      JETBOT_REPORT_WEBHOOK_URL: ${JETBOT_REPORT_WEBHOOK_URL:-}
       VITE_APP_MODE: ${VITE_APP_MODE:-production}
       JWT_TTL_HOURS: ${JWT_TTL_HOURS:-10}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://deeplearning.ap.vn,https://ap.vn}

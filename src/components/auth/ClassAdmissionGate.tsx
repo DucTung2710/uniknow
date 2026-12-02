@@ -38,11 +38,13 @@ export function ClassAdmissionGate({children}:{children:React.ReactNode}) {
  const admission=state?.userId===studentId?state?.admission:null;
  const destination=admission ? classAdmissionDestination(admission.class_status) : null;
  useEffect(()=>{
+  // The public practice lab has no classroom data or LMS permissions.
+  if(route==='phong-lab')return;
   if(studentId&&admission&&destination&&route!==destination)setRoute(destination);
   else if(admission?.class_status==='approved'&&(route==='join-class'||route==='waiting-approval'))setRoute('dashboard');
   else if(currentUser&&currentUser.role!=='STUDENT'&&(route==='join-class'||route==='waiting-approval'))setRoute(currentUser.role==='SUPER_ADMIN'?'admin':'teacher');
  },[studentId,admission,destination,route,setRoute,currentUser]);
- if(!studentId)return <>{children}</>;
+ if(!studentId||route==='phong-lab')return <>{children}</>;
  if(error)return <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-6"><p role="alert">{error}</p><button onClick={()=>void refresh()}>Kiểm tra lại trạng thái</button><button onClick={logout}>Đăng xuất</button></main>;
  if(!admission)return <main className="min-h-screen grid place-items-center"><p role="status">Đang kiểm tra trạng thái lớp học...</p></main>;
  if(admission.class_status!=='approved')return <JoinClassPage admission={admission} refresh={refresh}/>;
