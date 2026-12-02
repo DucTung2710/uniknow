@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import { createTurnstileConfigLoader, getTurnstileWidgetError } from '../../utils/turnstileClient';
 
 export type TurnstileAction = 'login' | 'register' | 'register_teacher' | 'forgot_password' | 'reset_password';
@@ -63,6 +64,20 @@ function TurnstileChallenge({ action, revision, onToken, onReady }: {
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [enabled, setEnabled] = useState<boolean>();
+  const [verified, setVerified] = useState(false);
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const root = document.documentElement;
+    const sync = () => setIsDark(root.classList.contains('dark'));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,9 +86,16 @@ function TurnstileChallenge({ action, revision, onToken, onReady }: {
     onToken('');
     onReady(false);
     setEnabled(undefined);
+    setVerified(false);
     setError('');
     setStatus('Đang tải cấu hình xác minh từ máy chủ…');
-    const invalidate = () => { if (!cancelled) { onToken(''); onReady(false); } };
+    const invalidate = () => {
+      if (!cancelled) {
+        onToken('');
+        onReady(false);
+        setVerified(false);
+      }
+    };
     void (async () => {
       const config = await loadConfig();
       if (cancelled) return;
@@ -84,11 +106,11 @@ function TurnstileChallenge({ action, revision, onToken, onReady }: {
       if (cancelled || !container.current) return;
       setStatus('Vui lòng hoàn tất xác minh Cloudflare.');
       widgetId = api.render(container.current, {
-        sitekey: config.siteKey, action, theme: 'auto', size: 'flexible', language: 'vi',
+        sitekey: config.siteKey, action, theme: isDark ? 'dark' : 'light', size: 'flexible', language: 'vi',
         'response-field': false,
         callback: (token: string) => {
           if (cancelled) return;
-          onToken(token); onReady(true); setError(''); setStatus('Đã xác minh Cloudflare.');
+          onToken(token); onReady(true); setVerified(true); setError(''); setStatus('Đã xác minh Cloudflare.');
         },
         'expired-callback': () => { invalidate(); if (!cancelled) setStatus('Phiên xác minh hết hạn. Đang xác minh lại…'); },
         'timeout-callback': () => { invalidate(); if (!cancelled) setError('Hết thời gian xác minh. Vui lòng thử lại.'); },
@@ -107,13 +129,35 @@ function TurnstileChallenge({ action, revision, onToken, onReady }: {
         try { api?.remove(widgetId); } catch { /* The widget may already have been removed. */ }
       }
     };
-  }, [action, revision, retry, onToken, onReady]);
+  }, [action, revision, retry, isDark, onToken, onReady]);
 
   if (enabled === false && !error) return null;
   return <div className="space-y-2 min-w-0">
-    <div ref={container} />
-    <p role={error ? 'alert' : 'status'} className="text-xs text-[#57534E] dark:text-[#A1A1AA]">{error || status}</p>
-    {error && <button type="button" className="text-xs underline cursor-pointer" onClick={() => setRetry(value => value + 1)}>Thử lại xác minh</button>}
+    <div className="rounded-xl overflow-hidden border border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAFAFA] dark:bg-[#222222] transition-colors">
+      <div ref={container} className="min-h-[65px] w-full flex items-center justify-center" />
+    </div>
+    {error ? (
+      <div
+        role="alert"
+        className="flex items-center justify-between gap-2 rounded-xl bg-[#FFF1F2] dark:bg-[#E11D48]/15 border border-[#FECDD3] dark:border-[#E11D48]/40 px-3 py-2 text-xs text-[#BE123C] dark:text-[#FDA4AF]"
+      >
+        <span>{error}</span>
+        <button
+          type="button"
+          className="px-2.5 py-1 rounded-lg bg-[#FFFDF9] dark:bg-[#27272A] border border-[#FECDD3] dark:border-[#E11D48]/40 text-[11px] font-semibold hover:brightness-95 cursor-pointer shrink-0"
+          onClick={() => setRetry(value => value + 1)}
+        >
+          Thử lại
+        </button>
+      </div>
+    ) : verified ? (
+      <span role="status" className="sr-only">{status}</span>
+    ) : (
+      <p role="status" className="flex items-center gap-1.5 text-[11px] text-[#78716C] dark:text-[#A1A1AA]">
+        <ShieldCheck className="w-3.5 h-3.5 text-[#F97316] shrink-0" aria-hidden="true" />
+        <span>{status}</span>
+      </p>
+    )}
   </div>;
 }
 

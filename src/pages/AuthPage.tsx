@@ -644,16 +644,19 @@ export const AuthPage: React.FC = () => {
                   </div>
 
                   {turnstile.challenge}
-                  <div className="pt-1 flex flex-wrap items-center gap-3">
+                  <div className="pt-1">
                     <UiverseMagicButton
                       type="submit"
                       size="lg"
                       disabled={lockSecsLeft > 0 || authBusy || !turnstile.ready}
-                      className="w-full sm:w-auto"
+                      className="w-full"
                     >
-                      {lockSecsLeft > 0
-                        ? `🔒 Đang khóa (${lockSecsLeft}s)`
-                        : '🔐 Đăng nhập tài khoản'}
+                      <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        {lockSecsLeft > 0
+                          ? `Đang khóa (${lockSecsLeft}s)`
+                          : 'Đăng nhập tài khoản'}
+                      </span>
                     </UiverseMagicButton>
                   </div>
                 </form>
