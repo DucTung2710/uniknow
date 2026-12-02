@@ -14,8 +14,12 @@ export {
   type CustomDropdownOption,
 } from './CustomDropdown';
 import {
+  calculateSm2SrsMetadata,
   evaluatePythonCodeSubmission,
+  getSm2ReviewBaseline,
+  getUtcDateKey,
   inspectPythonCodeQuality,
+  MAX_SM2_INTERVAL_DAYS,
 } from '../../utils/fairnessEngine';
 import { executeCodeInWorker } from '../../utils/pythonWorkerSandbox';
 import type {
@@ -1301,17 +1305,32 @@ interface SrsTimelineBarProps {
   metadata?: SrsCardMetadata;
   allMetadata: Record<string, SrsCardMetadata>;
   onRateQuality: (quality: 1 | 3 | 4 | 5) => void;
+  onResetSchedule?: () => void;
 }
 
 export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
+  currentCardId,
   metadata,
   allMetadata,
   onRateQuality,
+  onResetSchedule,
 }) => {
   const metaList = Object.values(allMetadata);
   const dueToday = metaList.filter((m) => m.intervalDays <= 1).length;
   const due3Days = metaList.filter((m) => m.intervalDays > 1 && m.intervalDays <= 5).length;
   const due7Plus = metaList.filter((m) => m.intervalDays > 5).length;
+
+  const todayKey = getUtcDateKey();
+  const baseline = getSm2ReviewBaseline(metadata, currentCardId);
+  const previewHard = calculateSm2SrsMetadata(baseline, 3).intervalDays;
+  const previewGood = calculateSm2SrsMetadata(baseline, 4).intervalDays;
+  const previewEasy = calculateSm2SrsMetadata(baseline, 5).intervalDays;
+  const ratedTodayQuality =
+    metadata?.lastReviewedDate === todayKey ? metadata.lastQuality : undefined;
+  const displayInterval = Math.min(
+    MAX_SM2_INTERVAL_DAYS,
+    Math.max(1, metadata?.intervalDays ?? 1)
+  );
 
   return (
     <div className="p-4 rounded-2xl bg-[#FAF7F2] dark:bg-[#1E1E22] border border-[#E6E0D4] dark:border-[#27272A] space-y-3">
@@ -1325,13 +1344,25 @@ export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
             </strong>
           </span>
           <span className="text-[#57534E] dark:text-[#A1A1AA]">
-            · Chu kỳ: <strong className="text-[#059669] dark:text-[#34D399]">{metadata?.intervalDays ?? 1} ngày</strong>
+            · Chu kỳ: <strong className="text-[#059669] dark:text-[#34D399]">{displayInterval} ngày</strong>
           </span>
         </div>
-        <div className="flex items-center gap-3 text-[11px] font-semibold">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
           <span className="text-[#BE123C] dark:text-[#FDA4AF]">Cần ôn hôm nay: {dueToday}</span>
           <span className="text-[#B45309] dark:text-[#FBBF24]">Chu kỳ 2-5 ngày: {due3Days}</span>
           <span className="text-[#047857] dark:text-[#34D399]">Đã nhớ sâu (&gt;5 ngày): {due7Plus}</span>
+          {onResetSchedule && metaList.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                playMechanicalClick();
+                onResetSchedule();
+              }}
+              className="px-2 py-0.5 rounded-lg border border-[#E6E0D4] dark:border-[#3F3F46] text-[#57534E] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:border-[#F97316]/60 transition-colors cursor-pointer"
+            >
+              ↺ Đặt lại SM-2
+            </button>
+          )}
         </div>
       </div>
 
@@ -1342,9 +1373,13 @@ export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
             playMechanicalClick();
             onRateQuality(1);
           }}
-          className="p-2.5 rounded-xl bg-[#FFF1F2] dark:bg-[#E11D48]/15 hover:bg-[#FFE4E6] dark:hover:bg-[#E11D48]/25 border border-[#FDA4AF] dark:border-[#E11D48]/40 text-left transition-colors cursor-pointer"
+          className={`p-2.5 rounded-xl bg-[#FFF1F2] dark:bg-[#E11D48]/15 hover:bg-[#FFE4E6] dark:hover:bg-[#E11D48]/25 border border-[#FDA4AF] dark:border-[#E11D48]/40 text-left transition-colors cursor-pointer ${
+            ratedTodayQuality === 1 ? 'ring-2 ring-[#E11D48] ring-offset-1 dark:ring-offset-[#1E1E22]' : ''
+          }`}
         >
-          <div className="text-xs font-bold text-[#BE123C] dark:text-[#FDA4AF]">1. Quên hoàn toàn</div>
+          <div className="text-xs font-bold text-[#BE123C] dark:text-[#FDA4AF]">
+            1. Quên hoàn toàn{ratedTodayQuality === 1 ? ' ✓' : ''}
+          </div>
           <div className="text-[11px] font-mono text-[#9F1239] dark:text-[#FECDD3] mt-0.5">
             Ôn lại &lt; 10 phút (Reset 1d)
           </div>
@@ -1356,11 +1391,15 @@ export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
             playMechanicalClick();
             onRateQuality(3);
           }}
-          className="p-2.5 rounded-xl bg-[#FFFBEB] dark:bg-[#D97706]/15 hover:bg-[#FEF3C7] dark:hover:bg-[#D97706]/25 border border-[#FCD34D] dark:border-[#D97706]/40 text-left transition-colors cursor-pointer"
+          className={`p-2.5 rounded-xl bg-[#FFFBEB] dark:bg-[#D97706]/15 hover:bg-[#FEF3C7] dark:hover:bg-[#D97706]/25 border border-[#FCD34D] dark:border-[#D97706]/40 text-left transition-colors cursor-pointer ${
+            ratedTodayQuality === 3 ? 'ring-2 ring-[#D97706] ring-offset-1 dark:ring-offset-[#1E1E22]' : ''
+          }`}
         >
-          <div className="text-xs font-bold text-[#B45309] dark:text-[#FBBF24]">2. Nhớ mang máng</div>
+          <div className="text-xs font-bold text-[#B45309] dark:text-[#FBBF24]">
+            2. Nhớ mang máng{ratedTodayQuality === 3 ? ' ✓' : ''}
+          </div>
           <div className="text-[11px] font-mono text-[#92400E] dark:text-[#FDE68A] mt-0.5">
-            Chu kỳ ngắn (+2 đến 3 ngày)
+            Chu kỳ ngắn (+{previewHard} ngày)
           </div>
         </button>
 
@@ -1370,11 +1409,15 @@ export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
             playMechanicalClick();
             onRateQuality(4);
           }}
-          className="p-2.5 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 hover:bg-[#FFEDD5] dark:hover:bg-[#F97316]/25 border border-[#FDBA74] dark:border-[#F97316]/40 text-left transition-colors cursor-pointer"
+          className={`p-2.5 rounded-xl bg-[#FFF7ED] dark:bg-[#F97316]/15 hover:bg-[#FFEDD5] dark:hover:bg-[#F97316]/25 border border-[#FDBA74] dark:border-[#F97316]/40 text-left transition-colors cursor-pointer ${
+            ratedTodayQuality === 4 ? 'ring-2 ring-[#F97316] ring-offset-1 dark:ring-offset-[#1E1E22]' : ''
+          }`}
         >
-          <div className="text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">3. Nhớ tốt</div>
+          <div className="text-xs font-bold text-[#C2410C] dark:text-[#FB923C]">
+            3. Nhớ tốt{ratedTodayQuality === 4 ? ' ✓' : ''}
+          </div>
           <div className="text-[11px] font-mono text-[#F97316] dark:text-[#FDBA74] mt-0.5">
-            Chu kỳ chuẩn (+5 đến 7 ngày)
+            Chu kỳ chuẩn (+{previewGood} ngày)
           </div>
         </button>
 
@@ -1384,11 +1427,15 @@ export const UiverseSrsTimelineBar: React.FC<SrsTimelineBarProps> = ({
             playMechanicalClick();
             onRateQuality(5);
           }}
-          className="p-2.5 rounded-xl bg-[#ECFDF5] dark:bg-[#059669]/15 hover:bg-[#D1FAE5] dark:hover:bg-[#059669]/25 border border-[#6EE7B7] dark:border-[#059669]/40 text-left transition-colors cursor-pointer"
+          className={`p-2.5 rounded-xl bg-[#ECFDF5] dark:bg-[#059669]/15 hover:bg-[#D1FAE5] dark:hover:bg-[#059669]/25 border border-[#6EE7B7] dark:border-[#059669]/40 text-left transition-colors cursor-pointer ${
+            ratedTodayQuality === 5 ? 'ring-2 ring-[#059669] ring-offset-1 dark:ring-offset-[#1E1E22]' : ''
+          }`}
         >
-          <div className="text-xs font-bold text-[#047857] dark:text-[#34D399]">4. Phản xạ tức thì</div>
+          <div className="text-xs font-bold text-[#047857] dark:text-[#34D399]">
+            4. Phản xạ tức thì{ratedTodayQuality === 5 ? ' ✓' : ''}
+          </div>
           <div className="text-[11px] font-mono text-[#059669] dark:text-[#6EE7B7] mt-0.5">
-            Nhớ sâu (+12 ngày · +15 XP)
+            Nhớ sâu (+{previewEasy} ngày · +15 XP)
           </div>
         </button>
       </div>

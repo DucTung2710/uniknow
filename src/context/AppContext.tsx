@@ -72,7 +72,7 @@ import {
   SEED_CLASSROOMS,
 } from '../data/seedData';
 import {
-  calculateSm2SrsMetadata,
+  applySm2DailyReview,
   applyArenaMatchResultToUser,
   recoverSessionUserFromStoragePayload,
   canExecuteTeacherLmsAction,
@@ -249,6 +249,7 @@ interface AppContextValue {
   // Learning, Exam & Arena 1v1 Actions
   updateFlashcardStatus: (id: string, status: 'FORGOT' | 'VAGUE' | 'MASTERED') => void;
   rateFlashcardSm2: (flashcardId: string, quality: 1 | 3 | 4 | 5) => void;
+  resetFlashcardsSm2: (flashcardIds?: string[]) => void;
   recordExamAttempt: (attempt: ExamAttempt) => void;
   recordArenaMatchResult: (payload: {
     pin?: string;
@@ -2242,34 +2243,64 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   };
 
   const rateFlashcardSm2 = (flashcardId: string, quality: 1 | 3 | 4 | 5) => {
-    const existing: SrsCardMetadata = srsMetadata[flashcardId] ?? {
+    const outcome = applySm2DailyReview(
+      srsMetadata[flashcardId],
       flashcardId,
-      easinessFactor: 2.5,
-      intervalDays: 0,
-      repetitions: 0,
-      nextReviewDate: new Date().toISOString(),
-      lastQuality: 3,
-    };
-    const updatedMeta = calculateSm2SrsMetadata(
-      existing,
       quality,
       new Date()
     );
-    setSrsMetadata((prev) => ({ ...prev, [flashcardId]: updatedMeta }));
+    const nextDateLabel = String(outcome.metadata.nextReviewDate || '').slice(0, 10);
+
+    if (outcome.unchangedToday) {
+      addToast(
+        'warning',
+        `Thẻ đã đánh giá hôm nay (+${outcome.metadata.intervalDays} ngày)`,
+        `Hệ số nhớ EF = ${outcome.metadata.easinessFactor.toFixed(2)} · Ôn tiếp vào ${nextDateLabel}`
+      );
+      return;
+    }
+
+    setSrsMetadata((prev) => ({ ...prev, [flashcardId]: outcome.metadata }));
 
     const mappedStatus =
       quality === 1 ? 'FORGOT' : quality === 3 ? 'VAGUE' : 'MASTERED';
     updateFlashcardStatus(flashcardId, mappedStatus);
 
-    setStudyHeatmap((prev) =>
-      upsertTodayHeatmap(prev, { flashcardsReviewed: 1, studyMinutes: 2 })
-    );
+    if (!outcome.reRatedToday) {
+      setStudyHeatmap((prev) =>
+        upsertTodayHeatmap(prev, { flashcardsReviewed: 1, studyMinutes: 2 })
+      );
+    }
 
-    const nextDateLabel = String(updatedMeta.nextReviewDate || '').slice(0, 10);
     addToast(
       'success',
-      `Đã lưu chu kỳ SM-2 (+${updatedMeta.intervalDays} ngày)`,
-      `Hệ số nhớ EF = ${updatedMeta.easinessFactor.toFixed(2)} · Ôn tiếp vào ${nextDateLabel}`
+      outcome.reRatedToday
+        ? `Đã cập nhật chu kỳ SM-2 (+${outcome.metadata.intervalDays} ngày)`
+        : `Đã lưu chu kỳ SM-2 (+${outcome.metadata.intervalDays} ngày)`,
+      `Hệ số nhớ EF = ${outcome.metadata.easinessFactor.toFixed(2)} · Ôn tiếp vào ${nextDateLabel}`
+    );
+  };
+
+  const resetFlashcardsSm2 = (flashcardIds?: string[]) => {
+    const idSet =
+      flashcardIds && flashcardIds.length > 0 ? new Set(flashcardIds) : null;
+    if (!idSet) {
+      setSrsMetadata({});
+      setFlashcards((prev) => prev.map((f) => ({ ...f, masteryStatus: 'NEW' })));
+    } else {
+      setSrsMetadata((prev) => {
+        const next = { ...prev };
+        for (const id of idSet) delete next[id];
+        return next;
+      });
+      setFlashcards((prev) =>
+        prev.map((f) => (idSet.has(f.id) ? { ...f, masteryStatus: 'NEW' } : f))
+      );
+    }
+    addToast(
+      'success',
+      'Đã đặt lại lịch ôn SM-2',
+      'Các thẻ nhớ đã quay về chu kỳ ban đầu (+1 ngày).'
     );
   };
 
@@ -5660,6 +5691,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
               logout: stableLogout,
               updateFlashcardStatus,
               rateFlashcardSm2,
+              resetFlashcardsSm2,
               recordExamAttempt: stableRecordExamAttempt,
               recordArenaMatchResult,
               recordMistakeEntry,

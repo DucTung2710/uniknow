@@ -1971,7 +1971,12 @@ export function calculateSm2SrsMetadata(
     if (repetitions === 1) {
       intervalDays = 1;
     } else if (repetitions === 2) {
-      intervalDays = 3;
+      intervalDays = quality === 3 ? 2 : 3;
+    } else if (quality === 3) {
+      intervalDays = Math.min(
+        MAX_SM2_INTERVAL_DAYS,
+        Math.max(prevInterval + 1, Math.round(prevInterval * 1.2))
+      );
     } else {
       intervalDays = Math.min(
         MAX_SM2_INTERVAL_DAYS,
@@ -1992,19 +1997,124 @@ export function calculateSm2SrsMetadata(
   };
 }
 
+export function getUtcDateKey(date: Date = new Date()): string {
+  const safe = Number.isFinite(date.getTime()) ? date : new Date();
+  return safe.toISOString().slice(0, 10);
+}
+
+export function getSm2ReviewBaseline(
+  existing: SrsCardMetadata | undefined,
+  flashcardId: string,
+  nowDate: Date = new Date()
+): SrsCardMetadata {
+  const safeNow = Number.isFinite(nowDate.getTime()) ? nowDate : new Date();
+  if (!existing) {
+    return {
+      flashcardId,
+      easinessFactor: 2.5,
+      intervalDays: 1,
+      repetitions: 0,
+      nextReviewDate: safeNow.toISOString(),
+      lastQuality: 3,
+    };
+  }
+  const todayKey = getUtcDateKey(safeNow);
+  if (existing.lastReviewedDate === todayKey && existing.preReviewSnapshot) {
+    return {
+      ...existing,
+      easinessFactor: Math.min(
+        MAX_SM2_EASINESS_FACTOR,
+        Math.max(1.3, Number(existing.preReviewSnapshot.easinessFactor) || 2.5)
+      ),
+      intervalDays: Math.min(
+        MAX_SM2_INTERVAL_DAYS,
+        Math.max(1, Math.round(Number(existing.preReviewSnapshot.intervalDays) || 1))
+      ),
+      repetitions: Math.max(0, Math.floor(Number(existing.preReviewSnapshot.repetitions) || 0)),
+    };
+  }
+  return existing;
+}
+
+export function applySm2DailyReview(
+  existing: SrsCardMetadata | undefined,
+  flashcardId: string,
+  quality: 0 | 1 | 2 | 3 | 4 | 5,
+  nowDate: Date = new Date()
+): { metadata: SrsCardMetadata; unchangedToday: boolean; reRatedToday: boolean } {
+  const safeNow = Number.isFinite(nowDate.getTime()) ? nowDate : new Date();
+  const todayKey = getUtcDateKey(safeNow);
+  const alreadyRatedToday = Boolean(existing && existing.lastReviewedDate === todayKey);
+
+  if (alreadyRatedToday && existing && existing.lastQuality === quality) {
+    return { metadata: existing, unchangedToday: true, reRatedToday: false };
+  }
+
+  const baseline = getSm2ReviewBaseline(existing, flashcardId, safeNow);
+  const calculated = calculateSm2SrsMetadata(baseline, quality, safeNow);
+  const preReviewSnapshot =
+    alreadyRatedToday && existing?.preReviewSnapshot
+      ? existing.preReviewSnapshot
+      : {
+          easinessFactor: Math.min(
+            MAX_SM2_EASINESS_FACTOR,
+            Math.max(1.3, Number(baseline.easinessFactor) || 2.5)
+          ),
+          intervalDays: Math.min(
+            MAX_SM2_INTERVAL_DAYS,
+            Math.max(1, Math.round(Number(baseline.intervalDays) || 1))
+          ),
+          repetitions: Math.max(0, Math.floor(Number(baseline.repetitions) || 0)),
+        };
+
+  return {
+    metadata: {
+      ...calculated,
+      lastReviewedDate: todayKey,
+      preReviewSnapshot,
+    },
+    unchangedToday: false,
+    reRatedToday: alreadyRatedToday,
+  };
+}
+
 export function sanitizeSrsMetadataMap(
   raw: Record<string, SrsCardMetadata>,
   nowDate: Date = new Date()
 ): Record<string, SrsCardMetadata> {
   if (!raw || typeof raw !== 'object') return {};
   const safeNow = Number.isFinite(nowDate.getTime()) ? nowDate : new Date();
+  const minAllowedMs = Date.UTC(2020, 0, 1);
+  const maxAllowedMs = safeNow.getTime() + MAX_SM2_INTERVAL_DAYS * 86400_000 + 86400_000;
   const clean: Record<string, SrsCardMetadata> = {};
   for (const [id, item] of Object.entries(raw)) {
     if (!item || typeof item !== 'object') continue;
-    const intervalDays =
-      typeof item.intervalDays === 'number' && Number.isFinite(item.intervalDays)
-        ? Math.min(MAX_SM2_INTERVAL_DAYS, Math.max(1, Math.round(item.intervalDays)))
-        : 1;
+    const parsedDate = item.nextReviewDate ? new Date(item.nextReviewDate) : null;
+    const parsedMs = parsedDate && Number.isFinite(parsedDate.getTime()) ? parsedDate.getTime() : NaN;
+    const rawIntervalInvalid =
+      typeof item.intervalDays !== 'number' ||
+      !Number.isFinite(item.intervalDays) ||
+      item.intervalDays > MAX_SM2_INTERVAL_DAYS;
+    const rawDateInvalid =
+      !Number.isFinite(parsedMs) || parsedMs < minAllowedMs || parsedMs > maxAllowedMs;
+    const legacyStuckAtMax =
+      !item.lastReviewedDate &&
+      typeof item.intervalDays === 'number' &&
+      item.intervalDays >= MAX_SM2_INTERVAL_DAYS;
+
+    if (rawIntervalInvalid || rawDateInvalid || legacyStuckAtMax) {
+      clean[id] = {
+        flashcardId: item.flashcardId || id,
+        easinessFactor: 2.5,
+        intervalDays: 1,
+        repetitions: 0,
+        nextReviewDate: safeNow.toISOString(),
+        lastQuality: 3,
+      };
+      continue;
+    }
+
+    const intervalDays = Math.min(MAX_SM2_INTERVAL_DAYS, Math.max(1, Math.round(item.intervalDays)));
     const easinessFactor =
       typeof item.easinessFactor === 'number' && Number.isFinite(item.easinessFactor)
         ? Math.min(MAX_SM2_EASINESS_FACTOR, Math.max(1.3, Number(item.easinessFactor.toFixed(2))))
@@ -2013,12 +2123,31 @@ export function sanitizeSrsMetadataMap(
       typeof item.repetitions === 'number' && Number.isFinite(item.repetitions)
         ? Math.max(0, Math.floor(item.repetitions))
         : 0;
-    const parsedDate = item.nextReviewDate ? new Date(item.nextReviewDate) : null;
-    const year = parsedDate && Number.isFinite(parsedDate.getTime()) ? parsedDate.getUTCFullYear() : 0;
+    const maxCardDateMs = safeNow.getTime() + intervalDays * 86400_000 + 86400_000;
     const nextReviewDate =
-      parsedDate && year >= 2020 && year <= 2100
+      parsedDate && parsedMs <= maxCardDateMs
         ? parsedDate.toISOString()
         : new Date(safeNow.getTime() + intervalDays * 86400_000).toISOString();
+
+    const validLastReviewedDate =
+      typeof item.lastReviewedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.lastReviewedDate)
+        ? item.lastReviewedDate
+        : undefined;
+    const validPreReviewSnapshot =
+      item.preReviewSnapshot && typeof item.preReviewSnapshot === 'object'
+        ? {
+            easinessFactor: Math.min(
+              MAX_SM2_EASINESS_FACTOR,
+              Math.max(1.3, Number(item.preReviewSnapshot.easinessFactor) || 2.5)
+            ),
+            intervalDays: Math.min(
+              MAX_SM2_INTERVAL_DAYS,
+              Math.max(1, Math.round(Number(item.preReviewSnapshot.intervalDays) || 1))
+            ),
+            repetitions: Math.max(0, Math.floor(Number(item.preReviewSnapshot.repetitions) || 0)),
+          }
+        : undefined;
+
     clean[id] = {
       flashcardId: item.flashcardId || id,
       easinessFactor,
@@ -2026,6 +2155,8 @@ export function sanitizeSrsMetadataMap(
       repetitions,
       nextReviewDate,
       lastQuality: item.lastQuality ?? 3,
+      ...(validLastReviewedDate ? { lastReviewedDate: validLastReviewedDate } : {}),
+      ...(validPreReviewSnapshot ? { preReviewSnapshot: validPreReviewSnapshot } : {}),
     };
   }
   return clean;

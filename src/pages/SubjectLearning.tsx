@@ -16,12 +16,16 @@ import {
 } from '../components/uiverse';
 import { MathFormula, RichMathText } from '../components/uiverse/MathFormula';
 import {
+  calculateSm2SrsMetadata,
   generateIsomorphicQuestion,
+  getSm2ReviewBaseline,
+  getUtcDateKey,
   gradeQuestionInstance,
+  MAX_SM2_INTERVAL_DAYS,
 } from '../utils/fairnessEngine';
 import { KienMascot } from '../components/mascot/KienMascot';
 import { K12_FORMULAS } from '../data/k12FormulaCatalog';
-import type { GeneratedQuestionInstance, GradeLevel } from '../types';
+import type { GeneratedQuestionInstance, GradeLevel, SrsCardMetadata } from '../types';
 
 export const SubjectLearning: React.FC = () => {
   const {
@@ -34,6 +38,7 @@ export const SubjectLearning: React.FC = () => {
     flashcards,
     srsMetadata,
     rateFlashcardSm2,
+    resetFlashcardsSm2,
     questions,
     setRoute,
     setFormulaHandbookOpen,
@@ -87,7 +92,17 @@ export const SubjectLearning: React.FC = () => {
     return flashcards.filter((fc) => fc.subjectId === currentSubject.id);
   }, [flashcards, currentSubject.id]);
 
+  const subjectSrsMetadata = useMemo(() => {
+    const allowed = new Set(subjectFlashcards.map((fc) => fc.id));
+    const filtered: Record<string, SrsCardMetadata> = {};
+    for (const [id, meta] of Object.entries(srsMetadata)) {
+      if (allowed.has(id)) filtered[id] = meta;
+    }
+    return filtered;
+  }, [subjectFlashcards, srsMetadata]);
+
   const activeCardId = selectedCardId || subjectFlashcards[0]?.id || '';
+  const todayUtcKey = getUtcDateKey();
 
   // Keyboard Hotkeys for 3D Flashcards (Space, 1, 2, 3, ArrowLeft, ArrowRight)
   useEffect(() => {
@@ -570,14 +585,26 @@ export const SubjectLearning: React.FC = () => {
               <UiverseSrsTimelineBar
                 currentCardId={activeCardId}
                 metadata={srsMetadata[activeCardId]}
-                allMetadata={srsMetadata}
+                allMetadata={subjectSrsMetadata}
                 onRateQuality={(q) => rateFlashcardSm2(activeCardId, q)}
+                onResetSchedule={() => resetFlashcardsSm2(subjectFlashcards.map((c) => c.id))}
               />
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {subjectFlashcards.map((fc) => {
                   const meta = srsMetadata[fc.id];
                   const isFocused = fc.id === activeCardId;
+                  const baseline = getSm2ReviewBaseline(meta, fc.id);
+                  const hardDays = calculateSm2SrsMetadata(baseline, 3).intervalDays;
+                  const goodDays = calculateSm2SrsMetadata(baseline, 4).intervalDays;
+                  const easyDays = calculateSm2SrsMetadata(baseline, 5).intervalDays;
+                  const ratedToday = meta?.lastReviewedDate === todayUtcKey;
+                  const nextReviewDateStr = meta?.nextReviewDate?.slice(0, 10);
+                  const nextReviewLabel = !nextReviewDateStr
+                    ? 'Chưa ôn'
+                    : nextReviewDateStr <= todayUtcKey
+                    ? 'Hôm nay'
+                    : nextReviewDateStr;
                   return (
                     <div
                       key={fc.id}
@@ -605,19 +632,19 @@ export const SubjectLearning: React.FC = () => {
                           EF: <strong className="text-[#1C1917] dark:text-[#F4F4F5]">{meta?.easinessFactor?.toFixed(2) ?? '2.50'}</strong>
                         </span>
                         <span>
-                          Chu kỳ: <strong className="text-[#F97316] dark:text-[#FB923C]">+{Math.min(365, Math.max(1, meta?.intervalDays ?? 1))} ngày</strong>
+                          Chu kỳ: <strong className="text-[#F97316] dark:text-[#FB923C]">+{Math.min(MAX_SM2_INTERVAL_DAYS, Math.max(1, meta?.intervalDays ?? 1))} ngày</strong>
                         </span>
                         <span>
-                          Ôn tiếp: <strong className="text-[#059669] dark:text-[#34D399]">{meta?.nextReviewDate ? meta.nextReviewDate.slice(0, 10) : 'Chưa ôn'}</strong>
+                          Ôn tiếp: <strong className="text-[#059669] dark:text-[#34D399]">{nextReviewLabel}</strong>
                         </span>
                       </div>
 
                       <div className="grid grid-cols-4 gap-1.5">
                         {[
-                          { q: 1 as const, label: 'Quên (<10p)', col: 'border-[#E11D48]/50 text-[#BE123C] dark:text-[#FB7185] bg-[#FFF1F2] dark:bg-[#E11D48]/15' },
-                          { q: 3 as const, label: 'Khó (+2d)', col: 'border-[#D97706]/50 text-[#B45309] dark:text-[#FBBF24] bg-[#FFFBEB] dark:bg-[#D97706]/15' },
-                          { q: 4 as const, label: 'Tốt (+5d)', col: 'border-[#F97316]/50 text-[#C2410C] dark:text-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15' },
-                          { q: 5 as const, label: 'Thuộc (+15XP)', col: 'border-[#059669]/60 text-[#047857] dark:text-[#34D399] bg-[#ECFDF5] dark:bg-[#059669]/15' },
+                          { q: 1 as const, label: 'Quên (1d)', col: 'border-[#E11D48]/50 text-[#BE123C] dark:text-[#FB7185] bg-[#FFF1F2] dark:bg-[#E11D48]/15' },
+                          { q: 3 as const, label: `Khó (+${hardDays}d)`, col: 'border-[#D97706]/50 text-[#B45309] dark:text-[#FBBF24] bg-[#FFFBEB] dark:bg-[#D97706]/15' },
+                          { q: 4 as const, label: `Tốt (+${goodDays}d)`, col: 'border-[#F97316]/50 text-[#C2410C] dark:text-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15' },
+                          { q: 5 as const, label: `Thuộc (+${easyDays}d)`, col: 'border-[#059669]/60 text-[#047857] dark:text-[#34D399] bg-[#ECFDF5] dark:bg-[#059669]/15' },
                         ].map((btn) => (
                           <button
                             key={btn.q}
@@ -627,7 +654,9 @@ export const SubjectLearning: React.FC = () => {
                               setSelectedCardId(fc.id);
                               rateFlashcardSm2(fc.id, btn.q);
                             }}
-                            className={`py-1.5 px-1.5 rounded-xl border text-[10px] font-mono font-bold hover:brightness-95 transition-all cursor-pointer ${btn.col}`}
+                            className={`py-1.5 px-1.5 rounded-xl border text-[10px] font-mono font-bold hover:brightness-95 transition-all cursor-pointer ${btn.col} ${
+                              ratedToday && meta?.lastQuality === btn.q ? 'ring-2 ring-current' : ''
+                            }`}
                           >
                             {btn.label}
                           </button>

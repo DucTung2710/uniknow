@@ -13,6 +13,7 @@ import {
   type ActiveExamSnapshot,
 } from './examSessionRecovery';
 import {
+  applySm2DailyReview,
   calculateSm2SrsMetadata,
   MAX_SM2_EASINESS_FACTOR,
   MAX_SM2_INTERVAL_DAYS,
@@ -208,12 +209,89 @@ describe('QA audit regressions', () => {
           nextReviewDate: '+129844-11-01T12:00:00.000Z',
           lastQuality: 5,
         },
+        fc_2100: {
+          flashcardId: 'fc_2100',
+          easinessFactor: 3.0,
+          intervalDays: 365,
+          repetitions: 20,
+          nextReviewDate: '2100-07-12T12:00:00.000Z',
+          lastQuality: 5,
+        },
+        fc_legacy_stuck: {
+          flashcardId: 'fc_legacy_stuck',
+          easinessFactor: 2.5,
+          intervalDays: 365,
+          repetitions: 15,
+          nextReviewDate: '2027-12-02T12:00:00.000Z',
+          lastQuality: 5,
+        },
+        fc_legit_365: {
+          flashcardId: 'fc_legit_365',
+          easinessFactor: 2.8,
+          intervalDays: 365,
+          repetitions: 8,
+          nextReviewDate: '2027-12-02T12:00:00.000Z',
+          lastQuality: 5,
+          lastReviewedDate: '2026-12-02',
+        },
       },
       now
     );
-    assert.equal(repaired.fc_bad.intervalDays, MAX_SM2_INTERVAL_DAYS);
-    assert.equal(repaired.fc_bad.easinessFactor, MAX_SM2_EASINESS_FACTOR);
-    assert.equal(new Date(repaired.fc_bad.nextReviewDate).getUTCFullYear(), 2027);
+
+    assert.equal(repaired.fc_bad.intervalDays, 1);
+    assert.equal(repaired.fc_bad.easinessFactor, 2.5);
+    assert.equal(repaired.fc_bad.nextReviewDate.slice(0, 10), '2026-12-02');
+
+    assert.equal(repaired.fc_2100.intervalDays, 1);
+    assert.equal(repaired.fc_2100.easinessFactor, 2.5);
+    assert.equal(repaired.fc_2100.nextReviewDate.slice(0, 10), '2026-12-02');
+
+    assert.equal(repaired.fc_legacy_stuck.intervalDays, 1);
+    assert.equal(repaired.fc_legacy_stuck.repetitions, 0);
+
+    assert.equal(repaired.fc_legit_365.intervalDays, 365);
+    assert.equal(repaired.fc_legit_365.easinessFactor, 2.8);
+    assert.equal(repaired.fc_legit_365.nextReviewDate.slice(0, 10), '2027-12-02');
+  });
+
+  it('applySm2DailyReview prevents same-day spam compounding, supports same-day re-rating, and advances across days', () => {
+    const day1 = new Date('2026-12-02T12:00:00.000Z');
+    let current: SrsCardMetadata | undefined;
+
+    const first = applySm2DailyReview(current, 'fc_daily', 5, day1);
+    assert.equal(first.unchangedToday, false);
+    assert.equal(first.reRatedToday, false);
+    assert.equal(first.metadata.intervalDays, 1);
+    assert.equal(first.metadata.repetitions, 1);
+    current = first.metadata;
+
+    for (let i = 0; i < 10; i++) {
+      const spam = applySm2DailyReview(current, 'fc_daily', 5, day1);
+      assert.equal(spam.unchangedToday, true);
+      assert.equal(spam.metadata.intervalDays, 1);
+      assert.equal(spam.metadata.repetitions, 1);
+      current = spam.metadata;
+    }
+
+    const rerated = applySm2DailyReview(current, 'fc_daily', 3, day1);
+    assert.equal(rerated.unchangedToday, false);
+    assert.equal(rerated.reRatedToday, true);
+    assert.equal(rerated.metadata.repetitions, 1);
+    assert.equal(rerated.metadata.intervalDays, 1);
+    assert.ok(rerated.metadata.easinessFactor < 2.5);
+    current = rerated.metadata;
+
+    const day2 = new Date('2026-12-03T12:00:00.000Z');
+    const step2 = applySm2DailyReview(current, 'fc_daily', 5, day2);
+    assert.equal(step2.reRatedToday, false);
+    assert.equal(step2.metadata.repetitions, 2);
+    assert.equal(step2.metadata.intervalDays, 3);
+    current = step2.metadata;
+
+    const day5 = new Date('2026-12-06T12:00:00.000Z');
+    const step3 = applySm2DailyReview(current, 'fc_daily', 5, day5);
+    assert.equal(step3.metadata.repetitions, 3);
+    assert.ok(step3.metadata.intervalDays >= 7);
   });
 
   it('StudentDashboard allows RETAKE_GRANTED action buttons and filters subjects by selectedGrade', () => {

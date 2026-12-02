@@ -400,6 +400,12 @@ export interface SrsCardMetadata {
   repetitions: number;    // Số lần nhớ liên tiếp
   nextReviewDate: string; // ISO Date String
   lastQuality: 0 | 1 | 2 | 3 | 4 | 5; // 0: Quên hoàn toàn -> 5: Nhớ tức thì
+  lastReviewedDate?: string; // YYYY-MM-DD (UTC) of the most recent review
+  preReviewSnapshot?: {
+    easinessFactor: number;
+    intervalDays: number;
+    repetitions: number;
+  };
 }
 
 // 3. Phân tích Chiều sâu Năng lực & Heatmap 365 ngày (Analytics Hub)
