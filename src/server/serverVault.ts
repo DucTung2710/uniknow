@@ -11,6 +11,11 @@ import {
   issueStatelessAccessJwt,
   verifyStatelessAccessJwt,
 } from '../utils/securityCrypto';
+import {
+  hashPasswordAsync,
+  isModernPasswordHash,
+  verifyPasswordAsync,
+} from './passwordCrypto';
 import type { StorageAdapter } from '../../server/storage/StorageAdapter';
 import type { RuntimeCacheAndBus } from '../../server/storage/redisRuntime';
 import {
@@ -212,11 +217,22 @@ function createInitialVaultData(): ServerVaultData {
 
 const MAX_TEACHER_PROOF_DATA_URL_LENGTH = 2_500_000;
 // Granted SUPER_ADMIN on verified Google sign-in only; password sign-up with these emails is blocked.
-export const GOOGLE_ADMIN_EMAILS = new Set(['anhdz8741@gmail.com']);
+function getGoogleAdminEmails(): Set<string> {
+  const raw = process.env.GOOGLE_ADMIN_EMAILS;
+  const list =
+    raw !== undefined
+      ? raw
+          .split(',')
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean)
+      : ['anhdz8741@gmail.com'];
+  return new Set(list);
+}
+export const GOOGLE_ADMIN_EMAILS = getGoogleAdminEmails();
 const isReservedAdminEmail = (email: string) =>
   email === 'fptcute@gmail.com' ||
   email === 'quantri.deeplearning@thpt-fpt.edu.vn' ||
-  GOOGLE_ADMIN_EMAILS.has(email);
+  getGoogleAdminEmails().has(email);
 
 function isAllowedProofImageDataUrl(value: string): boolean {
   return (
@@ -237,6 +253,8 @@ export class ServerVault {
   private runtimeBus?: RuntimeCacheAndBus;
   private isPostgresBacked = false;
   private pgSyncChain: Promise<void> = Promise.resolve();
+  private pgPersistInFlight = false;
+  private pgPersistDirty = false;
   private revokedAfterSecByUser = new Map<string, number>();
   private revokedSessions = new Map<string, number>();
 
@@ -436,16 +454,30 @@ export class ServerVault {
       }
       target.updatedAt = new Date().toISOString();
       if (this.isPostgresBacked && this.storageAdapter) {
-        const snapClone = structuredClone(target);
         const adapter = this.storageAdapter;
-        this.pgSyncChain = this.pgSyncChain
-          .then(() => adapter.persistVaultSnapshot(snapClone))
-          .catch((err) => {
-            console.error(
-              '[ServerVault] PostgreSQL persist failed:',
-              err instanceof Error ? err.message : String(err)
-            );
-          });
+        this.pgPersistDirty = true;
+        if (this.pgPersistInFlight) {
+          return;
+        }
+        this.pgPersistInFlight = true;
+        this.pgSyncChain = (async () => {
+          try {
+            while (this.pgPersistDirty) {
+              this.pgPersistDirty = false;
+              const snapClone = structuredClone(this.data);
+              try {
+                await adapter.persistVaultSnapshot(snapClone);
+              } catch (err) {
+                console.error(
+                  '[ServerVault] PostgreSQL persist failed:',
+                  err instanceof Error ? err.message : String(err)
+                );
+              }
+            }
+          } finally {
+            this.pgPersistInFlight = false;
+          }
+        })();
         return;
       }
       const tmpPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
@@ -991,11 +1023,121 @@ export class ServerVault {
 
     const token = this.createAuthSession(user.id);
     const safeUser = stripUserPassword(user);
+    return { ok: true, user: user.role === 'SUPER_ADMIN' ? safeUser : stripAdminQueueMeta(safeUser), token };
+  }
+
+  public async flushPersistence(): Promise<void> {
+    await this.pgSyncChain;
+  }
+
+  public async authenticateWithPasswordAsync(
+    identifier: string,
+    password: string
+  ): Promise<
+    | { ok: true; user: ClientUser; token: string }
+    | { ok: false; status: number; error: string; isBanned?: boolean; bannedUser?: ClientUser }
+  > {
+    const cleanId = identifier.trim().toLowerCase();
+    const user = this.data.users.find(
+      (u) => u.email.toLowerCase() === cleanId || u.username.toLowerCase() === cleanId
+    );
+    if (!user) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Thông tin Email/Username hoặc Mật khẩu không chính xác.',
+      };
+    }
+
+    const check = await verifyPasswordAsync(password, user.password);
+    if (!check.valid) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Thông tin Email/Username hoặc Mật khẩu không chính xác.',
+      };
+    }
+
+    if (check.needsRehash && !isModernPasswordHash(user.password)) {
+      user.password = await hashPasswordAsync(password);
+      this.persistToDisk();
+    }
+
+    if (user.isBanned) {
+      return {
+        ok: false,
+        status: 403,
+        isBanned: true,
+        bannedUser: stripAdminQueueMeta(stripUserPassword(user)),
+        error: user.banReason || 'Tài khoản đã bị khóa do vi phạm Quy tắc Công bằng.',
+      };
+    }
+
+    const token = this.createAuthSession(user.id);
+    const safeUser = stripUserPassword(user);
     return {
       ok: true,
       user: user.role === 'SUPER_ADMIN' ? safeUser : stripAdminQueueMeta(safeUser),
       token,
     };
+  }
+
+  public ensureJudgeDemoSession(
+    role: 'STUDENT' | 'TEACHER'
+  ): { ok: true; user: ClientUser; token: string } | { ok: false; status: number; error: string } {
+    if (role === 'STUDENT') {
+      const student =
+        this.data.users.find((u) => u.id === 'u_student_demo' && !u.isBanned && u.isActive) ||
+        this.data.users.find((u) => u.role === 'STUDENT' && !u.isBanned && u.isActive);
+      if (!student) {
+        return { ok: false, status: 404, error: 'Không tìm thấy tài khoản học sinh dùng thử.' };
+      }
+      const alreadyEnrolled = this.data.classrooms.some(
+        (c) => !c.isArchived && c.students.some((s) => s.userId === student.id)
+      );
+      if (!alreadyEnrolled) {
+        const room =
+          this.data.classrooms.find((c) => c.id === 'cls_10a1_fpt' && !c.isArchived) ||
+          this.data.classrooms.find((c) => !c.isArchived);
+        if (room) {
+          room.pendingJoinStudentIds = (room.pendingJoinStudentIds || []).filter((id) => id !== student.id);
+          room.students.push({
+            userId: student.id,
+            username: student.username,
+            fullName: student.fullName,
+            email: student.email,
+            groupTeamName: 'Tổ 1',
+            eloRating: student.eloRating,
+            xpPoints: student.xpPoints,
+            streakDays: student.streakDays,
+            trustScore: student.trustScore,
+            rosterStatus: 'ACTIVE',
+            assignmentsSubmitted: 0,
+            assignmentsTotal: room.assignments.length,
+            averageClassScore10: 0,
+            teacherPrivateNote: 'Tài khoản Demo Ban Giám Khảo.',
+            retakeTokensGranted: 0,
+            joinedAt: new Date().toISOString().slice(0, 10),
+          });
+          this.persistToDisk();
+        }
+      }
+      const token = this.createAuthSession(student.id);
+      return { ok: true, user: stripAdminQueueMeta(stripUserPassword(student)), token };
+    }
+
+    const teacher =
+      this.data.users.find((u) => u.id === 'u_teacher_demo' && !u.isBanned && u.isActive) ||
+      this.data.users.find((u) => u.role === 'TEACHER' && !u.isBanned && u.isActive);
+    if (!teacher) {
+      return { ok: false, status: 404, error: 'Không tìm thấy tài khoản giáo viên dùng thử.' };
+    }
+    if (teacher.teacherStatus !== 'VERIFIED_EDUCATOR') {
+      teacher.teacherStatus = 'VERIFIED_EDUCATOR';
+      this.persistToDisk();
+    }
+    const token = this.createAuthSession(teacher.id);
+    return { ok: true, user: stripAdminQueueMeta(stripUserPassword(teacher)), token };
   }
 
   public authenticateOrRegisterGoogleUser(profile: {
@@ -1025,7 +1167,7 @@ export class ServerVault {
           error: existing.banReason || 'Tài khoản đã bị khóa do vi phạm Quy tắc Công bằng.',
         };
       }
-      if (GOOGLE_ADMIN_EMAILS.has(emailClean) && existing.role !== 'SUPER_ADMIN') {
+      if (getGoogleAdminEmails().has(emailClean) && existing.role !== 'SUPER_ADMIN') {
         const beforeRole = existing.role;
         existing.role = 'SUPER_ADMIN';
         existing.isRankedEligible = false;
@@ -1059,7 +1201,7 @@ export class ServerVault {
     }
 
     const randomPassword = crypto.randomBytes(24).toString('hex');
-    const isAdmin = GOOGLE_ADMIN_EMAILS.has(emailClean);
+    const isAdmin = getGoogleAdminEmails().has(emailClean);
     const displayName = (profile.fullName || '').trim() || emailClean.split('@')[0] || 'Học sinh Google';
 
     const newUser: User = {

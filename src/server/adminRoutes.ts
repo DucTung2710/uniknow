@@ -224,7 +224,7 @@ export function mountAuthAndAdminRoutes(
         return;
       }
     }
-    const outcome = serverVault.authenticateWithPassword(identifier, password);
+    const outcome = await serverVault.authenticateWithPasswordAsync(identifier, password);
     if (!outcome.ok) {
       res.status(outcome.status).json({
         error: outcome.error,
@@ -692,6 +692,39 @@ export function mountAuthAndAdminRoutes(
       application: outcome.application,
     });
   });
+
+  const isDemoJudgeMode = () => process.env.DEMO_JUDGE_MODE === 'true';
+  const handleDemoConfig: express.RequestHandler = (_req, res) => {
+    const enabled = isDemoJudgeMode();
+    res.json({ enabled, roles: enabled ? ['STUDENT', 'TEACHER'] : [] });
+  };
+  const handleDemoLogin: express.RequestHandler = (req, res) => {
+    if (!isDemoJudgeMode()) {
+      res.status(404).json({ error: 'Chế độ dùng thử Ban Giám Khảo đang tắt.' });
+      return;
+    }
+    const role = req.body?.role;
+    if (role !== 'STUDENT' && role !== 'TEACHER') {
+      res.status(400).json({ error: 'Chỉ hỗ trợ dùng thử vai trò STUDENT hoặc TEACHER.' });
+      return;
+    }
+    const outcome = serverVault.ensureJudgeDemoSession(role);
+    if (!outcome.ok) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+    setSessionCookie(req, res, outcome.token);
+    const admission = getClassAdmission(outcome.user, serverVault.getClassrooms());
+    res.json({
+      success: true,
+      user: { ...outcome.user, ...admission },
+      ...admission,
+    });
+  };
+  app.get('/api/auth/demo-config', handleDemoConfig);
+  app.get('/auth/demo-config', handleDemoConfig);
+  app.post('/api/auth/demo-login', handleDemoLogin);
+  app.post('/auth/demo-login', handleDemoLogin);
 
   app.get('/api/auth/me', requireAuth, (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;

@@ -31,7 +31,8 @@ read_env_var() {
   echo "${default_val}"
 }
 
-TARGET_REPLICAS="$(read_env_var "APP_REPLICAS" "3")"
+# Default to 1 replica so stateful ServerVault & file-backed chat stay consistent.
+TARGET_REPLICAS="$(read_env_var "APP_REPLICAS" "1")"
 CLOUDFLARE_ENABLED="$(read_env_var "CLOUDFLARE_ENABLED" "false")"
 COMPOSE=(docker compose)
 PROXY_SERVICES=(caddy pg-backup)

@@ -86,6 +86,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
   );
   const [isLoadingAiStep, setIsLoadingAiStep] = useState<1 | 2 | 3 | null>(null);
   const [aiErrorNote, setAiErrorNote] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const [practiceVariant, setPracticeVariant] = useState<GeneratedQuestionInstance | null>(null);
   const [variantSeedCounter, setVariantSeedCounter] = useState(1);
   const [variantInput, setVariantInput] = useState('');
@@ -167,6 +168,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
     isLockedDuringRankedExam,
     instanceObj,
     formattedStudentAnswer,
+    retryTick,
   ]);
 
   if (!isOpen || !question || !instanceObj) return null;
@@ -248,7 +250,7 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
                   </span>
                 ) : isLiveMode ? (
                   <span className="px-2 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-emerald-950/40 border border-[#A7F3D0] dark:border-emerald-800 font-mono text-[10px] font-bold text-[#047857] dark:text-[#34D399]">
-                    ⚡ Gemini AI (Live)
+                    ⚡ Gemini AI (Live{typeof activeReply?.latencyMs === 'number' ? ` · ${activeReply.latencyMs}ms` : ''})
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300">
@@ -282,9 +284,19 @@ export const UiverseSocraticChatDrawer: React.FC<SocraticChatDrawerProps> = ({
             </div>
           ) : (
             <>
-              {aiErrorNote && (
-                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-[11px] font-medium text-amber-800 dark:text-amber-200">
-                  {aiErrorNote}
+              {(aiErrorNote || (!isLoadingAiStep && !isLiveMode)) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs font-medium text-amber-800 dark:text-amber-200">
+                  <span>{aiErrorNote || 'Đang hiển thị gợi ý Socratic cục bộ.'}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      requestedStepsRef.current.delete(`${qKey}:${unlockedStep}`);
+                      setRetryTick((t) => t + 1);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18181B] border border-amber-300 dark:border-amber-700 text-[11px] font-bold cursor-pointer hover:bg-amber-100"
+                  >
+                    🔄 Thử kết nối lại Gemini AI
+                  </button>
                 </div>
               )}
 

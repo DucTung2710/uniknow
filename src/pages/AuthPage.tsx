@@ -32,6 +32,8 @@ import type { TextbookSet, ClientUser, TeacherProofDocumentType } from '../types
 export const AuthPage: React.FC = () => {
   const {
     login,
+    demoJudgeEnabled,
+    loginAsJudgeDemo,
     registerStudent,
     registerTeacherCanvaFlow,
     subjects,
@@ -638,6 +640,32 @@ export const AuthPage: React.FC = () => {
                 </form>
 
                 <GoogleSignInButton onBeforeStart={() => setLoginError('')} />
+
+                {demoJudgeEnabled && (
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-2">
+                    <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                      🏅 Trải nghiệm nhanh cho Ban Giám Khảo (1 chạm):
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={() => void loginAsJudgeDemo('STUDENT')}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+                      >
+                        🎓 Demo Học sinh (Đã vào lớp)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={() => void loginAsJudgeDemo('TEACHER')}
+                        className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 cursor-pointer disabled:opacity-50"
+                      >
+                        👩‍🏫 Demo Giáo viên (LMS)
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="border-t border-[#E6E0D4] dark:border-[#27272A] pt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#A1A1AA]">
                   <span>

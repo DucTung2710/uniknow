@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { getStudentClassrooms, getStudentSubmission, getSubmissionLabel } from './studentAssignments';
 import './student.css';
 import { useApp, type AppRoute } from '../context/AppContext';
@@ -65,12 +65,9 @@ export const StudentDashboard: React.FC = () => {
     deliveryMode: string;
     attachmentPreview?: string;
   } | null>(null);
-  const [homeworkWrittenText, setHomeworkWrittenText] = useState(
-    'Ta có a = 2 > 0 nên Parabol quay bề lõm lên trên.\nTọa độ đỉnh I(-b/2a; -Δ/4a) = (2; -3).'
-  );
-  const [homeworkPythonCode, setHomeworkPythonCode] = useState(
-    'def tong_so_chan(nums):\n    return sum(x for x in nums if x % 2 == 0)'
-  );
+  const [homeworkWrittenText, setHomeworkWrittenText] = useState('');
+  const [homeworkPythonCode, setHomeworkPythonCode] = useState('');
+  const homeworkOpenedAtRef = useRef<number>(Date.now());
 
   if (!currentUser) {
     return (
@@ -327,6 +324,7 @@ export const StudentDashboard: React.FC = () => {
                     <button type="button" className="student-task-action" onClick={() => {
                       setHomeworkWrittenText('');
                       setHomeworkPythonCode('');
+                      homeworkOpenedAtRef.current = Date.now();
                       setActiveHomeworkModal({ classroomId: cls.id, assignmentId: asg.id, title: asg.title, description: asg.description, deliveryMode: asg.deliveryMode, attachmentPreview: asg.attachments[0]?.previewContentOrDataUrl });
                     }}>Xem đề & nộp bài</button>
                   ))}
@@ -1026,6 +1024,7 @@ export const StudentDashboard: React.FC = () => {
                 rows={4}
                 value={homeworkWrittenText}
                 onChange={(e) => setHomeworkWrittenText(e.target.value)}
+                placeholder="Nhập lời giải chi tiết hoặc công thức của bạn..."
                 className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] p-3 text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5]"
               />
             </div>
@@ -1039,6 +1038,7 @@ export const StudentDashboard: React.FC = () => {
                   rows={4}
                   value={homeworkPythonCode}
                   onChange={(e) => setHomeworkPythonCode(e.target.value)}
+                  placeholder="def solve(...):"
                   className="w-full rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] p-3 text-xs font-mono text-[#1C1917] dark:text-[#F4F4F5]"
                 />
               </div>
@@ -1056,11 +1056,10 @@ export const StudentDashboard: React.FC = () => {
                     activeHomeworkModal.classroomId,
                     activeHomeworkModal.assignmentId,
                     {
-                      autoGradedScore10: 9.0,
                       writtenWorkLatexOrText: homeworkWrittenText,
                       pythonCodeSubmitted: homeworkPythonCode,
                       tabSwitchCount: 0,
-                      timeSpentSeconds: 540,
+                      timeSpentSeconds: Math.max(1, Math.round((Date.now() - homeworkOpenedAtRef.current) / 1000)),
                     }
                   );
                   setActiveHomeworkModal(null);

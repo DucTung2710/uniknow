@@ -38,6 +38,42 @@ function writeJsonAtomic(filePath: string, data: unknown): void {
   fs.renameSync(tmpPath, filePath);
 }
 
+const pendingAsyncWrites = new Map<string, { payload: string; running: boolean; dirty: boolean }>();
+
+function scheduleWriteJsonAtomic(filePath: string, data: unknown): void {
+  const payload = JSON.stringify(data, null, 2);
+  let slot = pendingAsyncWrites.get(filePath);
+  if (!slot) {
+    slot = { payload, running: false, dirty: true };
+    pendingAsyncWrites.set(filePath, slot);
+  } else {
+    slot.payload = payload;
+    slot.dirty = true;
+  }
+  if (slot.running) return;
+  slot.running = true;
+  void (async () => {
+    try {
+      while (slot.dirty) {
+        slot.dirty = false;
+        const body = slot.payload;
+        const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+        try {
+          await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+          await fs.promises.writeFile(tmpPath, body, 'utf-8');
+          await fs.promises.rename(tmpPath, filePath);
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+            console.warn('[ChatStorage] Async write failed:', err instanceof Error ? err.message : String(err));
+          }
+        }
+      }
+    } finally {
+      slot.running = false;
+    }
+  })();
+}
+
 function readJsonSafe<T>(filePath: string, fallback: T): T {
   try {
     if (!fs.existsSync(filePath)) return fallback;
@@ -182,19 +218,19 @@ export class ChatStorage {
     this.friendRequests = readJsonSafe<ChatFriendRequest[]>(this.friendsPath, []);
     this.blocks = readJsonSafe<typeof this.blocks>(this.blocksPath, []);
 
-    if (!hasRooms) this.saveRooms();
-    if (!hasMessages) this.saveMessages();
-    if (!fs.existsSync(this.auditPath)) this.saveAuditLogs();
-    if (!fs.existsSync(this.reportsPath)) this.saveReports();
-    if (!fs.existsSync(this.friendsPath)) this.saveFriendRequests();
+    if (!hasRooms) writeJsonAtomic(this.roomsPath, { version: 1, nextSequence: this.nextSequence, rooms: this.rooms, readReceipts: this.readReceipts } satisfies RoomsDiskFile);
+    if (!hasMessages) writeJsonAtomic(this.messagesPath, { version: 1, messages: this.messages, attachments: this.attachments } satisfies MessagesDiskFile);
+    if (!fs.existsSync(this.auditPath)) writeJsonAtomic(this.auditPath, this.auditLogs);
+    if (!fs.existsSync(this.reportsPath)) writeJsonAtomic(this.reportsPath, this.reports);
+    if (!fs.existsSync(this.friendsPath)) writeJsonAtomic(this.friendsPath, this.friendRequests);
   }
 
   private saveFriendRequests(): void {
-    writeJsonAtomic(this.friendsPath, this.friendRequests);
+    scheduleWriteJsonAtomic(this.friendsPath, this.friendRequests);
   }
 
   private saveRooms(): void {
-    writeJsonAtomic(this.roomsPath, {
+    scheduleWriteJsonAtomic(this.roomsPath, {
       version: 1,
       nextSequence: this.nextSequence,
       rooms: this.rooms,
@@ -203,7 +239,7 @@ export class ChatStorage {
   }
 
   private saveMessages(): void {
-    writeJsonAtomic(this.messagesPath, {
+    scheduleWriteJsonAtomic(this.messagesPath, {
       version: 1,
       messages: this.messages,
       attachments: this.attachments,
@@ -643,7 +679,7 @@ export class ChatStorage {
   public blockUser(blockerId: string, blockedId: string): void {
     if (!this.blocks.some((b) => b.blockerId === blockerId && b.blockedId === blockedId)) {
       this.blocks.push({ blockerId, blockedId, createdAt: new Date().toISOString() });
-      writeJsonAtomic(this.blocksPath, this.blocks);
+      scheduleWriteJsonAtomic(this.blocksPath, this.blocks);
     }
     this.removeFriend(blockerId, blockedId);
     const before = this.friendRequests.length;
@@ -661,6 +697,6 @@ export class ChatStorage {
   public unblockUser(blockerId: string, blockedId: string): void {
     const before = this.blocks.length;
     this.blocks = this.blocks.filter((b) => !(b.blockerId === blockerId && b.blockedId === blockedId));
-    if (this.blocks.length !== before) writeJsonAtomic(this.blocksPath, this.blocks);
+    if (this.blocks.length !== before) scheduleWriteJsonAtomic(this.blocksPath, this.blocks);
   }
 }

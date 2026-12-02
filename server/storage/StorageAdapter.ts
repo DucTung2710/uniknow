@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -63,6 +64,13 @@ function resolveSchemaSqlPath(): string {
 export class PostgresStorageAdapter implements StorageAdapter {
   private readonly pool: Pool;
   private initialized = false;
+  private lastCollectionHashes = new Map<string, string>();
+
+  private collectionChanged(key: string, payload: unknown, nextHashes: Map<string, string>): boolean {
+    const hash = crypto.createHash('sha256').update(JSON.stringify(payload ?? null)).digest('hex');
+    nextHashes.set(key, hash);
+    return this.lastCollectionHashes.get(key) !== hash;
+  }
 
   constructor(databaseUrl: string) {
     this.pool = new Pool({
@@ -179,9 +187,10 @@ export class PostgresStorageAdapter implements StorageAdapter {
 
   async persistVaultSnapshot(snapshot: Record<string, any>): Promise<void> {
     const client = await this.pool.connect();
+    const nextHashes = new Map<string, string>();
     try {
       await client.query('BEGIN');
-      await this.upsertNormalizedVault(client, snapshot);
+      await this.upsertNormalizedVault(client, snapshot, nextHashes);
       await client.query(
         `INSERT INTO kv_snapshots (key, payload, updated_at)
          VALUES ($1, $2::jsonb, NOW())
@@ -191,7 +200,9 @@ export class PostgresStorageAdapter implements StorageAdapter {
         [VAULT_SNAPSHOT_KEY, JSON.stringify(snapshot)]
       );
       await client.query('COMMIT');
+      this.lastCollectionHashes = nextHashes;
     } catch (error) {
+      this.lastCollectionHashes.clear();
       await client.query('ROLLBACK');
       throw error;
     } finally {
@@ -310,7 +321,8 @@ export class PostgresStorageAdapter implements StorageAdapter {
 
   private async upsertNormalizedVault(
     client: PoolClient,
-    snapshot: Record<string, any>
+    snapshot: Record<string, any>,
+    nextHashes: Map<string, string>
   ): Promise<void> {
     const nowIso = new Date().toISOString();
     const users = Array.isArray(snapshot.users) ? (snapshot.users as User[]) : [];
@@ -334,7 +346,7 @@ export class PostgresStorageAdapter implements StorageAdapter {
       ? (snapshot.feedbackItems as FeedbackItem[])
       : [];
 
-    for (const user of users) {
+    if (this.collectionChanged('users', users, nextHashes)) for (const user of users) {
       await client.query(
         `INSERT INTO users (
            id, email, username, full_name, password_hash, role, grade, school_name, class_name,
@@ -409,7 +421,7 @@ export class PostgresStorageAdapter implements StorageAdapter {
       );
     }
 
-    for (const subject of subjects) {
+    if (this.collectionChanged('subjects', subjects, nextHashes)) for (const subject of subjects) {
       await client.query(
         `INSERT INTO subjects (
            id, base_code, grade, name, short_name, accent_color, icon_name,
@@ -446,7 +458,7 @@ export class PostgresStorageAdapter implements StorageAdapter {
       );
     }
 
-    for (const q of questions) {
+    if (this.collectionChanged('customQuestions', questions, nextHashes)) for (const q of questions) {
       await client.query(
         `INSERT INTO questions (
            id, subject_id, grade, chapter_number, topic_name, ma_dang, bai_hoc,
@@ -501,7 +513,7 @@ export class PostgresStorageAdapter implements StorageAdapter {
     }
 
     const seenExamCodes = new Set<string>();
-    for (const classroom of classrooms) {
+    if (this.collectionChanged('classrooms', classrooms, nextHashes)) for (const classroom of classrooms) {
       await client.query(
         `INSERT INTO classrooms (
            id, invite_code, grade, class_name, school_name, academic_year, textbook_set,
@@ -668,7 +680,7 @@ export class PostgresStorageAdapter implements StorageAdapter {
       }
     }
 
-    for (const attempt of examAttempts) {
+    if (this.collectionChanged('examAttempts', examAttempts, nextHashes)) for (const attempt of examAttempts) {
       await client.query(
         `INSERT INTO exam_attempts (
            id, user_id, user_email, subject_id, exam_title, exam_mode, seed_signature,
@@ -717,7 +729,7 @@ export class PostgresStorageAdapter implements StorageAdapter {
       );
     }
 
-    for (const appeal of appeals) {
+    if (this.collectionChanged('appeals', appeals, nextHashes)) for (const appeal of appeals) {
       await client.query(
         `INSERT INTO appeals (
            id, user_id, user_email, attempt_id, question_id, appeal_type,
@@ -749,7 +761,7 @@ export class PostgresStorageAdapter implements StorageAdapter {
       );
     }
 
-    for (const log of auditLogs) {
+    if (this.collectionChanged('auditLogs', auditLogs, nextHashes)) for (const log of auditLogs) {
       await client.query(
         `INSERT INTO audit_logs (
            id, actor_email, action_type, target_id, before_value, after_value, timestamp, payload
@@ -776,7 +788,7 @@ export class PostgresStorageAdapter implements StorageAdapter {
       );
     }
 
-    for (const item of feedbackItems) {
+    if (this.collectionChanged('feedbackItems', feedbackItems, nextHashes)) for (const item of feedbackItems) {
       await client.query(
         `INSERT INTO feedback_items (
            id, author_id, author_name, category, subject_id, rating, mood_tag,
@@ -805,7 +817,11 @@ export class PostgresStorageAdapter implements StorageAdapter {
       );
     }
 
-    if (snapshot.systemSettings && typeof snapshot.systemSettings === 'object') {
+    if (
+      snapshot.systemSettings &&
+      typeof snapshot.systemSettings === 'object' &&
+      this.collectionChanged('systemSettings', snapshot.systemSettings, nextHashes)
+    ) {
       const settings = snapshot.systemSettings as SystemSettings;
       await client.query(
         `INSERT INTO system_settings (

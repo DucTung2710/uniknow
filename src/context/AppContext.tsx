@@ -223,6 +223,8 @@ interface AppContextValue {
     requiresMathChallenge?: boolean;
     lockedSecondsRemaining?: number;
   }>;
+  demoJudgeEnabled: boolean;
+  loginAsJudgeDemo: (role: 'STUDENT' | 'TEACHER') => Promise<{ success: boolean; error?: string }>;
   registerStudent: (payload: {
     turnstileToken?: string;
     fullName: string;
@@ -703,6 +705,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
   const [arenaPreset, setArenaPreset] = useState<ArenaPresetRequest | null>(null);
   const [formulaHandbookOpen, setFormulaHandbookOpen] = useState<boolean>(false);
   const [failedLoginCount, setFailedLoginCount] = useState<number>(0);
+  const [demoJudgeEnabled, setDemoJudgeEnabled] = useState<boolean>(false);
   const [lockoutUntilMs, setLockoutUntilMs] = useState<number>(0);
   const [mathChallenge, setMathChallenge] = useState<{ prompt: string; expected: number }>(() =>
     generateMathChallengePair()
@@ -1285,6 +1288,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       }
 
 
+      fetch('/api/auth/demo-config', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((cfg: { enabled?: boolean } | null) => {
+          if (!cancelled && cfg?.enabled) setDemoJudgeEnabled(true);
+        })
+        .catch(() => {});
+
       fetch('/api/db/bootstrap', {
         headers: getClientAuthHeaders(),
         credentials: 'same-origin',
@@ -1688,6 +1698,44 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     setLockoutUntilMs(0);
     activateUserSession(found, rememberDevice);
     return { success: true, user: toClientUser(found) };
+  };
+
+  const loginAsJudgeDemo: AppContextValue['loginAsJudgeDemo'] = async (role) => {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+      return { success: false, error: 'Chế độ dùng thử cần kết nối máy chủ.' };
+    }
+    try {
+      const res = await fetch('/api/auth/demo-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getClientAuthHeaders() },
+        credentials: 'same-origin',
+        body: JSON.stringify({ role }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+        user?: User;
+      } | null;
+      if (!res.ok || !data?.success || !data.user) {
+        const msg = data?.error || 'Không thể mở phiên dùng thử.';
+        addToast('error', 'Không thể mở phiên Demo', msg);
+        return { success: false, error: msg };
+      }
+      const serverUser: User = {
+        ...data.user,
+        password: hashPasswordWithSalt('server-verified'),
+      };
+      setUsers((prev) => mergeHydratedUsers(prev, [serverUser]));
+      const clientUser = toClientUser(serverUser);
+      persistSessionToStorage(clientUser, undefined, true);
+      setFailedLoginCount(0);
+      setLockoutUntilMs(0);
+      routeAfterAuth(clientUser.role, clientUser.fullName, clientUser.className, clientUser.eloRating, clientUser.class_status);
+      return { success: true };
+    } catch {
+      addToast('error', 'Lỗi kết nối', 'Không thể mở phiên dùng thử.');
+      return { success: false, error: 'Không thể kết nối máy chủ.' };
+    }
   };
 
   // Complete Google OAuth 2.0 callback handoff (#google_code=... or #google_error=...)
@@ -5339,6 +5387,8 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
               mathChallenge,
               refreshMathChallenge,
               login: stableLogin,
+              demoJudgeEnabled,
+              loginAsJudgeDemo,
               registerStudent: stableRegisterStudent,
               logout: stableLogout,
               updateFlashcardStatus,

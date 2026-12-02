@@ -253,10 +253,22 @@ export async function createServerInstance(options?: CreateServerOptions) {
 
   const broadcastDuelRoom = (room: ServerDuelRoom) => {
     deliverLocalDuelRoom(room);
+    void runtimeBus.setJson(`duel:room:${room.pin}`, room, 1800);
     void runtimeBus.publishEvent('ws:duel:events', {
       kind: 'duel_update',
       room,
     });
+  };
+
+  const resolveDuelRoom = async (pin: string): Promise<ServerDuelRoom | null> => {
+    const local = duelRoomManager.getRoom(pin);
+    if (local) return local;
+    const clean = sanitizeDuelPin(pin);
+    if (!clean) return null;
+    const fromRedis = await runtimeBus.getJson<ServerDuelRoom>(`duel:room:${clean}`);
+    if (!fromRedis) return null;
+    duelRoomManager.upsertExternalRoom(fromRedis);
+    return duelRoomManager.getRoom(clean);
   };
 
   const extractDuelWsToken = (req: http.IncomingMessage): string | undefined => {
@@ -424,7 +436,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: https://challenges.cloudflare.com; object-src 'self' blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net;"
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: https://challenges.cloudflare.com; object-src 'self' blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net;"
     );
     next();
   });
@@ -456,6 +468,10 @@ export async function createServerInstance(options?: CreateServerOptions) {
       '/api/auth/google/start',
       '/api/auth/google/callback',
       '/api/auth/google/exchange',
+      '/api/auth/demo-config',
+      '/api/auth/demo-login',
+      '/auth/demo-config',
+      '/auth/demo-login',
       '/auth/logout',
       '/auth/callback',
       '/api/system/status',
@@ -1622,13 +1638,12 @@ export async function createServerInstance(options?: CreateServerOptions) {
       preferredPin: body.preferredPin,
     });
     broadcastDuelRoom(room);
-    broadcastDuelRoom(room);
     res.json({ success: true, room, serverTime: Date.now() });
   });
 
-  app.get('/api/duel/rooms/:pin', (req, res) => {
+  app.get('/api/duel/rooms/:pin', async (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
-    const room = duelRoomManager.getRoom(req.params.pin);
+    const room = await resolveDuelRoom(req.params.pin);
     if (!room) {
       res.status(404).json({ error: 'Không tìm thấy phòng đấu hoặc phòng đã hết hạn.' });
       return;
@@ -1644,13 +1659,14 @@ export async function createServerInstance(options?: CreateServerOptions) {
     res.json({ success: true, room, serverTime: Date.now() });
   });
 
-  app.post('/api/duel/rooms/:pin/join', (req, res) => {
+  app.post('/api/duel/rooms/:pin/join', async (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
     const settings = serverVault.getSystemSettings();
     if (settings.maintenanceMode && authUser.role !== 'SUPER_ADMIN') {
       res.status(503).json({ error: settings.maintenanceMessage });
       return;
     }
+    await resolveDuelRoom(req.params.pin);
     const body = (req.body || {}) as {
       guestUserId?: string;
       guestName?: string;
@@ -1680,9 +1696,9 @@ export async function createServerInstance(options?: CreateServerOptions) {
     res.json({ success: true, room: outcome.room, serverTime: Date.now() });
   });
 
-  app.post('/api/duel/rooms/:pin/start', (req, res) => {
+  app.post('/api/duel/rooms/:pin/start', async (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
-    const existingRoom = duelRoomManager.getRoom(req.params.pin);
+    const existingRoom = await resolveDuelRoom(req.params.pin);
     if (!existingRoom) {
       res.status(404).json({ success: false, error: `Không tìm thấy phòng PIN ${req.params.pin}.` });
       return;
@@ -1700,9 +1716,9 @@ export async function createServerInstance(options?: CreateServerOptions) {
     res.json({ success: true, room: outcome.room, serverTime: Date.now() });
   });
 
-  app.post('/api/duel/rooms/:pin/progress', (req, res) => {
+  app.post('/api/duel/rooms/:pin/progress', async (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
-    const existingRoom = duelRoomManager.getRoom(req.params.pin);
+    const existingRoom = await resolveDuelRoom(req.params.pin);
     if (!existingRoom) {
       res.status(404).json({ success: false, error: `Không tìm thấy phòng PIN ${req.params.pin}.` });
       return;
@@ -1751,14 +1767,16 @@ export async function createServerInstance(options?: CreateServerOptions) {
     res.json({ success: true, room: outcome.room, serverTime: Date.now() });
   });
 
-  app.delete('/api/duel/rooms/:pin', (req, res) => {
+  app.delete('/api/duel/rooms/:pin', async (req, res) => {
     const authUser = (req as AuthenticatedRequest).authUser!;
-    const room = duelRoomManager.getRoom(req.params.pin);
+    const room = await resolveDuelRoom(req.params.pin);
     if (room && authUser.role !== 'SUPER_ADMIN' && room.hostUserId !== authUser.id) {
       res.status(403).json({ error: 'Chỉ chủ phòng hoặc Quản trị viên mới được xóa phòng đấu.' });
       return;
     }
     duelRoomManager.removeRoom(req.params.pin);
+    const cleanPin = sanitizeDuelPin(req.params.pin);
+    if (cleanPin) void runtimeBus.del(`duel:room:${cleanPin}`);
     res.json({ success: true });
   });
 
@@ -1766,6 +1784,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
   // 4. GEMINI SOCRATIC & SANITY-CHECK ENDPOINTS
   // ============================================================================
   app.post('/api/gemini/socratic', async (req, res) => {
+    const startedAt = Date.now();
     const authUser = (req as AuthenticatedRequest).authUser;
     const payload = req.body as SocraticRequestPayload;
     const stepNumber: 1 | 2 | 3 =
@@ -1827,6 +1846,7 @@ Yêu cầu gợi ý Bước: ${safePayload.stepNumber} / 3.`,
       res.json({
         text: liveText,
         mode: 'live',
+        latencyMs: Date.now() - startedAt,
       });
     } catch (err) {
       console.warn(
@@ -2025,14 +2045,20 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
           };
         });
         res.json({ drafts, mode: 'live' });
-      } catch {
-        res.json({ drafts: parseFallbackDrafts(rawText), mode: 'fallback' });
+      } catch (err) {
+        console.warn('[Gemini Extract] Fallback activated:', err instanceof Error ? err.message : String(err));
+        res.json({
+          drafts: parseFallbackDrafts(rawText),
+          mode: 'fallback',
+          warning: 'Gemini AI tạm thời không phản hồi; đã chuyển sang bộ phân tích cục bộ.',
+        });
       }
     }
   );
 
   // Student Post-Exam Mistake Explanation with 2-Tier Cache (Redis + PostgreSQL) & Per-User Rate Limit
   app.post('/api/gemini/explain-mistake', requireAuth, async (req, res) => {
+    const startedAt = Date.now();
     const authUser = (req as AuthenticatedRequest).authUser!;
     const questionId = String(req.body?.questionId || '').trim();
     const instanceId = String(req.body?.instanceId || '').trim();
@@ -2134,7 +2160,7 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
       }
       await storageAdapter.setExplanationCache(dbQuestionKey, selectedOption, text, GEMINI_MODEL);
       await runtimeBus.setJson(redisKey, text, 30 * 86400);
-      res.json({ explanation: text, cached: false, mode: 'live' });
+      res.json({ explanation: text, cached: false, mode: 'live', latencyMs: Date.now() - startedAt });
     } catch {
       res.json({ explanation: buildSafeFallback(), cached: false, mode: 'fallback' });
     }
@@ -2177,7 +2203,7 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
 }
 
 async function startServer() {
-  const { httpServer, wss, runtimeBus, storageAdapter, healthMonitor, PORT } =
+  const { httpServer, wss, serverVault, runtimeBus, storageAdapter, healthMonitor, PORT } =
     await createServerInstance({
       attachFrontend: true,
     });
@@ -2206,6 +2232,7 @@ async function startServer() {
       }
       await new Promise<void>((resolve) => wss.close(() => resolve()));
       await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+      await serverVault.flushPersistence();
       await Promise.allSettled([runtimeBus.close(), storageAdapter.close()]);
     } finally {
       process.exit(0);

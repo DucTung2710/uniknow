@@ -11,6 +11,7 @@ export interface SocraticMentorReply {
   text: string;
   mode: 'live' | 'fallback';
   rateLimited?: boolean;
+  latencyMs?: number;
   error?: string;
 }
 
@@ -33,6 +34,7 @@ export async function askGeminiSocraticMentorDetailed(
           text?: string;
           mode?: string;
           rateLimited?: boolean;
+          latencyMs?: number;
         };
         if (data?.text) {
           const mode: 'live' | 'fallback' =
@@ -41,6 +43,7 @@ export async function askGeminiSocraticMentorDetailed(
             text: data.text,
             mode,
             ...(data.rateLimited ? { rateLimited: true } : {}),
+            ...(typeof data.latencyMs === 'number' ? { latencyMs: data.latencyMs } : {}),
           };
         }
       }

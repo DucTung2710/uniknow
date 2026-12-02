@@ -11,7 +11,7 @@ import './landing.css';
 const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
 export const LandingPage: React.FC = () => {
-  const { setRoute, currentUser, questions, subjects, setActiveSubjectId, setSelectedGrade } = useApp();
+  const { setRoute, currentUser, demoJudgeEnabled, loginAsJudgeDemo, questions, subjects, setActiveSubjectId, setSelectedGrade } = useApp();
   const [search, setSearch] = useState('');
   const [grade, setGrade] = useState(10);
   const [companionExpression, setCompanionExpression] = useState<KienExpression>('wave');
@@ -64,6 +64,24 @@ export const LandingPage: React.FC = () => {
             <button type="button" className="study-button study-button-primary" onClick={() => setRoute(currentUser ? 'dashboard' : 'learn')}>{currentUser ? 'Vào bàn học' : 'Tham quan Giám khảo'}<ArrowRight size={18} /></button>
             <a href="#mon-hoc" onClick={(event) => { event.preventDefault(); document.getElementById('mon-hoc')?.scrollIntoView({ behavior: 'smooth' }); }} className="study-button study-button-quiet">Khám phá môn học <span>↗</span></a>
           </div>
+          {!currentUser && demoJudgeEnabled && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void loginAsJudgeDemo('STUDENT')}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
+              >
+                🎓 Demo Học sinh (Đã vào lớp)
+              </button>
+              <button
+                type="button"
+                onClick={() => void loginAsJudgeDemo('TEACHER')}
+                className="px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 cursor-pointer"
+              >
+                👩‍🏫 Demo Giáo viên (LMS)
+              </button>
+            </div>
+          )}
           <p className="study-hero-note"><BookOpen size={15} /> Hiểu bản chất · Luyện từng bước · Học theo nhịp của bạn</p>
         </div>
         {/* Right Column: Interactive Companion Stage */}
@@ -98,7 +116,7 @@ export const LandingPage: React.FC = () => {
         <div className="study-community"><div><Swords size={22} /><span><strong>Học cùng nhau, tiến bộ cùng nhau.</strong><small>Thử đấu trí học thuật hoặc khám phá bảng xếp hạng.</small></span></div><div className="study-community-actions"><button type="button" onClick={() => setRoute('arena')}>Đấu trí 1–1 <ArrowRight size={15} /></button><button type="button" onClick={() => setRoute('leaderboard')}>Bảng xếp hạng <ArrowRight size={15} /></button></div></div>
       </div></section>
 
-      <section className="study-shell study-lab" id="tinh-nang"><details open><summary><span><Code2 size={20} /><span><strong>Góc trải nghiệm</strong><small>Thử bài tập, thẻ ghi nhớ và thực hành Python</small></span></span><ChevronDown size={20} /></summary><div className="study-lab-content">
+      <section className="study-shell study-lab" id="tinh-nang"><details><summary><span><Code2 size={20} /><span><strong>Góc trải nghiệm</strong><small>Thử bài tập, thẻ ghi nhớ và thực hành Python</small></span></span><ChevronDown size={20} /></summary><div className="study-lab-content">
           {/* ================================================================== */}
           {/* INTERACTIVE LIVE SANDBOX: ISOMORPHIC QUIZ + 3D FLIP FLASHCARD      */}
           {/* ================================================================== */}

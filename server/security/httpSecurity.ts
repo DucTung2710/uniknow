@@ -78,8 +78,12 @@ export function httpSecurity(bus: RuntimeCacheAndBus): RequestHandler {
         res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Requested-With');
       }
       const ip = req.ip || req.socket.remoteAddress || 'unknown';
-      const limit = await bus.checkRateLimit('security:general:' + ip, 180, 60);
-      res.setHeader('RateLimit-Limit', '180');
+      const generalMax = Math.max(
+        10,
+        Math.min(20000, Number.parseInt(process.env.RATE_LIMIT_GENERAL_MAX || '180', 10) || 180)
+      );
+      const limit = await bus.checkRateLimit('security:general:' + ip, generalMax, 60);
+      res.setHeader('RateLimit-Limit', String(generalMax));
       res.setHeader('RateLimit-Remaining', String(limit.remaining));
       if (!limit.allowed) {
         res.setHeader('Retry-After', String(limit.retryAfterSeconds));

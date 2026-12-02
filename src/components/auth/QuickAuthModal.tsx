@@ -23,6 +23,8 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
 }) => {
   const {
     login,
+    demoJudgeEnabled,
+    loginAsJudgeDemo,
     addToast,
     failedLoginCount,
     lockoutUntilMs,
@@ -275,6 +277,38 @@ export const QuickAuthModal: React.FC<QuickAuthModalProps> = ({
             </form>
 
             <GoogleSignInButton onBeforeStart={() => setError('')} />
+
+            {demoJudgeEnabled && (
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-2">
+                <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                  🏅 Dùng thử nhanh Ban Giám Khảo:
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={async () => {
+                      const r = await loginAsJudgeDemo('STUDENT');
+                      if (r.success) onClose();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+                  >
+                    🎓 Demo Học sinh
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={async () => {
+                      const r = await loginAsJudgeDemo('TEACHER');
+                      if (r.success) onClose();
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 cursor-pointer disabled:opacity-50"
+                  >
+                    👩‍🏫 Demo Giáo viên
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Chuyển sang đăng ký tài khoản */}
             <div className="border-t border-[#E6E0D4] dark:border-[#27272A] pt-4 text-center text-xs text-[#57534E] dark:text-[#A1A1AA] space-y-1">

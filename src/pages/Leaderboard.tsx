@@ -85,6 +85,15 @@ export const Leaderboard: React.FC = () => {
         </div>
       </UiverseSpotlightBentoCard>
 
+      {!currentUser && (
+        <div
+          role="status"
+          className="px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs font-medium text-amber-900 dark:text-amber-200"
+        >
+          ℹ️ Bạn đang xem dữ liệu minh họa (Chế độ khách). Đăng nhập tài khoản để xem bảng xếp hạng thực tế của lớp và trường.
+        </div>
+      )}
+
       {boardMode === 'clans' ? (
         <UiverseSpotlightBentoCard spotlightColor="rgba(249, 115, 22, 0.12)" className="!p-4 sm:!p-5">
           <div className="space-y-4">

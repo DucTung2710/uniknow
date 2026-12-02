@@ -486,6 +486,107 @@ describe('Admin Portal Backend RBAC, Auth & Full CRUD Integration', () => {
     }
   });
 
+  it('3c. Supports async scrypt login upgrade, Judge Demo mode, env GOOGLE_ADMIN_EMAILS and RATE_LIMIT_GENERAL_MAX', async () => {
+    const { isModernPasswordHash } = await import('./passwordCrypto');
+    const createRes = await api('/api/admin/users', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        fullName: 'Async Scrypt User',
+        username: 'async_scrypt_user',
+        email: 'async.scrypt@thpt-fpt.edu.vn',
+        password: 'ScryptPass123!',
+        role: 'STUDENT',
+      },
+    });
+    assert.equal(createRes.status, 201);
+    const createdId = createRes.data.item.id as string;
+
+    // First login verifies legacy $thpt-v2$ asynchronously and upgrades stored hash to $scrypt-v1$
+    const firstLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: 'async_scrypt_user', password: 'ScryptPass123!' },
+    });
+    assert.equal(firstLogin.status, 200);
+    const upgradedUser = serverVaultRef.findUserById(createdId);
+    assert.ok(upgradedUser && isModernPasswordHash(upgradedUser.password));
+
+    // Second login verifies the upgraded $scrypt-v1$ hash
+    const secondLogin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: 'async_scrypt_user', password: 'ScryptPass123!' },
+    });
+    assert.equal(secondLogin.status, 200);
+    assert.equal((await api(`/api/admin/users/${createdId}`, { method: 'DELETE', token: adminToken })).status, 200);
+
+    // Judge Demo Mode is off by default
+    const prevDemo = process.env.DEMO_JUDGE_MODE;
+    delete process.env.DEMO_JUDGE_MODE;
+    try {
+      const cfgOff = await api('/api/auth/demo-config');
+      assert.equal(cfgOff.status, 200);
+      assert.equal(cfgOff.data.enabled, false);
+      const denied = await api('/api/auth/demo-login', { method: 'POST', body: { role: 'STUDENT' } });
+      assert.equal(denied.status, 404);
+
+      process.env.DEMO_JUDGE_MODE = 'true';
+      const cfgOn = await api('/api/auth/demo-config');
+      assert.equal(cfgOn.data.enabled, true);
+
+      const rawStu = await fetch(`${baseUrl}/api/auth/demo-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'STUDENT' }),
+      });
+      assert.equal(rawStu.status, 200);
+      assert.ok(rawStu.headers.get('set-cookie')?.includes('uniknow_session='));
+      const stuBody = (await rawStu.json()) as { token?: string; class_status?: string; user?: { role?: string } };
+      assert.equal(stuBody.token, undefined);
+      assert.equal(stuBody.class_status, 'approved');
+      assert.equal(stuBody.user?.role, 'STUDENT');
+
+      const teacherDemo = await api('/api/auth/demo-login', { method: 'POST', body: { role: 'TEACHER' } });
+      assert.equal(teacherDemo.status, 200);
+      assert.equal(teacherDemo.data.user.role, 'TEACHER');
+
+      const adminBlocked = await api('/api/auth/demo-login', { method: 'POST', body: { role: 'SUPER_ADMIN' } });
+      assert.equal(adminBlocked.status, 400);
+    } finally {
+      if (prevDemo === undefined) delete process.env.DEMO_JUDGE_MODE;
+      else process.env.DEMO_JUDGE_MODE = prevDemo;
+    }
+
+    // Env-driven GOOGLE_ADMIN_EMAILS
+    const prevGoogleAdmins = process.env.GOOGLE_ADMIN_EMAILS;
+    process.env.GOOGLE_ADMIN_EMAILS = 'judge.admin@example.com';
+    try {
+      const gAdmin = serverVaultRef.authenticateOrRegisterGoogleUser({
+        email: 'judge.admin@example.com',
+        fullName: 'Judge Google Admin',
+        emailVerified: true,
+        sub: 'sub_env_admin',
+      });
+      assert.ok(gAdmin.ok);
+      assert.equal(gAdmin.user.role, 'SUPER_ADMIN');
+      assert.equal((await api(`/api/admin/users/${gAdmin.user.id}`, { method: 'DELETE', token: adminToken })).status, 200);
+    } finally {
+      if (prevGoogleAdmins === undefined) delete process.env.GOOGLE_ADMIN_EMAILS;
+      else process.env.GOOGLE_ADMIN_EMAILS = prevGoogleAdmins;
+    }
+
+    // Env-driven RATE_LIMIT_GENERAL_MAX reflected in RateLimit-Limit header
+    const prevRateMax = process.env.RATE_LIMIT_GENERAL_MAX;
+    process.env.RATE_LIMIT_GENERAL_MAX = '1500';
+    try {
+      const rlRes = await fetch(`${baseUrl}/api/system/status`);
+      assert.equal(rlRes.status, 200);
+      assert.equal(rlRes.headers.get('ratelimit-limit'), '1500');
+    } finally {
+      if (prevRateMax === undefined) delete process.env.RATE_LIMIT_GENERAL_MAX;
+      else process.env.RATE_LIMIT_GENERAL_MAX = prevRateMax;
+    }
+  });
+
   it('4. Full CRUD for 4-format Questions, Subjects, Flashcards, Classrooms, Attempts, Feedback & Tournaments', async () => {
     // Questions: TRUE_FALSE_CLUSTER + PYTHON_CODING Grade 12
     const tfQ = await api('/api/admin/questions', {
