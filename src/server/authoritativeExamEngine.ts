@@ -291,7 +291,7 @@ export class AuthoritativeExamSessionStore {
       userId: payload.userId,
       userFullName: payload.userFullName || 'Thí Sinh THPT',
       userEmail: payload.userEmail || 'student@deeplearning.edu.vn',
-      userClass: payload.userClass || '10A1',
+      userClass: payload.userClass || 'Chưa vào lớp',
       userRole: payload.userRole || 'STUDENT',
       userElo: payload.userElo ?? 1200,
       userTrustScore: payload.userTrustScore ?? 100,

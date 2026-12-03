@@ -513,4 +513,106 @@ describe('QA audit regressions', () => {
       fs.rmSync(staticDir, { recursive: true, force: true });
     }
   });
+
+  it('Google students default to "Chưa vào lớp", sync className/grade on classroom approval, and heal legacy 10A1 vault entries', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniknow-class-sync-'));
+    const vaultPath = path.join(tmpDir, 'vault.json');
+    const { ServerVault } = await import('../server/serverVault');
+    try {
+      const vault = new ServerVault({ filePath: vaultPath });
+      const gg = vault.authenticateOrRegisterGoogleUser({
+        email: 'ggstudent@school.edu.vn',
+        fullName: 'Google Student',
+        sub: 'sub_123',
+      });
+      assert.equal(gg.ok, true);
+      if (!gg.ok) return;
+      assert.equal(gg.user.className, 'Chưa vào lớp');
+
+      const teacher = vault.getUsers().find((u) => u.role === 'TEACHER');
+      assert.ok(teacher);
+      const room11 = vault.upsertClassroom({
+        id: 'cls_11a3_test',
+        className: '11A3',
+        schoolName: 'THPT Chuyên Test',
+        grade: 11,
+        academicYear: '2026-2027',
+        textbookSet: 'KNTT',
+        teacherId: teacher.id,
+        teacherEmail: teacher.email,
+        teacherFullName: teacher.fullName,
+        inviteCode: 'TEST-11A3',
+        primarySubjectId: 'math11',
+        announcementBanner: '',
+        autoApproveJoinRequests: false,
+        students: [
+          {
+            userId: gg.user.id,
+            username: gg.user.username,
+            fullName: gg.user.fullName,
+            email: gg.user.email,
+            groupTeamName: 'Tổ 1',
+            eloRating: 1200,
+            xpPoints: 100,
+            streakDays: 1,
+            trustScore: 100,
+            rosterStatus: 'ACTIVE',
+            assignmentsSubmitted: 0,
+            assignmentsTotal: 0,
+            averageClassScore10: 0,
+            teacherPrivateNote: '',
+            retakeTokensGranted: 0,
+            joinedAt: '2026-12-03',
+          },
+        ],
+        pendingJoinStudentIds: [],
+        assignments: [],
+        createdAt: '2026-12-03T00:00:00.000Z',
+      });
+      assert.equal(room11.className, '11A3');
+
+      const syncedUser = vault.getUsers().find((u) => u.id === gg.user.id);
+      assert.equal(syncedUser?.className, '11A3');
+      assert.equal(syncedUser?.grade, 11);
+      assert.equal(syncedUser?.schoolName, 'THPT Chuyên Test');
+
+      // Simulate legacy vault.json with stuck '10A1' Google accounts (1 enrolled in 12A5, 1 un-enrolled)
+      const ggUnenrolled = vault.authenticateOrRegisterGoogleUser({
+        email: 'ggunenrolled@school.edu.vn',
+        fullName: 'Google Free',
+        sub: 'sub_456',
+      });
+      assert.equal(ggUnenrolled.ok, true);
+      if (!ggUnenrolled.ok) return;
+
+      const rawDisk = JSON.parse(fs.readFileSync(vaultPath, 'utf8'));
+      for (const u of rawDisk.users) {
+        if (u.id === gg.user.id || u.id === ggUnenrolled.user.id) {
+          u.className = '10A1';
+          u.grade = 10;
+        }
+      }
+      rawDisk.classrooms.push({
+        ...room11,
+        id: 'cls_12a5_test',
+        className: '12A5',
+        grade: 12,
+        inviteCode: 'TEST-12A5',
+        students: [{ ...room11.students[0] }],
+      });
+      // Remove gg from 11A3 so 12A5 is the only active room
+      const idx11 = rawDisk.classrooms.findIndex((c: { id: string }) => c.id === 'cls_11a3_test');
+      rawDisk.classrooms[idx11].students = [];
+      fs.writeFileSync(vaultPath, JSON.stringify(rawDisk, null, 2), 'utf8');
+
+      const reloaded = new ServerVault({ filePath: vaultPath });
+      const healedEnrolled = reloaded.getUsers().find((u) => u.id === gg.user.id);
+      const healedUnenrolled = reloaded.getUsers().find((u) => u.id === ggUnenrolled.user.id);
+      assert.equal(healedEnrolled?.className, '12A5');
+      assert.equal(healedEnrolled?.grade, 12);
+      assert.equal(healedUnenrolled?.className, 'Chưa vào lớp');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

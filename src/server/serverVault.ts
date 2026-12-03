@@ -250,6 +250,12 @@ function isAllowedProofImageDataUrl(value: string): boolean {
   );
 }
 
+function inferGradeFromClassName(className: string | undefined, fallback: number = 10): number {
+  const match = String(className || '').match(/(?:^|\D)(10|11|12)(?:\D|$)/);
+  if (match) return Number(match[1]);
+  return fallback === 11 || fallback === 12 ? fallback : 10;
+}
+
 /**
  * Atomic File-Backed Server Vault for Production Cross-Device Persistence.
  * Stores Users (with PBKDF2 password hashes), Classrooms, Assignments,
@@ -302,6 +308,9 @@ export class ServerVault {
           flashcards: rawFlashcards,
           systemSettings: normalizeSystemSettings(remoteSnap.systemSettings),
         };
+        if (this.syncStudentClassProfiles(this.data)) {
+          await this.storageAdapter.persistVaultSnapshot(this.data);
+        }
       } else {
         await this.storageAdapter.persistVaultSnapshot(this.data);
       }
@@ -402,7 +411,7 @@ export class ServerVault {
         const parsed = JSON.parse(raw) as Partial<ServerVaultData>;
         const seed = createInitialVaultData();
 
-        const { users, migrated } = this.normalizeLoadedUsers(parsed.users, seed.users);
+        let { users, migrated } = this.normalizeLoadedUsers(parsed.users, seed.users);
 
         const classroomsById = new Map<string, ClassroomGrade10>();
         for (const c of seed.classrooms) classroomsById.set(c.id, c);
@@ -451,6 +460,9 @@ export class ServerVault {
               ? parsed.authSessions
               : {},
         };
+        if (this.syncStudentClassProfiles(loaded)) {
+          migrated = true;
+        }
         if (migrated) {
           this.persistToDisk(loaded);
         }
@@ -466,6 +478,56 @@ export class ServerVault {
     const initial = createInitialVaultData();
     this.persistToDisk(initial);
     return initial;
+  }
+
+  private syncStudentClassProfiles(target: ServerVaultData = this.data): boolean {
+    let changed = false;
+    const roomsByStudentId = new Map<string, ClassroomGrade10[]>();
+    for (const room of target.classrooms || []) {
+      if (!room || room.isArchived) continue;
+      for (const stu of room.students || []) {
+        if (!stu?.userId) continue;
+        const list = roomsByStudentId.get(stu.userId) || [];
+        list.push(room);
+        roomsByStudentId.set(stu.userId, list);
+      }
+    }
+
+    for (const u of target.users || []) {
+      if (!u || u.role !== 'STUDENT') continue;
+      const rooms = roomsByStudentId.get(u.id);
+      if (rooms && rooms.length > 0) {
+        const currentClass = (u.className || '').trim();
+        const primaryRoom =
+          rooms.find((r) => (r.className || '').trim() === currentClass) || rooms[0];
+        const nextClass = (primaryRoom.className || '').trim();
+        const nextGrade =
+          primaryRoom.grade === 10 || primaryRoom.grade === 11 || primaryRoom.grade === 12
+            ? primaryRoom.grade
+            : inferGradeFromClassName(nextClass, u.grade);
+        if (nextClass && u.className !== nextClass) {
+          u.className = nextClass;
+          changed = true;
+        }
+        if (u.grade !== nextGrade) {
+          u.grade = nextGrade;
+          changed = true;
+        }
+        const nextSchool = (primaryRoom.schoolName || '').trim();
+        if (
+          nextSchool &&
+          (!u.schoolName?.trim() || u.schoolName.trim() === 'THPT Chuẩn Quốc Gia') &&
+          u.schoolName !== nextSchool
+        ) {
+          u.schoolName = nextSchool;
+          changed = true;
+        }
+      } else if (u.authProvider === 'GOOGLE' && u.className === '10A1') {
+        u.className = 'Chưa vào lớp';
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   private persistToDisk(target: ServerVaultData = this.data): void {
@@ -737,8 +799,14 @@ export class ServerVault {
       const email = (cols[colIdx('email', 1)] || '').trim().toLowerCase();
       const fullName = (cols[colIdx('fullname', 2)] || username).trim();
       const rawRole = (cols[colIdx('role', 3)] || 'STUDENT').toUpperCase();
-      const gradeNum = Number(cols[colIdx('grade', 4)] || 10);
-      const className = (cols[colIdx('classname', 5)] || '10A1').trim();
+      const rawClassName = (cols[colIdx('classname', 5)] || '').trim();
+      const rawGradeVal = Number(cols[colIdx('grade', 4)] || 0);
+      const className =
+        rawClassName || (rawRole === 'TEACHER' ? 'GV Bộ Môn' : 'Chưa vào lớp');
+      const gradeNum =
+        rawGradeVal === 10 || rawGradeVal === 11 || rawGradeVal === 12
+          ? rawGradeVal
+          : inferGradeFromClassName(rawClassName, 10);
       const schoolName = (cols[colIdx('schoolname', 6)] || 'THPT').trim();
       const rawPassword = (cols[colIdx('password', 7)] || 'Hocsinh123!').trim();
       const inviteCode = (cols[colIdx('invitecode', 8)] || '').trim().toUpperCase();
@@ -830,6 +898,7 @@ export class ServerVault {
     });
 
     if (importedCount > 0) {
+      this.syncStudentClassProfiles();
       this.appendAuditLog({
         actorEmail,
         actionType: 'ADMIN_BULK_IMPORT_USERS',
@@ -1265,7 +1334,7 @@ export class ServerVault {
       role: isAdmin ? 'SUPER_ADMIN' : 'STUDENT',
       grade: 10,
       schoolName: 'THPT Chuẩn Quốc Gia',
-      className: isAdmin ? 'Admin' : '10A1',
+      className: isAdmin ? 'Admin' : 'Chưa vào lớp',
       textbookSet: 'KNTT',
       selectedSubjects: ['math10', 'phys10', 'chem10', 'cs10'],
       eloRating: 1200,
@@ -1334,6 +1403,7 @@ export class ServerVault {
       return { ok: false, status: 409, error: 'Mã số học sinh này đã được gán cho tài khoản khác.' };
     }
 
+    const resolvedClassName = payload.className?.trim() || 'Chưa vào lớp';
     const newUser: User = {
       id: `usr_student_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
       email: payload.email.trim(),
@@ -1344,9 +1414,9 @@ export class ServerVault {
       password: hashPasswordWithSalt(payload.password),
       authProvider: 'PASSWORD',
       role: 'STUDENT',
-      grade: Number(payload.grade) || 10,
+      grade: Number(payload.grade) || inferGradeFromClassName(resolvedClassName, 10),
       schoolName: payload.schoolName?.trim() || 'THPT Chuẩn Quốc Gia',
-      className: payload.className?.trim() || '10A1',
+      className: resolvedClassName,
       textbookSet: payload.textbookSet || 'KNTT',
       selectedSubjects: Array.isArray(payload.selectedSubjects) && payload.selectedSubjects.length > 0
         ? payload.selectedSubjects
@@ -1572,6 +1642,9 @@ export class ServerVault {
     }
     const role: UserRole =
       payload.role === 'TEACHER' || payload.role === 'SUPER_ADMIN' ? payload.role : 'STUDENT';
+    const resolvedClassName =
+      payload.className?.trim() ||
+      (role === 'TEACHER' ? 'GV Bộ Môn' : role === 'SUPER_ADMIN' ? 'Admin' : 'Chưa vào lớp');
     const created: User = {
       id: `usr_${role.toLowerCase()}_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
       email: payload.email.trim(),
@@ -1582,9 +1655,9 @@ export class ServerVault {
       password: hashPasswordWithSalt(payload.password),
       authProvider: 'PASSWORD',
       role,
-      grade: Number(payload.grade) || 10,
+      grade: Number(payload.grade) || inferGradeFromClassName(resolvedClassName, 10),
       schoolName: payload.schoolName?.trim() || 'THPT FPT',
-      className: payload.className?.trim() || (role === 'TEACHER' ? 'GV Bộ Môn' : role === 'SUPER_ADMIN' ? 'Admin' : '10A1'),
+      className: resolvedClassName,
       textbookSet: payload.textbookSet || 'KNTT',
       selectedSubjects: ['math10'],
       eloRating: Math.max(0, Math.round(Number(payload.eloRating ?? (role === 'STUDENT' ? 1200 : 1500)))),
@@ -2548,6 +2621,7 @@ export class ServerVault {
       };
       this.data.classrooms.unshift(normalizedClassroom);
     }
+    this.syncStudentClassProfiles();
     this.persistToDisk();
     return structuredClone(this.data.classrooms.find((c) => c.id === classroom.id) || classroom);
   }

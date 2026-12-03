@@ -223,7 +223,7 @@ export const AuthPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
   const [schoolName, setSchoolName] = useState('THPT Chuyên FPT');
-  const [className, setClassName] = useState('THPT-A1');
+  const [className, setClassName] = useState('');
   const [schoolStudentCode, setSchoolStudentCode] = useState('');
   const textbookSet: TextbookSet = 'KNTT';
   const selectedSubjects = ['math10', 'lit10', 'eng10', 'hist10', 'phys10', 'chem10', 'cs10'];
@@ -956,7 +956,7 @@ export const AuthPage: React.FC = () => {
                         onChange={(e) => setSchoolName(e.target.value)}
                       />
                       <UiverseFloatingInput
-                        label="Lớp học (ví dụ: 10A1)"
+                        label="Lớp học (ví dụ: 10A2, 11A1, 12B3)"
                         value={className}
                         onChange={(e) => setClassName(e.target.value)}
                       />

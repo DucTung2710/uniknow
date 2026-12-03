@@ -1197,6 +1197,20 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     const res = await fetch('/api/db/bootstrap', {credentials:'same-origin',headers:getClientAuthHeaders()});
     if (!res.ok) throw new Error('Không tải lại được dữ liệu lớp học.');
     const snapshot = await res.json();
+    if (Array.isArray(snapshot.users) && snapshot.users.length) {
+      setUsers((prev) => mergeHydratedUsers(prev, snapshot.users));
+      setCurrentUser((prev) => {
+        if (!prev) return prev;
+        const freshSelf = snapshot.users.find((u: User) => u.id === prev.id);
+        if (!freshSelf) return prev;
+        return {
+          ...prev,
+          className: freshSelf.className || prev.className,
+          grade: freshSelf.grade ?? prev.grade,
+          schoolName: freshSelf.schoolName || prev.schoolName,
+        };
+      });
+    }
     if (Array.isArray(snapshot.classrooms)) setClassrooms(snapshot.classrooms);
     if (Array.isArray(snapshot.subjects) && snapshot.subjects.length) setSubjects(snapshot.subjects);
     if (Array.isArray(snapshot.flashcards)) setFlashcards(snapshot.flashcards);
@@ -2014,9 +2028,12 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
         : {}),
       password: hashPasswordWithSalt(payload.password),
       role: 'STUDENT',
-      grade: 10,
+      grade: (() => {
+        const m = payload.className.trim().match(/(?:^|\D)(10|11|12)(?:\D|$)/);
+        return m ? Number(m[1]) : 10;
+      })(),
       schoolName: payload.schoolName.trim() || 'THPT Chuẩn Quốc Gia',
-      className: payload.className.trim() || '10A1',
+      className: payload.className.trim() || 'Chưa vào lớp',
       textbookSet: payload.textbookSet,
       selectedSubjects: payload.selectedSubjects,
       eloRating: 1200,
@@ -2912,7 +2929,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       role: payload.role,
       grade: payload.grade || 10,
       schoolName: payload.schoolName?.trim() || 'THPT FPT',
-      className: payload.className?.trim() || (payload.role === 'STUDENT' ? '10A1' : 'GV-THPT'),
+      className: payload.className?.trim() || (payload.role === 'STUDENT' ? 'Chưa vào lớp' : 'GV-THPT'),
       textbookSet: payload.textbookSet || 'KNTT',
       selectedSubjects: ['math10', 'phys10', 'chem10', 'eng10'],
       eloRating: payload.eloRating ?? 1200,
