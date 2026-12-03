@@ -30,6 +30,7 @@ import {
 import { KienMascot, AchievementBadgeSvg } from '../components/mascot/KienMascot';
 import { FptBrandBadge } from '../components/branding/FptBrandMark';
 import { getKienRankInfo, mapHonorBadgeToDeepTrack } from '../utils/kienRanks';
+import { getSubjectTheme } from '../utils/subjectColors';
 import type { MistakeEntry, GeneratedQuestionInstance } from '../types';
 
 export const StudentDashboard: React.FC = () => {
@@ -666,56 +667,45 @@ export const StudentDashboard: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {gradeFilteredSubjects.map((subj) => {
                 const masteryScore = activeProfile.subjectMastery[subj.id] ?? 75;
+                const subjTheme = getSubjectTheme(subj.baseCode);
                 return (
                   <UiverseSpotlightBentoCard
                     key={subj.id}
-                    spotlightColor={`${subj.accentColor}15`}
-                    className="flex flex-col justify-between overflow-hidden"
+                    spotlightColor={`${subjTheme.accentHex}15`}
+                    className={`flex flex-col justify-between overflow-hidden ${subjTheme.cardBorderHoverClass}`}
                   >
                     <div
                       className="h-1 -mx-6 -mt-6 mb-4"
-                      style={{ backgroundColor: subj.accentColor }}
+                      style={{ backgroundColor: subjTheme.accentHex }}
                     />
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
                           <span
-                            className="text-xs font-mono font-bold"
-                            style={{ color: subj.accentColor }}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-mono font-bold ${subjTheme.badgeClass}`}
                           >
                             {subj.isMandatory ? 'MÔN BẮT BUỘC' : 'TỔ HỢP TỰ CHỌN'}
                           </span>
-                          <h3 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-0.5">
+                          <h3 className="text-lg font-bold text-[#1C1917] dark:text-[#F4F4F5] mt-1.5">
                             {subj.name}
                           </h3>
                         </div>
 
-                        {/* Progress Ring */}
-                        <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
-                          <svg className="w-12 h-12 -rotate-90" viewBox="0 0 36 36">
-                            <circle
-                              cx="18"
-                              cy="18"
-                              r="15"
-                              fill="none"
-                              className="stroke-[#E6E0D4] dark:stroke-[#27272A]"
-                              strokeWidth="3"
-                            />
-                            <circle
-                              cx="18"
-                              cy="18"
-                              r="15"
-                              fill="none"
-                              stroke={subj.accentColor}
-                              strokeWidth="3"
-                              strokeDasharray={`${(masteryScore * 94.2) / 100} 100`}
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                          <span className="absolute font-mono text-[11px] font-bold text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
+                        <div className="text-right shrink-0">
+                          <div className="font-mono text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5] tabular-nums">
                             {masteryScore}%
-                          </span>
+                          </div>
+                          <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+                            Làm chủ
+                          </div>
                         </div>
+                      </div>
+
+                      <div className="h-1.5 w-full rounded-full bg-[#EFECE4] dark:bg-[#27272A] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-300 ${subjTheme.barClass}`}
+                          style={{ width: `${Math.min(100, Math.max(0, masteryScore))}%` }}
+                        />
                       </div>
 
                       <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] leading-relaxed">
@@ -729,7 +719,7 @@ export const StudentDashboard: React.FC = () => {
                             className="flex items-center justify-between text-xs text-[#3F3B36] dark:text-[#D4D4D8] bg-[#FAF7F2] dark:bg-[#202024] px-3 py-1.5 rounded-lg border border-[#E6E0D4] dark:border-[#27272A]"
                           >
                             <span className="truncate pr-2">{ch.title}</span>
-                            <span className="font-mono text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] shrink-0">
+                            <span className="font-mono text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] tabular-nums shrink-0">
                               {ch.progress}%
                             </span>
                           </div>

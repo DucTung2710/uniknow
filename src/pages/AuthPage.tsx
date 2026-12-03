@@ -412,7 +412,7 @@ export const AuthPage: React.FC = () => {
     <div className="min-h-[calc(100vh-76px)] py-8 sm:py-12 px-4 sm:px-6 flex items-center justify-center bg-dot-grid">
       <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
         {/* LEFT COLUMN: DEEPTRACK EDITORIAL STORY PANEL */}
-        <div className="order-last lg:order-first lg:col-span-5 flex flex-col justify-between p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#EFF6FF] via-[#FFFDF9] to-[#FFF7ED] dark:from-[#18181B] dark:via-[#18181B] dark:to-[#1E293B] border border-[#E6E0D4] dark:border-[#27272A] shadow-[0_18px_40px_-14px_rgba(120,105,80,0.14)] space-y-6">
+        <div className="order-last lg:order-first lg:col-span-5 flex flex-col justify-between p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#FFF7ED] via-[#FFFDF9] to-[#FAF7F2] dark:from-[#18181B] dark:via-[#18181B] dark:to-[#202024] border border-[#E6E0D4] dark:border-[#27272A] shadow-[0_18px_40px_-14px_rgba(120,105,80,0.14)] space-y-6">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <FptBrandBadge label="TRƯỜNG PHỔ THÔNG FPT · FSCHOOL" compact />
@@ -429,7 +429,7 @@ export const AuthPage: React.FC = () => {
                 interactive
               />
               <div>
-                <h1 className="font-display text-2xl sm:text-3xl font-black text-[#1C1917] dark:text-[#F4F4F5] leading-tight">
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] leading-tight">
                   Cùng học với{' '}
                   <span className="text-[#F97316] dark:text-[#FB923C]">Deep Learning</span>
                 </h1>
@@ -449,7 +449,7 @@ export const AuthPage: React.FC = () => {
             {/* Quick Bento Metrics Strip */}
             <div className="grid grid-cols-3 gap-2.5 pt-1">
               <div className="p-3 rounded-xl bg-[#FFFDF9]/90 dark:bg-[#27272A]/80 border border-[#E6E0D4] dark:border-[#3F3F46] text-center">
-                <div className="font-mono text-base font-black text-[#F97316] dark:text-[#FB923C] tabular-nums">
+                <div className="font-mono text-base font-extrabold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                   1200
                 </div>
                 <div className="text-[10px] font-semibold text-[#78716C] dark:text-[#A1A1AA] mt-0.5">
@@ -457,7 +457,7 @@ export const AuthPage: React.FC = () => {
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-[#FFFDF9]/90 dark:bg-[#27272A]/80 border border-[#E6E0D4] dark:border-[#3F3F46] text-center">
-                <div className="font-mono text-base font-black text-[#059669] dark:text-[#34D399] tabular-nums">
+                <div className="font-mono text-base font-extrabold text-[#059669] dark:text-[#34D399] tabular-nums">
                   100%
                 </div>
                 <div className="text-[10px] font-semibold text-[#78716C] dark:text-[#A1A1AA] mt-0.5">
@@ -465,7 +465,7 @@ export const AuthPage: React.FC = () => {
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-[#FFFDF9]/90 dark:bg-[#27272A]/80 border border-[#E6E0D4] dark:border-[#3F3F46] text-center">
-                <div className="font-mono text-base font-black text-[#F97316] dark:text-[#FB923C] tabular-nums">
+                <div className="font-mono text-base font-extrabold text-[#F97316] dark:text-[#FB923C] tabular-nums">
                   0₫
                 </div>
                 <div className="text-[10px] font-semibold text-[#78716C] dark:text-[#A1A1AA] mt-0.5">
@@ -1113,7 +1113,7 @@ export const AuthPage: React.FC = () => {
                 <div className="p-3 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/40 border border-[#FDE68A] dark:border-amber-700/60 text-xs text-[#B45309] dark:text-[#FBBF24] flex flex-wrap items-center justify-between gap-2">
                   <span>
                     🛠️ Chế độ Dev (chưa cấu hình SMTP): Mã OTP thử nghiệm là{' '}
-                    <code className="font-mono font-black text-sm px-1.5 py-0.5 rounded bg-[#FFFDF9] dark:bg-[#18181B] border border-[#FDBA74] select-all">
+                    <code className="font-mono font-extrabold text-sm px-1.5 py-0.5 rounded bg-[#FFFDF9] dark:bg-[#18181B] border border-[#FDBA74] select-all">
                       {devOtpPreview}
                     </code>
                   </span>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import './shell.css';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
@@ -45,24 +45,41 @@ import {
   chatApi,
   CHAT_UNREAD_EVENT,
 } from '../../features/chat/chatApi';
+import { UiverseMagicButton } from '../uiverse/Buttons';
 import {
-  UiverseMagicButton,
   UiverseEloBadge,
   UiverseTrustShield,
-  UiverseGlassModal,
   UiverseFloatingInput,
-  UiverseFormulaSheetDrawer,
-} from '../uiverse';
+} from '../uiverse/Cards';
+import { UiverseGlassModal } from '../uiverse/Overlays';
 import { PWAInstallButton } from '../uiverse/PWAComponents';
-import { QuickAuthModal } from '../auth/QuickAuthModal';
-import { DonateModal } from '../donate/DonateModal';
-import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { FptSchoolLogo } from '../branding/FptBrandMark';
 import { KienMascot } from '../mascot/KienMascot';
 import { getKienRankInfo, ANT_RANKS } from '../../utils/kienRanks';
 import { playMechanicalClick } from '../../utils/soundEffects';
 import type { GradeLevel, ThemeMode } from '../../types';
 import type { TeacherTab } from '../../pages/TeacherPortal';
+
+const LazyFormulaSheetDrawer = lazy(() =>
+  import('../uiverse/FormulaSheetDrawer').then((m) => ({
+    default: m.UiverseFormulaSheetDrawer,
+  }))
+);
+const LazyQuickAuthModal = lazy(() =>
+  import('../auth/QuickAuthModal').then((m) => ({
+    default: m.QuickAuthModal,
+  }))
+);
+const LazyDonateModal = lazy(() =>
+  import('../donate/DonateModal').then((m) => ({
+    default: m.DonateModal,
+  }))
+);
+const LazyPrivacyPolicyModal = lazy(() =>
+  import('./PrivacyPolicyModal').then((m) => ({
+    default: m.PrivacyPolicyModal,
+  }))
+);
 
 interface NavItemConfig {
   id: AppRoute;
@@ -1447,7 +1464,7 @@ export const AppShell: React.FC<{
                       }}
                       className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
                         selectedGrade === g
-                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#C2410C] dark:text-[#FB923C] shadow-xs font-black'
+                          ? 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#C2410C] dark:text-[#FB923C] shadow-xs font-extrabold'
                           : 'text-[#78716C] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                       }`}
                     >
@@ -1653,17 +1670,21 @@ export const AppShell: React.FC<{
       {/* ================================================================== */}
       {/* QUICK AUTH MODAL (IN-PLACE PRODUCTION LOGIN)                       */}
       {/* ================================================================== */}
-      <QuickAuthModal
-        isOpen={quickAuthOpen}
-        onClose={() => setQuickAuthOpen(false)}
-        onOpenFullAuth={(targetMode) => {
-          try {
-            sessionStorage.setItem('dl_auth_initial_mode', targetMode);
-          } catch {}
-          setQuickAuthOpen(false);
-          handleNavClick('auth');
-        }}
-      />
+      {quickAuthOpen && (
+        <Suspense fallback={null}>
+          <LazyQuickAuthModal
+            isOpen={quickAuthOpen}
+            onClose={() => setQuickAuthOpen(false)}
+            onOpenFullAuth={(targetMode) => {
+              try {
+                sessionStorage.setItem('dl_auth_initial_mode', targetMode);
+              } catch {}
+              setQuickAuthOpen(false);
+              handleNavClick('auth');
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* ================================================================== */}
       {/* MOBILE SLIDE-OVER DRAWER MENU (PHONE / TABLET < lg)                */}
@@ -1766,7 +1787,7 @@ export const AppShell: React.FC<{
                         }}
                         className={`py-2 rounded-lg transition-all cursor-pointer ${
                           selectedGrade === g
-                            ? 'bg-[#F97316] text-white font-black shadow-xs'
+                            ? 'bg-[#F97316] text-white font-extrabold shadow-xs'
                             : 'text-[#78716C] dark:text-[#A1A1AA] hover:text-[#1C1917] dark:hover:text-[#F4F4F5]'
                         }`}
                       >
@@ -2120,22 +2141,34 @@ export const AppShell: React.FC<{
       </UiverseGlassModal>
 
       {/* Global K-12 Comprehensive Formula & Constant Handbook Drawer */}
-      <UiverseFormulaSheetDrawer
-        isOpen={formulaHandbookOpen}
-        onClose={() => setFormulaHandbookOpen(false)}
-      />
+      {formulaHandbookOpen && (
+        <Suspense fallback={null}>
+          <LazyFormulaSheetDrawer
+            isOpen={formulaHandbookOpen}
+            onClose={() => setFormulaHandbookOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Donate QR Modal */}
-      <DonateModal
-        isOpen={donateOpen}
-        onClose={() => setDonateOpen(false)}
-      />
+      {donateOpen && (
+        <Suspense fallback={null}>
+          <LazyDonateModal
+            isOpen={donateOpen}
+            onClose={() => setDonateOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Decree 13/2023/NĐ-CP Student Data Privacy Policy Modal */}
-      <PrivacyPolicyModal
-        isOpen={privacyOpen}
-        onClose={() => setPrivacyOpen(false)}
-      />
+      {privacyOpen && (
+        <Suspense fallback={null}>
+          <LazyPrivacyPolicyModal
+            isOpen={privacyOpen}
+            onClose={() => setPrivacyOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

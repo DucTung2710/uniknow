@@ -1,12 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Search, Sparkles, Swords, Library, ShieldCheck, ChevronDown, Compass, Code2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { KienMascot, KIEN_EXPRESSION_LABELS, type KienExpression } from '../components/mascot/KienMascot';
-import { UiverseSpotlightBentoCard, UiverseFlipFlashcard, UiverseHexagonRadio, UiverseCodeTerminal } from '../components/uiverse';
+import { UiverseSpotlightBentoCard, UiverseFlipFlashcard, UiverseHexagonRadio } from '../components/uiverse/Cards';
 import { MathFormula, RichMathText } from '../components/uiverse/MathFormula';
 import { generateIsomorphicQuestion } from '../utils/fairnessEngine';
 import { playSuccessChime, playMechanicalClick } from '../utils/soundEffects';
 import './landing.css';
+
+const LazyCodeTerminal = lazy(() =>
+  import('../components/uiverse/CodeTerminal').then((m) => ({ default: m.UiverseCodeTerminal }))
+);
 
 const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
@@ -101,7 +105,7 @@ export const LandingPage: React.FC = () => {
           <label className="study-search"><Search size={18} /><span className="sr-only">Tìm môn học hoặc chuyên đề</span><input type="search" placeholder="Tìm môn học hoặc chuyên đề…" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         </div>
         <div className="study-subject-grid">
-          {visibleSubjects.map((subject, index) => <button className="study-subject-card" type="button" key={subject.id} onClick={() => openSubject(subject.id)}><span className={`study-subject-symbol study-subject-symbol-${index % 4}`}>{subject.baseCode === 'math' ? 'ƒ' : subject.baseCode === 'phys' ? '↗' : subject.baseCode === 'chem' ? 'H₂' : subject.baseCode === 'cs' ? '</>' : subject.baseCode === 'eng' ? 'Aa' : subject.baseCode === 'bio' ? '✳' : subject.baseCode === 'lit' ? '“' : '◎'}</span><div><h3>{subject.name}</h3><p>{subject.chapters.length} chuyên đề · {subject.isMandatory ? 'Bắt buộc' : 'Tự chọn'}</p></div><ArrowRight size={17} className="study-subject-arrow" /></button>)}
+          {visibleSubjects.map((subject, index) => <button className="study-subject-card" type="button" key={subject.id} onClick={() => openSubject(subject.id)}><span className={`study-subject-symbol study-subject-symbol-${index % 4}`} data-subject={subject.baseCode}>{subject.baseCode === 'math' ? 'ƒ' : subject.baseCode === 'phys' ? '↗' : subject.baseCode === 'chem' ? 'H₂' : subject.baseCode === 'cs' ? '</>' : subject.baseCode === 'eng' ? 'Aa' : subject.baseCode === 'bio' ? '✳' : subject.baseCode === 'lit' ? '“' : '◎'}</span><div><h3>{subject.name}</h3><p>{subject.chapters.length} chuyên đề · {subject.isMandatory ? 'Bắt buộc' : 'Tự chọn'}</p></div><ArrowRight size={17} className="study-subject-arrow" /></button>)}
         </div>
         {visibleSubjects.length === 0 && <div className="study-empty"><Search size={22} /><h3>Chưa tìm thấy môn phù hợp</h3><p>Thử tên môn khác, tên chuyên đề hoặc đổi khối lớp.</p><button type="button" onClick={() => setSearch('')}>Xóa tìm kiếm</button></div>}
         <p className="study-data-note"><span>i</span> Bản trải nghiệm sử dụng dữ liệu minh họa. Nội dung và kết quả mẫu không phải thành tích học tập của bạn.</p>
@@ -248,11 +252,13 @@ export const LandingPage: React.FC = () => {
           <div className="study-python">
             <h3>Thực hành Python{!pythonDemoQuestion ? ' (Bài mẫu minh họa)' : ''}</h3>
             <p>{pythonPreview.contentTemplate}</p>
-            <UiverseCodeTerminal
-              starterCode={pythonPreview.starterCode ?? ''}
-              functionName={pythonPreview.functionName ?? 'solve'}
-              testCases={pythonPreview.testCases ?? []}
-            />
+            <Suspense fallback={<div className="rounded-2xl border border-[#E6E0D4] dark:border-[#27272A] bg-[#FFFDF9] dark:bg-[#18181B] p-6 text-xs font-mono text-[#57534E] dark:text-[#A1A1AA]">Đang tải trình thực hành Python...</div>}>
+              <LazyCodeTerminal
+                starterCode={pythonPreview.starterCode ?? ''}
+                functionName={pythonPreview.functionName ?? 'solve'}
+                testCases={pythonPreview.testCases ?? []}
+              />
+            </Suspense>
             <button
               type="button"
               className="study-button study-button-quiet"

@@ -729,7 +729,7 @@ export const ExamHub: React.FC = () => {
                 </div>
 
                 <div
-                  className={`font-mono text-xl sm:text-2xl lg:text-[26px] font-black tabular-nums mt-2 leading-tight flex items-center justify-between gap-1 ${
+                  className={`font-mono text-xl sm:text-2xl lg:text-[26px] font-extrabold tabular-nums mt-2 leading-tight flex items-center justify-between gap-1 ${
                     featured
                       ? 'text-[#EA580C] dark:text-[#FB923C]'
                       : 'text-[#1C1917] dark:text-[#F4F4F5]'

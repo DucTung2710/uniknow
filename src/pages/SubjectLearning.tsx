@@ -1,6 +1,10 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { ExamHub } from './ExamHub';
+import { getSubjectTheme } from '../utils/subjectColors';
+
+const LazyExamHub = lazy(() =>
+  import('./ExamHub').then((m) => ({ default: m.ExamHub }))
+);
 import {
   UiverseMagicButton,
   UiverseNeoBrutalButton,
@@ -222,7 +226,9 @@ export const SubjectLearning: React.FC = () => {
       </div>
 
       {learnMode === 'exam_hub' ? (
-        <ExamHub />
+        <Suspense fallback={<div className="max-w-[1440px] mx-auto px-6 py-12 text-xs font-mono text-[#57534E] dark:text-[#A1A1AA]">Đang tải Kho Đề PDF...</div>}>
+          <LazyExamHub />
+        </Suspense>
       ) : (
         <div className="max-w-[1440px] mx-auto px-6 pb-8 pt-3 space-y-6">
       {/* Cấp 3 - THPT Switcher Bar */}
@@ -272,6 +278,7 @@ export const SubjectLearning: React.FC = () => {
           {filteredSubjects.map((subj) => {
             const isSelected = subj.id === currentSubject.id;
             const qCount = questionCountBySubject[subj.id] ?? 0;
+            const subjTheme = getSubjectTheme(subj.baseCode);
             return (
               <button
                 key={subj.id}
@@ -282,12 +289,17 @@ export const SubjectLearning: React.FC = () => {
                   setCheckedMap({});
                   setSelectedCardId('');
                 }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   isSelected
                     ? 'bg-[#F97316] text-white border-[#F97316] shadow-sm'
                     : 'bg-[#FFFDF9] dark:bg-[#18181B] text-[#57534E] dark:text-[#D4D4D8] border-[#E6E0D4] dark:border-[#27272A] shadow-2xs hover:text-[#1C1917] dark:hover:text-[#F4F4F5] hover:bg-[#FAF7F2] dark:hover:bg-[#27272A]'
                 }`}
               >
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: isSelected ? '#FFFFFF' : subjTheme.accentHex }}
+                />
                 <span>{subj.shortName}</span>
                 {qCount === 0 && (
                   <span
@@ -311,10 +323,13 @@ export const SubjectLearning: React.FC = () => {
       </div>
 
       {/* Subject Banner */}
-      <UiverseSpotlightBentoCard spotlightColor={`${currentSubject.accentColor}1f`} className="overflow-hidden">
+      {(() => {
+        const activeTheme = getSubjectTheme(currentSubject.baseCode);
+        return (
+      <UiverseSpotlightBentoCard spotlightColor={`${activeTheme.accentHex}1f`} className="overflow-hidden">
         <div
           className="h-1.5 -mx-6 -mt-6 mb-5"
-          style={{ backgroundColor: currentSubject.accentColor }}
+          style={{ backgroundColor: activeTheme.accentHex }}
         />
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start sm:items-center gap-4">
@@ -327,10 +342,9 @@ export const SubjectLearning: React.FC = () => {
             </div>
             <div className="space-y-2">
               <span
-                className="text-xs font-mono font-bold"
-                style={{ color: currentSubject.accentColor }}
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-bold ${activeTheme.badgeClass}`}
               >
-                CHƯƠNG TRÌNH GIÁO DỤC PHỔ THÔNG 2018 · CẤP 3 (THPT)
+                CHƯƠNG TRÌNH GDPT 2018 · LỚP {currentSubject.grade ?? 10}
               </span>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
                 {currentSubject.name}
@@ -360,6 +374,8 @@ export const SubjectLearning: React.FC = () => {
           />
         </div>
       </UiverseSpotlightBentoCard>
+        );
+      })()}
 
       {/* TAB 1: SMART FORMULA SUMMARY */}
       {tab === 'theory' && (

@@ -1,13 +1,11 @@
 import { ClassAdmissionGate } from './components/auth/ClassAdmissionGate';
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import type { TeacherTab } from './pages/TeacherPortal';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppShell } from './components/layout/AppShell';
 import { UiverseToastStack } from './components/layout/ToastStack';
-import { UiverseQuantumLoader } from './components/uiverse';
-const LandingPage = lazy(() =>
-  import('./pages/LandingPage').then((m) => ({ default: m.LandingPage }))
-);
+import { UiverseQuantumLoader } from './components/uiverse/Overlays';
+import { LandingPage } from './pages/LandingPage';
 import { OfflineIndicator } from './components/uiverse/PWAComponents';
 import { PageErrorBoundary } from './components/layout/PageErrorBoundary';
 
@@ -59,9 +57,30 @@ const PageLoader: React.FC = () => (
   </div>
 );
 
+const VALID_TEACHER_TABS: TeacherTab[] = [
+  'classrooms',
+  'requests',
+  'roster',
+  'assignments',
+  'gradebook',
+  'analytics',
+];
+
 const MainRouter: React.FC = () => {
   const { route, currentUser, setRoute } = useApp();
-  const [teacherTab, setTeacherTab] = useState<TeacherTab>('classrooms');
+  const [teacherTab, setTeacherTab] = useState<TeacherTab>(() => {
+    try {
+      const saved = sessionStorage.getItem('uniknow_teacher_tab') as TeacherTab | null;
+      if (saved && VALID_TEACHER_TABS.includes(saved)) return saved;
+    } catch {}
+    return 'classrooms';
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('uniknow_teacher_tab', teacherTab);
+    } catch {}
+  }, [teacherTab]);
 
   return (
     <>

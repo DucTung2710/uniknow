@@ -1,4 +1,3 @@
-import { MULTI_SUBJECT_QUESTIONS } from '../data/multiSubjectQuestions';
 import { IS_DEMO_MODE } from '../utils/appMode';
 import { clearLegacySessionStorage } from '../utils/securityCrypto';
 import React, {
@@ -49,9 +48,6 @@ import type {
   SystemSettings,
 } from '../types';
 import { DEFAULT_SYSTEM_SETTINGS } from '../types';
-import { NOCTORIUM_MATH_QUESTIONS } from '../data/noctoriumMathQuestions';
-import { MATH_CORE_PDF_QUESTIONS } from '../data/mathCoreQuestions';
-import { GDPT2018_QUESTION_BANK } from '../data/gdpt2018QuestionBank';
 import { GDPT2018_FLASHCARDS, upgradePlaceholderSubjects } from '../data/gdpt2018Curriculum';
 import {
   SEED_USERS,
@@ -632,13 +628,37 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-const BASE_QUESTION_BANK: Question[] = [
-  ...SEED_QUESTIONS,
-  ...MULTI_SUBJECT_QUESTIONS,
-  ...NOCTORIUM_MATH_QUESTIONS,
-  ...MATH_CORE_PDF_QUESTIONS,
-  ...GDPT2018_QUESTION_BANK,
-];
+const BASE_QUESTION_BANK: Question[] = [...SEED_QUESTIONS];
+
+let cachedExtraQuestionBank: Question[] | null = null;
+let extraQuestionBankPromise: Promise<Question[]> | null = null;
+
+async function loadExtraQuestionBanks(): Promise<Question[]> {
+  if (cachedExtraQuestionBank) return cachedExtraQuestionBank;
+  if (!extraQuestionBankPromise) {
+    extraQuestionBankPromise = Promise.all([
+      import('../data/multiSubjectQuestions'),
+      import('../data/noctoriumMathQuestions'),
+      import('../data/mathCoreQuestions'),
+      import('../data/gdpt2018QuestionBank'),
+    ])
+      .then(([multiMod, nocMod, mathMod, gdptMod]) => {
+        const combined: Question[] = [
+          ...multiMod.MULTI_SUBJECT_QUESTIONS,
+          ...nocMod.NOCTORIUM_MATH_QUESTIONS,
+          ...mathMod.MATH_CORE_PDF_QUESTIONS,
+          ...gdptMod.GDPT2018_QUESTION_BANK,
+        ];
+        cachedExtraQuestionBank = combined;
+        return combined;
+      })
+      .catch(() => {
+        extraQuestionBankPromise = null;
+        return [];
+      });
+  }
+  return extraQuestionBankPromise;
+}
 
 const EMPTY_TOASTS: ToastMessage[] = [];
 
@@ -861,8 +881,13 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     }
     return [];
   });
+  const [extraBaseQuestions, setExtraBaseQuestions] = useState<Question[]>(
+    () => cachedExtraQuestionBank ?? []
+  );
   const [questions, setQuestions] = useState<Question[]>(() => {
-    const baseQuestions = BASE_QUESTION_BANK;
+    const baseQuestions = cachedExtraQuestionBank
+      ? [...BASE_QUESTION_BANK, ...cachedExtraQuestionBank]
+      : BASE_QUESTION_BANK;
     const parsed = initialVault.parsed;
     const deleted =
       parsed && Array.isArray(parsed.deletedQuestionIds)
@@ -1065,13 +1090,39 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
 
   const customQuestions = useMemo(() => {
     const baseMap = new Map(
-      BASE_QUESTION_BANK.map((q) => [q.id, JSON.stringify(q)])
+      [...BASE_QUESTION_BANK, ...extraBaseQuestions].map((q) => [q.id, JSON.stringify(q)])
     );
     return questions.filter((q) => {
       const baseJson = baseMap.get(q.id);
       return !baseJson || JSON.stringify(q) !== baseJson;
     });
-  }, [questions]);
+  }, [questions, extraBaseQuestions]);
+
+  useEffect(() => {
+    if (extraBaseQuestions.length > 0) return;
+    const needsFullBank =
+      currentUser !== null ||
+      route === 'dashboard' ||
+      route === 'learn' ||
+      route === 'exam_hub' ||
+      route === 'exam' ||
+      route === 'arena' ||
+      route === 'teacher' ||
+      route === 'admin';
+    if (!needsFullBank) return;
+
+    let cancelled = false;
+    void loadExtraQuestionBanks().then((extra) => {
+      if (cancelled || extra.length === 0) return;
+      setExtraBaseQuestions(extra);
+      setQuestions((prev) =>
+        mergeQuestionBank([...BASE_QUESTION_BANK, ...extra], prev, deletedQuestionIds)
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [route, currentUser, extraBaseQuestions.length, deletedQuestionIds]);
 
   // Save all persistent state slices inside encrypted & HMAC-signed Vault
   useEffect(() => {
@@ -1216,10 +1267,11 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     if (Array.isArray(snapshot.flashcards)) setFlashcards(snapshot.flashcards);
     if (Array.isArray(snapshot.examAttempts)) setExamAttempts(snapshot.examAttempts);
     if (Array.isArray(snapshot.customQuestions)) {
-      setQuestions(prev => mergeQuestionBank(prev.length ? prev : BASE_QUESTION_BANK,
+      const baseQs = [...BASE_QUESTION_BANK, ...extraBaseQuestions];
+      setQuestions(prev => mergeQuestionBank(prev.length ? prev : baseQs,
         snapshot.customQuestions, snapshot.deletedQuestionIds || []));
     }
-  }, []);
+  }, [extraBaseQuestions]);
 
   const syncClassroomsToServer = useCallback((classroomList: ClassroomGrade10[]) => {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
@@ -1437,7 +1489,9 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
             setDeletedQuestionIds(snapshot.deletedQuestionIds);
           }
           if (Array.isArray(snapshot.customQuestions) || Array.isArray(snapshot.deletedQuestionIds)) {
-            const baseQs = BASE_QUESTION_BANK;
+            const baseQs = cachedExtraQuestionBank
+              ? [...BASE_QUESTION_BANK, ...cachedExtraQuestionBank]
+              : BASE_QUESTION_BANK;
             const deletedIds = Array.isArray(snapshot.deletedQuestionIds)
               ? snapshot.deletedQuestionIds
               : deletedQuestionIds;
@@ -3748,7 +3802,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       if (Array.isArray(snap.subjects)) setSubjects(snap.subjects);
       if (Array.isArray(snap.flashcards)) setFlashcards(snap.flashcards);
       if (Array.isArray(snap.deletedQuestionIds)) setDeletedQuestionIds(snap.deletedQuestionIds);
-      const baseQs = BASE_QUESTION_BANK;
+      const baseQs = [...BASE_QUESTION_BANK, ...extraBaseQuestions];
       setQuestions(mergeQuestionBank(baseQs, snap.customQuestions || [], snap.deletedQuestionIds || []));
       if (Array.isArray(snap.classrooms)) setClassrooms(snap.classrooms);
       if (Array.isArray(snap.examAttempts)) setExamAttempts(snap.examAttempts);
@@ -3768,7 +3822,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     const delIds = Array.isArray(raw.deletedQuestionIds) ? (raw.deletedQuestionIds as string[]) : [];
     setDeletedQuestionIds(delIds);
     if (Array.isArray(raw.customQuestions)) {
-      setQuestions(mergeQuestionBank(BASE_QUESTION_BANK, raw.customQuestions as Question[], delIds));
+      setQuestions(mergeQuestionBank([...BASE_QUESTION_BANK, ...extraBaseQuestions], raw.customQuestions as Question[], delIds));
     }
     if (Array.isArray(raw.classrooms)) setClassrooms(raw.classrooms as ClassroomGrade10[]);
     if (Array.isArray(raw.examAttempts)) setExamAttempts(raw.examAttempts as ExamAttempt[]);

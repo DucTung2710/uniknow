@@ -22,18 +22,21 @@ import { useApp } from '../context/AppContext';
 import {
   UiverseMagicButton,
   UiverseNeoBrutalButton,
+} from '../components/uiverse/Buttons';
+import {
   UiverseSpotlightBentoCard,
   UiverseHexagonRadio,
   UiverseFloatingInput,
   UiverseArmorToggle,
-  UiverseServerTimer,
   UiverseTrustShield,
-  UiverseGlassModal,
-  UiverseCodeTerminal,
-  UiverseFormulaSheetDrawer,
-  UiverseSocraticChatDrawer,
-  UiverseEmptyState,
-} from '../components/uiverse';
+} from '../components/uiverse/Cards';
+import { UiverseGlassModal } from '../components/uiverse/Overlays';
+import { UiverseCodeTerminal } from '../components/uiverse/CodeTerminal';
+import { UiverseFormulaSheetDrawer } from '../components/uiverse/FormulaSheetDrawer';
+import { UiverseSocraticChatDrawer } from '../components/uiverse/SocraticChatDrawer';
+import { UiverseEmptyState } from '../components/uiverse/EmptyState';
+import { ExamActiveHeader } from '../components/exam/ExamActiveHeader';
+import { ExamQuestionNavigator } from '../components/exam/ExamQuestionNavigator';
 import { MathFormula, RichMathText } from '../components/uiverse/MathFormula';
 import { InteractiveScratchpad } from '../components/uiverse/InteractiveScratchpad';
 import {
@@ -152,6 +155,8 @@ export const ExamRoom: React.FC = () => {
     assignments: TeacherCodeAssignmentPreview[];
   } | null>(null);
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [navigatorCollapsed, setNavigatorCollapsed] = useState(false);
 
   // Active Exam State
   const [seedSignature, setSeedSignature] = useState('');
@@ -1206,17 +1211,29 @@ export const ExamRoom: React.FC = () => {
     };
   }, [examPhase]);
 
-  // Keyboard Hotkeys for Active Exam Room (A/B/C/D, J/ArrowRight, K/ArrowLeft, F)
+  // Keyboard Hotkeys for Active Exam Room (1-4, A/B/C/D, J/ArrowRight, K/ArrowLeft, F)
   useEffect(() => {
     if (examPhase !== 'active') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        document.querySelector('[role="dialog"][aria-modal="true"]')
+      ) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
+          target.tagName === 'BUTTON' ||
+          target.tagName === 'A' ||
           target.isContentEditable)
       ) {
         return;
@@ -1226,7 +1243,17 @@ export const ExamRoom: React.FC = () => {
       if (!activeQ) return;
 
       const upper = e.key.toUpperCase();
-      if (
+      const numIdx = ['1', '2', '3', '4'].indexOf(e.key);
+      if (numIdx !== -1 && activeQ.questionType === 'MULTIPLE_CHOICE') {
+        const opt = activeQ.shuffledOptions?.[numIdx];
+        if (opt) {
+          e.preventDefault();
+          setAnswers((prev) => ({
+            ...prev,
+            [activeQ.instanceId]: opt.label,
+          }));
+        }
+      } else if (
         (upper === 'A' || upper === 'B' || upper === 'C' || upper === 'D') &&
         activeQ.questionType === 'MULTIPLE_CHOICE'
       ) {
@@ -1799,7 +1826,7 @@ export const ExamRoom: React.FC = () => {
                         }}
                         className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-[#F97316] ${
                           isSelected
-                            ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#C2410C] dark:text-[#FDBA74] shadow-[0_2px_0_#F97316]'
+                            ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 text-[#C2410C] dark:text-[#FDBA74] ring-1 ring-[#F97316]/30'
                             : isReady
                             ? 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] text-[#1C1917] dark:text-[#F4F4F5] hover:border-[#F97316]/60'
                             : 'border-[#E6E0D4]/70 dark:border-[#27272A]/70 bg-[#FAF7F2]/60 dark:bg-[#1A1A1D] text-[#78716C] dark:text-[#71717A] hover:border-[#D8D0C5] dark:hover:border-[#3F3F46]'
@@ -1866,7 +1893,7 @@ export const ExamRoom: React.FC = () => {
                         }}
                         className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 focus:outline-none focus:ring-2 focus:ring-[#F97316] ${
                           active
-                            ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 shadow-[0_2px_0_#F97316]'
+                            ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-[#F97316]/15 ring-1 ring-[#F97316]/30'
                             : 'border-[#E6E0D4] dark:border-[#27272A] bg-[#FAF7F2] dark:bg-[#202024] hover:border-[#F97316]/50'
                         }`}
                       >
@@ -2194,139 +2221,40 @@ export const ExamRoom: React.FC = () => {
         </div>
 
         {/* Zero-Distraction Top Exam Bar (Responsive for PC & Mobile) */}
-        <div className="sticky top-0 z-40 bg-[#FFFDF9]/95 dark:bg-[#18181B]/95 backdrop-blur-xl border-b border-[#E6E0D4] dark:border-[#27272A] shadow-[0_4px_20px_-4px_rgba(28,25,23,0.06)] dark:shadow-none px-4 sm:px-6 py-2.5 sm:py-3">
-          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/50 border border-[#059669]/40 dark:border-emerald-700/50 font-mono text-[11px] font-bold text-[#047857] dark:text-[#34D399]">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">
-                  {serverAuthoritativeMode ? 'ZERO-LEAK SERVER' : 'INTEGRITY SHIELD'}
-                </span>
-                <span className="sm:hidden">SHIELD</span>
-              </span>
-              <span className="font-mono text-xs font-bold text-[#F97316] dark:text-[#FB923C] truncate">
-                {seedSignature}
-              </span>
-              {activeTournamentTitle && (
-                <span className="hidden md:inline-block max-w-[260px] truncate text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
-                  · {activeTournamentTitle}
-                </span>
-              )}
-              <span className="hidden xl:inline text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                {connectionStatus === 'offline'
-                  ? '· Ngoại tuyến'
-                  : pingMs !== null
-                  ? `· Ping ${pingMs}ms`
-                  : '· Đã kết nối'}
-              </span>
-            </div>
+        <ExamActiveHeader
+          serverAuthoritativeMode={serverAuthoritativeMode}
+          seedSignature={seedSignature}
+          activeTournamentTitle={activeTournamentTitle}
+          connectionStatus={connectionStatus}
+          pingMs={pingMs}
+          answeredCount={Object.keys(answers).length}
+          totalCount={examQuestions.length}
+          remainingSeconds={remainingSeconds}
+          totalSeconds={totalSeconds}
+          focusMode={focusMode}
+          onToggleFocusMode={() => setFocusMode((f) => !f)}
+          mobilePaletteOpen={mobilePaletteOpen}
+          onToggleMobilePalette={() => setMobilePaletteOpen((p) => !p)}
+          onToggleScratchpad={() => setScratchpadOpen((prev) => !prev)}
+          canOpenFormulaSheet={canOpenFormulaSheet}
+          onOpenFormulaSheet={() => setFormulaDrawerOpen(true)}
+          onOpenSocraticLock={() => setSocraticDrawerOpen(true)}
+          isSubmittingExam={isSubmittingExam}
+          onSubmitExam={() => void handleSubmitExam()}
+          examQuestions={examQuestions}
+          answers={answers}
+          currentIndex={currentIndex}
+          onSelectQuestion={(idx) => {
+            recordCurrentQuestionTime();
+            setCurrentIndex(idx);
+            setMobilePaletteOpen(false);
+          }}
+        />
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMobilePaletteOpen((p) => !p)}
-                className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-[11px] font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
-              >
-                <Layers className="w-3.5 h-3.5 text-[#F97316]" />
-                <span>
-                  {Object.keys(answers).length}/{examQuestions.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setScratchpadOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF7F2] dark:bg-[#202024] hover:border-[#F97316] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5 text-[#F97316]" />
-                <span className="hidden sm:inline">Bảng Nháp</span>
-              </button>
-
-              {canOpenFormulaSheet ? (
-                <button
-                  type="button"
-                  onClick={() => setFormulaDrawerOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-900/60 border border-[#F97316]/50 dark:border-orange-700/60 font-mono text-xs font-bold text-[#C2410C] dark:text-[#FDBA74] cursor-pointer"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Công Thức 1–12</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  title="Giáo viên đã tắt bảng công thức cho bài kiểm tra này"
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#F3EFE6] dark:bg-[#27272A] border border-[#D8D0C5] dark:border-[#3F3F46] font-mono text-xs font-bold text-[#78716C] dark:text-[#A1A1AA] opacity-70 cursor-not-allowed"
-                >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Công thức bị khóa</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setSocraticDrawerOpen(true)}
-                aria-label="Trạng thái khóa Socratic AI"
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFF1F2] dark:bg-rose-950/50 hover:bg-[#FFE4E6] dark:hover:bg-rose-900/60 border border-[#E11D48]/50 dark:border-rose-700/60 font-mono text-xs font-bold text-[#BE123C] dark:text-[#FDA4AF] cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Khóa AI</span>
-              </button>
-
-              <UiverseServerTimer
-                remainingSeconds={remainingSeconds}
-                totalSeconds={totalSeconds}
-              />
-
-              <UiverseMagicButton
-                variant="emerald"
-                size="sm"
-                disabled={isSubmittingExam}
-                onClick={() => void handleSubmitExam()}
-              >
-                {isSubmittingExam ? 'Đang nộp...' : '✓ Nộp Bài'}
-              </UiverseMagicButton>
-            </div>
-          </div>
-
-          {mobilePaletteOpen && (
-            <div className="lg:hidden mt-2.5 pt-2.5 border-t border-[#E6E0D4] dark:border-[#27272A]">
-              <div className="grid grid-cols-6 sm:grid-cols-10 gap-1.5 max-h-40 overflow-y-auto">
-                {examQuestions.map((q, idx) => {
-                  const isCurrent = idx === currentIndex;
-                  const isAnswered =
-                    answers[q.instanceId] !== undefined && answers[q.instanceId] !== '';
-                  return (
-                    <button
-                      key={q.instanceId}
-                      type="button"
-                      aria-label={`Câu ${idx + 1}${isAnswered ? ', đã trả lời' : ', chưa trả lời'}`}
-                      onClick={() => {
-                        recordCurrentQuestionTime();
-                        setCurrentIndex(idx);
-                        setMobilePaletteOpen(false);
-                      }}
-                      className={`h-8 rounded-lg font-mono text-xs font-bold border cursor-pointer ${
-                        isCurrent
-                          ? 'border-[#F97316] bg-[#FFEDD5] dark:bg-[#F97316]/25 text-[#C2410C] dark:text-[#FDBA74]'
-                          : isAnswered
-                          ? 'border-[#F97316] bg-[#F97316] text-white'
-                          : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA]'
-                      }`}
-                    >
-                      {idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Main 2-Column Exam Layout (75% Left Question, 25% Right Palette) */}
+        {/* Main 2-Column Exam Layout (Question Surface + Collapsible Navigator) */}
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
-          {/* Left Column (9 cols ~ 75%): Current Question */}
-          <div className="lg:col-span-9 min-w-0">
+          {/* Left Column: Current Question */}
+          <div className={`${navigatorCollapsed && focusMode ? 'lg:col-span-10 lg:col-start-2' : 'lg:col-span-9'} min-w-0`}>
             <div
               className={`transition-all duration-300 ${
                 blurPenaltySeconds > 0 ? 'blur-md pointer-events-none' : ''
@@ -2395,13 +2323,14 @@ export const ExamRoom: React.FC = () => {
                 {/* Answer Input Area by Question Type */}
                 {activeQ.questionType === 'MULTIPLE_CHOICE' && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {activeQ.shuffledOptions?.map((opt: any) => (
+                    {activeQ.shuffledOptions?.map((opt: any, optIdx: number) => (
                       <UiverseHexagonRadio
                         key={opt.label}
                         label={opt.label}
                         text={opt.text}
                         latex={opt.latex}
                         selected={currentAns === opt.label}
+                        shortcutHint={optIdx < 4 ? String(optIdx + 1) : undefined}
                         onSelect={() => {
                           setAnswers((prev) => ({
                             ...prev,
@@ -2535,143 +2464,27 @@ export const ExamRoom: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Column (3 cols ~ 25%): Question Palette & Live Tournament Ticker */}
-          <div className="lg:col-span-3 min-w-0 space-y-6">
-            <UiverseSpotlightBentoCard className="space-y-4">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                    Bản Đồ Câu Hỏi (Palette)
-                  </h3>
-                  <span className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C] tabular-nums">
-                    {Object.keys(answers).length}/{examQuestions.length}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-[#EFECE4] dark:bg-[#27272A] overflow-hidden">
-                  <div
-                    className="h-full bg-[#F97316] dark:bg-[#FB923C] transition-all duration-300"
-                    style={{
-                      width: `${Math.round(
-                        (Object.keys(answers).length / Math.max(1, examQuestions.length)) * 100
-                      )}%`,
-                    }}
-                  />
-                </div>
-              </div>
+          {/* Right Column (3 cols ~ 25%): Collapsible Question Navigator & Live Ticker */}
+          <div className={`${navigatorCollapsed && focusMode ? 'lg:col-span-10 lg:col-start-2' : 'lg:col-span-3'} min-w-0 space-y-6`}>
+            <ExamQuestionNavigator
+              examQuestions={examQuestions}
+              currentIndex={currentIndex}
+              answers={answers}
+              flaggedIds={flaggedIds}
+              tabSwitchCount={tabSwitchCount}
+              collapsed={navigatorCollapsed}
+              onToggleCollapse={() => setNavigatorCollapsed((c) => !c)}
+              onSelectQuestion={(idx) => {
+                recordCurrentQuestionTime();
+                setCurrentIndex(idx);
+              }}
+              canOpenFormulaSheet={canOpenFormulaSheet}
+              onOpenFormulaSheet={() => setFormulaDrawerOpen(true)}
+              onToggleScratchpad={() => setScratchpadOpen((prev) => !prev)}
+            />
 
-              {examQuestions.some((q) => q.examSection) ? (
-                <div className="space-y-3">
-                  {(
-                    [
-                      { sec: 'PHAN_I', label: 'Phần I · Trắc nghiệm (0.25đ/c)' },
-                      { sec: 'PHAN_II', label: 'Phần II · Đúng/Sai (1.0đ/c)' },
-                      { sec: 'PHAN_III', label: 'Phần III · Trả lời ngắn (0.5đ/c)' },
-                    ] as const
-                  ).map(({ sec, label }) => {
-                    const secItems = examQuestions
-                      .map((q, idx) => ({ q, idx }))
-                      .filter(({ q }) => q.examSection === sec);
-                    if (secItems.length === 0) return null;
-                    return (
-                      <div key={sec} className="space-y-1.5">
-                        <div className="font-mono text-[10px] font-bold text-[#57534E] dark:text-[#A1A1AA] uppercase">
-                          {label}
-                        </div>
-                        <div className="grid grid-cols-5 gap-2">
-                          {secItems.map(({ q, idx }) => {
-                            const isCurrent = idx === currentIndex;
-                            const isAnswered =
-                              answers[q.instanceId] !== undefined && answers[q.instanceId] !== '';
-                            const isFlag = flaggedIds.includes(q.instanceId);
-                            return (
-                              <button
-                                key={q.instanceId}
-                                type="button"
-                                aria-label={`Câu ${idx + 1}${isAnswered ? ', đã trả lời' : ', chưa trả lời'}${isFlag ? ', đã cắm cờ' : ''}`}
-                                onClick={() => {
-                                  recordCurrentQuestionTime();
-                                  setCurrentIndex(idx);
-                                }}
-                                className={`relative h-9 rounded-xl font-mono text-xs font-bold border transition-all cursor-pointer ${
-                                  isCurrent
-                                    ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74] shadow-[0_3px_0_#F97316]'
-                                    : isAnswered
-                                    ? 'border-[#F97316] bg-[#F97316] text-white shadow-[0_2px_0_#C2410C]'
-                                    : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] shadow-[0_2px_0_#E6E0D4] dark:shadow-[0_2px_0_#09090B]'
-                                }`}
-                              >
-                                {idx + 1}
-                                {isFlag && (
-                                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#D97706]" />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="grid grid-cols-5 gap-2">
-                  {examQuestions.map((q, idx) => {
-                    const isCurrent = idx === currentIndex;
-                    const isAnswered =
-                      answers[q.instanceId] !== undefined && answers[q.instanceId] !== '';
-                    const isFlag = flaggedIds.includes(q.instanceId);
-
-                    return (
-                      <button
-                        key={q.instanceId}
-                        type="button"
-                        aria-label={`Câu ${idx + 1}${isAnswered ? ', đã trả lời' : ', chưa trả lời'}${isFlag ? ', đã cắm cờ' : ''}`}
-                        onClick={() => {
-                          recordCurrentQuestionTime();
-                          setCurrentIndex(idx);
-                        }}
-                        className={`relative h-10 rounded-xl font-mono text-xs font-bold border transition-all cursor-pointer ${
-                          isCurrent
-                            ? 'border-[#F97316] dark:border-[#FB923C] bg-[#FFEDD5] dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74] shadow-[0_3px_0_#F97316]'
-                            : isAnswered
-                            ? 'border-[#F97316] bg-[#F97316] text-white shadow-[0_2px_0_#C2410C]'
-                            : 'border-[#E6E0D4] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#57534E] dark:text-[#A1A1AA] shadow-[0_2px_0_#E6E0D4] dark:shadow-[0_2px_0_#09090B]'
-                        }`}
-                      >
-                        {idx + 1}
-                        {isFlag && (
-                          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#D97706]" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="space-y-1.5 pt-2 border-t border-[#E6E0D4] dark:border-[#27272A] text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
-                <div className="flex items-center justify-between">
-                  <span>Đã trả lời:</span>
-                  <span className="font-mono font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                    {Object.keys(answers).length}/{examQuestions.length}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Đánh dấu xem lại:</span>
-                  <span className="font-mono font-bold text-[#D97706] dark:text-[#FBBF24]">{flaggedIds.length}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Số lần chuyển Tab:</span>
-                  <span
-                    className={`font-mono font-bold ${
-                      tabSwitchCount > 0 ? 'text-[#E11D48] dark:text-[#FB7185]' : 'text-[#059669] dark:text-[#34D399]'
-                    }`}
-                  >
-                    {tabSwitchCount}/3
-                  </span>
-                </div>
-              </div>
-            </UiverseSpotlightBentoCard>
-
-            {/* v2.0 Live Tournament Ticker */}
+            {/* v2.0 Live Tournament Ticker (Hidden in Focus Mode for distraction-free reading) */}
+            {!focusMode && (
             <UiverseSpotlightBentoCard className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-mono font-bold text-[#F97316] dark:text-[#FB923C]">
@@ -2689,7 +2502,7 @@ export const ExamRoom: React.FC = () => {
                       <span className="truncate pr-2 text-[#1C1917] dark:text-[#F4F4F5] font-medium">
                         #{i + 1} {r.fullName} ({r.className})
                       </span>
-                      <span className="font-mono text-[#F97316] dark:text-[#FB923C] font-bold">
+                      <span className="font-mono text-[#F97316] dark:text-[#FB923C] font-bold tabular-nums">
                         {r.currentScore}đ
                       </span>
                     </div>
@@ -2701,6 +2514,7 @@ export const ExamRoom: React.FC = () => {
                 )}
               </div>
             </UiverseSpotlightBentoCard>
+            )}
           </div>
         </div>
 
@@ -2927,7 +2741,7 @@ export const ExamRoom: React.FC = () => {
                     <div className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                       PHẦN I · TRẮC NGHIỆM 4 LỰA CHỌN
                     </div>
-                    <div className="font-mono text-xl font-black text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
+                    <div className="font-mono text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
                       {gdptReport.part1Correct}/{gdptReport.part1Total} câu · +{gdptReport.part1Score}đ
                     </div>
                   </div>
@@ -2935,7 +2749,7 @@ export const ExamRoom: React.FC = () => {
                     <div className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                       PHẦN II · ĐÚNG/SAI LŨY TIẾN
                     </div>
-                    <div className="font-mono text-xl font-black text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
+                    <div className="font-mono text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
                       {gdptReport.part2Total} câu · +{gdptReport.part2Score}đ
                     </div>
                   </div>
@@ -2943,7 +2757,7 @@ export const ExamRoom: React.FC = () => {
                     <div className="font-mono text-[11px] font-bold text-[#F97316] dark:text-[#FB923C]">
                       PHẦN III · TRẢ LỜI NGẮN
                     </div>
-                    <div className="font-mono text-xl font-black text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
+                    <div className="font-mono text-xl font-extrabold text-[#1C1917] dark:text-[#F4F4F5] mt-1 tabular-nums">
                       {gdptReport.part3Correct}/{gdptReport.part3Total} câu · +{gdptReport.part3Score}đ
                     </div>
                   </div>
@@ -2973,7 +2787,7 @@ export const ExamRoom: React.FC = () => {
                               </div>
                             </div>
                             <span
-                              className={`font-mono text-xs font-black shrink-0 ${
+                              className={`font-mono text-xs font-extrabold tabular-nums shrink-0 ${
                                 diag.accuracyPercent >= 80
                                   ? 'text-[#059669] dark:text-[#34D399]'
                                   : diag.accuracyPercent >= 50
