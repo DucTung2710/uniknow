@@ -457,6 +457,40 @@ test('all 86 board models preserve proportions and keep selection edges and labe
   }
 });
 
+test('workbench allows nine parts, blocks the tenth and oversized examples, and frees capacity after deletion', async () => {
+  const { WORKBENCH_MAX_PARTS, WORKBENCH_STARTER_KITS, addWorkbenchPartWithinLimit,
+    assertWorkbenchCapacity, createPlacedPart } = await import('./workbench3dEngine');
+  const { parseMokxiExamplesIndex, convertMokxiExampleToWorkbench } = await import('./mokxiExamplesLoader');
+  assert.equal(WORKBENCH_MAX_PARTS, 9);
+  let parts: ReturnType<typeof createPlacedPart>[] = [];
+  for (let i = 0; i < 9; i++) parts = addWorkbenchPartWithinLimit('led', parts);
+  assert.equal(parts.length, 9);
+  assert.doesNotThrow(() => assertWorkbenchCapacity(parts));
+  const original = JSON.stringify(parts);
+  for (let i = 0; i < 20; i++) assert.throws(() => addWorkbenchPartWithinLimit('esp32c3', parts), /9\/9/);
+  assert.equal(JSON.stringify(parts), original);
+  parts = addWorkbenchPartWithinLimit('esp32c3', parts.slice(1));
+  assert.equal(parts.length, 9);
+  for (const kit of WORKBENCH_STARTER_KITS) {
+    assert.doesNotThrow(() => assertWorkbenchCapacity(kit.parts.map((p) => createPlacedPart(p.partId, []))));
+  }
+  const dir = new URL('../../../public/labs/mokxi-examples/', import.meta.url);
+  const index = parseMokxiExamplesIndex(await readFile(new URL('index.json', dir), 'utf8'));
+  let accepted = 0; let rejected = 0;
+  for (let shard = 0; shard < 15; shard++) {
+    const data = JSON.parse(await readFile(new URL(`shard-${shard}.json`, dir), 'utf8'));
+    for (const meta of index.filter((m) => m.shard === shard)) {
+      const converted = convertMokxiExampleToWorkbench(meta, data[meta.id]);
+      if (converted.parts.length > 9) {
+        assert.throws(() => assertWorkbenchCapacity(converted.parts), /tối đa 9/);
+        rejected++;
+      } else { assert.doesNotThrow(() => assertWorkbenchCapacity(converted.parts)); accepted++; }
+    }
+  }
+  assert.equal(accepted + rejected, 1500);
+  assert.ok(accepted > 0 && rejected > 0);
+});
+
 test('boardCodeRuntime executes C++ & Python templates, handles syntax errors, and drives per-pin workbench outputs', async () => {
   const { getMokxiPartById } = await import('./mokxiPartsCatalog');
   const {

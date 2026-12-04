@@ -964,6 +964,10 @@ robot.stop()`
     function updateCodeEditorContent() {
       const key = getActiveCodeKey();
       const editor = document.getElementById('code-editor');
+      if (activePracticeChallenge && !isRandomExamModeActive()) {
+        editor.value = practiceCatalog.movementCode(activePracticeChallenge, isTeacherMode);
+        providedCodeTemplate = editor.value; studentCodeRunEligible = false; studentCodeIssuedMovement = false; return;
+      }
       const template = isRandomExamModeActive() && activeExamCodeTemplate !== null
         ? activeExamCodeTemplate
         : (isTeacherMode
@@ -1275,6 +1279,9 @@ robot.stop()`
         ? savedStartAt
         : activeExamDeadline - getExamDurationMinutes() * 60 * 1000;
 
+      activePracticeChallenge = null;
+      practiceProgress = practiceCatalog.freshProgress();
+      updatePracticeStatus();
       currentTrackMode = `exam_${lessonKey}`;
       challengeCompletionReported = false;
       boundaryShape = null;
@@ -1290,7 +1297,7 @@ robot.stop()`
         obstacles = [];
 
         const numTurns = 4;
-        const stepX = (canvas.width - 200) / numTurns;
+        const stepX = (practiceCatalog.width - 200) / numTurns;
         let currentX = 80;
         let isUpper = nextExamRandom() > 0.5;
 
@@ -1440,77 +1447,9 @@ print("Hoàn thành bài thi!")`;
       playSuccessChime();
     }
 
-    const CHALLENGE_PRESETS = {
-      empty: {
-        name: "Sa bàn Trống",
-        intro: `
-          <h3 class="font-bold text-base text-slate-800">Bài 1: Làm quen chuyển động cơ bản</h3>
-          <p>Học sinh thực hành gọi các hàm di chuyển: <code>robot.forward(speed)</code>, <code>robot.backward(speed)</code>, <code>robot.left(speed)</code>, <code>robot.right(speed)</code> và dừng xe với <code>robot.stop()</code>.</p>
-        `
-      },
-      square: {
-        name: "Thử thách: Hình Vuông (A-B-C-D)",
-        intro: `
-          <h3 class="font-bold text-base text-slate-800">Thử thách 1: Chạy theo đường Vuông A-B-C-D</h3>
-          <p>Học sinh lập trình robot chạy thẳng và quay góc 90 độ lặp lại 4 lần để đi qua tất cả các điểm mốc theo thứ tự A -> B -> C -> D.</p>
-        `
-      },
-      zigzag: {
-        name: "Thử thách: Vượt cọc Zic-zắc",
-        intro: `
-          <h3 class="font-bold text-base text-slate-800">Thử thách 2: Luồn lách qua cọc tiêu Zic-zắc</h3>
-          <p>Điều khiển xe bẻ lái uốn lượn vượt qua các cọc tiêu màu cam để lần lượt đi qua các điểm 1 -> 2 -> 3 -> Đích.</p>
-        `
-      }
-    };
-
-    const LESSON_4_STEPS = {
-      1: {
-        badge: "Bước 1: data_collection.ipynb",
-        intro: `
-          <h3 class="font-bold text-base text-slate-800">Bước 1: Thu thập tập dữ liệu ảnh (Data Collection)</h3>
-          <p>Mở camera CSI 224x224. <b>Bấm Run để kết nối tay cầm PS4 hoặc kéo xe trên sa bàn</b> tới gần vật cản/vị trí trống rồi bấm <b>add free</b> hoặc <b>add blocked</b>.</p>
-        `
-      },
-      2: {
-        badge: "Bước 2: train_model_resnet18.ipynb",
-        intro: `
-          <h3 class="font-bold text-base text-slate-800">Bước 2: Huấn luyện mạng nơ-ron ResNet-18 (Classification)</h3>
-          <p>Huấn luyện mạng phân loại hình ảnh (PyTorch ResNet-18) qua 5 Epochs, lưu lại trọng số <code>best_model.pth</code>.</p>
-        `
-      },
-      4: {
-        badge: "Bước 3: live_demo_resnet18_trt.ipynb",
-        intro: `
-          <h3 class="font-bold text-base text-slate-800">Bước 3: Chạy tự hành tránh vật cản bằng Camera AI (Live Demo)</h3>
-          <p>Mô hình đọc từng khung hình từ camera để dự đoán xác suất bị chặn <code>prob_blocked</code>. Nếu <code>prob_blocked > 0.5</code>, robot tự rẽ trái.</p>
-        `
-      }
-    };
-
-    const LESSON_5_STEPS = {
-      1: {
-        badge: "Bước 1: data_collection.ipynb (Road Following)",
-        intro: `
-          <h3 class="font-bold text-base text-slate-800">Bài 5 - Bước 1: Thu thập dữ liệu bám làn (Image Regression)</h3>
-          <p><b>Giữ chuột kéo xe</b> đặt vào nhiều vị trí khác nhau trên đường đua (lăn chuột để xoay hướng xe). Sau đó <b>nhấp chuột vào tâm đường</b> trên camera để gán điểm (x, y) và bấm Lưu ảnh.</p>
-        `
-      },
-      2: {
-        badge: "Bước 2: train_model.ipynb (ResNet-18 Regression)",
-        intro: `
-          <h3 class="font-bold text-base text-slate-800">Bài 5 - Bước 2: Huấn luyện mạng nơ-ron hồi quy góc lái</h3>
-          <p>Mạng ResNet-18 huấn luyện qua toàn bộ số ảnh thực tế đã thu thập qua 5 Epochs (vòng lặp). Đoán tọa độ [x, y] để lái xe chính xác.</p>
-        `
-      },
-      4: {
-        badge: "Bước 3: live_demo_trt.ipynb (Bám làn tự hành)",
-        intro: `
-          <h3 class="font-bold text-base text-slate-800">Bài 5 - Bước 3: Tự hành bám làn theo thời gian thực (PID Steering)</h3>
-          <p>Camera liên tục trích xuất tọa độ tâm đường $x \in [-1.0, 1.0]$. Thuật toán PID tự động điều chỉnh tốc độ 2 bánh xe để giữ xe luôn chạy chính giữa đường đua!</p>
-        `
-      }
-    };
+    const practiceCatalog = window.JETBOT_CHALLENGES;
+    let activePracticeChallenge = null;
+    let practiceProgress = practiceCatalog.freshProgress();
 
     // ==========================================
     // 2. SIMULATION & ROBOT ENGINE
@@ -1537,6 +1476,7 @@ print("Hoàn thành bài thi!")`;
     }
 
     function blockNavigationDuringExam() {
+      if (isCodeRunning) {logOutput('Hãy Dừng chương trình trước khi đổi thử thách.', 'info');return true;}
       if (!isRandomExamModeActive()) return false;
       logOutput("⚠ Bạn đang làm bài kiểm tra. Hãy hoàn thành đề hiện tại trước khi đổi bài hoặc sa bàn.", "info");
       return true;
@@ -1596,163 +1536,49 @@ print("Hoàn thành bài thi!")`;
       cx: 320, cy: 260, rx: 210, ry: 140, roadWidth: 70
     };
 
-    function setupTrack(mode) {
-      currentTrackMode = mode;
+    function applyPracticeChallenge(lesson, key) {
+      const found = practiceCatalog.missions.find(m => m.lesson === lesson && m.key === String(key));
+      if (!found) throw new Error('Không tìm thấy thử thách.');
+      activePracticeChallenge = JSON.parse(JSON.stringify(found));
+      practiceProgress = practiceCatalog.freshProgress();
+      currentTrackMode = found.road ? 'racetrack' : 'practice_' + lesson + '_' + key;
+      boundaryShape = null;
       challengeCompletionReported = false;
       lastReportedCheckpointCount = 0;
       studentProgressReportedThisRun = false;
-      boundaryShape = null;
       robot.trail = [];
-      document.getElementById('trophy-modal').classList.add('hidden');
-      const hudCp = document.getElementById('checkpoint-hud');
-
-      if (mode === 'empty') {
-        hudCp.classList.add('hidden');
-        robot.startPos = { x: 300, y: 260, angle: 0 };
-        waypoints = [];
-        obstacles = [];
-      } else if (mode === 'square') {
-        hudCp.classList.remove('hidden');
-        robot.startPos = { x: 180, y: 380, angle: 0 };
-        waypoints = [
-          { x: 380, y: 380, label: 'A', reached: false },
-          { x: 380, y: 180, label: 'B', reached: false },
-          { x: 180, y: 180, label: 'C', reached: false },
-          { x: 180, y: 380, label: 'D', reached: false }
-        ];
-        obstacles = [{ x: 280, y: 280, w: 40, h: 40 }];
-      } else if (mode === 'zigzag') {
-        hudCp.classList.remove('hidden');
-        robot.startPos = { x: 100, y: 300, angle: 0 };
-        waypoints = [
-          { x: 220, y: 180, label: '1', reached: false },
-          { x: 340, y: 400, label: '2', reached: false },
-          { x: 460, y: 180, label: '3', reached: false },
-          { x: 560, y: 300, label: 'Đích', reached: false }
-        ];
-        obstacles = [
-          { x: 220, y: 300, r: 16, type: 'pylon' },
-          { x: 340, y: 260, r: 16, type: 'pylon' },
-          { x: 460, y: 300, r: 16, type: 'pylon' }
-        ];
-      } else if (mode === 'racetrack') {
-        hudCp.classList.add('hidden');
-        robot.startPos = { x: raceTrack.cx, y: raceTrack.cy - raceTrack.ry, angle: 0 };
-        waypoints = [];
-        obstacles = [];
-      } else {
-        hudCp.classList.add('hidden');
-        robot.startPos = { x: 300, y: 250, angle: 0 };
-        waypoints = [];
-        obstacles = [];
-      }
-
-      resetRobotPosition();
-      updateCheckpointHUD();
-    }
-
-    function setupPS4Maze(mazeType) {
-      currentPS4Maze = mazeType;
-      challengeCompletionReported = false;
-      lastReportedCheckpointCount = 0;
-      studentProgressReportedThisRun = false;
-      currentTrackMode = 'ps4_' + mazeType;
-      boundaryShape = null;
-      robot.trail = [];
+      robot.startPos = {...found.start};
+      waypoints = found.waypoints.map(wp => ({...wp, reached:false}));
+      obstacles = found.obstacles.map(obs => ({...obs}));
+      if (found.road) Object.assign(raceTrack, found.road);
       document.getElementById('checkpoint-hud').classList.remove('hidden');
-
-      if (mazeType === 'maze_s') {
-        robot.startPos = { x: 80, y: 100, angle: 0 };
-        waypoints = [
-          { x: 540, y: 100, label: '1', reached: false },
-          { x: 100, y: 260, label: '2', reached: false },
-          { x: 540, y: 420, label: 'Đích', reached: false }
-        ];
-        obstacles = [
-          { x: 180, y: 0, w: 22, h: 320 },
-          { x: 360, y: 180, w: 22, h: 360 },
-          { x: 180, y: 340, w: 90, h: 22 }
-        ];
-      } else if (mazeType === 'maze_room') {
-        robot.startPos = { x: 90, y: 90, angle: 0 };
-        waypoints = [
-          { x: 540, y: 100, label: 'A', reached: false },
-          { x: 540, y: 420, label: 'B', reached: false },
-          { x: 100, y: 420, label: 'Đích', reached: false }
-        ];
-        obstacles = [
-          { x: 220, y: 0, w: 22, h: 240 },
-          { x: 220, y: 320, w: 22, h: 220 },
-          { x: 420, y: 120, w: 22, h: 420 },
-          { x: 320, y: 130, r: 16, type: 'pylon' },
-          { x: 320, y: 350, r: 16, type: 'pylon' },
-          { x: 510, y: 260, r: 16, type: 'pylon' }
-        ];
-      } else if (mazeType === 'maze_complex') {
-        robot.startPos = { x: 80, y: 80, angle: 0 };
-        waypoints = [
-          { x: 320, y: 80, label: '1', reached: false },
-          { x: 320, y: 260, label: '2', reached: false },
-          { x: 540, y: 440, label: 'Đích', reached: false }
-        ];
-        obstacles = [
-          { x: 160, y: 0, w: 22, h: 360 },
-          { x: 160, y: 420, w: 180, h: 22 },
-          { x: 400, y: 140, w: 22, h: 380 },
-          { x: 240, y: 140, w: 180, h: 22 },
-          { x: 480, y: 0, w: 22, h: 280 }
-        ];
-      } else {
-        document.getElementById('checkpoint-hud').classList.add('hidden');
-        robot.startPos = { x: 300, y: 250, angle: 0 };
-        waypoints = [];
-        obstacles = [];
-      }
-
+      document.getElementById('trophy-modal').classList.add('hidden');
+      const intro = document.getElementById('lesson-intro-block');
+      intro.innerHTML = '<h3 class="font-bold text-base">' + found.name + '</h3><p>' + found.objective +
+        '</p><p>Qua đủ mốc theo thứ tự; dừng tại đích ít nhất 0.6 giây. Tối đa ' + found.maxCollisions + ' lần va chạm. Nhấn đặt lại để thử lại.</p>' +
+        (found.lesson === 'lesson4' ? '<p>Camera sử dụng tín hiệu giả lập từ sa bàn, không huấn luyện mạng ResNet hay TensorRT.</p>' : '') +
+        (found.road ? '<p>Đỗ tự động khi hoàn tất vòng cuối. Giữ xe trong làn; tổng thời gian ra ngoài làn không quá 2 giây.</p>' : '');
       resetRobotPosition();
-      updateCheckpointHUD();
+      updatePracticeStatus();
     }
 
-    function setupLidarTrack(arenaType) {
-      currentLidarArena = arenaType;
-      currentTrackMode = 'lidar_' + arenaType;
-      waypoints = [];
-      robot.trail = [];
-      document.getElementById('checkpoint-hud').classList.add('hidden');
-
-      if (arenaType === 'maze') {
-        boundaryShape = null;
-        robot.startPos = { x: 90, y: 90, angle: 0 };
-        obstacles = [
-          { x: 180, y: 0, w: 20, h: 320 },
-          { x: 340, y: 170, w: 20, h: 350 },
-          { x: 490, y: 0, w: 20, h: 300 }
-        ];
-      } else if (arenaType === 'circle') {
-        boundaryShape = { type: 'circle', x: 320, y: 260, r: 210 };
-        robot.startPos = { x: 320, y: 260, angle: 0 };
-        obstacles = [
-          { x: 320, y: 180, r: 18, type: 'pylon' },
-          { x: 250, y: 310, r: 18, type: 'pylon' },
-          { x: 390, y: 310, r: 18, type: 'pylon' }
-        ];
-      } else if (arenaType === 'box') {
-        boundaryShape = { type: 'box', x: 80, y: 60, w: 500, h: 380 };
-        robot.startPos = { x: 330, y: 250, angle: 0 };
-        obstacles = [
-          { x: 230, y: 180, w: 50, h: 50 },
-          { x: 380, y: 280, w: 50, h: 50 }
-        ];
-      } else {
-        boundaryShape = null;
-        robot.startPos = { x: 300, y: 250, angle: 0 };
-        obstacles = [];
-      }
-
-      resetRobotPosition();
+    function updatePracticeStatus() {
+      const status=document.getElementById('practice-status');
+      if(!status)return;
+      if(!activePracticeChallenge){status.textContent='Đang làm bài kiểm tra ngẫu nhiên.';return;}
+      const p=practiceProgress,m=activePracticeChallenge;
+      const text=m.name+' · Mốc '+p.nextIndex+'/'+m.waypoints.length+' · Va chạm '+p.collisions+'/'+m.maxCollisions+
+        (m.road ? ' · Ngoài làn '+p.offRoadSeconds.toFixed(1)+'/2 giây' : '')+
+        (p.complete ? ' · Hoàn thành!' : p.failed ? ' · Chưa đạt — nhấn Đặt lại để thử lại.' : ' · Dừng 0.6 giây tại đích.');
+      if(status.textContent!==text)status.textContent=text;
     }
+
+    function setupTrack(mode) { applyPracticeChallenge('lesson1', mode); }
+    function setupPS4Maze(mode) { currentPS4Maze=mode;applyPracticeChallenge('lesson2', mode); }
+    function setupLidarTrack(mode) { currentLidarArena=mode;applyPracticeChallenge('lesson3', mode); }
 
     function addObstacleDirectly() {
+      if(activePracticeChallenge){logOutput('Sa bàn thử thách cố định. Nhấn Đặt lại để bắt đầu lại.', 'info');return;}
       const forwardDist = 65;
       const targetX = robot.x + Math.cos(robot.angle) * forwardDist;
       const targetY = robot.y + Math.sin(robot.angle) * forwardDist;
@@ -1765,7 +1591,7 @@ print("Hoàn thành bài thi!")`;
     let dragHasMoved = false;
 
     function markManualRobotIntervention() {
-      if (!isCodeRunning || !studentCodeRunEligible || studentManualInterventionThisRun) return;
+      if ((!isCodeRunning && !isGamepadLinked) || !studentCodeRunEligible || studentManualInterventionThisRun) return;
       studentManualInterventionThisRun = true;
       logOutput("⚠ Đã phát hiện điều khiển robot bằng chuột trong khi chạy code. Lượt này sẽ không được tính hoàn thành.", "err");
     }
@@ -1774,8 +1600,8 @@ print("Hoàn thành bài thi!")`;
       initAudio();
       if (e.button !== 0) return;
       const rect = canvas.getBoundingClientRect();
-      const clickX = (e.clientX - rect.left) / zoomLevel;
-      const clickY = (e.clientY - rect.top) / zoomLevel;
+      const clickX = (e.clientX - rect.left) / getArenaScale();
+      const clickY = (e.clientY - rect.top) / getArenaScale();
 
       if (Math.hypot(clickX - robot.x, clickY - robot.y) <= robot.radius + 14) {
         isDraggingRobot = true;
@@ -1789,8 +1615,8 @@ print("Hoàn thành bài thi!")`;
         dragHasMoved = true;
         markManualRobotIntervention();
         const rect = canvas.getBoundingClientRect();
-        robot.x = (e.clientX - rect.left) / zoomLevel;
-        robot.y = (e.clientY - rect.top) / zoomLevel;
+        robot.x = (e.clientX - rect.left) / getArenaScale();
+        robot.y = (e.clientY - rect.top) / getArenaScale();
 
         if (currentTrackMode === 'racetrack' || currentTrackMode.startsWith('exam_')) {
           const dx = robot.x - raceTrack.cx;
@@ -1814,11 +1640,11 @@ print("Hoàn thành bài thi!")`;
       }
 
       const rect = canvas.getBoundingClientRect();
-      const clickX = (e.clientX - rect.left) / zoomLevel;
-      const clickY = (e.clientY - rect.top) / zoomLevel;
+      const clickX = (e.clientX - rect.left) / getArenaScale();
+      const clickY = (e.clientY - rect.top) / getArenaScale();
 
       if (Math.hypot(clickX - robot.x, clickY - robot.y) <= robot.radius + 15) return;
-      if (currentTrackMode === 'racetrack') return;
+      if (currentTrackMode === 'racetrack' || activePracticeChallenge) return;
 
       obstacles.push({ x: clickX - 15, y: clickY - 15, w: 30, h: 30 });
       playBeepSound(440, 0.06);
@@ -1833,9 +1659,10 @@ print("Hoàn thành bài thi!")`;
 
     canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      if(activePracticeChallenge)return;
       const rect = canvas.getBoundingClientRect();
-      const clickX = (e.clientX - rect.left) / zoomLevel;
-      const clickY = (e.clientY - rect.top) / zoomLevel;
+      const clickX = (e.clientX - rect.left) / getArenaScale();
+      const clickY = (e.clientY - rect.top) / getArenaScale();
 
       for (let i = obstacles.length - 1; i >= 0; i--) {
         const obs = obstacles[i];
@@ -1870,11 +1697,12 @@ print("Hoàn thành bài thi!")`;
       }
     });
 
-    function undoLastObstacle() { if (obstacles.length > 0) obstacles.pop(); }
-    function clearAllObstacles() { obstacles = []; }
+    function undoLastObstacle() { if(activePracticeChallenge){logOutput('Sa bàn thử thách cố định. Nhấn Đặt lại để bắt đầu lại.', 'info');return;} if (obstacles.length > 0) obstacles.pop(); }
+    function clearAllObstacles() { if(activePracticeChallenge){logOutput('Sa bàn thử thách cố định. Nhấn Đặt lại để bắt đầu lại.', 'info');return;} obstacles = []; }
 
     function resetRobotPosition() {
       lastPhysicsTime = performance.now();
+      if (activePracticeChallenge) {practiceProgress=practiceCatalog.freshProgress();challengeCompletionReported=false;lastReportedCheckpointCount=0;studentManualInterventionThisRun=false;updatePracticeStatus();}
       robot.x = robot.startPos.x;
       robot.y = robot.startPos.y;
       robot.angle = robot.startPos.angle;
@@ -1904,11 +1732,11 @@ print("Hoàn thành bài thi!")`;
         studentProgressReportedThisRun = true;
         lastReportedCheckpointCount = reachedCount;
         submitStudentReport("Hoàn thành xuất sắc toàn bộ chặng", {
-          silentIfMissingName: isRandomExamModeActive()
+          silentIfMissingName: true
         });
       } else if (reachedCount > lastReportedCheckpointCount && reachedCount < waypoints.length) {
         if (!isRandomExamModeActive()) {
-          submitStudentReport(getChallengeProgressStatus("Đạt tiến độ một phần"));
+          submitStudentReport(getChallengeProgressStatus("Đạt tiến độ một phần"), {silentIfMissingName:true});
         } else {
           saveActiveExamState();
         }
@@ -1916,6 +1744,8 @@ print("Hoàn thành bài thi!")`;
         lastReportedCheckpointCount = reachedCount;
       }
     }
+
+    function getArenaScale() {return Math.min(canvas.width/practiceCatalog.width,canvas.height/practiceCatalog.height)*zoomLevel;}
 
     function resizeCanvas() {
       canvas.width = canvas.parentElement.clientWidth;
@@ -1946,7 +1776,7 @@ print("Hoàn thành bài thi!")`;
             }
           }
         } else {
-          if (checkX <= 10 || checkX >= canvas.width - 10 || checkY <= 10 || checkY >= canvas.height - 10) {
+          if (checkX <= 10 || checkX >= practiceCatalog.width - 10 || checkY <= 10 || checkY >= practiceCatalog.height - 10) {
             return { dist: r / 100.0, color: '#475569' };
           }
         }
@@ -2015,6 +1845,7 @@ print("Hoàn thành bài thi!")`;
 
     function reportObstacleCollision() {
       if (!obstacleCollisionActive) {
+        if (activePracticeChallenge && !practiceProgress.complete) {practiceProgress.collisions++;updatePracticeStatus();}
         logOutput("💥 Va chạm vật cản! Robot bị chặn lại. Hãy lùi hoặc đổi hướng.", "err");
         playBeepSound(240, 0.12);
       }
@@ -2037,31 +1868,37 @@ print("Hoàn thành bài thi!")`;
     }
 
     function calculateRoadCenterX() {
-      const dx = robot.x - raceTrack.cx;
-      const dy = robot.y - raceTrack.cy;
-      const angleOnTrack = Math.atan2(dy, dx);
-
-      const tangentAngle = angleOnTrack + Math.PI / 2;
-      let headingDiff = robot.angle - tangentAngle;
-      while (headingDiff > Math.PI) headingDiff -= Math.PI * 2;
-      while (headingDiff < -Math.PI) headingDiff += Math.PI * 2;
-
-      const currentRadius = Math.hypot(dx, dy);
-      const idealRadius = Math.hypot(Math.cos(angleOnTrack) * raceTrack.rx, Math.sin(angleOnTrack) * raceTrack.ry);
-      const crossTrackError = (currentRadius - idealRadius) / (raceTrack.roadWidth / 2);
-
-      const targetSteerX = Math.max(-1.0, Math.min(1.0, crossTrackError * 0.7 + headingDiff * 0.5));
-      return targetSteerX;
+      const dx=robot.x-raceTrack.cx,dy=robot.y-raceTrack.cy;
+      const t=Math.atan2(dy/raceTrack.ry,dx/raceTrack.rx);
+      const tangent=Math.atan2(raceTrack.ry*Math.cos(t),-raceTrack.rx*Math.sin(t));
+      let headingDiff=robot.angle-tangent;
+      while(headingDiff>Math.PI)headingDiff-=Math.PI*2;
+      while(headingDiff<-Math.PI)headingDiff+=Math.PI*2;
+      const radial=Math.hypot(dx,dy),ideal=Math.hypot(raceTrack.rx*Math.cos(t),raceTrack.ry*Math.sin(t));
+      const crossTrack=(radial-ideal)/(raceTrack.roadWidth/2);
+      return Math.max(-1,Math.min(1,headingDiff*0.65-crossTrack*0.5));
     }
 
     let currentPipSize = 190;
 
     function setPipSize(sizePx) {
-      currentPipSize = Math.max(120, Math.min(360, sizePx));
-      pipCamCanvas.width = currentPipSize;
-      pipCamCanvas.height = currentPipSize;
-      document.getElementById('pip-res-label').innerText = `${currentPipSize}px`;
+      currentPipSize = Math.max(120, Math.min(360, Number(sizePx) || 190));
+      fitPipCamera();
     }
+
+    function fitPipCamera() {
+      const box = document.getElementById('pip-camera-box');
+      const availableWidth = Math.max(0, canvas.parentElement.clientWidth - 24);
+      const availableHeight = Math.max(0, canvas.parentElement.clientHeight - 100);
+      const size = Math.min(currentPipSize, availableWidth, availableHeight);
+      box.style.setProperty('--pip-size', `${size}px`);
+      document.getElementById('pip-res-label').innerText = `${Math.round(size)}px`;
+    }
+
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(fitPipCamera).observe(canvas.parentElement);
+    }
+    window.addEventListener('resize', fitPipCamera);
 
     const pipHandle = document.getElementById('pip-resize-handle');
     let isResizingPip = false;
@@ -2181,7 +2018,8 @@ print("Hoàn thành bài thi!")`;
       const pipBox = document.getElementById('pip-camera-box');
       if (currentLesson === 'lesson4' || currentLesson === 'lesson5') {
         pipBox.classList.remove('hidden');
-        renderOnContext(pipCamCtx, currentPipSize, currentPipSize);
+        fitPipCamera();
+        pipCamCtx.drawImage(camCanvas, 0, 0, pipCamCanvas.width, pipCamCanvas.height);
       } else {
         pipBox.classList.add('hidden');
       }
@@ -2190,8 +2028,8 @@ print("Hoàn thành bài thi!")`;
     camCanvas.addEventListener('click', (e) => {
       if (document.getElementById('lesson-select').value !== 'lesson5') return;
       const rect = camCanvas.getBoundingClientRect();
-      roadTarget.pixelX = e.clientX - rect.left;
-      roadTarget.pixelY = e.clientY - rect.top;
+      roadTarget.pixelX = Math.max(0, Math.min(224, (e.clientX - rect.left) * 224 / rect.width));
+      roadTarget.pixelY = Math.max(0, Math.min(224, (e.clientY - rect.top) * 224 / rect.height));
 
       roadTarget.x = ((roadTarget.pixelX / 224.0) - 0.5) * 2.0;
       roadTarget.y = 1.0 - (roadTarget.pixelY / 224.0);
@@ -2334,8 +2172,8 @@ print("Hoàn thành bài thi!")`;
         nextX = Math.max(boundaryShape.x + robot.radius, Math.min(boundaryShape.x + boundaryShape.w - robot.radius, nextX));
         nextY = Math.max(boundaryShape.y + robot.radius, Math.min(boundaryShape.y + boundaryShape.h - robot.radius, nextY));
       } else {
-        nextX = Math.max(25, Math.min(canvas.width - 25, nextX));
-        nextY = Math.max(25, Math.min(canvas.height - 25, nextY));
+        nextX = Math.max(25, Math.min(practiceCatalog.width - 25, nextX));
+        nextY = Math.max(25, Math.min(practiceCatalog.height - 25, nextY));
       }
 
       if (Math.abs(v) > 0.0001) {
@@ -2355,6 +2193,19 @@ print("Hoàn thành bài thi!")`;
       const activeLesson = document.getElementById('lesson-select').value;
       const isTeleopCodeQualified = activeLesson === 'lesson2' && isGamepadLinked && (isTeacherMode || studentCodeRunEligible);
       const isAutonomyCodeQualified = activeLesson !== 'lesson2' && isCodeRunning && (isTeacherMode || (studentCodeRunEligible && studentCodeIssuedMovement));
+      if (activePracticeChallenge) {
+        const m=activePracticeChallenge;
+        const qualified=isTeleopCodeQualified || isAutonomyCodeQualified;
+        const last=m.waypoints[m.waypoints.length-1];
+        if(m.road && qualified && practiceProgress.nextIndex===m.waypoints.length-1 && Math.hypot(robot.x-last.x,robot.y-last.y)<28) pyRobot.stop();
+        const previous=practiceProgress;
+        practiceProgress=practiceCatalog.advance(m,previous,{x:robot.x,y:robot.y,speed:Math.max(Math.abs(robot.leftSpeed),Math.abs(robot.rightSpeed)),qualified,manual:isDraggingRobot||studentManualInterventionThisRun},dt);
+        waypoints.forEach((wp,i)=>{wp.reached=i<practiceProgress.nextIndex;});
+        if(practiceProgress.nextIndex!==previous.nextIndex) updateCheckpointHUD();
+        if(practiceProgress.failed && !previous.failed){pyRobot.stop();stopExecutionRequested=true;isGamepadLinked=false;logOutput('Chưa đạt giới hạn an toàn. Nhấn Đặt lại để thử lại.', 'err');}
+        if(practiceProgress.complete)pyRobot.stop();
+        updatePracticeStatus();
+      } else {
       if (waypoints.length > 0 && (isTeleopCodeQualified || isAutonomyCodeQualified) &&
           !isDraggingRobot && (isTeacherMode || !studentManualInterventionThisRun)) {
         const nextTargetIndex = waypoints.findIndex(wp => !wp.reached);
@@ -2366,6 +2217,8 @@ print("Hoàn thành bài thi!")`;
             updateCheckpointHUD();
           }
         }
+      }
+
       }
 
       document.getElementById('hud-x').innerText = robot.x.toFixed(0);
@@ -2389,16 +2242,16 @@ print("Hoàn thành bài thi!")`;
     function drawArena() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
-      ctx.scale(zoomLevel, zoomLevel);
+      ctx.scale(getArenaScale(), getArenaScale());
 
       ctx.strokeStyle = arenaPalette.grid;
       ctx.lineWidth = 1;
       const gridSize = 40;
-      for (let x = 0; x < canvas.width / zoomLevel; x += gridSize) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height / zoomLevel); ctx.stroke();
+      for (let x = 0; x < practiceCatalog.width; x += gridSize) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, practiceCatalog.height); ctx.stroke();
       }
-      for (let y = 0; y < canvas.height / zoomLevel; y += gridSize) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width / zoomLevel, y); ctx.stroke();
+      for (let y = 0; y < practiceCatalog.height; y += gridSize) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(practiceCatalog.width, y); ctx.stroke();
       }
 
       if (currentTrackMode === 'racetrack' || currentTrackMode.startsWith('exam_lesson4') || currentTrackMode.startsWith('exam_lesson5')) {
@@ -2904,7 +2757,7 @@ print("Hoàn thành bài thi!")`;
             }
 
             for (let c = 0; c < count; c++) {
-              if (stopExecutionRequested) break;
+              if (stopExecutionRequested || (activePracticeChallenge && practiceProgress.complete)) break;
               env.vars[varName] = c;
 
               if (loopBody.some(l => l.includes('get_lidar_distance') || l.includes('kc <') || l.includes('kc<'))) {
@@ -2926,6 +2779,7 @@ print("Hoàn thành bài thi!")`;
                 }
               }
               else if (loopBody.some(l => l.includes('get_road_center_x'))) {
+                if(studentCodeRunEligible)studentCodeIssuedMovement=true;
                 const x = pyRobot.get_road_center_x();
                 const steerGain = parseFloat(document.getElementById('slider-steer-gain')?.value || 0.04);
                 const speedGain = parseFloat(document.getElementById('slider-speed-gain')?.value || 0.28);
@@ -2967,6 +2821,7 @@ print("Hoàn thành bài thi!")`;
       initAudio();
       if (isCodeRunning) return;
       const isExamRun = isRandomExamModeActive();
+      if(activePracticeChallenge)resetRobotPosition();
       isCodeRunning = true;
       stopExecutionRequested = false;
 
@@ -3097,102 +2952,50 @@ print("Hoàn thành bài thi!")`;
     // ==========================================
     // 6. THAY ĐỔI BÀI & CÁC BƯỚC
     // ==========================================
-    function switchPS4Maze(mazeType) {
+    function switchPS4Maze(mode) {
       if (blockNavigationDuringExam()) return;
-      ['free', 'maze_s', 'maze_room', 'maze_complex'].forEach(k => {
-        const btn = document.getElementById(`btn-ps4-${k}`);
-        if (btn) btn.className = "px-2.5 py-1 text-xs bg-white hover:bg-blue-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition";
-      });
-      const activeBtn = document.getElementById(`btn-ps4-${mazeType}`);
-      if (activeBtn) activeBtn.className = "px-2.5 py-1 text-xs bg-blue-600 text-white font-semibold rounded shadow-xs transition";
+      setupPS4Maze(mode);setPracticeButtonState('lesson2',mode);updateCodeEditorContent();
+    }
 
-      const badge = document.getElementById('ps4-track-badge');
-      if (mazeType === 'maze_s') badge.innerText = "Sa bàn: Mê cung chữ S (1 -> 2 -> Đích)";
-      else if (mazeType === 'maze_room') badge.innerText = "Sa bàn: Vượt phòng (A -> B -> Đích)";
-      else if (mazeType === 'maze_complex') badge.innerText = "Sa bàn: Mê cung đa ngõ (1 -> 2 -> Đích)";
-      else badge.innerText = "Sa bàn: Tự do";
 
-      setupPS4Maze(mazeType);
+    function switchLesson4Step(step) {
+      if (blockNavigationDuringExam()) return;
+      currentLesson4Step=Number(step);applyPracticeChallenge('lesson4',step);setPracticeButtonState('lesson4',step);
+      ['widget-collector-controls','widget-road-collection','widget-road-live-sliders'].forEach(id=>document.getElementById(id).classList.add('hidden'));
       updateCodeEditorContent();
     }
 
-    function switchLesson4Step(stepNum) {
+
+    function switchLesson5Step(step) {
       if (blockNavigationDuringExam()) return;
-      currentLesson4Step = stepNum;
-      [1, 2, 4].forEach(n => {
-        const btn = document.getElementById(`btn-b4-step${n}`);
-        if (btn) btn.className = "px-2.5 py-1 text-xs bg-white hover:bg-indigo-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition";
-      });
-      const activeBtn = document.getElementById(`btn-b4-step${stepNum}`);
-      if (activeBtn) activeBtn.className = "px-2.5 py-1 text-xs bg-indigo-600 text-white font-semibold rounded shadow-xs transition";
-
-      const stepData = LESSON_4_STEPS[stepNum];
-      document.getElementById('step-badge-4').innerText = stepData.badge;
-      document.getElementById('lesson-intro-block').innerHTML = stepData.intro;
-
-      document.getElementById('widget-collector-controls').classList.toggle('hidden', stepNum !== 1);
-      document.getElementById('widget-road-collection').classList.add('hidden');
-      document.getElementById('widget-road-live-sliders').classList.add('hidden');
-
+      currentLesson5Step=Number(step);applyPracticeChallenge('lesson5',step);setPracticeButtonState('lesson5',step);
+      ['widget-collector-controls','widget-road-collection'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+      document.getElementById('widget-road-live-sliders').classList.remove('hidden');
       updateCodeEditorContent();
     }
 
-    function switchLesson5Step(stepNum) {
-      if (blockNavigationDuringExam()) return;
-      currentLesson5Step = stepNum;
-      [1, 2, 4].forEach(n => {
-        const btn = document.getElementById(`btn-b5-step${n}`);
-        if (btn) btn.className = "px-2.5 py-1 text-xs bg-white hover:bg-teal-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition";
-      });
-      const activeBtn = document.getElementById(`btn-b5-step${stepNum}`);
-      if (activeBtn) activeBtn.className = "px-2.5 py-1 text-xs bg-teal-600 text-white font-semibold rounded shadow-xs transition";
-
-      const stepData = LESSON_5_STEPS[stepNum];
-      document.getElementById('step-badge-5').innerText = stepData.badge;
-      document.getElementById('lesson-intro-block').innerHTML = stepData.intro;
-
-      document.getElementById('widget-collector-controls').classList.add('hidden');
-      document.getElementById('widget-road-collection').classList.toggle('hidden', stepNum !== 1);
-      document.getElementById('widget-road-live-sliders').classList.toggle('hidden', stepNum !== 4);
-
-      updateCodeEditorContent();
-    }
 
     function switchTrackChallenge(mode) {
       if (blockNavigationDuringExam()) return;
-      ['empty', 'square', 'zigzag'].forEach(k => {
-        const btn = document.getElementById(`btn-mode-${k}`);
-        if (btn) btn.className = "px-2.5 py-1 text-xs bg-white hover:bg-slate-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition";
-      });
-      const activeBtn = document.getElementById(`btn-mode-${mode}`);
-      if (activeBtn) activeBtn.className = "px-2.5 py-1 text-xs bg-blue-600 text-white font-semibold rounded shadow-xs transition";
-
-      const preset = CHALLENGE_PRESETS[mode];
-      document.getElementById('current-track-badge').innerText = `Sa bàn: ${preset.name}`;
-      document.getElementById('lesson-intro-block').innerHTML = preset.intro;
-
-      setupTrack(mode);
-      updateCodeEditorContent();
+      setupTrack(mode); setPracticeButtonState('lesson1',mode);updateCodeEditorContent();
     }
 
-    function switchLidarArena(arenaType) {
+
+    function switchLidarArena(mode) {
       if (blockNavigationDuringExam()) return;
-      ['maze', 'circle', 'box', 'free'].forEach(k => {
-        const btn = document.getElementById(`btn-lidar-${k}`);
-        if (btn) btn.className = "px-2.5 py-1 text-xs bg-white hover:bg-purple-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition";
-      });
-      const activeBtn = document.getElementById(`btn-lidar-${arenaType === 'freeroam' ? 'free' : arenaType}`);
-      if (activeBtn) activeBtn.className = "px-2.5 py-1 text-xs bg-purple-700 text-white font-semibold rounded shadow-xs transition";
-
-      const badge = document.getElementById('lidar-track-badge');
-      if (arenaType === 'maze') badge.innerText = "Môi trường: Mê cung Tường";
-      else if (arenaType === 'circle') badge.innerText = "Môi trường: Đấu trường Tròn";
-      else if (arenaType === 'box') badge.innerText = "Môi trường: Phòng kín Chữ nhật";
-      else badge.innerText = "Môi trường: Tự do";
-
-      setupLidarTrack(arenaType);
-      updateCodeEditorContent();
+      setupLidarTrack(mode);setPracticeButtonState('lesson3',mode);updateCodeEditorContent();
     }
+
+    function setPracticeButtonState(lesson,key) {
+      document.querySelectorAll('[data-practice-lesson="'+lesson+'"]').forEach(button=>{
+        const selected=button.dataset.practiceKey===String(key);
+        button.setAttribute('aria-pressed',String(selected));button.classList.toggle('practice-selected',selected);
+      });
+      const mission=activePracticeChallenge;
+      const badgeId={lesson1:'current-track-badge',lesson2:'ps4-track-badge',lesson3:'lidar-track-badge',lesson4:'step-badge-4',lesson5:'step-badge-5'}[lesson];
+      document.getElementById(badgeId).textContent=mission.name;
+    }
+
 
     function resetNotebookCode() {
       updateCodeEditorContent();
@@ -3206,6 +3009,7 @@ print("Hoàn thành bài thi!")`;
         return;
       }
 
+      if (isCodeRunning) {e.target.value = activePracticeChallenge?.lesson || 'lesson1';logOutput('Hãy Dừng trước khi đổi bài.', 'info');return;}
       const key = e.target.value;
       const sub1 = document.getElementById('challenge-control-box-1');
       const sub2 = document.getElementById('challenge-control-box-2');
@@ -3254,21 +3058,10 @@ print("Hoàn thành bài thi!")`;
         sub4.classList.remove('hidden');
         cameraPanel.classList.remove('hidden');
         gamepadPanel.classList.remove('hidden');
-        waypoints = [];
-        document.getElementById('checkpoint-hud').classList.add('hidden');
-        boundaryShape = null;
-        currentTrackMode = 'empty';
-        robot.startPos = { x: 260, y: 260, angle: 0 };
-        obstacles = [
-          { x: 380, y: 240, w: 40, h: 40 },
-          { x: 260, y: 130, r: 18, type: 'pylon' }
-        ];
-        resetRobotPosition();
         switchLesson4Step(1);
       } else if (key === 'lesson5') {
         sub5.classList.remove('hidden');
         cameraPanel.classList.remove('hidden');
-        setupTrack('racetrack');
         switchLesson5Step(1);
       }
     });
@@ -3500,10 +3293,11 @@ print("Hoàn thành bài thi!")`;
       const base = document.getElementById(baseId);
       const handle = document.getElementById(handleId);
       let active = false;
-      const maxDist = 24;
 
       function handleMove(clientX, clientY) {
         const rect = base.getBoundingClientRect();
+        const handleRect = handle.getBoundingClientRect();
+        const maxDist = Math.max(1, (Math.min(rect.width, rect.height) - Math.max(handleRect.width, handleRect.height)) / 2 - 2);
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
         let dy = clientY - centerY;

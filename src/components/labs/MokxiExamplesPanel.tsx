@@ -52,7 +52,7 @@ export const MokxiExamplesPanel: React.FC<MokxiExamplesPanelProps> = ({ active, 
           {topics.map((id) => <option key={id} value={id}>{MOKXI_EXAMPLE_TOPIC_LABELS[id] ?? id}</option>)}
         </select>
       </div>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400">Nạp ví dụ để thay bàn mạch hiện tại. Bo mạch dùng code mẫu mặc định. Tối đa 18 linh kiện / 24 dây.</p>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">Nạp ví dụ để thay bàn mạch hiện tại. Bo mạch dùng code mẫu mặc định. Bàn mạch tối đa 9 linh kiện / 24 dây. Ví dụ vượt giới hạn sẽ không được nạp.</p>
       {!examples && !indexError && <p role="status" className="text-xs">Đang tải danh mục ví dụ…</p>}
       {indexError && <div role="alert" className="text-xs text-red-600">{indexError} <button type="button" onClick={() => setRetry((n) => n + 1)} className="underline cursor-pointer">Thử lại</button></div>}
       {loadError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{loadError}</p>}

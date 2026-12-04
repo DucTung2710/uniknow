@@ -630,6 +630,212 @@ body.jetbot-studio {
 }
 #pip-camera-box {
   border-color: #475569;
+  width: var(--pip-size, 190px);
+  max-width: calc(100% - 24px);
+  padding: 4px;
+}
+#pipCameraCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  flex: none;
+}
+.pip-camera-toolbar {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 0 4px;
+}
+.jetbot-studio #pip-camera-box button {
+  min-height: 22px;
+  min-width: 22px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  border-color: #475569;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 9px;
+}
+.jetbot-studio #pip-resize-handle {
+  width: 20px;
+  height: 20px;
+  background: #0284c7;
+  color: white;
+}
+#camera-ui-panel,
+#gamepad-ui-panel {
+  container-type: inline-size;
+}
+.gamepad-panel-heading,
+#camera-ui-panel > div:first-child {
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+.gamepad-panel-status,
+#camera-ui-panel > div:first-child > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 0;
+}
+.gamepad-panel-status > span {
+  margin-left: 0;
+  font-size: 10px;
+}
+.jetbot-studio .ps4-body {
+  width: 100%;
+  max-width: 460px;
+  padding: 14px 18px;
+  border-radius: 36px 36px 48px 48px;
+}
+.ps4-top-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  gap: 12px;
+  padding: 0;
+  margin-bottom: 10px;
+}
+.ps4-lightbar {
+  width: min(100%, 128px);
+  justify-self: center;
+}
+.ps4-main-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 84px;
+  gap: 8px;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.ps4-center {
+  min-width: 0;
+}
+.ps4-touchpad {
+  width: min(100%, 128px);
+  height: 52px;
+  font-size: 9px;
+}
+.jetbot-studio .ps4-body button {
+  min-height: 0;
+  padding: 0;
+  background: #1e293b;
+  color: #cbd5e1;
+  border-color: #475569;
+  font-size: 10px;
+  touch-action: none;
+}
+.jetbot-studio .ps4-body button:hover {
+  background: #334155;
+  color: #f8fafc;
+  border-color: #94a3b8;
+}
+.jetbot-studio .ps4-top-row button {
+  height: 24px;
+  font-size: 9px;
+  border-radius: 6px;
+}
+.jetbot-studio .ps4-body :is(.ps4-btn, .ps4-dpad-btn),
+.ps4-dpad-center {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.ps4-dpad-center {
+  border: 0;
+}
+.jetbot-studio .ps4-body .ps4-dpad-btn {
+  border-radius: 4px;
+}
+.jetbot-studio .ps4-body .ps4-btn {
+  border-radius: 50%;
+  font-size: 16px;
+}
+.ps4-face-buttons > *,
+.ps4-face-buttons > div > * {
+  margin: 0;
+}
+.ps4-face-buttons > div {
+  gap: 28px;
+}
+.jetbot-studio .ps4-body #btn-triangle { color: #6ee7b7; }
+.jetbot-studio .ps4-body #btn-square { color: #f9a8d4; }
+.jetbot-studio .ps4-body #btn-circle { color: #fda4af; }
+.jetbot-studio .ps4-body #btn-cross { color: #7dd3fc; }
+.jetbot-studio .ps4-body .ps4-home {
+  width: 24px;
+  height: 24px;
+  margin-top: 6px;
+  border-radius: 50%;
+}
+.ps4-analog-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 8px;
+}
+.ps4-analog-row > div {
+  min-width: 0;
+  text-align: center;
+}
+.ps4-analog-row > div > div:first-child {
+  font-size: 9px;
+}
+.ps4-analog-base {
+  width: clamp(52px, 18cqw, 72px);
+  height: auto;
+  aspect-ratio: 1;
+  border-width: 2px;
+}
+.ps4-analog-stick {
+  width: 52%;
+  height: 52%;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+.ps4-analog-stick::after {
+  width: 46%;
+  height: 46%;
+  top: 27%;
+  left: 27%;
+}
+.ps4-analog-row > div > div:last-child {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.camera-panel-content {
+  display: grid;
+  grid-template-columns: minmax(0, 224px) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.camera-preview {
+  width: 100%;
+  max-width: 228px;
+  justify-self: center;
+}
+#cameraCanvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.camera-panel-controls { min-width: 0; }
+@container (max-width: 480px) {
+  .camera-panel-content { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 340px) {
+  .jetbot-studio .ps4-body { padding: 12px; }
+  .ps4-main-row { grid-template-columns: 72px minmax(0, 1fr) 72px; gap: 6px; }
+  .jetbot-studio .ps4-body :is(.ps4-btn, .ps4-dpad-btn),
+  .ps4-dpad-center { width: 24px; height: 24px; }
+  .ps4-face-buttons > div { gap: 24px; }
+  .ps4-touchpad { height: 44px; font-size: 8px; }
+}
+@container (max-width: 250px) {
+  .ps4-main-row { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; }
+  .ps4-center { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .ps4-top-row { grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 6px; }
 }
 @media (max-width: 1100px) {
   #role-badge,
@@ -648,3 +854,6 @@ body.jetbot-studio {
     transition: none;
   }
 }
+
+/* Active practice mission, shared by all five lessons. */
+[data-practice-lesson].practice-selected { background: var(--lab-soft, #fff0e2); color: var(--lab-accent, #c2410c); border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }

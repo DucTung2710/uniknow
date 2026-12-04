@@ -9,7 +9,7 @@ import * as icons from 'lucide-react';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const lab = path.join(root, 'public/labs/jetbotsim');
-const contents = await Promise.all(['index.html', 'js/app.js', 'js/lab-bridge.js'].map(async (name) => ({
+const contents = await Promise.all(['index.html', 'js/app.js', 'js/lab-bridge.js', 'js/challenge-catalog.js'].map(async (name) => ({
   content: await fs.readFile(path.join(lab, name), 'utf8'), extension: path.extname(name).slice(1),
 })));
 const scanner = new Scanner({ sources: [] });

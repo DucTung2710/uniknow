@@ -84,151 +84,59 @@
     <div id="notebook-panel" class="w-1/2 h-full overflow-y-auto bg-white p-6 space-y-4 border-r border-gray-200">
 
       <div class="studio-panel-heading"><span><i class="fa-solid fa-graduation-cap"></i> Notebook Python</span><span class="studio-file-tag">main.py</span></div>
-      <!-- SUB BAR 1: TÙY CHỌN BÀI 1 -->
-      <div id="challenge-control-box-1" class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-800 flex items-center">
-            <i class="fa-solid fa-flag mr-1.5 text-blue-600 text-sm"></i> Tùy chọn Sa bàn Bài 1:
-          </span>
-          <span id="current-track-badge" class="text-[11px] font-semibold text-slate-500 bg-white px-2 py-0.5 rounded border border-gray-200">
-            Sa bàn: Trống
-          </span>
-        </div>
+      <section id="challenge-control-box-1" class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2" aria-label="Thử thách Di chuyển">
+        <div class="flex items-center justify-between"><strong class="text-xs">Thử thách Di chuyển</strong><span id="current-track-badge" class="text-xs">Giao hàng thẳng</span></div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btn-mode-empty" onclick="switchTrackChallenge('empty')" class="px-2.5 py-1 text-xs bg-blue-600 text-white font-semibold rounded shadow-xs transition">
-            <i class="fa-solid fa-border-none mr-1"></i> Sa bàn Trống (Cơ bản)
-          </button>
-          <button id="btn-mode-square" onclick="switchTrackChallenge('square')" class="px-2.5 py-1 text-xs bg-white hover:bg-amber-50 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            <i class="fa-regular fa-square mr-1 text-amber-600"></i> Thử thách: Hình Vuông
-          </button>
-          <button id="btn-mode-zigzag" onclick="switchTrackChallenge('zigzag')" class="px-2.5 py-1 text-xs bg-white hover:bg-amber-50 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            <i class="fa-solid fa-wave-square mr-1 text-amber-600"></i> Thử thách: Zic-zắc
-          </button>
-
-          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 1 -->
-          <button id="btn-exam-mode-1" onclick="startRandomExamMode('lesson1')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
-            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (Đề ngẫu nhiên)
-          </button>
+          <button type="button" data-practice-lesson="lesson1" data-practice-key="empty" aria-pressed="true" onclick="switchTrackChallenge('empty')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition practice-selected">Giao hàng thẳng</button>
+          <button type="button" data-practice-lesson="lesson1" data-practice-key="square" aria-pressed="false" onclick="switchTrackChallenge('square')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Góc rẽ nhà kho</button>
+          <button type="button" data-practice-lesson="lesson1" data-practice-key="zigzag" aria-pressed="false" onclick="switchTrackChallenge('zigzag')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Ba trạm tiếp tế</button>
+          <button type="button" id="btn-exam-mode-1" onclick="startRandomExamMode('lesson1')" class="hidden px-2.5 py-1 text-xs bg-rose-600 text-white font-bold rounded"><i class="fa-solid fa-dice"></i> Bài kiểm tra ngẫu nhiên</button>
         </div>
-      </div>
+      </section>
 
-      <!-- SUB BAR 2: TÙY CHỌN SA BÀN MÊ CUNG TAY CẦM PS4 -->
-      <div id="challenge-control-box-2" class="hidden p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-blue-900 flex items-center">
-            <i class="fa-solid fa-gamepad mr-1.5 text-blue-600 text-sm"></i> Thử thách lái tay cầm PS4 qua Mê Cung (Đi theo thứ tự):
-          </span>
-          <span id="ps4-track-badge" class="text-[11px] font-semibold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200">
-            Sa bàn: Tự do
-          </span>
-        </div>
+      <section id="challenge-control-box-2" class="hidden p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2" aria-label="Thử thách Tay cầm">
+        <div class="flex items-center justify-between"><strong class="text-xs">Thử thách Tay cầm</strong><span id="ps4-track-badge" class="text-xs">Đỗ xe vào bến</span></div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btn-ps4-free" onclick="switchPS4Maze('free')" class="px-2.5 py-1 text-xs bg-blue-600 text-white font-semibold rounded shadow-xs transition">
-            <i class="fa-solid fa-border-none mr-1"></i> Tự do (Mặt sàn trống)
-          </button>
-          <button id="btn-ps4-maze-s" onclick="switchPS4Maze('maze_s')" class="px-2.5 py-1 text-xs bg-white hover:bg-blue-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            <i class="fa-solid fa-shuffle mr-1 text-blue-600"></i> Mê cung chữ S (1 -> 2 -> Đích)
-          </button>
-          <button id="btn-ps4-maze-room" onclick="switchPS4Maze('maze_room')" class="px-2.5 py-1 text-xs bg-white hover:bg-blue-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            <i class="fa-solid fa-door-open mr-1 text-blue-600"></i> Vượt phòng (A -> B -> Đích)
-          </button>
-          <button id="btn-ps4-maze-complex" onclick="switchPS4Maze('maze_complex')" class="px-2.5 py-1 text-xs bg-white hover:bg-blue-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            <i class="fa-solid fa-network-wired mr-1 text-blue-600"></i> Mê cung đa ngõ (1 -> 2 -> Đích)
-          </button>
-
-          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 2 -->
-          <button id="btn-exam-mode-2" onclick="startRandomExamMode('lesson2')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
-            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (Mê cung ngẫu nhiên)
-          </button>
+          <button type="button" data-practice-lesson="lesson2" data-practice-key="free" aria-pressed="true" onclick="switchPS4Maze('free')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition practice-selected">Đỗ xe vào bến</button>
+          <button type="button" data-practice-lesson="lesson2" data-practice-key="maze_s" aria-pressed="false" onclick="switchPS4Maze('maze_s')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Giao thư khu phố</button>
+          <button type="button" data-practice-lesson="lesson2" data-practice-key="maze_room" aria-pressed="false" onclick="switchPS4Maze('maze_room')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Cứu hộ hai trạm</button>
+          <button type="button" data-practice-lesson="lesson2" data-practice-key="maze_complex" aria-pressed="false" onclick="switchPS4Maze('maze_complex')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Vận chuyển kho hàng</button>
+          <button type="button" id="btn-exam-mode-2" onclick="startRandomExamMode('lesson2')" class="hidden px-2.5 py-1 text-xs bg-rose-600 text-white font-bold rounded"><i class="fa-solid fa-dice"></i> Bài kiểm tra ngẫu nhiên</button>
         </div>
-      </div>
+      </section>
 
-      <!-- SUB BAR 3: TÙY CHỌN BÀI 3 (LIDAR) -->
-      <div id="challenge-control-box-3" class="hidden p-3 bg-purple-50 border border-purple-200 rounded-lg space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-purple-900 flex items-center">
-            <i class="fa-solid fa-radar mr-1.5 text-purple-600 text-sm"></i> Sa bàn Môi trường LiDAR:
-          </span>
-          <span id="lidar-track-badge" class="text-[11px] font-semibold text-purple-700 bg-white px-2 py-0.5 rounded border border-purple-200">
-            Môi trường: Mê cung tường
-          </span>
-        </div>
+      <section id="challenge-control-box-3" class="hidden p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2" aria-label="Thử thách LiDAR">
+        <div class="flex items-center justify-between"><strong class="text-xs">Thử thách LiDAR</strong><span id="lidar-track-badge" class="text-xs">Hành lang an toàn</span></div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btn-lidar-maze" onclick="switchLidarArena('maze')" class="px-2.5 py-1 text-xs bg-purple-700 text-white font-semibold rounded shadow-xs transition">
-            <i class="fa-solid fa-bars-staggered mr-1"></i> Mê cung Tường
-          </button>
-          <button id="btn-lidar-circle" onclick="switchLidarArena('circle')" class="px-2.5 py-1 text-xs bg-white hover:bg-purple-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            <i class="fa-regular fa-circle mr-1 text-purple-600"></i> Đấu trường Tròn
-          </button>
-          <button id="btn-lidar-box" onclick="switchLidarArena('box')" class="px-2.5 py-1 text-xs bg-white hover:bg-purple-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            <i class="fa-regular fa-square mr-1 text-purple-600"></i> Phòng kín Chữ nhật
-          </button>
-          <button id="btn-lidar-free" onclick="switchLidarArena('freeroam')" class="px-2.5 py-1 text-xs bg-white hover:bg-purple-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            <i class="fa-solid fa-hand-pointer mr-1 text-purple-600"></i> Đặt vật cản tự do
-          </button>
-
-          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 3 -->
-          <button id="btn-exam-mode-3" onclick="startRandomExamMode('lesson3')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
-            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (LiDAR cản ngẫu nhiên)
-          </button>
+          <button type="button" data-practice-lesson="lesson3" data-practice-key="maze" aria-pressed="true" onclick="switchLidarArena('maze')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition practice-selected">Hành lang an toàn</button>
+          <button type="button" data-practice-lesson="lesson3" data-practice-key="circle" aria-pressed="false" onclick="switchLidarArena('circle')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Đảo kiểm tra cảm biến</button>
+          <button type="button" data-practice-lesson="lesson3" data-practice-key="box" aria-pressed="false" onclick="switchLidarArena('box')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Kho hàng nhiều lối</button>
+          <button type="button" data-practice-lesson="lesson3" data-practice-key="freeroam" aria-pressed="false" onclick="switchLidarArena('freeroam')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Cửa thoát so le</button>
+          <button type="button" id="btn-exam-mode-3" onclick="startRandomExamMode('lesson3')" class="hidden px-2.5 py-1 text-xs bg-rose-600 text-white font-bold rounded"><i class="fa-solid fa-dice"></i> Bài kiểm tra ngẫu nhiên</button>
         </div>
-      </div>
+      </section>
 
-      <!-- SUB BAR 4: CÁC BƯỚC BÀI 4 (COLLISION AVOIDANCE) -->
-      <div id="challenge-control-box-4" class="hidden p-3 bg-indigo-50 border border-indigo-200 rounded-lg space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-indigo-900 flex items-center">
-            <i class="fa-solid fa-brain mr-1.5 text-indigo-600 text-sm"></i> Quy trình Collision Avoidance:
-          </span>
-          <span id="step-badge-4" class="text-[11px] font-semibold text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-200">
-            Bước 1: Thu thập Dataset
-          </span>
-        </div>
+      <section id="challenge-control-box-4" class="hidden p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2" aria-label="Thử thách Camera AI">
+        <div class="flex items-center justify-between"><strong class="text-xs">Thử thách Camera AI</strong><span id="step-badge-4" class="text-xs">Cổng kiểm tra Camera</span></div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btn-b4-step1" onclick="switchLesson4Step(1)" class="px-2.5 py-1 text-xs bg-indigo-600 text-white font-semibold rounded shadow-xs transition">
-            1. Data Collection
-          </button>
-          <button id="btn-b4-step2" onclick="switchLesson4Step(2)" class="px-2.5 py-1 text-xs bg-white hover:bg-indigo-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            2. Train ResNet-18
-          </button>
-          <button id="btn-b4-step4" onclick="switchLesson4Step(4)" class="px-2.5 py-1 text-xs bg-white hover:bg-indigo-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            3. Live Demo TRT
-          </button>
-
-          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 4 -->
-          <button id="btn-exam-mode-4" onclick="startRandomExamMode('lesson4')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
-            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (Vật cản AI ngẫu nhiên)
-          </button>
+          <button type="button" data-practice-lesson="lesson4" data-practice-key="1" aria-pressed="true" onclick="switchLesson4Step('1')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition practice-selected">Cổng kiểm tra Camera</button>
+          <button type="button" data-practice-lesson="lesson4" data-practice-key="2" aria-pressed="false" onclick="switchLesson4Step('2')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Tránh kiện hàng</button>
+          <button type="button" data-practice-lesson="lesson4" data-practice-key="4" aria-pressed="false" onclick="switchLesson4Step('4')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Tuần tra sân trường</button>
+          <button type="button" id="btn-exam-mode-4" onclick="startRandomExamMode('lesson4')" class="hidden px-2.5 py-1 text-xs bg-rose-600 text-white font-bold rounded"><i class="fa-solid fa-dice"></i> Bài kiểm tra ngẫu nhiên</button>
         </div>
-      </div>
+      </section>
 
-      <!-- SUB BAR 5: CÁC BƯỚC BÀI 5 (ROAD FOLLOWING) -->
-      <div id="challenge-control-box-5" class="hidden p-3 bg-teal-50 border border-teal-200 rounded-lg space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-teal-900 flex items-center">
-            <i class="fa-solid fa-road mr-1.5 text-teal-600 text-sm"></i> Quy trình Road Following (NVIDIA):
-          </span>
-          <span id="step-badge-5" class="text-[11px] font-semibold text-teal-700 bg-white px-2 py-0.5 rounded border border-teal-200">
-            Bước 1: data_collection.ipynb
-          </span>
-        </div>
+      <section id="challenge-control-box-5" class="hidden p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2" aria-label="Thử thách Bám làn">
+        <div class="flex items-center justify-between"><strong class="text-xs">Thử thách Bám làn</strong><span id="step-badge-5" class="text-xs">Vòng chạy khởi động</span></div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="btn-b5-step1" onclick="switchLesson5Step(1)" class="px-2.5 py-1 text-xs bg-teal-600 text-white font-semibold rounded shadow-xs transition">
-            1. Data Collection (Chấm điểm x, y)
-          </button>
-          <button id="btn-b5-step2" onclick="switchLesson5Step(2)" class="px-2.5 py-1 text-xs bg-white hover:bg-teal-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            2. Train Regression Model
-          </button>
-          <button id="btn-b5-step4" onclick="switchLesson5Step(4)" class="px-2.5 py-1 text-xs bg-white hover:bg-teal-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
-            3. Live Demo (Xe tự bám làn đường)
-          </button>
-
-          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 5 -->
-          <button id="btn-exam-mode-5" onclick="startRandomExamMode('lesson5')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
-            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (Đường đua ngẫu nhiên)
-          </button>
+          <button type="button" data-practice-lesson="lesson5" data-practice-key="1" aria-pressed="true" onclick="switchLesson5Step('1')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition practice-selected">Vòng chạy khởi động</button>
+          <button type="button" data-practice-lesson="lesson5" data-practice-key="2" aria-pressed="false" onclick="switchLesson5Step('2')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Đường hẹp chính xác</button>
+          <button type="button" data-practice-lesson="lesson5" data-practice-key="4" aria-pressed="false" onclick="switchLesson5Step('4')" class="px-2.5 py-1 text-xs bg-white text-slate-700 font-semibold border border-gray-300 rounded transition">Vòng bền hai lượt</button>
+          <button type="button" id="btn-exam-mode-5" onclick="startRandomExamMode('lesson5')" class="hidden px-2.5 py-1 text-xs bg-rose-600 text-white font-bold rounded"><i class="fa-solid fa-dice"></i> Bài kiểm tra ngẫu nhiên</button>
         </div>
-      </div>
+      </section>
+
+      <p id="practice-status" role="status" aria-live="polite" class="text-xs text-slate-600"></p>
 
       <!-- Description Block -->
       <details class="studio-lesson-intro"><summary>Mục tiêu bài học <i class="fa-solid fa-caret-down"></i></summary><div id="lesson-intro-block" class="text-sm text-slate-700 space-y-1.5 leading-relaxed"></div></details>
@@ -274,15 +182,15 @@
           </div>
         </div>
 
-        <div class="flex flex-col md:flex-row items-center gap-5 justify-center">
-          <div class="border-2 border-slate-700 bg-black rounded-lg overflow-hidden shadow-md flex flex-col items-center relative">
+        <div class="camera-panel-content">
+          <div class="camera-preview border-2 border-slate-700 bg-black rounded-lg overflow-hidden shadow-md flex flex-col items-center relative">
             <canvas id="cameraCanvas" width="224" height="224" class="block w-[224px] h-[224px] cursor-crosshair"></canvas>
             <div id="cam-helper-label" class="w-full bg-slate-900 text-slate-400 text-[10px] font-mono px-2 py-0.5 text-center border-t border-slate-700">
               CSI Camera Feed 224x224
             </div>
           </div>
 
-          <div class="flex-1 w-full space-y-3 bg-white p-3 rounded-lg border border-gray-200">
+          <div class="camera-panel-controls flex-1 w-full space-y-3 bg-white p-3 rounded-lg border border-gray-200">
             <!-- Widget Bài 4 -->
             <div id="widget-collector-controls" class="space-y-2.5 hidden">
               <div class="text-xs font-bold text-slate-700 border-b pb-1">Bộ công cụ Dataset (Collision Avoidance):</div>
@@ -355,12 +263,12 @@
 
       <!-- TAY CẦM PS4 DUALSHOCK ẢO (HIỂN THỊ Ở BÀI 2 VÀ BÀI 4) -->
       <div id="gamepad-ui-panel" class="hidden border border-slate-300 bg-slate-100 p-4 rounded-2xl shadow-sm space-y-3">
-        <div class="flex items-center justify-between">
+        <div class="gamepad-panel-heading flex items-center justify-between">
           <div class="flex items-center space-x-2">
             <i class="fa-brands fa-playstation text-blue-600 text-xl"></i>
             <span class="font-bold text-sm text-slate-800">Tay Cầm PS4 DualShock Controller</span>
           </div>
-          <div class="flex items-center space-x-2">
+          <div class="gamepad-panel-status flex items-center space-x-2">
             <span id="link-status-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-300">
               <i class="fa-solid fa-link-slash mr-1"></i>Chưa kết nối lệnh (Bấm Run để kết nối)
             </span>
@@ -371,34 +279,34 @@
         </div>
 
         <div class="ps4-body p-5 text-white max-w-[460px] mx-auto select-none border border-slate-700">
-          <div class="flex justify-between items-center mb-2 px-6">
+          <div class="ps4-top-row flex justify-between items-center mb-2 px-6">
             <button onclick="handleSpecialButton('SHARE')" class="text-[9px] font-mono bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-600 text-slate-400">SHARE</button>
             <div id="ps4-lightbar-element" class="w-32 ps4-lightbar"></div>
             <button onclick="handleSpecialButton('OPTIONS')" class="text-[9px] font-mono bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-600 text-slate-400">OPTIONS</button>
           </div>
 
-          <div class="flex justify-between items-center px-2 mb-3">
-            <div class="flex flex-col items-center">
+          <div class="ps4-main-row flex justify-between items-center px-2 mb-3">
+            <div class="ps4-dpad flex flex-col items-center">
               <button id="dpad-up" class="ps4-dpad-btn rounded-t" title="Tiến"><i class="fa-solid fa-caret-up"></i></button>
               <div class="flex">
                 <button id="dpad-left" class="ps4-dpad-btn rounded-l" title="Rẽ Trái"><i class="fa-solid fa-caret-left"></i></button>
-                <div class="w-5 h-5 bg-slate-900 border border-slate-700"></div>
+                <div class="ps4-dpad-center w-5 h-5 bg-slate-900 border border-slate-700"></div>
                 <button id="dpad-right" class="ps4-dpad-btn rounded-r" title="Rẽ Phải"><i class="fa-solid fa-caret-right"></i></button>
               </div>
               <button id="dpad-down" class="ps4-dpad-btn rounded-b" title="Lùi"><i class="fa-solid fa-caret-down"></i></button>
             </div>
 
-            <div class="flex flex-col items-center">
+            <div class="ps4-center flex flex-col items-center">
               <div id="ps4-touchpad-element" class="w-32 h-14 ps4-touchpad flex flex-col items-center justify-center text-[10px] text-slate-400 font-mono tracking-wider" title="Rê chuột hoặc lướt cảm ứng để lái xe">
                 <span>TOUCHPAD</span>
                 <span id="touchpad-coords" class="text-[9px] text-sky-400 font-mono">X:0 Y:0</span>
               </div>
-              <button onclick="handleSpecialButton('PS')" class="w-5 h-5 bg-slate-900 hover:bg-slate-800 border border-slate-600 rounded-full flex items-center justify-center text-[9px] text-blue-400 mt-2 shadow" title="Nút Home PS">
+              <button onclick="handleSpecialButton('PS')" class="ps4-home w-5 h-5 bg-slate-900 hover:bg-slate-800 border border-slate-600 rounded-full flex items-center justify-center text-[9px] text-blue-400 mt-2 shadow" title="Nút Home PS" aria-label="Dừng xe bằng nút PS">
                 <i class="fa-brands fa-playstation"></i>
               </button>
             </div>
 
-            <div class="flex flex-col items-center space-y-1">
+            <div class="ps4-face-buttons flex flex-col items-center space-y-1">
               <button id="btn-triangle" class="ps4-btn text-emerald-400 border-emerald-500/40" title="Tam giác: Tiến thẳng">&#9651;</button>
               <div class="flex space-x-3">
                 <button id="btn-square" class="ps4-btn text-pink-400 border-pink-500/40" title="Vuông: Quay 90° Trái">&#9633;</button>
@@ -408,7 +316,7 @@
             </div>
           </div>
 
-          <div class="flex justify-around items-center pt-1 border-t border-slate-700/60">
+          <div class="ps4-analog-row flex justify-around items-center pt-1 border-t border-slate-700/60">
             <div class="flex flex-col items-center">
               <div class="text-[10px] font-bold text-sky-300 mb-1">CẦN L3 (Động cơ Trái)</div>
               <div id="stick-left" class="ps4-analog-base">
@@ -498,7 +406,7 @@
             <i class="fa-solid fa-up-left-and-down-right-and-down-left-and-up-right transform rotate-45 pointer-events-none"></i>
           </div>
 
-          <div class="w-full flex items-center justify-between px-2 py-0.5 text-[10px] font-mono text-sky-400 border-b border-slate-800 mb-1">
+          <div class="pip-camera-toolbar w-full flex items-center justify-between px-2 py-0.5 text-[10px] font-mono text-sky-400 border-b border-slate-800 mb-1">
             <span class="flex items-center"><i class="fa-solid fa-video mr-1 text-red-500 animate-pulse"></i>FPV CAM</span>
 
             <div class="flex items-center space-x-1">
@@ -509,7 +417,7 @@
             </div>
           </div>
 
-          <canvas id="pipCameraCanvas" width="190" height="190" class="rounded border border-slate-800 bg-black"></canvas>
+          <canvas id="pipCameraCanvas" width="224" height="224" class="rounded border border-slate-800 bg-black"></canvas>
         </div>
 
         <div class="studio-telemetry">
@@ -615,6 +523,7 @@
     </div>
   </div>
 
+  <script src="js/challenge-catalog.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
