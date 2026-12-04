@@ -3,16 +3,16 @@
   margin: 0 auto;
   padding: 16px 20px 24px;
   color: var(--text-main);
-  --lab-accent: #c2410c;
-  --lab-soft: #fff0e2;
+  --lab-accent: #047857;
+  --lab-soft: #ecfdf5;
   --lab-line: #e6dfd3;
   --lab-paper: #fffdf9;
   --lab-well: #f3efe6;
   --lab-muted: #57534e;
 }
 .dark .lab-page {
-  --lab-accent: #fb923c;
-  --lab-soft: #39271d;
+  --lab-accent: #6ee7b7;
+  --lab-soft: #123b30;
   --lab-line: #322e2b;
   --lab-paper: #1a191c;
   --lab-well: #242226;

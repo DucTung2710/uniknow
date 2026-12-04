@@ -1,0 +1,51 @@
+/* Shared by the React labs and the sandboxed JetBot document.
+   Color overrides keep legacy utility classes and lazy-loaded panels consistent. */
+:is(.lab-page, .jetbot-studio) {
+  --lab-button-fill: linear-gradient(135deg, #10b981, #059669);
+  --lab-button-border: #10b981;
+  --lab-button-shadow: 0 4px 12px -5px rgb(5 150 105 / .45), inset 0 1px 0 rgb(255 255 255 / .3);
+}
+:is(.lab-page, .jetbot-studio) button,
+.jetbot-studio .studio-more > summary {
+  background: var(--lab-button-fill) !important;
+  border-color: var(--lab-button-border) !important;
+  color: #fff !important;
+  box-shadow: var(--lab-button-shadow) !important;
+}
+:is(.lab-page, .jetbot-studio) button * {
+  color: inherit !important;
+}
+:is(.lab-page, .jetbot-studio) button:hover:not(:disabled),
+.jetbot-studio .studio-more > summary:hover {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+}
+:is(.lab-page, .jetbot-studio) button:is(.is-active, .practice-selected, [aria-selected='true'], [aria-pressed='true'], [aria-checked='true'], [aria-current]),
+.jetbot-studio [id^='challenge-control-box-'] button:is(.bg-blue-600, .bg-purple-700, .bg-indigo-600, .bg-emerald-600, .bg-teal-600) {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  border-color: #065f46 !important;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .5), 0 2px 8px rgb(5 150 105 / .3) !important;
+}
+:is(.lab-page, .jetbot-studio) button:focus-visible,
+.jetbot-studio .studio-more > summary:focus-visible {
+  outline: 3px solid #34d399 !important;
+  outline-offset: 3px;
+}
+:is(.lab-page, .jetbot-studio) button:disabled {
+  background: #d1fae5 !important;
+  border-color: #a7f3d0 !important;
+  color: #536b62 !important;
+  box-shadow: none !important;
+  opacity: .65;
+  cursor: not-allowed;
+}
+.lab-page .uiv-tab-badge,
+.jetbot-studio button kbd {
+  background: rgb(255 255 255 / .2);
+}
+.lab-page .uiv-rocker-switch .uiv-rocker-paddle {
+  background: linear-gradient(90deg, #10b981, #047857) !important;
+}
+.lab-page .uiv-rocker-switch[aria-checked='false'] .uiv-rocker-paddle span:last-child,
+.lab-page .uiv-rocker-switch[aria-checked='true'] .uiv-rocker-paddle span:first-child {
+  opacity: .45;
+}

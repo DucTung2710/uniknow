@@ -163,6 +163,7 @@ export function LabPage() {
 
   return (
     <section className="lab-page" aria-labelledby="lab-title">
+      <link rel="stylesheet" href="/labs/lab-buttons.css" />
       <div ref={workspaceRef} className="lab-workspace">
         <div className="lab-toolbar">
           <div className="lab-workspace-title">
