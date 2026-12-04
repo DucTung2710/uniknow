@@ -368,28 +368,6 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
         </div>
-
-        {/* FPT School Academic Ecosystem Trust Strip (Visible to Guests & Members) */}
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 mt-10">
-          <div className="rounded-2xl bg-[#FFFDF9]/90 dark:bg-[#18181B]/90 border border-[#E6E0D4] dark:border-[#27272A] px-4 sm:px-6 py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xs">
-            <div className="flex flex-wrap items-center gap-3 min-w-0">
-              <FptSchoolLogo className="h-7 w-auto" />
-              <div className="min-w-0">
-                <div className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#C2410C] dark:text-[#FDBA74]">
-                  HỆ SINH THÁI GIÁO DỤC PHỔ THÔNG FPT (FPT SCHOOLS · FSCHOOL)
-                </div>
-                <div className="text-xs text-[#57534E] dark:text-[#A1A1AA]">
-                  Đồng bộ 8 môn chuẩn GDPT 2018 · Trợ lý Kiến FPT · Luyện đề Đẳng cấu &amp; Chấm Python 3 AST
-                </div>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <span className="px-2.5 py-1 rounded-lg bg-[#FAF7F2] dark:bg-[#27272A] border border-[#E6E0D4] dark:border-[#3F3F46] font-mono text-[11px] font-bold text-[#1C1917] dark:text-[#F4F4F5]">
-                🏫 FPT Hòa Lạc · Cầu Giấy · Đà Nẵng · Cần Thơ
-              </span>
-            </div>
-          </div>
-        </div>
       </section>
 
       {currentUser && (
