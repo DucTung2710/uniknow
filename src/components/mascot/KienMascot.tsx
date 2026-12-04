@@ -44,7 +44,10 @@ export const KIEN_EXPRESSION_CYCLE: KienExpression[] = [
 const INK = '#1E293B';
 const EYE = '#0F172A';
 const WHITE = '#FFFFFF';
-const PLATE = '#FFEDD5';
+const FROG_GREEN = '#22C55E';
+const FROG_LIGHT = '#4ADE80';
+const FROG_BELLY = '#DCFCE7';
+const FROG_DARK = '#16A34A';
 const BLUE = '#0066B2';
 const GOLD = '#FACC15';
 
@@ -399,7 +402,7 @@ function ArmSvg({ arm, side }: { arm: ArmPose; side: 'left' | 'right' }) {
   return (
     <g>
       <path d={d} stroke={INK} strokeWidth={18} strokeLinecap="round" />
-      <path d={d} stroke={WHITE} strokeWidth={10} strokeLinecap="round" />
+      <path d={d} stroke={FROG_LIGHT} strokeWidth={10} strokeLinecap="round" />
       {arm.hold && (
         <g transform={`translate(${fmt(hx)} ${fmt(hy - 24)}) rotate(-8)`}>
           <rect x={-17} y={-22} width={34} height={42} rx={5} fill={BLUE} stroke={INK} strokeWidth={4} />
@@ -424,12 +427,12 @@ function ArmSvg({ arm, side }: { arm: ArmPose; side: 'left' | 'right' }) {
           width={11}
           height={20}
           rx={5.5}
-          fill={WHITE}
+          fill={FROG_LIGHT}
           stroke={INK}
           strokeWidth={4}
         />
       )}
-      <circle cx={hx} cy={hy} r={15} fill={WHITE} stroke={INK} strokeWidth={5} />
+      <circle cx={hx} cy={hy} r={15} fill={FROG_LIGHT} stroke={INK} strokeWidth={5} />
     </g>
   );
 }
@@ -442,9 +445,9 @@ function EyeSvg({ pose, cx, cy }: { pose: EyePose; cx: number; cy: number }) {
   if (pose.shape === 'happy') {
     return (
       <path
-        d={`M${fmt(x - 13)} ${fmt(y + 5)}Q${fmt(x)} ${fmt(y - 13)} ${fmt(x + 13)} ${fmt(y + 5)}`}
+        d={`M${fmt(x - 10)} ${fmt(y + 4)}Q${fmt(x)} ${fmt(y - 10)} ${fmt(x + 10)} ${fmt(y + 4)}`}
         stroke={EYE}
-        strokeWidth={5.5}
+        strokeWidth={4.5}
         strokeLinecap="round"
       />
     );
@@ -452,20 +455,20 @@ function EyeSvg({ pose, cx, cy }: { pose: EyePose; cx: number; cy: number }) {
   if (pose.open <= 0.14) {
     return (
       <path
-        d={`M${fmt(x - 13)} ${fmt(y + 3)}Q${fmt(x)} ${fmt(y + 9)} ${fmt(x + 13)} ${fmt(y + 3)}`}
+        d={`M${fmt(x - 10)} ${fmt(y + 2)}Q${fmt(x)} ${fmt(y + 7)} ${fmt(x + 10)} ${fmt(y + 2)}`}
         stroke={INK}
-        strokeWidth={5}
+        strokeWidth={4.2}
         strokeLinecap="round"
       />
     );
   }
 
-  const rx = 16 * s;
-  const ry = 19 * s * pose.open;
+  const rx = 11 * s;
+  const ry = 13 * s * pose.open;
   return (
     <g>
       <ellipse cx={x} cy={y} rx={rx} ry={ry} fill={EYE} />
-      <circle cx={x - 5 * s} cy={y - 7 * s * pose.open} r={6 * s * Math.min(1, pose.open + 0.25)} fill={WHITE} />
+      <circle cx={x - 3.5 * s} cy={y - 4.5 * s * pose.open} r={4.2 * s * Math.min(1, pose.open + 0.25)} fill={WHITE} />
     </g>
   );
 }
@@ -568,7 +571,7 @@ export const KienMascot: React.FC<KienMascotProps> = ({
       onClick={interactive ? handleCycle : undefined}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? `Linh vật Kiến: ${KIEN_EXPRESSION_LABELS[localExpr]}. Bấm để đổi biểu cảm.` : undefined}
+      aria-label={interactive ? `Linh vật Ếch: ${KIEN_EXPRESSION_LABELS[localExpr]}. Bấm để đổi biểu cảm.` : undefined}
       onKeyDown={
         interactive
           ? (e) => {
@@ -579,7 +582,7 @@ export const KienMascot: React.FC<KienMascotProps> = ({
             }
           : undefined
       }
-      title={interactive ? `${KIEN_EXPRESSION_LABELS[localExpr]} (Bấm để tương tác với Kiến)` : undefined}
+      title={interactive ? `${KIEN_EXPRESSION_LABELS[localExpr]} (Bấm để tương tác với Ếch)` : undefined}
     >
       <svg
         width={size}
@@ -588,108 +591,85 @@ export const KienMascot: React.FC<KienMascotProps> = ({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className={`shrink-0 drop-shadow-[0_6px_14px_rgba(243,112,33,0.18)] transition-transform ${
+        className={`shrink-0 drop-shadow-[0_6px_14px_rgba(34,197,94,0.22)] transition-transform ${
           interactive ? 'group-hover:scale-105' : ''
         }`}
       >
         <g transform={rootTransform}>
-          {/* Backpack */}
-          <g transform={bodyTransform}>
-            <rect x={85} y={135} width={90} height={65} rx={22} fill="#0DB14B" stroke={INK} strokeWidth={5} />
-          </g>
-
-          {/* Antennae */}
-          <g transform={headTransform}>
-            <g transform={pose.antennaL ? `rotate(${fmt(pose.antennaL)} 98 55)` : undefined}>
-              <path d="M98 55L86 24" stroke={INK} strokeWidth={5.5} strokeLinecap="round" />
-              <rect
-                x={75}
-                y={12}
-                width={18}
-                height={22}
-                rx={6}
-                transform="rotate(-18 75 12)"
-                fill={tipColor}
-                stroke={INK}
-                strokeWidth={4.5}
-              />
-            </g>
-            <g transform={pose.antennaR ? `rotate(${fmt(pose.antennaR)} 162 55)` : undefined}>
-              <path d="M162 55L172 22" stroke={INK} strokeWidth={5.5} strokeLinecap="round" />
-              <rect
-                x={163}
-                y={10}
-                width={18}
-                height={22}
-                rx={6}
-                transform="rotate(16 163 10)"
-                fill={tipColor}
-                stroke={INK}
-                strokeWidth={4.5}
-              />
-            </g>
-          </g>
-
-          {/* Headphones */}
-          <g transform={headTransform}>
-            <rect x={40} y={88} width={24} height={44} rx={12} fill="#0DB14B" stroke={INK} strokeWidth={5} />
-            <rect x={196} y={88} width={24} height={44} rx={12} fill="#0DB14B" stroke={INK} strokeWidth={5} />
-          </g>
-
           {/* Left Arm */}
           <g transform={bodyTransform}>
             <ArmSvg arm={pose.armL} side="left" />
           </g>
 
-          {/* Legs */}
+          {/* Webbed Frog Legs */}
           {!headOnly && (
             <g>
-              <rect x={95} y={205} width={30} height={32} rx={8} fill="#D97706" stroke={INK} strokeWidth={5} />
-              <path d="M85 242C85 232 96 228 110 228H126V248H85V242Z" fill={WHITE} stroke={INK} strokeWidth={5} />
-              <rect x={135} y={205} width={30} height={32} rx={8} fill="#D97706" stroke={INK} strokeWidth={5} />
-              <path d="M175 242C175 232 164 228 150 228H134V248H175V242Z" fill={WHITE} stroke={INK} strokeWidth={5} />
+              <path d="M84 202C72 204 68 224 80 232L108 232L116 208Z" fill={FROG_DARK} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+              <path d="M68 244C68 232 82 228 98 228H122V248H68V244Z" fill={FROG_LIGHT} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+              <path d="M176 202C188 204 192 224 180 232L152 232L144 208Z" fill={FROG_DARK} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
+              <path d="M192 244C192 232 178 228 162 228H138V248H192V244Z" fill={FROG_LIGHT} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
             </g>
           )}
 
-          {/* Torso & FPT Mini Badge */}
+          {/* Frog Torso & Cream Belly + Orange Scholar Collar */}
           <g transform={bodyTransform}>
             <path
-              d="M88 152C88 145 94 140 102 140H158C166 140 172 145 172 152L176 210H84L88 152Z"
-              fill="#F37021"
+              d="M84 150C84 140 94 134 106 134H154C166 134 176 140 176 150L182 206C182 214 174 218 164 218H96C86 218 78 214 78 206L84 150Z"
+              fill={FROG_GREEN}
               stroke={INK}
               strokeWidth={5}
             />
-            <g transform={`translate(146 168.5) scale(${fmt(1 + 0.28 * pose.badge)}) translate(-146 -168.5)`}>
-              <rect x={130} y={160} width={32} height={17} rx={4} fill={WHITE} stroke={INK} strokeWidth={2.4} />
-              <g transform="translate(146 168.5) skewX(-14)">
-                <path d="M-9.8 -4.2 H-4.6 V2.6 A2.2 2.2 0 0 1 -6.8 4.8 H-12.0 V-2.0 A2.2 2.2 0 0 1 -9.8 -4.2 Z" fill="#0066B2" />
-                <path d="M-1.3 -6.0 H3.7 V3.6 A2.4 2.4 0 0 1 1.3 6.0 H-3.7 V-3.6 A2.4 2.4 0 0 1 -1.3 -6.0 Z" fill="#F37021" />
-                <path d="M6.8 -3.6 H12.0 V3.0 A2.2 2.2 0 0 1 9.8 5.2 H4.6 V-1.4 A2.2 2.2 0 0 1 6.8 -3.6 Z" fill="#0DB14B" />
-              </g>
+            <ellipse cx={130} cy={180} rx={34} ry={30} fill={FROG_BELLY} stroke={FROG_DARK} strokeWidth={2.5} />
+            {/* Scholar Collar / Tie */}
+            <path d="M98 138Q130 154 162 138L154 150Q130 162 106 150Z" fill="#F97316" stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
+            <g transform={`translate(130 164) scale(${fmt(1 + 0.2 * pose.badge)}) translate(-130 -164)`}>
+              <circle cx={130} cy={162} r={8} fill={tipColor} stroke={INK} strokeWidth={3} />
             </g>
           </g>
 
-          {/* Head + Face */}
+          {/* Frog Head + Raised Eye Bumps + Face */}
           <g transform={headTransform}>
-            <rect x={56} y={46} width={148} height={110} rx={52} fill="#F37021" stroke={INK} strokeWidth={5} />
-            <rect x={70} y={72} width={120} height={68} rx={34} fill={PLATE} stroke="#EA580C" strokeWidth={2} />
-            <EyeSvg pose={pose.eyeL} cx={102} cy={105} />
-            <EyeSvg pose={pose.eyeR} cx={158} cy={105} />
+            {/* Raised Frog Eye Bumps */}
+            <circle cx={94} cy={60} r={28} fill={FROG_GREEN} stroke={INK} strokeWidth={5} />
+            <circle cx={166} cy={60} r={28} fill={FROG_GREEN} stroke={INK} strokeWidth={5} />
+
+            {/* Main Frog Head */}
+            <rect x={52} y={56} width={156} height={96} rx={48} fill={FROG_GREEN} stroke={INK} strokeWidth={5} />
+            {/* Soft lower face / chin */}
+            <ellipse cx={130} cy={122} rx={58} ry={24} fill={FROG_BELLY} opacity={0.9} />
+
+            {/* White Sclera inside Eye Bumps */}
+            <circle cx={94} cy={64} r={21} fill={WHITE} stroke={INK} strokeWidth={3} />
+            <circle cx={166} cy={64} r={21} fill={WHITE} stroke={INK} strokeWidth={3} />
+
+            {/* Animated Frog Pupils */}
+            <EyeSvg pose={pose.eyeL} cx={94} cy={66} />
+            <EyeSvg pose={pose.eyeR} cx={166} cy={66} />
+
+            {/* Rosy Cheeks */}
+            <ellipse cx={76} cy={108} rx={11} ry={6.5} fill="#FB7185" opacity={0.55} />
+            <ellipse cx={184} cy={108} rx={11} ry={6.5} fill="#FB7185" opacity={0.55} />
+
+            {/* Nostrils */}
+            <circle cx={121} cy={98} r={2.5} fill={INK} />
+            <circle cx={139} cy={98} r={2.5} fill={INK} />
+
+            {/* Expressive Brows */}
             {pose.brows > 0.05 && (
               <g opacity={pose.brows}>
                 <path
-                  d={`M92 ${fmt(80 + pose.browL.y)}Q102 ${fmt(76 + pose.browL.y)} 112 ${fmt(80 + pose.browL.y)}`}
+                  d={`M84 ${fmt(34 + pose.browL.y)}Q94 ${fmt(29 + pose.browL.y)} 104 ${fmt(34 + pose.browL.y)}`}
                   stroke={INK}
                   strokeWidth={4.5}
                   strokeLinecap="round"
-                  transform={`rotate(${fmt(-pose.browL.rotate)} 102 ${fmt(79 + pose.browL.y)})`}
+                  transform={`rotate(${fmt(-pose.browL.rotate)} 94 ${fmt(33 + pose.browL.y)})`}
                 />
                 <path
-                  d={`M148 ${fmt(80 + pose.browR.y)}Q158 ${fmt(76 + pose.browR.y)} 168 ${fmt(80 + pose.browR.y)}`}
+                  d={`M156 ${fmt(34 + pose.browR.y)}Q166 ${fmt(29 + pose.browR.y)} 176 ${fmt(34 + pose.browR.y)}`}
                   stroke={INK}
                   strokeWidth={4.5}
                   strokeLinecap="round"
-                  transform={`rotate(${fmt(pose.browR.rotate)} 158 ${fmt(79 + pose.browR.y)})`}
+                  transform={`rotate(${fmt(pose.browR.rotate)} 166 ${fmt(33 + pose.browR.y)})`}
                 />
               </g>
             )}
