@@ -35,7 +35,8 @@ Thẻ `keywords` được thêm theo yêu cầu nhưng Google không dùng thẻ
 2. Mở `/sitemap.xml`: phải là XML với 6 URL ở trên; không phải trang giao diện React.
 3. Kiểm tra mã nguồn trang chủ có title, description, canonical, `WebSite` JSON-LD và nội dung `<h1>` tĩnh.
 4. Mở từng URL trong sitemap bằng cửa sổ chưa đăng nhập và khi tắt JavaScript.
-5. Trong Google Search Console, xác minh quyền sở hữu tên miền qua DNS, gửi sitemap và dùng URL Inspection kiểm tra trang chủ cùng một trang giới thiệu. Đây là thao tác với tài khoản của chủ website, chưa được thực hiện bởi thay đổi mã nguồn này.
+5. Trong Google Search Console, thêm tài sản **Tiền tố URL** `https://deeplearning.ap.vn/` và chọn **Tệp HTML** khi không quản lý DNS. Tệp do chủ website cung cấp được giữ nguyên tại `public/google922cac4cc7c5b9ca.html`; build sao chép vào gốc `dist`. Sau khi cập nhật VPS, URL `https://deeplearning.ap.vn/google922cac4cc7c5b9ca.html` phải trả HTTP 200 với đúng nội dung `google-site-verification: google922cac4cc7c5b9ca.html`, không phải giao diện React hay trang đăng nhập. Khi đó bấm **Xác minh** trong Search Console; giữ lại tệp sau khi xác minh. Tài sản loại **Miền** vẫn cần xác minh DNS.
+6. Sau khi xác minh thành công, gửi `https://deeplearning.ap.vn/sitemap.xml` và dùng URL Inspection kiểm tra trang chủ cùng một trang giới thiệu. Việc thêm tệp vào mã nguồn chưa xác nhận Google đã hoàn tất xác minh tài khoản.
 
 ```bash
 npm run test:seo
@@ -50,3 +51,4 @@ npm run build
 - [Google: tên website và WebSite structured data](https://developers.google.com/search/docs/appearance/site-names)
 - [Google: các meta tag được hỗ trợ; keywords không dùng để xếp hạng](https://developers.google.com/search/docs/crawling-indexing/special-tags)
 - [Google: AI features và điều kiện hiển thị](https://developers.google.com/search/docs/appearance/ai-features)
+- [Google: xác minh quyền sở hữu bằng tệp HTML hoặc DNS](https://support.google.com/webmasters/answer/9008080?hl=vi)
