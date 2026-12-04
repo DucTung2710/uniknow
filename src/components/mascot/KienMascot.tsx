@@ -611,19 +611,25 @@ export const KienMascot: React.FC<KienMascotProps> = ({
             </g>
           )}
 
-          {/* Frog Torso & Cream Belly + Orange Scholar Collar */}
+          {/* Frog Torso wearing FPT Orange Shirt & Badge */}
           <g transform={bodyTransform}>
             <path
               d="M84 150C84 140 94 134 106 134H154C166 134 176 140 176 150L182 206C182 214 174 218 164 218H96C86 218 78 214 78 206L84 150Z"
-              fill={FROG_GREEN}
+              fill="#F37021"
               stroke={INK}
               strokeWidth={5}
             />
-            <ellipse cx={130} cy={180} rx={34} ry={30} fill={FROG_BELLY} stroke={FROG_DARK} strokeWidth={2.5} />
-            {/* Scholar Collar / Tie */}
-            <path d="M98 138Q130 154 162 138L154 150Q130 162 106 150Z" fill="#F97316" stroke={INK} strokeWidth={3.5} strokeLinejoin="round" />
-            <g transform={`translate(130 164) scale(${fmt(1 + 0.2 * pose.badge)}) translate(-130 -164)`}>
-              <circle cx={130} cy={162} r={8} fill={tipColor} stroke={INK} strokeWidth={3} />
+            {/* FPT Shirt Collar & Placket */}
+            <path d="M102 138L130 156L158 138" stroke={WHITE} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M130 156V174" stroke="#EA580C" strokeWidth={3.5} strokeLinecap="round" />
+            {/* FPT Mini Chest Badge */}
+            <g transform={`translate(148 176) scale(${fmt(1 + 0.25 * pose.badge)}) translate(-148 -176)`}>
+              <rect x={130} y={166} width={36} height={20} rx={5} fill={WHITE} stroke={INK} strokeWidth={2.5} />
+              <g transform="translate(148 176) skewX(-14)">
+                <path d="M-9.8 -4.2 H-4.6 V2.6 A2.2 2.2 0 0 1 -6.8 4.8 H-12.0 V-2.0 A2.2 2.2 0 0 1 -9.8 -4.2 Z" fill="#0066B2" />
+                <path d="M-1.3 -6.0 H3.7 V3.6 A2.4 2.4 0 0 1 1.3 6.0 H-3.7 V-3.6 A2.4 2.4 0 0 1 -1.3 -6.0 Z" fill="#F37021" />
+                <path d="M6.8 -3.6 H12.0 V3.0 A2.2 2.2 0 0 1 9.8 5.2 H4.6 V-1.4 A2.2 2.2 0 0 1 6.8 -3.6 Z" fill="#0DB14B" />
+              </g>
             </g>
           </g>
 
