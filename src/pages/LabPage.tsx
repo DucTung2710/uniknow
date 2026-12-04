@@ -1,18 +1,21 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Camera, Code2, Cpu, Gamepad2, Loader2, Maximize, Minimize, Radar, RotateCcw, RotateCw, Route, Smartphone } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { readActiveLabFromHash, type ActiveLabKind } from '../utils/hashRouter';
 import './lab.css';
 import '../components/labs/uiverseLabControls.css';
 
 const DigitalLogicLab3D = lazy(() =>
   import('../components/labs/DigitalLogicLab3D').then((m) => ({ default: m.DigitalLogicLab3D }))
 );
-
-type ActiveLabKind = 'jetbot' | 'logic3d';
+const PythonLabPanel = lazy(() =>
+  import('../components/labs/PythonLabPanel').then((m) => ({ default: m.PythonLabPanel }))
+);
 
 const LAB_TABS: Array<{ id: ActiveLabKind; code: string; label: string; tone: string; icon: React.ComponentType<{ size?: number }> }> = [
   { id: 'jetbot', code: '01', label: 'Robot JetBot', tone: 'amber', icon: Bot },
   { id: 'logic3d', code: '02', label: 'Mạch số 3D', tone: 'emerald', icon: Cpu },
+  { id: 'python', code: '03', label: 'Lập trình Python', tone: 'python', icon: Code2 },
 ];
 
 const SMALL_SCREEN = '(max-width: 900px)';
@@ -41,8 +44,7 @@ export function LabPage() {
   const { currentUser, resolvedTheme } = useApp();
   const [activeLab, setActiveLab] = useState<ActiveLabKind>(() => {
     try {
-      const hash = window.location.hash || '';
-      if (hash.includes('lab=logic3d')) return 'logic3d';
+      return readActiveLabFromHash(window.location.hash || '') || 'jetbot';
     } catch {}
     return 'jetbot';
   });
@@ -57,9 +59,16 @@ export function LabPage() {
   const [reportingEnabled, setReportingEnabled] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
-  const enabled = !smallScreen || openOnSmallScreen;
+  const enabled = activeLab === 'jetbot' && (!smallScreen || openOnSmallScreen);
   const storageKey = `uniknow:jetbot:${currentUser?.id || 'guest'}`;
   const channel = useMemo(() => Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16)).join('-'), [generation, storageKey]);
+
+  useEffect(() => {
+    const sync = () => setActiveLab(readActiveLabFromHash(window.location.hash) || 'jetbot');
+    window.addEventListener('hashchange', sync);
+    window.addEventListener('popstate', sync);
+    return () => { window.removeEventListener('hashchange', sync); window.removeEventListener('popstate', sync); };
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia(SMALL_SCREEN);
@@ -158,10 +167,10 @@ export function LabPage() {
         <div className="lab-toolbar">
           <div className="lab-workspace-title">
             <span className="lab-bot-badge" aria-hidden="true">
-              {activeLab === 'logic3d' ? <Cpu size={18} /> : <Bot size={18} />}
+              {activeLab === 'logic3d' ? <Cpu size={18} /> : activeLab === 'python' ? <Code2 size={18} /> : <Bot size={18} />}
             </span>
             <h1 id="lab-title">
-              {activeLab === 'logic3d' ? 'Phòng Lab · Mạch số 3D' : 'Phòng Lab · JetBot'}
+              {activeLab === 'logic3d' ? 'Phòng Lab · Mạch số 3D' : activeLab === 'python' ? 'Phòng Lab · Lập trình Python' : 'Phòng Lab · JetBot'}
             </h1>
             {activeLab === 'jetbot' && (
               <>
@@ -184,7 +193,10 @@ export function LabPage() {
                   role="tab"
                   aria-selected={isActive}
                   data-tone={tab.tone}
-                  onClick={() => setActiveLab(tab.id)}
+                  onClick={() => {
+                    setActiveLab(tab.id);
+                    try { window.history.replaceState(window.history.state, '', `#/phong-lab?lab=${tab.id}`); } catch { /* Tab works without history permission. */ }
+                  }}
                   className={isActive ? 'uiv-lab-tab is-active' : 'uiv-lab-tab'}
                 >
                   <span className="uiv-tab-badge">{tab.code}</span>
@@ -215,6 +227,7 @@ export function LabPage() {
           </div>
         </div>
 
+        {fullscreenError && activeLab !== 'jetbot' && <p className="lab-notice" role="status">{fullscreenError}</p>}
         {activeLab === 'jetbot' ? (
           <>
             <div className="lab-lessons" role="group" aria-label="Chọn bài thực hành">
@@ -280,11 +293,11 @@ export function LabPage() {
             fallback={
               <div className="min-h-[480px] flex items-center justify-center gap-2 text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Đang khởi tạo không gian 3D WebGL...
+                {activeLab === 'python' ? 'Đang mở phòng thực hành Python…' : 'Đang khởi tạo không gian 3D WebGL...'}
               </div>
             }
           >
-            <DigitalLogicLab3D />
+            {activeLab === 'python' ? <PythonLabPanel key={currentUser?.id || 'guest'} userId={currentUser?.id || 'guest'} /> : <DigitalLogicLab3D />}
           </Suspense>
         )}
       </div>

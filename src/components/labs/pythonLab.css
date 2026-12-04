@@ -1,0 +1,74 @@
+.python-lab { padding: 20px; color: var(--text-main); }
+.python-lab h2, .python-lab h3 { margin: 0; text-wrap: balance; font-weight: 750; }
+.python-lab h2 { font-size: 20px; }
+.python-lab h3 { font-size: 18px; }
+.python-lab p, .python-lab dd { text-wrap: pretty; line-height: 1.65; }
+.python-lab p { margin: 8px 0; font-size: 14px; }
+.python-lab-heading, .python-editor-bar, .python-editor-bar > div, .python-run-toolbar, .python-run-toolbar > div, .python-case-heading, .python-editor-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.python-lab-heading p, .python-muted, .python-editor-foot, .python-list-count, .python-run-toolbar > span { color: var(--lab-muted); }
+.python-progress { display: inline-flex; gap: 8px; align-items: center; background: var(--lab-soft); color: var(--lab-accent); padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.python-mode { display: flex; gap: 8px; flex-wrap: wrap; padding: 16px 0; }
+.python-lab button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--lab-line); background: var(--lab-paper); padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 650; color: inherit; }
+.python-lab button:hover:not(:disabled) { background: var(--lab-soft); }
+.python-lab button:disabled { opacity: .5; cursor: default; }
+.python-lab .python-primary, .python-mode button[aria-pressed="true"] { background: var(--lab-accent); color: var(--lab-paper); border-color: var(--lab-accent); }
+.python-lab .python-primary:hover:not(:disabled), .python-mode button[aria-pressed="true"]:hover { background: var(--lab-accent); }
+.python-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; gap: 20px; }
+.python-layout-free { grid-template-columns: minmax(0, 1fr); }
+.python-exercises { min-width: 0; border: 1px solid var(--lab-line); border-radius: 12px; padding: 12px; background: var(--lab-well); }
+.python-lab input, .python-lab select, .python-lab textarea { border: 1px solid var(--lab-line); border-radius: 6px; color: inherit; background: var(--lab-paper); }
+.python-lab :is(input, select, textarea, summary):focus-visible { outline: 2px solid var(--lab-accent); outline-offset: 3px; }
+.python-search { display: flex; gap: 8px; align-items: center; }
+.python-search input { min-width: 0; width: 100%; padding: 8px; font-size: 13px; }
+.python-search svg { color: var(--lab-muted); flex-shrink: 0; }
+.python-filters { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+.python-filters label { font-size: 12px; font-weight: 650; }
+.python-filters select { display: block; width: 100%; padding: 8px 4px; font-size: 13px; margin-top: 4px; }
+.python-list-count { font-size: 12px !important; font-variant-numeric: tabular-nums; }
+.python-exercise-list { max-height: 720px; overflow-y: auto; display: grid; gap: 6px; padding: 4px; margin: -4px; }
+.python-exercise-list button { width: 100%; text-align: left; justify-content: start; padding: 10px 8px; gap: 8px; }
+.python-exercise-list button[aria-current] { border-color: var(--lab-accent); background: var(--lab-soft); }
+.python-exercise-list strong, .python-exercise-list small { display: block; }
+.python-exercise-list strong { font-size: 13px; line-height: 1.4; }
+.python-exercise-list small { margin-top: 3px; font-size: 11px; color: var(--lab-muted); font-weight: 400; }
+.python-exercise-list svg { margin-left: auto; flex-shrink: 0; color: var(--lab-accent); }
+.python-exercise-number { color: var(--lab-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.python-practice { min-width: 0; display: grid; gap: 16px; }
+.python-task { border: 1px solid var(--lab-line); border-radius: 12px; padding: 18px; }
+.python-topic { display: block; color: var(--lab-accent); font-size: 12px; font-weight: 650; margin-bottom: 6px; }
+.python-task dl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 13px; margin: 14px 0; }
+.python-task dt { font-weight: 700; }
+.python-task dd { margin: 4px 0 0; color: var(--lab-muted); }
+.python-example { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; font-size: 12px; min-width: 0; }
+.python-example > div { min-width: 0; }
+.python-example pre { background: var(--lab-well); padding: 10px; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; margin: 6px 0 0; }
+.python-lab summary { cursor: pointer; color: var(--lab-accent); font-size: 13px; font-weight: 650; padding-block: 4px; }
+.python-editor { min-width: 0; border: 1px solid var(--lab-line); border-radius: 12px; overflow: hidden; }
+.python-editor-bar { padding: 10px 12px; background: var(--lab-well); }
+.python-editor-bar > span, .python-results h3 { display: flex; align-items: center; gap: 8px; }
+.python-editor-bar > span { font-size: 13px; font-family: ui-monospace, monospace; }
+.python-editor-bar button { padding: 6px 8px; font-size: 12px; }
+.python-lab textarea.python-code { display: block; width: 100%; min-height: 380px; border: 0; border-radius: 0; background: #0f172a; color: #e2e8f0; font: 15px/1.75 ui-monospace, SFMono-Regular, Consolas, monospace; padding: 18px; tab-size: 4; resize: vertical; outline-offset: -3px; }
+.python-editor-foot { padding: 8px 12px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.python-run-area > label { display: block; font-size: 13px; font-weight: 700; }
+.python-run-area > label small { display: block; color: var(--lab-muted); margin: 4px 0 8px; font-size: 12px; font-weight: 400; }
+.python-run-area > textarea { display: block; width: 100%; padding: 12px; font: 14px/1.6 ui-monospace, monospace; resize: vertical; }
+.python-run-toolbar { margin: 12px 0; }
+.python-run-toolbar > span { font-size: 12px; }
+.python-help p { color: var(--lab-muted); font-size: 12px; }
+.python-results { border: 1px solid var(--lab-line); border-radius: 12px; padding: 16px; min-width: 0; }
+.python-results h3 { font-size: 15px; }
+.python-case { margin-top: 12px; border-top: 1px solid var(--lab-line); padding-top: 12px; min-width: 0; }
+.python-case-heading { font-size: 13px; font-variant-numeric: tabular-nums; }
+.python-case-heading small { color: var(--lab-muted); }
+.python-console { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; font: 14px/1.65 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow-y: auto; margin: 10px 0 0; }
+.python-error { color: #b91c1c; background: #fef2f2; padding: 12px; border-radius: 8px; font: 13px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow-y: auto; }
+.dark .python-error { color: #fca5a5; background: #450a0a; }
+.python-empty { padding: 14px 0; }
+.python-reset-dialog { margin: auto; max-width: min(440px, calc(100% - 32px)); padding: 24px; color: var(--text-main); background: var(--lab-paper); border: 1px solid var(--lab-line); border-radius: 12px; }
+.python-reset-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.python-reset-dialog form { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 16px; }
+.lab-workspace:fullscreen .python-lab { overflow-y: auto; }
+.uiv-lab-tab.is-active[data-tone="python"] { background: var(--lab-accent); border-color: var(--lab-accent); box-shadow: none; }
+@media (max-width: 1000px) { .python-layout { grid-template-columns: 230px minmax(0, 1fr); gap: 12px; } .python-layout-free { grid-template-columns: minmax(0, 1fr); } .python-lab { padding: 14px; } }
+@media (max-width: 720px) { .python-layout { grid-template-columns: minmax(0, 1fr); } .python-exercise-list { max-height: 230px; } .python-filters { grid-template-columns: 1fr 1fr; } .python-lab-heading h2 { font-size: 18px; } .python-task dl, .python-example { grid-template-columns: minmax(0, 1fr); } .python-lab textarea.python-code { font-size: 16px; min-height: 340px; padding: 12px; } .python-lab { padding: 12px; } }

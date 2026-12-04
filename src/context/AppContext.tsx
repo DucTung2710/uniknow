@@ -1621,7 +1621,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     } else if (currentUser && !canAccessRouteForRole(route, currentUser.role)) {
       navigateRoute(getDefaultRouteForRole(currentUser.role), false);
     } else if (typeof window !== 'undefined') {
-      const expectedHash = formatRouteHash(route);
+      const expectedHash = formatRouteHash(route, window.location.hash);
       if (window.location.hash !== expectedHash) {
         try {
           window.history.replaceState({ route }, '', expectedHash);

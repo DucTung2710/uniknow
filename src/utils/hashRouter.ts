@@ -62,7 +62,17 @@ export function parseRouteFromHash(rawHash: string): HashAppRoute | null {
   return 'not-found';
 }
 
-export function formatRouteHash(route: HashAppRoute): string {
+export type ActiveLabKind = 'jetbot' | 'logic3d' | 'python';
+
+export function readActiveLabFromHash(rawHash: string): ActiveLabKind | null {
+  if (parseRouteFromHash(rawHash) !== 'phong-lab') return null;
+  const lab = new URLSearchParams(rawHash.split('?')[1] || '').get('lab');
+  return lab === 'jetbot' || lab === 'logic3d' || lab === 'python' ? lab : null;
+}
+
+export function formatRouteHash(route: HashAppRoute, currentHash = ''): string {
+  const lab = route === 'phong-lab' ? readActiveLabFromHash(currentHash) : null;
+  if (lab) return `#/phong-lab?lab=${lab}`;
   return `#/${route}`;
 }
 

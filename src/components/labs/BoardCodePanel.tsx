@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { BookOpen, Check, Code2, Copy, FileJson, Play, Plus, Sparkles } from 'lucide-react';
 import { getMokxiPartById } from './mokxiPartsCatalog';
 import {
@@ -48,6 +48,8 @@ export const BoardCodePanel: React.FC<BoardCodePanelProps> = ({
   const [fileTab, setFileTab] = useState<'code' | 'diagram'>('code');
   const [showLibs, setShowLibs] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
+  const [editorFontSize, setEditorFontSize] = useState(16);
+  const lineNumbersRef = useRef<HTMLDivElement>(null);
 
   const boards = placedParts.filter((p) => getMokxiPartById(p.partId)?.simRole === 'board');
   const currentBoard = boards.find((b) => b.uid === activeBoardUid) || boards[0] || null;
@@ -247,11 +249,18 @@ export const BoardCodePanel: React.FC<BoardCodePanelProps> = ({
             ))}
           </div>
 
-          {/* Line-Numbered Dark Code Editor */}
-          <div className="relative flex rounded-xl overflow-hidden border border-slate-700 bg-[#0d1117] text-slate-100 font-mono text-[11px] leading-[1.45]">
+          <label className="flex items-center justify-between gap-2 text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
+            Cỡ chữ trình viết code
+            <select aria-label="Cỡ chữ code bo mạch" value={editorFontSize} onChange={(event) => setEditorFontSize(Number(event.target.value))} className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5">
+              {[14, 16, 18, 20].map((size) => <option key={size} value={size}>{size} px</option>)}
+            </select>
+          </label>
+          {/* Both columns use the same font metrics and synchronized scrolling. */}
+          <div className="relative flex rounded-xl overflow-hidden border border-slate-700 bg-[#0d1117] text-slate-100 font-mono" style={{ height: 'clamp(440px, 60dvh, 720px)', fontSize: editorFontSize, lineHeight: 1.65 }}>
             <div
+              ref={lineNumbersRef}
               aria-hidden="true"
-              className="py-2.5 px-2 bg-[#161b22] text-slate-500 select-none text-right border-r border-slate-800 min-w-[30px]"
+              className="h-full overflow-hidden shrink-0 py-3 px-3 bg-[#161b22] text-slate-500 select-none text-right border-r border-slate-800 min-w-12 tabular-nums"
             >
               {Array.from({ length: lineCount }, (_, idx) => (
                 <div key={idx}>{idx + 1}</div>
@@ -259,6 +268,7 @@ export const BoardCodePanel: React.FC<BoardCodePanelProps> = ({
             </div>
             <textarea
               value={code}
+              onScroll={(event) => { if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = event.currentTarget.scrollTop; }}
               onChange={(e) => onChangeCode(currentBoard.uid, e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Tab') {
@@ -274,9 +284,10 @@ export const BoardCodePanel: React.FC<BoardCodePanelProps> = ({
                 }
               }}
               spellCheck={false}
-              rows={13}
+              rows={24}
+              wrap="off"
               aria-label={`Trình viết code cho ${currentSpec.nameVi}`}
-              className="w-full p-2.5 bg-transparent text-slate-100 resize-y focus:outline-none overflow-x-auto whitespace-pre"
+              className="w-full min-w-0 h-full p-3 bg-transparent text-slate-100 resize-none focus:outline-none overflow-auto whitespace-pre"
             />
           </div>
 

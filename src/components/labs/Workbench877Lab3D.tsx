@@ -941,7 +941,7 @@ export const Workbench877Lab3D: React.FC = () => {
 
   return (
     <div className="space-y-3 p-4">
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] gap-4">
+      <div className={`grid grid-cols-1 gap-4 ${rightTab === 'code' ? 'xl:grid-cols-[minmax(0,1fr)_minmax(480px,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_390px]'}`}>
         {/* LEFT: DEDICATED TOOLBAR + 3D / 2D WORKBENCH */}
         <div className="space-y-2.5 min-w-0">
           {/* Dedicated Top Action Toolbar (never clips or overlaps canvas) */}
