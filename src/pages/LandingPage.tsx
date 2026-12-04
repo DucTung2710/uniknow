@@ -324,12 +324,13 @@ export const LandingPage: React.FC = () => {
                 </span>
               </div>
 
-              {/* Hero Chibi Mascot Illustration */}
+              {/* Hero Frog Scholar Mascot */}
               <div className="relative z-10 flex flex-col items-center justify-center py-2">
-                <img
-                  src="/assets/aistudio/kien-chibi_4b2a782e.svg"
-                  alt="Linh vật Kiến Deep Learning"
-                  className="w-56 sm:w-64 h-auto object-contain kien-float drop-shadow-[0_18px_28px_rgba(2,132,199,0.20)]"
+                <KienMascot
+                  expression="wave"
+                  size={230}
+                  interactive
+                  className="kien-float"
                 />
               </div>
 
