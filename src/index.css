@@ -29,7 +29,7 @@
   --text-sub: #57534E;         /* Xám nâu dịu cho mô tả phụ */
   --text-muted: #686259;       /* Xám ấm đạt chuẩn WCAG AA >= 5.1:1 trên nền ngà */
 
-  /* Brand & Single-Primary Academic Accent (#F97316 Warm Academic Orange) */
+  /* Brand & Single-Primary Academic Accent (#F97316) */
   --brand-primary: #F97316;
   --brand-primary-hover: #EA580C;
   --brand-primary-ink: #C2410C;
@@ -38,7 +38,6 @@
   --surface-subtle: var(--bg-elevated);
   --border-subtle: var(--border-ivory);
   --border-strong: var(--border-ivory-strong);
-
   --neon-indigo: #F97316;
   --neon-violet: #F97316;
   --neon-cyan: #F97316;
@@ -46,22 +45,22 @@
   --neon-amber: #D97706;       /* Semantic Warning Only */
   --neon-rose: #E11D48;        /* Semantic Error Only */
 
-  /* Distinct Subject Color Coding (WCAG AA Academic Palette) */
-  --subj-math: #EA580C;
-  --subj-phys: #4F46E5;
-  --subj-chem: #0D9488;
+  /* Subject Color Coding */
+  --subj-math: #F97316;
+  --subj-phys: #C2410C;
+  --subj-chem: #F97316;
   --subj-bio: #059669;
-  --subj-cs: #0284C7;
-  --subj-lit: #B45309;
-  --subj-eng: #E11D48;
-  --subj-hist: #9333EA;
+  --subj-cs: #F97316;
+  --subj-lit: #C2410C;
+  --subj-eng: #F97316;
+  --subj-hist: #C2410C;
 
-  /* Editorial Academic Ceramic Elevation & Borders */
+  /* Uiverse Milky 3D Shadows & Borders */
   --border-ivory: #E6E0D4;     /* Viền kem ngà thanh mảnh */
   --border-ivory-strong: #D5CBB8;
-  --shadow-ceramic: 0 8px 24px -8px rgba(120, 105, 80, 0.09), 0 2px 8px -2px rgba(120, 105, 80, 0.05);
-  --shadow-ceramic-hover: 0 14px 32px -10px rgba(249, 115, 22, 0.14), 0 4px 12px -3px rgba(120, 105, 80, 0.08);
-  --shadow-inset-milk: inset 0 2px 5px rgba(140, 125, 100, 0.10), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-ceramic: 0 10px 30px -8px rgba(120, 105, 80, 0.10), 0 4px 12px -2px rgba(120, 105, 80, 0.06);
+  --shadow-ceramic-hover: 0 18px 38px -8px rgba(249, 115, 22, 0.16), 0 6px 16px -3px rgba(120, 105, 80, 0.09);
+  --shadow-inset-milk: inset 0 2px 5px rgba(140, 125, 100, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .dark {
@@ -73,55 +72,33 @@
   --text-main: #F4F4F5;
   --text-sub: #A1A1AA;
   --text-muted: #A1A1AA;
-  --brand-primary: #FB923C;
-  --brand-primary-hover: #F97316;
-  --brand-primary-ink: #FDBA74;
-  --subj-math: #FB923C;
-  --subj-phys: #818CF8;
-  --subj-chem: #2DD4BF;
-  --subj-bio: #34D399;
-  --subj-cs: #38BDF8;
-  --subj-lit: #FBBF24;
-  --subj-eng: #FB7185;
-  --subj-hist: #C084FC;
   --border-ivory: #27272A;
   --border-ivory-strong: #3F3F46;
-  --shadow-ceramic: 0 10px 26px -8px rgba(0, 0, 0, 0.42), 0 3px 10px -2px rgba(0, 0, 0, 0.28);
-  --shadow-ceramic-hover: 0 16px 34px -10px rgba(251, 146, 60, 0.14), 0 5px 14px -3px rgba(0, 0, 0, 0.45);
+  --shadow-ceramic: 0 12px 30px -8px rgba(0, 0, 0, 0.45), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
+  --shadow-ceramic-hover: 0 18px 38px -8px rgba(251, 146, 60, 0.16), 0 6px 16px -3px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 
 html {
   overflow-x: clip;
-  caret-color: var(--brand-primary);
 }
 
 body {
   font-family: 'Noto Sans', sans-serif;
   background-color: var(--bg-void);
   color: var(--text-main);
-  caret-color: var(--brand-primary);
-  background-image:
-    radial-gradient(at 15% 10%, rgba(254, 215, 170, 0.20) 0px, transparent 52%),
-    radial-gradient(at 85% 20%, rgba(243, 239, 230, 0.72) 0px, transparent 50%),
-    radial-gradient(at 50% 90%, rgba(254, 243, 199, 0.22) 0px, transparent 55%);
+  background-image: 
+    radial-gradient(at 15% 10%, rgba(224, 242, 254, 0.55) 0px, transparent 50%),
+    radial-gradient(at 85% 20%, rgba(243, 239, 230, 0.65) 0px, transparent 50%),
+    radial-gradient(at 50% 90%, rgba(224, 242, 254, 0.35) 0px, transparent 50%);
   overflow-x: clip;
 }
 
 .dark body {
   background-image:
-    radial-gradient(at 15% 10%, rgba(249, 115, 22, 0.10) 0px, transparent 52%),
-    radial-gradient(at 85% 20%, rgba(251, 146, 60, 0.06) 0px, transparent 50%),
-    radial-gradient(at 50% 90%, rgba(249, 115, 22, 0.04) 0px, transparent 55%);
-}
-
-a {
-  text-underline-offset: 0.18em;
-}
-
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--brand-primary);
-  outline-offset: 2px;
+    radial-gradient(at 15% 10%, rgba(249, 115, 22, 0.14) 0px, transparent 50%),
+    radial-gradient(at 85% 20%, rgba(251, 146, 60, 0.08) 0px, transparent 50%),
+    radial-gradient(at 50% 90%, rgba(249, 115, 22, 0.06) 0px, transparent 50%);
 }
 
 /* KaTeX legibility inside Dark Mode */
@@ -193,8 +170,9 @@ h1, h2, h3, h4, .font-display {
   100% { background-position: 200% 0; }
 }
 
-/* 1. Editorial Academic Primary Button (Clean Warm Orange Elevation) */
+/* 1. Uiverse Magic Conic-Gradient Button (Single-Primary Cobalt Iridescent) */
 .uiverse-magic-btn {
+  --border-angle: 0turn;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -204,22 +182,29 @@ h1, h2, h3, h4, .font-display {
   min-height: 2.75rem;
   height: auto;
   border-radius: 0.85rem;
-  padding: 1.5px;
+  padding: 2px;
   overflow: hidden;
-  background: linear-gradient(135deg, #FB923C 0%, #EA580C 100%);
-  box-shadow: 0 4px 14px -4px rgba(234, 88, 12, 0.28), 0 1px 3px rgba(28, 25, 23, 0.08);
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease;
+  background: conic-gradient(
+    from var(--border-angle),
+    #FB923C 0%,
+    #F97316 25%,
+    #FDBA74 50%,
+    #F97316 75%,
+    #FB923C 100%
+  );
+  animation: uiverse-spin-border 3.5s linear infinite;
+  box-shadow: 0 6px 20px -4px rgba(249, 115, 22, 0.25), 0 2px 6px rgba(120, 105, 80, 0.08);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .uiverse-magic-btn:hover:not(:disabled) {
-    transform: translateY(-1.5px);
-    box-shadow: 0 10px 22px -6px rgba(234, 88, 12, 0.34), 0 3px 8px -2px rgba(234, 88, 12, 0.18);
-  }
+.uiverse-magic-btn:hover:not(:disabled) {
+  animation-duration: 1.5s;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -5px rgba(249, 115, 22, 0.34), 0 4px 12px -2px rgba(249, 115, 22, 0.22);
 }
 
 .uiverse-magic-btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 /* 2. Uiverse Tactile Ceramic Button (Bento Micro-Button — Light & Dark Parity) */
@@ -247,10 +232,8 @@ h1, h2, h3, h4, .font-display {
     box-shadow 160ms ease;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .uiverse-neobrutal-wrap:hover:not(:disabled) .uiverse-neobrutal-face {
-    transform: translateY(-1.5px);
-  }
+.uiverse-neobrutal-wrap:hover:not(:disabled) .uiverse-neobrutal-face {
+  transform: translateY(-1.5px);
 }
 
 .uiverse-neobrutal-wrap:active:not(:disabled) .uiverse-neobrutal-face {
@@ -274,7 +257,7 @@ h1, h2, h3, h4, .font-display {
   inset: 0;
   background: radial-gradient(
     520px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-    var(--spotlight-color, rgba(249, 115, 22, 0.06)),
+    var(--spotlight-color, rgba(249, 115, 22, 0.07)),
     transparent 45%
   );
   opacity: 0;
@@ -283,19 +266,17 @@ h1, h2, h3, h4, .font-display {
   z-index: 0;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .uiverse-bento-card:hover::before {
-    opacity: 1;
-  }
+.uiverse-bento-card:hover::before {
+  opacity: 1;
+}
 
-  .uiverse-bento-card:hover {
-    border-color: #C7B99E;
-    box-shadow: var(--shadow-ceramic-hover);
-  }
+.uiverse-bento-card:hover {
+  border-color: #C7B99E;
+  box-shadow: var(--shadow-ceramic-hover);
+}
 
-  .dark .uiverse-bento-card:hover {
-    border-color: #3F3F46;
-  }
+.dark .uiverse-bento-card:hover {
+  border-color: #3F3F46;
 }
 
 .dark .uiverse-neobrutal-wrap {
@@ -424,16 +405,6 @@ h1, h2, h3, h4, .font-display {
   .title-user-comment {
     animation: none !important;
   }
-
-  .uiverse-magic-btn,
-  .uiverse-neobrutal-face,
-  .uiverse-bento-card,
-  .uiverse-preserve-3d,
-  .topbar-xp-trigger,
-  .effort-mini-card {
-    transition-duration: 0.01ms !important;
-    transform: none !important;
-  }
 }
 
 /* Cobalt Unified Gamification Trigger & Effort Popover */
@@ -466,9 +437,9 @@ h1, h2, h3, h4, .font-display {
 }
 
 .effort-card-mint {
-  background: linear-gradient(180deg, rgba(255, 253, 249, 0.99) 0%, rgba(255, 247, 237, 0.98) 100%);
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0.99) 0%, rgba(240, 249, 255, 0.98) 100%);
   border: 1.5px solid #FED7AA;
-  box-shadow: 0 24px 56px -12px rgba(28, 25, 23, 0.16), 0 4px 16px -2px rgba(249, 115, 22, 0.12), inset 0 1px 0 #FFFFFF;
+  box-shadow: 0 24px 56px -12px rgba(15, 23, 42, 0.18), 0 4px 16px -2px rgba(249, 115, 22, 0.12), inset 0 1px 0 #FFFFFF;
 }
 
 .dark .effort-card-mint {
@@ -583,8 +554,8 @@ h1, h2, h3, h4, .font-display {
 }
 .dark .title-user-comment.level_2 {
   color: #FB923C;
-  border-color: #FB923C;
-  background: rgba(249, 115, 22, 0.16);
+  border-color: #0EA5E9;
+  background: rgba(14, 165, 233, 0.16);
 }
 
 .title-user-comment.level_3 {
@@ -620,78 +591,102 @@ h1, h2, h3, h4, .font-display {
 }
 
 .title-user-comment.level_6 {
-  color: #047857;
   border: 1.5px solid #10B981;
-  background: rgba(16, 185, 129, 0.10);
+  background-image: linear-gradient(125deg, #047857 0%, #F97316 45%, #7C3AED 85%, #047857 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shineText 3.4s linear infinite;
 }
 .dark .title-user-comment.level_6 {
-  color: #6EE7B7;
   border-color: #34D399;
-  background: rgba(16, 185, 129, 0.18);
+  background-image: linear-gradient(125deg, #6EE7B7 0%, #FB923C 50%, #C084FC 100%);
 }
 
 .title-user-comment.level_7 {
-  color: #BE123C;
   border: 1.5px solid #F43F5E;
-  background: rgba(244, 63, 94, 0.08);
+  background-image: linear-gradient(125deg, #BE123C 0%, #F97316 35%, #9333EA 70%, #BE123C 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: shineText 3s linear infinite;
 }
 .title-user-comment.level_7::before {
   content: "✦";
   font-size: 10px;
+  -webkit-text-fill-color: #E11D48;
 }
 .dark .title-user-comment.level_7 {
-  color: #FDA4AF;
   border-color: #FB7185;
-  background: rgba(244, 63, 94, 0.18);
+  background-image: linear-gradient(125deg, #FDA4AF 0%, #FDE047 45%, #D8B4FE 100%);
 }
 
 .title-user-comment.level_8 {
-  color: #7E22CE;
   border: 1.5px solid #A855F7;
-  background: rgba(168, 85, 247, 0.09);
+  background-image: linear-gradient(125deg, #1D4ED8 0%, #EC4899 35%, #7E22CE 70%, #1D4ED8 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
   font-weight: 800;
+  animation: shineText 2.5s linear infinite;
 }
 .title-user-comment.level_8::before {
   content: "★";
   font-size: 10px;
+  -webkit-text-fill-color: #9333EA;
 }
 .dark .title-user-comment.level_8 {
-  color: #E9D5FF;
   border-color: #C084FC;
-  background: rgba(168, 85, 247, 0.20);
+  background-image: linear-gradient(125deg, #93C5FD 0%, #F472B6 50%, #E9D5FF 100%);
 }
 
 .title-user-comment.level_9 {
-  color: #9D174D;
   border: 1.5px solid #EC4899;
-  background: rgba(236, 72, 153, 0.10);
+  background-image: linear-gradient(125deg, #BE123C 0%, #D97706 32%, #7E22CE 66%, #BE123C 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
   font-weight: 800;
+  animation: shineText 2s linear infinite;
 }
 .title-user-comment.level_9::before {
   content: "⚡";
   font-size: 10px;
+  -webkit-text-fill-color: #E11D48;
 }
 .dark .title-user-comment.level_9 {
-  color: #FBCFE8;
   border-color: #F472B6;
-  background: rgba(236, 72, 153, 0.20);
+  background-image: linear-gradient(125deg, #FDA4AF 0%, #FDE047 45%, #F0ABFC 100%);
 }
 
 .title-user-comment.level_10 {
-  color: #92400E;
   border: 1.5px solid #F59E0B;
-  background: #FFFBEB;
+  background-image: linear-gradient(125deg, #92400E 0%, #E11D48 30%, #7E22CE 62%, #B45309 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
   font-weight: 800;
-  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.20);
+  animation: shineText 1.6s linear infinite;
+  box-shadow: 0 2px 12px rgba(245, 158, 11, 0.28);
 }
 .title-user-comment.level_10::before {
   content: "👑";
   font-size: 10.5px;
+  -webkit-text-fill-color: initial;
 }
 .dark .title-user-comment.level_10 {
-  color: #FDE68A;
   border-color: #FBBF24;
-  background: rgba(245, 158, 11, 0.20);
+  background-image: linear-gradient(125deg, #FDE047 0%, #FFFFFF 35%, #FB7185 70%, #FDE047 100%);
 }
 
 .title-user-comment.level_teacher {
@@ -722,83 +717,5 @@ h1, h2, h3, h4, .font-display {
   color: #FDE68A;
   border-color: #FBBF24;
   background: rgba(217, 119, 6, 0.24);
-}
-
-/* Warm cream-and-orange styling for native dropdowns across the app. */
-select {
-  -webkit-appearance: none !important;
-  -moz-appearance: none !important;
-  appearance: none !important;
-  forced-color-adjust: none;
-  color-scheme: light;
-  accent-color: #F97316;
-  border-color: #D8C5AD;
-  background-color: #FFFDF9;
-  color: #292524;
-  padding-inline-end: 2.5rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23EA580C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 1rem;
-}
-
-select::picker-icon {
-  display: none !important;
-}
-
-select::-ms-expand {
-  display: none !important;
-}
-
-select:focus {
-  border-color: #F97316;
-  outline: 2px solid rgba(249, 115, 22, 0.2);
-  outline-offset: 1px;
-}
-
-select option {
-  background-color: #FFFDF9;
-  color: #292524;
-}
-
-select option:checked {
-  background-color: #FFEDD5;
-  color: #C2410C;
-}
-
-.dark select {
-  color-scheme: dark;
-  border-color: #3F3F46;
-  background-color: #202024;
-  color: #F4F4F5;
-}
-
-.dark select option {
-  background-color: #202024;
-  color: #F4F4F5;
-}
-
-.dark select option:checked {
-  background-color: #7C2D12;
-  color: #FED7AA;
-}
-
-/* Slim warm-orange custom scrollbar for floating CustomDropdown menus. */
-.uiverse-orange-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(249, 115, 22, 0.35) transparent;
-}
-.uiverse-orange-scrollbar::-webkit-scrollbar {
-  width: 6px;
-}
-.uiverse-orange-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.uiverse-orange-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(249, 115, 22, 0.3);
-  border-radius: 9999px;
-}
-.uiverse-orange-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(249, 115, 22, 0.55);
 }
 
