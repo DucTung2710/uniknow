@@ -40,7 +40,7 @@ test('dashboard exposes teacher work before optional self-practice and preserves
   assert.ok(source.includes('getStudentClassrooms(classrooms, activeProfile)'));
   assert.ok(source.includes('getStudentSubmission(asg.submissions || [], activeProfile)'));
   assert.ok(source.includes('classroomId: cls.id, assignmentId: asg.id'));
-  assert.ok(source.includes("studentSubmitAssignment(\n                    activeHomeworkModal.classroomId,\n                    activeHomeworkModal.assignmentId"));
+  assert.match(source, /studentSubmitAssignment\(\s*activeHomeworkModal\.classroomId,\s*activeHomeworkModal\.assignmentId/);
   assert.ok(source.includes("mySub.gradingStatus === 'GRADED_BY_TEACHER' || mySub.gradingStatus === 'AUTO_GRADED'"));
   assert.ok(source.includes('>Mở phòng thi</button>'));
   assert.ok(source.includes('uniknow_pending_exam_code'));

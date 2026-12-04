@@ -28,7 +28,8 @@ import {
   MAX_SM2_INTERVAL_DAYS,
 } from '../utils/fairnessEngine';
 import { KienMascot } from '../components/mascot/KienMascot';
-import { K12_FORMULAS } from '../data/k12FormulaCatalog';
+import { getStudyFallbackFormulas } from './selfStudy';
+import { createStudyHash, readStudyTargetFromHash, type StudyMode } from '../utils/hashRouter';
 import type { GeneratedQuestionInstance, GradeLevel, SrsCardMetadata } from '../types';
 
 export const SubjectLearning: React.FC = () => {
@@ -60,8 +61,28 @@ export const SubjectLearning: React.FC = () => {
     subjects[0];
 
   const [learnMode, setLearnMode] = useState<'study' | 'exam_hub'>('study');
-  const [tab, setTab] = useState<'theory' | 'flashcards' | 'sandbox'>('theory');
+  const [tab, setTab] = useState<StudyMode>(() => readStudyTargetFromHash(window.location.hash)?.mode || 'theory');
   const hasAppliedDefaultGradeRef = useRef(false);
+
+  useEffect(() => {
+    const applyTarget = () => {
+      const target = readStudyTargetFromHash(window.location.hash);
+      const subject = target && subjects.find((item) => item.id === target.subjectId);
+      if (!target || !subject) return;
+      hasAppliedDefaultGradeRef.current = true;
+      setSelectedGrade(subject.grade ?? 10);
+      setActiveSubjectId(subject.id);
+      setTab(target.mode);
+      setLearnMode('study');
+      setPracticeAnswers({});
+      setCheckedMap({});
+      setSelectedCardId('');
+    };
+    applyTarget();
+    window.addEventListener('hashchange', applyTarget);
+    window.addEventListener('popstate', applyTarget);
+    return () => { window.removeEventListener('hashchange', applyTarget); window.removeEventListener('popstate', applyTarget); };
+  }, [subjects, setSelectedGrade, setActiveSubjectId]);
 
   useEffect(() => {
     if (hasAppliedDefaultGradeRef.current) return;
@@ -177,19 +198,7 @@ export const SubjectLearning: React.FC = () => {
   }, [questions, currentSubject.id, seedTick]);
 
   const k12FallbackFormulas = useMemo(() => {
-    const subjectMap: Record<string, 'math' | 'physics' | 'chemistry'> = {
-      math: 'math',
-      phys: 'physics',
-      chem: 'chemistry',
-    };
-    const mappedSubject = subjectMap[currentSubject.baseCode ?? ''];
-    if (!mappedSubject) return [];
-    const gradeTag = `Lớp ${currentSubject.grade ?? 10}`;
-    const thptList = K12_FORMULAS.filter(
-      (f) => f.subject === mappedSubject && f.level === 'THPT'
-    );
-    const gradeMatched = thptList.filter((f) => f.gradeRange.includes(gradeTag));
-    return (gradeMatched.length > 0 ? gradeMatched : thptList).slice(0, 8);
+    return getStudyFallbackFormulas(currentSubject);
   }, [currentSubject.baseCode, currentSubject.grade]);
 
   const hasChapterFormulas = useMemo(
@@ -209,6 +218,10 @@ export const SubjectLearning: React.FC = () => {
         'Trình duyệt chưa cho phép truy cập bộ nhớ tạm. Bạn có thể chọn và sao chép công thức trực tiếp.'
       );
     }
+  };
+
+  const rememberStudyTarget = (subjectId: string, mode: StudyMode) => {
+    try { window.history.replaceState(window.history.state, '', createStudyHash(subjectId, mode)); } catch { /* The current lesson remains usable. */ }
   };
 
   return (
@@ -265,6 +278,7 @@ export const SubjectLearning: React.FC = () => {
           onChange={(id) => {
             if (id === 'ALL') setSelectedGrade('ALL');
             else setSelectedGrade(Number(id) as 10 | 11 | 12);
+            try { window.history.replaceState(window.history.state, '', '#/learn'); } catch {}
             setPracticeAnswers({});
             setCheckedMap({});
             setSelectedCardId('');
@@ -285,6 +299,7 @@ export const SubjectLearning: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setActiveSubjectId(subj.id);
+                  rememberStudyTarget(subj.id, tab);
                   setPracticeAnswers({});
                   setCheckedMap({});
                   setSelectedCardId('');
@@ -370,7 +385,7 @@ export const SubjectLearning: React.FC = () => {
               },
             ]}
             activeId={tab}
-            onChange={(id) => setTab(id as any)}
+            onChange={(id) => { setTab(id as StudyMode); rememberStudyTarget(currentSubject.id, id as StudyMode); }}
           />
         </div>
       </UiverseSpotlightBentoCard>

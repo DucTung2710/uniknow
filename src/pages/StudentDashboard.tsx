@@ -5,6 +5,8 @@ function getHomeworkDraftKey(userId: string, classroomId: string, assignmentId: 
 }
 import { getStudentClassrooms, getStudentSubmission, getSubmissionLabel } from './studentAssignments';
 import './student.css';
+import { SelfStudyPanel } from './SelfStudyPanel';
+import { getSelfStudyGrade } from './selfStudy';
 import { useApp, type AppRoute } from '../context/AppContext';
 import {
   UiverseMagicButton,
@@ -39,6 +41,7 @@ export const StudentDashboard: React.FC = () => {
     users,
     subjects,
     questions,
+    flashcards,
     dailyQuests,
     studyHeatmap,
     knowledgeGaps,
@@ -49,6 +52,8 @@ export const StudentDashboard: React.FC = () => {
     studentSubmitAssignment,
     setRoute,
     selectedGrade,
+    setSelectedGrade,
+    activeSubjectId,
     setActiveSubjectId,
     launchNoctoriumExam,
     addToast,
@@ -381,12 +386,15 @@ export const StudentDashboard: React.FC = () => {
         ))}
       </section>
 
-      <section className="student-self-study" aria-labelledby="student-self-study-title">
-        <h2 id="student-self-study-title">Tự học</h2>
-        <div className="student-subject-links">
-          {gradeFilteredSubjects.map((subject) => <button key={subject.id} type="button" onClick={() => { setActiveSubjectId(subject.id); setRoute('learn'); }}>{subject.shortName}</button>)}
-        </div>
-      </section>
+      <SelfStudyPanel
+        subjects={subjects}
+        questions={questions}
+        flashcards={flashcards}
+        grade={getSelfStudyGrade(selectedGrade, activeProfile.grade, activeProfile.className)}
+        activeSubjectId={activeSubjectId}
+        onSelectGrade={setSelectedGrade}
+        onOpenSubject={(subject) => { setSelectedGrade(subject.grade ?? 10); setActiveSubjectId(subject.id); }}
+      />
 
       <details className="student-more">
         <summary>Tự luyện, tiến độ & thành tích</summary>

@@ -63,6 +63,20 @@ export function parseRouteFromHash(rawHash: string): HashAppRoute | null {
 }
 
 export type ActiveLabKind = 'jetbot' | 'logic3d' | 'python';
+export type StudyMode = 'theory' | 'flashcards' | 'sandbox';
+
+export function readStudyTargetFromHash(rawHash: string): { subjectId: string; mode: StudyMode } | null {
+  if (parseRouteFromHash(rawHash) !== 'learn') return null;
+  const params = new URLSearchParams(rawHash.split('?')[1] || '');
+  const subjectId = params.get('subject') || '';
+  const mode = params.get('study') || 'theory';
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(subjectId) || !['theory', 'flashcards', 'sandbox'].includes(mode)) return null;
+  return { subjectId, mode: mode as StudyMode };
+}
+
+export function createStudyHash(subjectId: string, mode: StudyMode): string {
+  return `#/learn?subject=${encodeURIComponent(subjectId)}&study=${mode}`;
+}
 
 export function readActiveLabFromHash(rawHash: string): ActiveLabKind | null {
   if (parseRouteFromHash(rawHash) !== 'phong-lab') return null;
@@ -71,6 +85,8 @@ export function readActiveLabFromHash(rawHash: string): ActiveLabKind | null {
 }
 
 export function formatRouteHash(route: HashAppRoute, currentHash = ''): string {
+  const studyTarget = route === 'learn' ? readStudyTargetFromHash(currentHash) : null;
+  if (studyTarget) return createStudyHash(studyTarget.subjectId, studyTarget.mode);
   const lab = route === 'phong-lab' ? readActiveLabFromHash(currentHash) : null;
   if (lab) return `#/phong-lab?lab=${lab}`;
   return `#/${route}`;
