@@ -450,7 +450,13 @@ export class ServerVault {
           liveTournaments: Array.isArray(parsed.liveTournaments)
             ? parsed.liveTournaments
             : seed.liveTournaments,
-          feedbackItems: Array.isArray(parsed.feedbackItems) ? parsed.feedbackItems : seed.feedbackItems,
+          feedbackItems:
+            Array.isArray(parsed.feedbackItems) && parsed.feedbackItems.length >= 10
+              ? parsed.feedbackItems
+              : [
+                  ...(Array.isArray(parsed.feedbackItems) ? parsed.feedbackItems : []),
+                  ...seed.feedbackItems,
+                ],
           teacherApplications: Array.isArray(parsed.teacherApplications)
             ? parsed.teacherApplications
             : seed.teacherApplications,
@@ -461,6 +467,9 @@ export class ServerVault {
               : {},
         };
         if (this.syncStudentClassProfiles(loaded)) {
+          migrated = true;
+        }
+        if (!Array.isArray(parsed.feedbackItems) || parsed.feedbackItems.length < 10) {
           migrated = true;
         }
         if (migrated) {

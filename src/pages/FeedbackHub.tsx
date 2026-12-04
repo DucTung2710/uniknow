@@ -46,6 +46,7 @@ export const FeedbackHub: React.FC = () => {
   const [attachContext, setAttachContext] = useState<boolean>(true);
   const [seedCodeInput, setSeedCodeInput] = useState<string>('');
   const [formError, setFormError] = useState<string>('');
+  const [visibleCount, setVisibleCount] = useState<number>(20);
 
   // Dynamic CSAT & Fair-Play Metrics
   const stats = useMemo(() => {
@@ -408,13 +409,14 @@ export const FeedbackHub: React.FC = () => {
 
           {/* Cards List */}
           <div className="space-y-3">
-            {displayedFeedbacks.map((fb) => {
+            {displayedFeedbacks.slice(0, visibleCount).map((fb) => {
               const subj = subjects.find((s) => s.id === fb.subjectId);
               return (
                 <UiverseFeedbackCard
                   key={fb.id}
                   id={fb.id}
                   authorName={fb.authorName}
+                  authorEmail={fb.authorEmail}
                   authorClass={fb.authorClass}
                   authorSchool={fb.authorSchool}
                   authorElo={fb.authorElo}
@@ -437,6 +439,18 @@ export const FeedbackHub: React.FC = () => {
                 />
               );
             })}
+
+            {displayedFeedbacks.length > visibleCount && (
+              <div className="flex justify-center pt-2">
+                <UiverseNeoBrutalButton
+                  accent="indigo"
+                  size="sm"
+                  onClick={() => setVisibleCount((prev) => prev + 20)}
+                >
+                  Xem thêm đánh giá ({displayedFeedbacks.length - visibleCount} còn lại)
+                </UiverseNeoBrutalButton>
+              </div>
+            )}
 
             {displayedFeedbacks.length === 0 && (
               <UiverseEmptyState

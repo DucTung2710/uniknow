@@ -518,6 +518,7 @@ export interface FeedbackItem {
   id: string;
   authorId: string;
   authorName: string;
+  authorEmail?: string;
   authorClass: string;
   authorSchool: string;
   authorElo: number;

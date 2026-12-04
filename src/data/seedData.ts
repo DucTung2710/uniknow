@@ -1,4 +1,5 @@
 import { GDPT2018_SUBJECT_CURRICULUM } from './gdpt2018Curriculum';
+import { SEED_FEEDBACK_REVIEWS } from './seedFeedbackReviews';
 import type {
   ClassroomGrade10,
   DailyQuest,
@@ -192,6 +193,6 @@ export const SEED_STUDY_HEATMAP: StudyActivityDay[] = [];
 export const SEED_KNOWLEDGE_GAPS: KnowledgeGapItem[] = [];
 export const SEED_LIVE_TOURNAMENTS: LiveTournament[] = [];
 export const SEED_MISTAKE_NOTEBOOK: MistakeEntry[] = [];
-export const SEED_FEEDBACK_ITEMS: FeedbackItem[] = [];
+export const SEED_FEEDBACK_ITEMS: FeedbackItem[] = SEED_FEEDBACK_REVIEWS;
 export const SEED_TEACHER_APPLICATIONS: CanvaTeacherApplication[] = [];
 export const SEED_CLASSROOMS: ClassroomGrade10[] = [];

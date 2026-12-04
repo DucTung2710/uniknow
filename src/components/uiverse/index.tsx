@@ -425,6 +425,7 @@ export const UiverseIntegrityCertificate: React.FC<IntegrityCertificateProps> = 
 export interface UiverseFeedbackCardProps {
   id: string;
   authorName: string;
+  authorEmail?: string;
   authorClass: string;
   authorSchool: string;
   authorElo: number;
@@ -462,6 +463,7 @@ export interface UiverseFeedbackCardProps {
 
 export const UiverseFeedbackCard: React.FC<UiverseFeedbackCardProps> = ({
   authorName,
+  authorEmail,
   authorClass,
   authorSchool,
   authorElo,
@@ -567,6 +569,11 @@ export const UiverseFeedbackCard: React.FC<UiverseFeedbackCardProps> = ({
             <span className="font-display text-base font-extrabold text-[#1C1917] dark:text-[#F4F4F5]">
               {authorName}
             </span>
+            {authorEmail && (
+              <span className="font-mono text-[11px] font-medium text-[#78716C] dark:text-[#A1A1AA] bg-[#FAF7F2] dark:bg-[#202024] px-2 py-0.5 rounded-md border border-[#E6E0D4] dark:border-[#27272A]">
+                {authorEmail}
+              </span>
+            )}
             <span className="text-xs font-medium text-[#57534E] dark:text-[#A1A1AA]">
               {/^lớp\b/i.test(authorClass) ? authorClass : `Lớp ${authorClass}`} · {authorSchool}
             </span>

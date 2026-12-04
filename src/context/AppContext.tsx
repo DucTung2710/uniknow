@@ -3898,6 +3898,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       id: `fb_${Date.now()}`,
       authorId: currentUser.id,
       authorName: currentUser.fullName,
+      authorEmail: currentUser.email,
       authorClass: currentUser.className,
       authorSchool: currentUser.schoolName,
       authorElo: currentUser.eloRating,
