@@ -491,8 +491,7 @@ export const AppShell: React.FC<{
   const streakDisplay = currentUser?.streakDays ?? 0;
 
   const navItems: NavItemConfig[] = [
-    // Tạm ẩn Phòng Lab
-    // { id: 'phong-lab', label: 'Phòng Lab', compactLabel: 'Phòng Lab', icon: FlaskConical, section: 'study' },
+    { id: 'phong-lab', label: 'Phòng Lab', compactLabel: 'Phòng Lab', icon: FlaskConical, section: 'study' },
     {
       id: 'dashboard',
       label: 'Bàn Học',
@@ -567,8 +566,7 @@ export const AppShell: React.FC<{
   ];
 
   const teacherNavItems: NavItemConfig[] = [
-    // Tạm ẩn Phòng Lab
-    // { id: 'phong-lab', label: 'Phòng Lab', compactLabel: 'Phòng Lab', icon: FlaskConical, section: 'study' },
+    { id: 'phong-lab', label: 'Phòng Lab', compactLabel: 'Phòng Lab', icon: FlaskConical, section: 'study' },
     { id: 'teacher', teacherTab: 'classrooms', label: 'Quản lý lớp', compactLabel: 'Lớp học', icon: GraduationCap, section: 'manage' },
     { id: 'teacher', teacherTab: 'requests', label: 'Yêu cầu vào lớp', compactLabel: 'Chờ duyệt', icon: Users, section: 'manage' },
     { id: 'teacher', teacherTab: 'roster', label: 'Quản lý học sinh', compactLabel: 'Học sinh', icon: Users, section: 'manage' },
@@ -589,8 +587,7 @@ export const AppShell: React.FC<{
     { id: 'feedback', label: 'Góp ý & hỗ trợ', compactLabel: 'Góp ý', icon: MessageSquareHeart, section: 'study' },
   ];
   const studentNavItems: NavItemConfig[] = [
-    // Tạm ẩn Phòng Lab
-    // { id: 'phong-lab', label: 'Phòng Lab', compactLabel: 'Phòng Lab', icon: FlaskConical, section: 'study' },
+    { id: 'phong-lab', label: 'Phòng Lab', compactLabel: 'Phòng Lab', icon: FlaskConical, section: 'study' },
     {
       id: 'dashboard',
       activeRoutes: ['dashboard', 'feedback'],
@@ -1065,7 +1062,6 @@ export const AppShell: React.FC<{
                 aria-label="Điều hướng trang chủ"
                 className="hidden xl:flex items-center min-w-0 max-w-full overflow-hidden gap-0.5 2xl:gap-1 px-1.5 py-1 rounded-full bg-[#F5F1E8]/90 dark:bg-[#27272A]/95 border border-[#DFD7C8] dark:border-[#3F3F46] text-[11px] 2xl:text-xs font-semibold shadow-2xs"
               >
-                {/* Tạm ẩn Phòng Lab
                 <button
                   type="button"
                   onClick={() => handleNavClick('phong-lab')}
@@ -1073,7 +1069,6 @@ export const AppShell: React.FC<{
                 >
                   <FlaskConical className="w-3.5 h-3.5" /> Phòng Lab
                 </button>
-                */}
                 <button
                   type="button"
                   onClick={() => scrollToLandingSection('mon-hoc')}

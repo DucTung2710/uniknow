@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JetBot Studio · Phòng Lab UniKnow</title>
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="css/utilities.css">
+  <script src="js/lab-bridge.js"></script>
+  <link rel="stylesheet" href="css/icons.css">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body class="jetbot-studio">
+
+
+  <select id="lesson-select" class="studio-native-select" aria-label="Bài giảng" tabindex="-1">
+        <option value="lesson1">Bài 1: Di chuyển cơ bản (Basic Motion)</option>
+        <option value="lesson2">Bài 2: Điều khiển qua tay cầm PS4 (Teleoperation)</option>
+        <option value="lesson3">Bài 3: Tự hành tránh vật cản bằng LiDAR 360°</option>
+        <option value="lesson4">Bài 4: Tránh vật cản bằng Camera AI (Collision Avoidance)</option>
+        <option value="lesson5">Bài 5: Bám làn đường tự hành (Road Following)</option>
+      </select>
+  <div class="studio-commandbar">
+    <div class="studio-context"><span class="studio-context-icon"><i class="fa-solid fa-robot"></i></span><div><strong>JetBot Studio</strong></div><span id="role-badge" class="text-[11px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-medium border border-blue-200 flex items-center whitespace-nowrap">
+        <i class="fa-solid fa-user-graduate text-[9px] mr-1"></i>Học sinh
+      </span><span id="exam-status-tag" class="hidden text-[11px] bg-rose-100 text-rose-800 font-bold px-1.5 py-0.5 rounded border border-rose-300 animate-pulse whitespace-nowrap">
+        <i class="fa-solid fa-stopwatch mr-1"></i>MỞ THI
+      </span><span id="exam-timer" class="hidden text-[11px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded border border-amber-300 whitespace-nowrap"></span></div>
+    <div class="studio-command-actions">
+      <button id="btn-run-cell" onclick="runCurrentCell()"><i id="icon-run" class="fa-solid fa-play"></i><span id="label-run">Chạy</span><kbd>Ctrl ↵</kbd></button>
+      <button id="btn-stop-cell" onclick="stopRobotExecution()"><i class="fa-solid fa-stop"></i><span id="label-stop">Dừng</span></button>
+      <button onclick="resetNotebookCode()" class="studio-icon-button" title="Khôi phục code ban đầu" aria-label="Khôi phục code ban đầu"><i class="fa-solid fa-rotate-left"></i></button>
+      <details class="studio-more"><summary><i class="fa-solid fa-bars-staggered"></i><span>Công cụ</span><i class="fa-solid fa-caret-down"></i></summary>
+        <div class="studio-tools-popover"><p class="studio-menu-label">THIẾT LẬP THỰC HÀNH</p>    <!-- Nút Khóa / Mở Code Mẫu Giáo Viên -->
+    <button id="btn-teacher-code" onclick="handleTeacherAccess()" class="flex items-center px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded text-amber-900 font-semibold shadow-xs transition">
+      <i id="teacher-lock-icon" class="fa-solid fa-lock mr-1.5 text-amber-600"></i>
+      <span id="teacher-btn-text">Hiện Code Mẫu (PIN)</span>
+    </button>
+
+    <!-- NÚT BẬT / TẮT CHẾ ĐỘ THI CỦA GIÁO VIÊN -->
+    <button id="btn-toggle-exam-control" onclick="toggleExamState()" class="hidden items-center px-2.5 py-1 bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded text-rose-800 font-bold shadow-xs transition">
+      <i id="exam-toggle-icon" class="fa-solid fa-toggle-off mr-1.5 text-rose-600 text-sm"></i>
+      <span id="exam-toggle-text">Bật Chế Độ Thi (Đang Tắt)</span>
+    </button>
+    <label id="exam-duration-control" class="hidden items-center gap-1 text-xs font-semibold text-slate-700 whitespace-nowrap">
+      Thời lượng
+      <input id="exam-duration-minutes" type="number" min="1" max="180" step="1" value="10" class="w-14 px-1.5 py-1 border border-slate-300 rounded text-center">
+      phút
+    </label>
+    <button id="btn-unlock-exam" onclick="unlockExamForNewTest()" class="hidden items-center px-2.5 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded text-amber-900 font-bold shadow-xs transition">
+      <i class="fa-solid fa-unlock-keyhole mr-1.5 text-amber-600"></i>
+      <span>Mở khóa đề thi</span>
+    </button>
+
+    <!-- Nút Quản Lý Lớp Học -->
+    <button id="btn-manage-classes" onclick="openClassModal()" class="hidden items-center px-2.5 py-1 bg-purple-50 hover:bg-purple-100 border border-purple-300 rounded text-purple-900 font-bold shadow-xs transition">
+      <i class="fa-solid fa-layer-group mr-1.5 text-purple-600"></i>
+      <span>Quản lý Lớp học</span>
+    </button>
+
+
+
+    <button id="btn-toggle-audio" onclick="toggleAudio()" class="flex items-center px-2.5 py-1 bg-white border border-gray-300 rounded hover:bg-gray-100 shadow-xs text-slate-700 font-medium transition">
+      <i id="audio-icon" class="fa-solid fa-volume-high mr-1.5 text-blue-600"></i>
+      <span id="audio-text">Âm thanh: Bật</span>
+    </button>
+
+
+
+
+          <div class="studio-identity"><label for="student-name-input">Họ tên học sinh</label><input id="student-name-input" type="text" placeholder="Nhập họ tên của bạn" autocomplete="name"><label for="student-class-select">Lớp thực hành</label><select id="student-class-select"><option value="">Chọn lớp…</option></select></div>
+          <button id="btn-submit-report" onclick="submitStudentReport('Nộp bài chủ động')"><i class="fa-solid fa-paper-plane"></i> Nộp bài về GV</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main id="studio-workspace" class="flex-1 flex overflow-hidden relative">
+
+    <!-- LEFT PANEL: JUPYTER NOTEBOOK -->
+    <div id="notebook-panel" class="w-1/2 h-full overflow-y-auto bg-white p-6 space-y-4 border-r border-gray-200">
+
+      <div class="studio-panel-heading"><span><i class="fa-solid fa-graduation-cap"></i> Notebook Python</span><span class="studio-file-tag">main.py</span></div>
+      <!-- SUB BAR 1: TÙY CHỌN BÀI 1 -->
+      <div id="challenge-control-box-1" class="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-800 flex items-center">
+            <i class="fa-solid fa-flag mr-1.5 text-blue-600 text-sm"></i> Tùy chọn Sa bàn Bài 1:
+          </span>
+          <span id="current-track-badge" class="text-[11px] font-semibold text-slate-500 bg-white px-2 py-0.5 rounded border border-gray-200">
+            Sa bàn: Trống
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-mode-empty" onclick="switchTrackChallenge('empty')" class="px-2.5 py-1 text-xs bg-blue-600 text-white font-semibold rounded shadow-xs transition">
+            <i class="fa-solid fa-border-none mr-1"></i> Sa bàn Trống (Cơ bản)
+          </button>
+          <button id="btn-mode-square" onclick="switchTrackChallenge('square')" class="px-2.5 py-1 text-xs bg-white hover:bg-amber-50 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            <i class="fa-regular fa-square mr-1 text-amber-600"></i> Thử thách: Hình Vuông
+          </button>
+          <button id="btn-mode-zigzag" onclick="switchTrackChallenge('zigzag')" class="px-2.5 py-1 text-xs bg-white hover:bg-amber-50 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            <i class="fa-solid fa-wave-square mr-1 text-amber-600"></i> Thử thách: Zic-zắc
+          </button>
+
+          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 1 -->
+          <button id="btn-exam-mode-1" onclick="startRandomExamMode('lesson1')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
+            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (Đề ngẫu nhiên)
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB BAR 2: TÙY CHỌN SA BÀN MÊ CUNG TAY CẦM PS4 -->
+      <div id="challenge-control-box-2" class="hidden p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-blue-900 flex items-center">
+            <i class="fa-solid fa-gamepad mr-1.5 text-blue-600 text-sm"></i> Thử thách lái tay cầm PS4 qua Mê Cung (Đi theo thứ tự):
+          </span>
+          <span id="ps4-track-badge" class="text-[11px] font-semibold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200">
+            Sa bàn: Tự do
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-ps4-free" onclick="switchPS4Maze('free')" class="px-2.5 py-1 text-xs bg-blue-600 text-white font-semibold rounded shadow-xs transition">
+            <i class="fa-solid fa-border-none mr-1"></i> Tự do (Mặt sàn trống)
+          </button>
+          <button id="btn-ps4-maze-s" onclick="switchPS4Maze('maze_s')" class="px-2.5 py-1 text-xs bg-white hover:bg-blue-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            <i class="fa-solid fa-shuffle mr-1 text-blue-600"></i> Mê cung chữ S (1 -> 2 -> Đích)
+          </button>
+          <button id="btn-ps4-maze-room" onclick="switchPS4Maze('maze_room')" class="px-2.5 py-1 text-xs bg-white hover:bg-blue-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            <i class="fa-solid fa-door-open mr-1 text-blue-600"></i> Vượt phòng (A -> B -> Đích)
+          </button>
+          <button id="btn-ps4-maze-complex" onclick="switchPS4Maze('maze_complex')" class="px-2.5 py-1 text-xs bg-white hover:bg-blue-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            <i class="fa-solid fa-network-wired mr-1 text-blue-600"></i> Mê cung đa ngõ (1 -> 2 -> Đích)
+          </button>
+
+          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 2 -->
+          <button id="btn-exam-mode-2" onclick="startRandomExamMode('lesson2')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
+            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (Mê cung ngẫu nhiên)
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB BAR 3: TÙY CHỌN BÀI 3 (LIDAR) -->
+      <div id="challenge-control-box-3" class="hidden p-3 bg-purple-50 border border-purple-200 rounded-lg space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-purple-900 flex items-center">
+            <i class="fa-solid fa-radar mr-1.5 text-purple-600 text-sm"></i> Sa bàn Môi trường LiDAR:
+          </span>
+          <span id="lidar-track-badge" class="text-[11px] font-semibold text-purple-700 bg-white px-2 py-0.5 rounded border border-purple-200">
+            Môi trường: Mê cung tường
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-lidar-maze" onclick="switchLidarArena('maze')" class="px-2.5 py-1 text-xs bg-purple-700 text-white font-semibold rounded shadow-xs transition">
+            <i class="fa-solid fa-bars-staggered mr-1"></i> Mê cung Tường
+          </button>
+          <button id="btn-lidar-circle" onclick="switchLidarArena('circle')" class="px-2.5 py-1 text-xs bg-white hover:bg-purple-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            <i class="fa-regular fa-circle mr-1 text-purple-600"></i> Đấu trường Tròn
+          </button>
+          <button id="btn-lidar-box" onclick="switchLidarArena('box')" class="px-2.5 py-1 text-xs bg-white hover:bg-purple-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            <i class="fa-regular fa-square mr-1 text-purple-600"></i> Phòng kín Chữ nhật
+          </button>
+          <button id="btn-lidar-free" onclick="switchLidarArena('freeroam')" class="px-2.5 py-1 text-xs bg-white hover:bg-purple-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            <i class="fa-solid fa-hand-pointer mr-1 text-purple-600"></i> Đặt vật cản tự do
+          </button>
+
+          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 3 -->
+          <button id="btn-exam-mode-3" onclick="startRandomExamMode('lesson3')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
+            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (LiDAR cản ngẫu nhiên)
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB BAR 4: CÁC BƯỚC BÀI 4 (COLLISION AVOIDANCE) -->
+      <div id="challenge-control-box-4" class="hidden p-3 bg-indigo-50 border border-indigo-200 rounded-lg space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-indigo-900 flex items-center">
+            <i class="fa-solid fa-brain mr-1.5 text-indigo-600 text-sm"></i> Quy trình Collision Avoidance:
+          </span>
+          <span id="step-badge-4" class="text-[11px] font-semibold text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-200">
+            Bước 1: Thu thập Dataset
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-b4-step1" onclick="switchLesson4Step(1)" class="px-2.5 py-1 text-xs bg-indigo-600 text-white font-semibold rounded shadow-xs transition">
+            1. Data Collection
+          </button>
+          <button id="btn-b4-step2" onclick="switchLesson4Step(2)" class="px-2.5 py-1 text-xs bg-white hover:bg-indigo-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            2. Train ResNet-18
+          </button>
+          <button id="btn-b4-step4" onclick="switchLesson4Step(4)" class="px-2.5 py-1 text-xs bg-white hover:bg-indigo-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            3. Live Demo TRT
+          </button>
+
+          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 4 -->
+          <button id="btn-exam-mode-4" onclick="startRandomExamMode('lesson4')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
+            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (Vật cản AI ngẫu nhiên)
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB BAR 5: CÁC BƯỚC BÀI 5 (ROAD FOLLOWING) -->
+      <div id="challenge-control-box-5" class="hidden p-3 bg-teal-50 border border-teal-200 rounded-lg space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-teal-900 flex items-center">
+            <i class="fa-solid fa-road mr-1.5 text-teal-600 text-sm"></i> Quy trình Road Following (NVIDIA):
+          </span>
+          <span id="step-badge-5" class="text-[11px] font-semibold text-teal-700 bg-white px-2 py-0.5 rounded border border-teal-200">
+            Bước 1: data_collection.ipynb
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-b5-step1" onclick="switchLesson5Step(1)" class="px-2.5 py-1 text-xs bg-teal-600 text-white font-semibold rounded shadow-xs transition">
+            1. Data Collection (Chấm điểm x, y)
+          </button>
+          <button id="btn-b5-step2" onclick="switchLesson5Step(2)" class="px-2.5 py-1 text-xs bg-white hover:bg-teal-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            2. Train Regression Model
+          </button>
+          <button id="btn-b5-step4" onclick="switchLesson5Step(4)" class="px-2.5 py-1 text-xs bg-white hover:bg-teal-100 text-slate-700 font-semibold border border-gray-300 rounded shadow-xs transition">
+            3. Live Demo (Xe tự bám làn đường)
+          </button>
+
+          <!-- NÚT BÀI KIỂM TRA NGẪU NHIÊN BÀI 5 -->
+          <button id="btn-exam-mode-5" onclick="startRandomExamMode('lesson5')" class="hidden px-2.5 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold rounded shadow-xs transition animate-pulse items-center">
+            <i class="fa-solid fa-dice mr-1 text-yellow-300"></i> 🎲 Bài Kiểm Tra (Đường đua ngẫu nhiên)
+          </button>
+        </div>
+      </div>
+
+      <!-- Description Block -->
+      <details class="studio-lesson-intro"><summary>Mục tiêu bài học <i class="fa-solid fa-caret-down"></i></summary><div id="lesson-intro-block" class="text-sm text-slate-700 space-y-1.5 leading-relaxed"></div></details>
+
+      <!-- Code Editor Cell -->
+      <div class="studio-code-cell">
+        <div class="bg-gray-100 px-3 py-1 text-[11px] font-mono font-semibold text-gray-500 border-b border-gray-200 flex justify-between items-center">
+          <span id="cell-in-label"><i class="fa-solid fa-wave-square"></i> main.py</span>
+          <span class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-medium">PYTHON</span>
+        </div>
+        <div class="p-3">
+          <textarea aria-label="Mã lệnh Python điều khiển JetBot" id="code-editor" class="w-full h-64 cell-input text-gray-800 bg-transparent resize-none focus:outline-none leading-5" spellcheck="false"></textarea>
+        </div>
+      </div>
+
+      <!-- Output Cell -->
+      <div class="space-y-1">
+        <div class="flex justify-between items-center">
+          <span class="studio-output-label"><span></span> Kết quả chạy</span>
+          <button onclick="clearOutputLog()" class="text-[10px] text-slate-500 hover:text-slate-800 font-mono flex items-center px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 rounded border border-gray-300 transition">
+            <i class="fa-solid fa-broom mr-1"></i> Xóa nhật ký
+          </button>
+        </div>
+        <div id="code-output" class="p-3 bg-slate-900 text-emerald-400 rounded-md font-mono text-xs overflow-y-auto max-h-56 min-h-[55px] shadow-inner space-y-1 scroll-smooth">
+          <div class="studio-console-ready">Sẵn sàng. Bấm Chạy để bắt đầu.</div>
+        </div>
+      </div>
+
+      <!-- CAMERA FPV & BỘ CÔNG CỤ DỮ LIỆU ẢNH (BÀI 4 & 5) -->
+      <div id="camera-ui-panel" class="hidden border border-slate-300 bg-slate-50 p-4 rounded-xl shadow-xs space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-camera text-indigo-600 text-lg"></i>
+            <span id="camera-panel-title" class="font-bold text-sm text-slate-800">CSI Camera Feed (224x224)</span>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button onclick="resetDataset()" title="Làm mới lại dữ liệu ảnh" class="text-xs px-2 py-0.5 bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold rounded border border-rose-300">
+              <i class="fa-solid fa-rotate-left mr-1"></i> Làm mới Dataset
+            </button>
+            <button onclick="toggleGalleryModal()" title="Xem lại các ảnh đã lưu" class="text-xs px-2 py-0.5 bg-sky-100 hover:bg-sky-200 text-sky-800 font-semibold rounded border border-sky-300">
+              <i class="fa-solid fa-images mr-1"></i> Xem Album ảnh (<span id="total-photos-badge">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row items-center gap-5 justify-center">
+          <div class="border-2 border-slate-700 bg-black rounded-lg overflow-hidden shadow-md flex flex-col items-center relative">
+            <canvas id="cameraCanvas" width="224" height="224" class="block w-[224px] h-[224px] cursor-crosshair"></canvas>
+            <div id="cam-helper-label" class="w-full bg-slate-900 text-slate-400 text-[10px] font-mono px-2 py-0.5 text-center border-t border-slate-700">
+              CSI Camera Feed 224x224
+            </div>
+          </div>
+
+          <div class="flex-1 w-full space-y-3 bg-white p-3 rounded-lg border border-gray-200">
+            <!-- Widget Bài 4 -->
+            <div id="widget-collector-controls" class="space-y-2.5 hidden">
+              <div class="text-xs font-bold text-slate-700 border-b pb-1">Bộ công cụ Dataset (Collision Avoidance):</div>
+              <div class="flex items-center justify-between">
+                <button onclick="captureDataset('free')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded text-xs shadow-xs flex items-center">
+                  <i class="fa-solid fa-plus mr-1.5"></i> add free
+                </button>
+                <span class="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-300">
+                  <span id="count-free">0</span> ảnh
+                </span>
+              </div>
+              <div class="flex items-center justify-between">
+                <button onclick="captureDataset('blocked')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded text-xs shadow-xs flex items-center">
+                  <i class="fa-solid fa-plus mr-1.5"></i> add blocked
+                </button>
+                <span class="font-mono text-xs font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded border border-rose-300">
+                  <span id="count-blocked">0</span> ảnh
+                </span>
+              </div>
+            </div>
+
+            <!-- Widget Bài 5 -->
+            <div id="widget-road-collection" class="space-y-2.5 hidden">
+              <div class="text-xs font-bold text-slate-700 border-b pb-1">Tọa độ mục tiêu tâm đường (Target Coordinate):</div>
+              <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+                <div class="bg-slate-100 p-2 rounded border">
+                  <span>Trục X (Góc lái): </span>
+                  <span id="target-x-val" class="font-bold text-blue-600">0.00</span>
+                </div>
+                <div class="bg-slate-100 p-2 rounded border">
+                  <span>Trục Y (Khoảng xa): </span>
+                  <span id="target-y-val" class="font-bold text-blue-600">0.00</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-1">
+                <button onclick="saveRoadSnapshot()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded text-xs shadow-xs flex items-center">
+                  <i class="fa-solid fa-camera mr-1.5"></i> Lưu ảnh bám làn
+                </button>
+                <span class="font-mono text-xs font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded border border-teal-300">
+                  count: <span id="count-road">0</span> ảnh
+                </span>
+              </div>
+            </div>
+
+            <!-- Widget Live Demo Bài 5: Sliders -->
+            <div id="widget-road-live-sliders" class="space-y-2 border-t pt-2 hidden">
+              <div class="text-xs font-bold text-slate-700">Bộ điều khiển bám làn (Steering Gains):</div>
+              <div class="space-y-1.5 text-[11px] font-mono">
+                <div class="flex justify-between items-center">
+                  <span>Speed Gain:</span>
+                  <input id="slider-speed-gain" type="range" min="0.1" max="0.5" step="0.02" value="0.25" class="w-32">
+                  <span id="val-speed-gain">0.25</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span>Steering Gain (Kp):</span>
+                  <input id="slider-steer-gain" type="range" min="0.01" max="0.1" step="0.005" value="0.04" class="w-32">
+                  <span id="val-steer-gain">0.04</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span>Steering Kd:</span>
+                  <input id="slider-steer-kd" type="range" min="0.0" max="0.05" step="0.005" value="0.01" class="w-32">
+                  <span id="val-steer-kd">0.01</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- TAY CẦM PS4 DUALSHOCK ẢO (HIỂN THỊ Ở BÀI 2 VÀ BÀI 4) -->
+      <div id="gamepad-ui-panel" class="hidden border border-slate-300 bg-slate-100 p-4 rounded-2xl shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <i class="fa-brands fa-playstation text-blue-600 text-xl"></i>
+            <span class="font-bold text-sm text-slate-800">Tay Cầm PS4 DualShock Controller</span>
+          </div>
+          <div class="flex items-center space-x-2">
+            <span id="link-status-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-300">
+              <i class="fa-solid fa-link-slash mr-1"></i>Chưa kết nối lệnh (Bấm Run để kết nối)
+            </span>
+            <span id="hardware-gamepad-status" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold border border-slate-300">
+              <i class="fa-solid fa-plug text-[9px] mr-1"></i>Chưa cắm tay cầm thật
+            </span>
+          </div>
+        </div>
+
+        <div class="ps4-body p-5 text-white max-w-[460px] mx-auto select-none border border-slate-700">
+          <div class="flex justify-between items-center mb-2 px-6">
+            <button onclick="handleSpecialButton('SHARE')" class="text-[9px] font-mono bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-600 text-slate-400">SHARE</button>
+            <div id="ps4-lightbar-element" class="w-32 ps4-lightbar"></div>
+            <button onclick="handleSpecialButton('OPTIONS')" class="text-[9px] font-mono bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded border border-slate-600 text-slate-400">OPTIONS</button>
+          </div>
+
+          <div class="flex justify-between items-center px-2 mb-3">
+            <div class="flex flex-col items-center">
+              <button id="dpad-up" class="ps4-dpad-btn rounded-t" title="Tiến"><i class="fa-solid fa-caret-up"></i></button>
+              <div class="flex">
+                <button id="dpad-left" class="ps4-dpad-btn rounded-l" title="Rẽ Trái"><i class="fa-solid fa-caret-left"></i></button>
+                <div class="w-5 h-5 bg-slate-900 border border-slate-700"></div>
+                <button id="dpad-right" class="ps4-dpad-btn rounded-r" title="Rẽ Phải"><i class="fa-solid fa-caret-right"></i></button>
+              </div>
+              <button id="dpad-down" class="ps4-dpad-btn rounded-b" title="Lùi"><i class="fa-solid fa-caret-down"></i></button>
+            </div>
+
+            <div class="flex flex-col items-center">
+              <div id="ps4-touchpad-element" class="w-32 h-14 ps4-touchpad flex flex-col items-center justify-center text-[10px] text-slate-400 font-mono tracking-wider" title="Rê chuột hoặc lướt cảm ứng để lái xe">
+                <span>TOUCHPAD</span>
+                <span id="touchpad-coords" class="text-[9px] text-sky-400 font-mono">X:0 Y:0</span>
+              </div>
+              <button onclick="handleSpecialButton('PS')" class="w-5 h-5 bg-slate-900 hover:bg-slate-800 border border-slate-600 rounded-full flex items-center justify-center text-[9px] text-blue-400 mt-2 shadow" title="Nút Home PS">
+                <i class="fa-brands fa-playstation"></i>
+              </button>
+            </div>
+
+            <div class="flex flex-col items-center space-y-1">
+              <button id="btn-triangle" class="ps4-btn text-emerald-400 border-emerald-500/40" title="Tam giác: Tiến thẳng">&#9651;</button>
+              <div class="flex space-x-3">
+                <button id="btn-square" class="ps4-btn text-pink-400 border-pink-500/40" title="Vuông: Quay 90° Trái">&#9633;</button>
+                <button id="btn-circle" class="ps4-btn text-red-400 border-red-500/40" title="Tròn: Quay 90° Phải">&#9711;</button>
+              </div>
+              <button id="btn-cross" class="ps4-btn text-sky-400 border-sky-500/40" title="X: Phanh dừng xe">&times;</button>
+            </div>
+          </div>
+
+          <div class="flex justify-around items-center pt-1 border-t border-slate-700/60">
+            <div class="flex flex-col items-center">
+              <div class="text-[10px] font-bold text-sky-300 mb-1">CẦN L3 (Động cơ Trái)</div>
+              <div id="stick-left" class="ps4-analog-base">
+                <div id="stick-left-handle" class="ps4-analog-stick"></div>
+              </div>
+              <div class="text-[11px] font-mono text-sky-400 mt-1.5 font-bold">axes[1]: <span id="val-axis-1">0.00</span></div>
+            </div>
+
+            <div class="flex flex-col items-center">
+              <div class="text-[10px] font-bold text-emerald-300 mb-1">CẦN R3 (Động cơ Phải)</div>
+              <div id="stick-right" class="ps4-analog-base">
+                <div id="stick-right-handle" class="ps4-analog-stick"></div>
+              </div>
+              <div class="text-[11px] font-mono text-emerald-400 mt-1.5 font-bold">axes[3]: <span id="val-axis-3">0.00</span></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RESIZER SPLITTER -->
+    <div id="resizer-bar" title="Nhấp giữ và kéo sang trái/phải để tùy chỉnh độ rộng sa bàn"></div>
+
+    <!-- RIGHT PANEL: 2D ARENA -->
+    <div id="arena-panel" class="w-1/2 h-full bg-slate-900 relative flex flex-col">
+
+      <div class="studio-panel-heading studio-arena-heading"><span><i class="fa-solid fa-satellite-dish"></i> Sa bàn mô phỏng</span><span class="studio-live-label"><span></span> TRỰC TIẾP</span></div>
+      <!-- Top Arena HUD & Obstacle Tools -->
+      <div class="studio-arena-tools">
+        <div class="flex items-center space-x-2">
+          <span class="studio-map-label">MÔI TRƯỜNG</span>
+          <span id="checkpoint-hud" class="bg-slate-700 px-2 py-0.5 rounded text-amber-300 font-semibold border border-amber-500/30 hidden">
+            <i class="fa-solid fa-trophy mr-1"></i> <span id="cp-count">0/0</span>
+          </span>
+        </div>
+
+        <div class="flex items-center space-x-1.5">
+          <button onclick="addObstacleDirectly()" title="Thêm một khối cản đỏ trước mũi xe" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded shadow-xs">
+            <i class="fa-solid fa-plus mr-1"></i> Thêm vật cản
+          </button>
+          <button onclick="undoLastObstacle()" title="Xoá chướng ngại vật vừa thêm" class="px-2 py-1 bg-rose-900/60 hover:bg-rose-800 border border-rose-600/50 rounded text-rose-200">
+            <i class="fa-solid fa-rotate-left mr-1"></i> Hoàn tác
+          </button>
+          <button onclick="clearAllObstacles()" title="Xoá sạch toàn bộ vật cản" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 rounded text-slate-200">
+            <i class="fa-solid fa-trash-can mr-1"></i> Xóa tất cả
+          </button>
+
+          <div class="h-4 w-[1px] bg-slate-600 mx-1"></div>
+
+          <div class="flex items-center bg-slate-700 rounded p-0.5 border border-slate-600 text-slate-300">
+            <button onclick="zoomArena(-0.1)" title="Thu nhỏ" class="px-1.5 py-0.5 hover:text-white font-bold"><i class="fa-solid fa-minus"></i></button>
+            <span id="zoom-level-text" class="px-1 text-[11px] font-mono">100%</span>
+            <button onclick="zoomArena(0.1)" title="Phóng to" class="px-1.5 py-0.5 hover:text-white font-bold"><i class="fa-solid fa-plus"></i></button>
+          </div>
+          <button onclick="resetRobotPosition()" title="Đặt lại vị trí xuất phát" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 rounded text-slate-200">
+            <i class="fa-solid fa-arrow-rotate-right"></i>
+          </button>
+          <button onclick="clearTrails()" title="Xoá vệt xe" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 rounded text-slate-200">
+            <i class="fa-solid fa-eraser"></i>
+          </button>
+          <button id="btn-toggle-arena" title="Phóng to hoặc thu gọn sa bàn" aria-label="Phóng to hoặc thu gọn sa bàn"><i class="fa-solid fa-expand"></i><span id="toggle-arena-text" class="studio-sr-only">Phóng to sa bàn</span></button>
+        </div>
+      </div>
+
+      <!-- Canvas Area -->
+      <div id="canvas-container" class="flex-1 relative overflow-hidden bg-slate-950 flex items-center justify-center">
+        <canvas id="simCanvas" class="block w-full h-full cursor-crosshair"></canvas>
+
+        <div class="studio-map-help">
+          <i class="fa-solid fa-mouse-pointer mr-1 text-sky-400"></i> Bấm "Thêm cản đỏ" hoặc nhấp sàn | Giữ chuột kéo xe | Lăn chuột xoay xe
+        </div>
+
+        <div id="trophy-modal" class="hidden absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-slate-900/95 border-2 border-yellow-400 p-6 rounded-2xl shadow-2xl text-center z-30 animate-bounce">
+          <i class="fa-solid fa-award text-5xl text-yellow-400 mb-2"></i>
+          <h2 class="text-xl font-bold text-white mb-1">XUẤT SẮC!</h2>
+          <p class="text-xs text-yellow-200 mb-4">Robot đã hoàn thành toàn bộ lộ trình theo đúng thứ tự!</p>
+          <button onclick="document.getElementById('trophy-modal').classList.add('hidden')" class="px-4 py-1.5 bg-yellow-400 hover:bg-yellow-500 text-slate-950 font-bold rounded-lg text-xs">
+            Tiếp tục luyện tập
+          </button>
+        </div>
+
+        <!-- MÀN HÌNH FPV GÓC SA BÀN CÓ TÍNH NĂNG TÙY BIẾN KÍCH THƯỚC -->
+        <div id="pip-camera-box" class="hidden absolute bottom-3 right-3 border-2 border-slate-600 bg-slate-950/95 p-1 rounded-xl shadow-2xl z-20 flex flex-col items-center backdrop-blur-sm select-none">
+          <div id="pip-resize-handle" title="Nhấp giữ kéo để phóng to/thu nhỏ khung FPV tự do" class="absolute -top-2 -left-2 w-5 h-5 bg-sky-500 hover:bg-sky-400 rounded-full border-2 border-slate-900 shadow flex items-center justify-center text-[9px] text-white">
+            <i class="fa-solid fa-up-left-and-down-right-and-down-left-and-up-right transform rotate-45 pointer-events-none"></i>
+          </div>
+
+          <div class="w-full flex items-center justify-between px-2 py-0.5 text-[10px] font-mono text-sky-400 border-b border-slate-800 mb-1">
+            <span class="flex items-center"><i class="fa-solid fa-video mr-1 text-red-500 animate-pulse"></i>FPV CAM</span>
+
+            <div class="flex items-center space-x-1">
+              <button onclick="setPipSize(140)" title="Thu nhỏ (140px)" class="px-1 py-0.2 bg-slate-800 hover:bg-slate-700 text-[9px] rounded text-slate-300">S</button>
+              <button onclick="setPipSize(190)" title="Vừa vặn (190px)" class="px-1 py-0.2 bg-slate-800 hover:bg-slate-700 text-[9px] rounded text-slate-300 font-bold">M</button>
+              <button onclick="setPipSize(260)" title="Phóng to (260px)" class="px-1 py-0.2 bg-slate-800 hover:bg-slate-700 text-[9px] rounded text-slate-300">L</button>
+              <span id="pip-res-label" class="text-slate-400 ml-1">190px</span>
+            </div>
+          </div>
+
+          <canvas id="pipCameraCanvas" width="190" height="190" class="rounded border border-slate-800 bg-black"></canvas>
+        </div>
+
+        <div class="studio-telemetry">
+          <span>X/Y: <strong id="hud-x">0</strong>,<strong id="hud-y">0</strong></span>
+          <span>L/R: <strong id="hud-ml">0.00</strong>/<strong id="hud-mr">0.00</strong> · Góc: <strong id="hud-angle">0°</strong></span>
+          <span>LiDAR: <strong id="hud-lidar">0.0 m</strong></span>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL XEM ALBUM ẢNH DATASET -->
+  <div id="gallery-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden border border-slate-300 flex flex-col max-h-[85vh]">
+      <div class="bg-slate-100 px-5 py-3 border-b flex justify-between items-center">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-images text-indigo-600 text-lg"></i>
+          <span class="font-bold text-sm text-slate-800">Album Dữ Liệu Ảnh Đã Lưu (Dataset Gallery)</span>
+        </div>
+        <button onclick="toggleGalleryModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1">
+        <div id="gallery-container" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>
+        <div id="gallery-empty-text" class="text-center py-12 text-slate-400 text-sm">
+          Chưa có hình ảnh nào được lưu. Hãy thu thập thêm ảnh từ camera!
+        </div>
+      </div>
+      <div class="bg-slate-50 px-5 py-2.5 border-t flex justify-between items-center text-xs">
+        <span class="text-slate-500">Mẹo: Học sinh kiểm tra lại nhãn hoặc tọa độ (x, y) trước khi huấn luyện mô hình.</span>
+        <button onclick="resetDataset()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded font-semibold shadow-xs">
+          <i class="fa-solid fa-trash-can mr-1"></i> Xoá toàn bộ ảnh
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NHẬP MÃ PIN GIÁO VIÊN (DẤU CHẤM BẢO MẬT & NÚT CON MẮT) -->
+  <div id="pin-modal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-300 p-6 space-y-4">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 text-lg">
+          <i class="fa-solid fa-key"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-slate-800 text-sm">Xác Thực Giáo Viên</h3>
+          <p class="text-xs text-slate-500">Mật khẩu được ẩn dấu chấm bảo mật</p>
+        </div>
+      </div>
+
+      <div class="space-y-1 relative">
+        <input id="input-teacher-pin" type="password" maxlength="16" placeholder="••••" class="w-full text-center text-xl font-mono px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+        <button type="button" onclick="togglePinVisibility()" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+          <i id="pin-eye-icon" class="fa-solid fa-eye text-sm"></i>
+        </button>
+        <p id="pin-error-msg" class="text-rose-500 text-[11px] hidden text-center font-medium">Mã PIN không đúng, vui lòng thử lại!</p>
+      </div>
+
+      <div class="flex items-center space-x-2 pt-2">
+        <button onclick="closePinModal()" class="w-1/2 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">Hủy</button>
+        <button onclick="submitTeacherPin()" class="w-1/2 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold shadow-xs">Mở Khóa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL QUẢN LÝ DANH SÁCH LỚP HỌC (DÀNH CHO GIÁO VIÊN) -->
+  <div id="class-modal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-300 flex flex-col max-h-[85vh]">
+      <div class="bg-slate-100 px-5 py-3 border-b flex justify-between items-center">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-layer-group text-purple-600 text-lg"></i>
+          <span class="font-bold text-sm text-slate-800">Quản Lý Danh Sách Lớp Học</span>
+        </div>
+        <button onclick="closeClassModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-slate-700">Thêm lớp học mới:</label>
+          <div class="flex space-x-2">
+            <input id="input-new-class" type="text" placeholder="VD: 10A1, 11 Tin, STEM_01..." class="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500">
+            <button onclick="addNewClass()" class="px-4 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-lg text-xs shadow-xs">
+              <i class="fa-solid fa-plus mr-1"></i> Thêm Lớp
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex justify-between items-center text-xs font-bold text-slate-700">
+            <span>Danh sách lớp đang hoạt động:</span>
+            <span id="class-count-badge" class="text-slate-400 font-normal">0 lớp</span>
+          </div>
+          <div id="class-list-container" class="space-y-1 max-h-48 overflow-y-auto border border-slate-200 rounded-lg p-2 bg-slate-50"></div>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 px-5 py-2.5 border-t flex justify-between items-center text-xs">
+        <span class="text-slate-500">Mẹo: Danh sách lớp sẽ tự động lưu lại trên máy.</span>
+        <button onclick="closeClassModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-semibold shadow-xs">
+          Hoàn tất
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

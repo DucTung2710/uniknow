@@ -65,7 +65,7 @@ function bridge() {
     addEventListener(...args: Parameters<EventTarget['addEventListener']>) { super.addEventListener(...args); }
   }
   const window = new Target() as Target & Record<string, any>;
-  const document = Object.assign(new Target(), { referrer: 'https://school.test/', querySelectorAll: () => [], getElementById: () => null });
+  const document = Object.assign(new Target(), { referrer: 'https://school.test/', documentElement: { dataset: { theme: '' } }, querySelectorAll: () => [], getElementById: () => null });
   const sent: any[] = [], requests: any[] = [];
   const parent = { postMessage: (value: unknown, origin: string) => sent.push({ value, origin }) };
   const scheduled = { frames: new Map<number, any>(), timeouts: new Map<number, any>(), intervals: new Map<number, any>() };
@@ -102,6 +102,9 @@ test('sandbox bridge rejects forged messages and starts once with scoped practic
   assert.equal(starts, 0);
   app.message(data); app.message(data);
   assert.equal(starts, 1);
+  assert.equal(app.document.documentElement.dataset.theme, 'light');
+  app.message({ type: 'jetbot:theme', channel: 'test-channel', theme: 'dark' });
+  assert.equal(app.document.documentElement.dataset.theme, 'dark');
   assert.equal(app.window.labStorage.getItem('jetbot_student_name'), 'Learner');
   assert.equal(app.window.labStorage.getItem('lms_session'), null);
   app.window.labStorage.setItem('jetbot_student_name', 'Updated');

@@ -1,16 +1,28 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, BookOpen, Bot, Camera, Code2, FlaskConical, Gamepad2, Info, Maximize, Minimize, Radar, RotateCcw, RotateCw, Route, Smartphone } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Bot, Camera, Code2, Cpu, Gamepad2, Loader2, Maximize, Minimize, Radar, RotateCcw, RotateCw, Route, Smartphone } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import './lab.css';
+import '../components/labs/uiverseLabControls.css';
+
+const DigitalLogicLab3D = lazy(() =>
+  import('../components/labs/DigitalLogicLab3D').then((m) => ({ default: m.DigitalLogicLab3D }))
+);
+
+type ActiveLabKind = 'jetbot' | 'logic3d';
+
+const LAB_TABS: Array<{ id: ActiveLabKind; code: string; label: string; tone: string; icon: React.ComponentType<{ size?: number }> }> = [
+  { id: 'jetbot', code: '01', label: 'Robot JetBot', tone: 'amber', icon: Bot },
+  { id: 'logic3d', code: '02', label: 'Mạch số 3D', tone: 'emerald', icon: Cpu },
+];
 
 const SMALL_SCREEN = '(max-width: 900px)';
 const LAB_URL = '/labs/jetbotsim/index.html';
 const LESSONS = [
-  { id: 'lesson1', title: 'Di chuyển cơ bản', short: 'Di chuyển', icon: Code2, description: 'Viết lệnh đầu tiên, điều khiển robot tiến, lùi và rẽ.' },
-  { id: 'lesson2', title: 'Điều khiển tay cầm', short: 'Tay cầm', icon: Gamepad2, description: 'Kết nối tay cầm ảo và đưa JetBot qua những mê cung.' },
-  { id: 'lesson3', title: 'Khám phá LiDAR', short: 'LiDAR', icon: Radar, description: 'Đọc khoảng cách và giúp robot tự tránh vật cản.' },
-  { id: 'lesson4', title: 'Camera & AI', short: 'Camera AI', icon: Camera, description: 'Thu thập hình ảnh, thử nghiệm và quan sát camera của robot.' },
-  { id: 'lesson5', title: 'Bám làn đường', short: 'Bám làn', icon: Route, description: 'Tinh chỉnh điều khiển để robot tự đi theo đường đua.' },
+  { id: 'lesson1', title: 'Di chuyển cơ bản', short: 'Di chuyển', icon: Code2 },
+  { id: 'lesson2', title: 'Điều khiển tay cầm', short: 'Tay cầm', icon: Gamepad2 },
+  { id: 'lesson3', title: 'Khám phá LiDAR', short: 'LiDAR', icon: Radar },
+  { id: 'lesson4', title: 'Camera & AI', short: 'Camera AI', icon: Camera },
+  { id: 'lesson5', title: 'Bám làn đường', short: 'Bám làn', icon: Route },
 ];
 
 function readPracticeStorage(key: string): Record<string, string> {
@@ -27,8 +39,14 @@ function readPracticeStorage(key: string): Record<string, string> {
 
 export function LabPage() {
   const { currentUser, resolvedTheme } = useApp();
+  const [activeLab, setActiveLab] = useState<ActiveLabKind>(() => {
+    try {
+      const hash = window.location.hash || '';
+      if (hash.includes('lab=logic3d')) return 'logic3d';
+    } catch {}
+    return 'jetbot';
+  });
   const [activeLesson, setActiveLesson] = useState('lesson1');
-  const lesson = LESSONS.find((item) => item.id === activeLesson) || LESSONS[0];
   const [smallScreen, setSmallScreen] = useState(() => window.matchMedia(SMALL_SCREEN).matches);
   const [openOnSmallScreen, setOpenOnSmallScreen] = useState(false);
   const [generation, setGeneration] = useState(0);
@@ -59,7 +77,6 @@ export function LabPage() {
       setError('Mô phỏng chưa khởi động được. Hãy kiểm tra kết nối và thử tải lại.');
     }, 20_000);
     const receive = (event: MessageEvent) => {
-      // The sandbox has an opaque origin. Bind every message to this frame and mount.
       if (event.source !== frameRef.current?.contentWindow || event.origin !== 'null' || event.data?.channel !== channel) return;
       if (event.data.type === 'jetbot:ready') {
         window.clearTimeout(timer);
@@ -84,7 +101,6 @@ export function LabPage() {
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('message', receive);
-      // Removing the frame also fires its pagehide cleanup and destroys its JS realm.
       frameRef.current?.contentWindow?.postMessage({ type: 'jetbot:dispose', channel }, '*');
     };
   }, [channel, enabled, storageKey]);
@@ -130,81 +146,147 @@ export function LabPage() {
     try {
       if (document.fullscreenElement === workspaceRef.current) await document.exitFullscreen();
       else if (workspaceRef.current?.requestFullscreen) await workspaceRef.current.requestFullscreen();
-      else setFullscreenError('Trình duyệt này chưa hỗ trợ toàn màn hình. Bạn có thể phóng to cửa sổ hoặc xoay ngang thiết bị.');
+      else setFullscreenError('Trình duyệt chưa hỗ trợ toàn màn hình.');
     } catch {
-      setFullscreenError('Chưa mở được toàn màn hình. Hãy thử lại bằng nút Toàn màn hình.');
+      setFullscreenError('Chưa mở được toàn màn hình.');
     }
   };
 
   return (
     <section className="lab-page" aria-labelledby="lab-title">
-      <div className="lab-intro">
-        <div className="lab-intro-copy">
-          <p className="lab-eyebrow"><FlaskConical aria-hidden="true" size={13} /> HỌC QUA THỬ NGHIỆM</p>
-          <h1 id="lab-title">Phòng Lab<span className="lab-title-tag">JetBot</span></h1>
-          <p>Từ dòng lệnh đầu tiên đến robot tự hành.</p>
-        </div>
-        <div className="lab-intro-note"><span className="lab-intro-bot"><Bot aria-hidden="true" size={32} /></span><div><strong>Thử một ý tưởng.</strong><span>Chạy robot. Quan sát. Làm lại.</span></div><ArrowUpRight aria-hidden="true" size={19} /></div>
-      </div>
-
-      <details className="lab-guide">
-        <summary><BookOpen aria-hidden="true" size={17} /><strong>Hướng dẫn nhanh</strong><span>Làm quen với robot trong 5 bước</span></summary>
-        <ol>
-          <li><strong>Chọn bài giảng:</strong> di chuyển cơ bản, tay cầm PS4, LiDAR, tránh vật cản hoặc bám làn đường.</li>
-          <li><strong>Điều khiển:</strong> bấm vào sa bàn rồi dùng W/A/S/D hoặc phím mũi tên. Tay cầm ảo nằm trong bài 2.</li>
-          <li><strong>Lập trình:</strong> sửa lệnh trong ô notebook, bấm Run hoặc Ctrl + Enter để chạy. Bấm Dừng để ngắt robot.</li>
-          <li><strong>Thử nghiệm:</strong> thêm vật cản trên sa bàn, quan sát camera và LiDAR; dùng nút đặt lại vị trí để thử lại.</li>
-          <li><strong>Bắt đầu lại:</strong> Tải lại mô phỏng khởi động lại phiên chạy. Khi nhà trường đã cấu hình kết nối, nút Nộp bài về GV gửi báo cáo tới Google Sheets của giáo viên.</li>
-        </ol>
-        <p>Notebook hỗ trợ các lệnh JetBot trong bài học. Camera và huấn luyện AI là mô phỏng để thực hành.</p>
-      </details>
-
       <div ref={workspaceRef} className="lab-workspace">
         <div className="lab-toolbar">
-          <div className="lab-workspace-title"><Bot aria-hidden="true" size={19} /><strong>Không gian thực hành</strong><span className={`lab-status lab-status-${enabled ? status : 'idle'}`} role="status">{!enabled ? 'Sẵn sàng' : status === 'ready' ? 'Đang hoạt động' : status === 'error' ? 'Chưa kết nối' : 'Đang khởi động…'}</span></div>
+          <div className="lab-workspace-title">
+            <span className="lab-bot-badge" aria-hidden="true">
+              {activeLab === 'logic3d' ? <Cpu size={18} /> : <Bot size={18} />}
+            </span>
+            <h1 id="lab-title">
+              {activeLab === 'logic3d' ? 'Phòng Lab · Mạch số 3D' : 'Phòng Lab · JetBot'}
+            </h1>
+            {activeLab === 'jetbot' && (
+              <>
+                <span className={`lab-status lab-status-${enabled ? status : 'idle'}`} role="status">
+                  {!enabled ? 'Sẵn sàng' : status === 'ready' ? 'Đang hoạt động' : status === 'error' ? 'Chưa kết nối' : 'Đang khởi động…'}
+                </span>
+                {reportingEnabled && <span className="lab-report-pill">Đã kết nối GV</span>}
+              </>
+            )}
+          </div>
+
+          <div className="uiv-lab-switcher" role="tablist" aria-label="Chọn phòng thí nghiệm">
+            {LAB_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeLab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  data-tone={tab.tone}
+                  onClick={() => setActiveLab(tab.id)}
+                  className={isActive ? 'uiv-lab-tab is-active' : 'uiv-lab-tab'}
+                >
+                  <span className="uiv-tab-badge">{tab.code}</span>
+                  <Icon size={15} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="lab-actions">
-            <button type="button" onClick={reload} disabled={!enabled} aria-label="Tải lại mô phỏng"><RotateCcw aria-hidden="true" size={15} /><span>Tải lại</span></button>
-            <button type="button" onClick={() => void toggleFullscreen()}>{fullscreen ? <Minimize aria-hidden="true" size={16} /> : <Maximize aria-hidden="true" size={16} />}{fullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}</button>
+            {activeLab === 'jetbot' && (
+              <>
+                <span className="lab-keys-hint" aria-hidden="true">
+                  <kbd>W A S D</kbd>
+                  <kbd>Ctrl ↵</kbd>
+                </span>
+                <button type="button" onClick={reload} disabled={!enabled} aria-label="Tải lại mô phỏng">
+                  <RotateCcw aria-hidden="true" size={14} />
+                  <span>Tải lại</span>
+                </button>
+              </>
+            )}
+            <button type="button" onClick={() => void toggleFullscreen()}>
+              {fullscreen ? <Minimize aria-hidden="true" size={15} /> : <Maximize aria-hidden="true" size={15} />}
+              <span>{fullscreen ? 'Thu gọn' : 'Toàn màn hình'}</span>
+            </button>
           </div>
         </div>
-        <div className="lab-lessons" role="group" aria-label="Chọn bài thực hành">
-          {LESSONS.map((item, index) => <button key={item.id} type="button" className={activeLesson === item.id ? 'lab-lesson is-active' : 'lab-lesson'} aria-pressed={activeLesson === item.id} onClick={() => setActiveLesson(item.id)}>
-            <span className="lab-lesson-number">0{index + 1}</span><item.icon aria-hidden="true" size={17} /><span>{item.short}</span>
-          </button>)}
-        </div>
-        <div className="lab-lesson-caption"><strong>{lesson.title}</strong><span>{lesson.description}</span><span className="lab-lesson-count">BÀI {activeLesson.slice(-1)} / 5</span></div>
-        {fullscreenError && <p className="lab-notice" role="status">{fullscreenError}</p>}
-        {smallScreen && (
-          <div className="lab-notice"><Smartphone aria-hidden="true" size={20} /><p>Mô phỏng cần không gian rộng. Hãy xoay ngang màn hình hoặc mở trên máy tính để thao tác thuận tiện hơn.</p></div>
-        )}
-        {!enabled ? (
-          <div className="lab-mobile-start">
-            <RotateCw aria-hidden="true" size={40} />
-            <h2>Sẵn sàng cho một thử nghiệm?</h2>
-            <p>Xoay ngang thiết bị để mở sa bàn. Bạn cũng có thể tiếp tục trên màn hình này và cuộn ngang khung mô phỏng.</p>
-            <button type="button" onClick={() => setOpenOnSmallScreen(true)}>Vẫn mở mô phỏng</button>
-          </div>
+
+        {activeLab === 'jetbot' ? (
+          <>
+            <div className="lab-lessons" role="group" aria-label="Chọn bài thực hành">
+              {LESSONS.map((item, index) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.title}
+                  className={activeLesson === item.id ? 'lab-lesson is-active' : 'lab-lesson'}
+                  aria-pressed={activeLesson === item.id}
+                  onClick={() => setActiveLesson(item.id)}
+                >
+                  <span className="lab-lesson-number">0{index + 1}</span>
+                  <item.icon aria-hidden="true" size={16} />
+                  <span>{item.short}</span>
+                </button>
+              ))}
+            </div>
+
+            {fullscreenError && <p className="lab-notice" role="status">{fullscreenError}</p>}
+            {smallScreen && (
+              <div className="lab-notice">
+                <Smartphone aria-hidden="true" size={18} />
+                <p>Xoay ngang màn hình hoặc mở trên máy tính để thao tác thuận tiện hơn.</p>
+              </div>
+            )}
+
+            {!enabled ? (
+              <div className="lab-mobile-start">
+                <RotateCw aria-hidden="true" size={36} />
+                <h2>Mở sa bàn JetBot</h2>
+                <p>Xoay ngang thiết bị để xem song song mã lệnh và sa bàn.</p>
+                <button type="button" onClick={() => setOpenOnSmallScreen(true)}>Mở mô phỏng</button>
+              </div>
+            ) : (
+              <div className="lab-frame-area" aria-busy={status === 'loading'}>
+                {status !== 'ready' && (
+                  <div className="lab-frame-overlay" role={status === 'error' ? 'alert' : 'status'}>
+                    <div className="lab-loading-preview" aria-hidden="true">
+                      <div><i /><i /><i /></div>
+                      <div><Bot size={36} /></div>
+                    </div>
+                    <p>{status === 'error' ? error : 'Đang chuẩn bị sa bàn JetBot…'}</p>
+                    {status === 'error' && <button type="button" onClick={reload}>Thử tải lại</button>}
+                  </div>
+                )}
+                <iframe
+                  key={channel}
+                  ref={frameRef}
+                  src={`${LAB_URL}#${channel}`}
+                  title="Mô phỏng JetBot — Phòng Lab"
+                  sandbox="allow-scripts allow-modals"
+                  allow="gamepad; fullscreen"
+                  allowFullScreen
+                  onLoad={(event) => void initializeFrame(event.currentTarget, channel)}
+                  onError={() => { setStatus('error'); setError('Không tải được mô phỏng.'); }}
+                />
+              </div>
+            )}
+          </>
         ) : (
-          <div className="lab-frame-area" aria-busy={status === 'loading'}>
-            {status !== 'ready' && <div className="lab-frame-overlay" role={status === 'error' ? 'alert' : 'status'}>
-              <div className="lab-loading-preview" aria-hidden="true"><div><i /><i /><i /><i /></div><div><Bot size={40} /></div></div>
-              <p>{status === 'error' ? error : 'Đang chuẩn bị sa bàn JetBot…'}</p>
-              {status === 'error' && <button type="button" onClick={reload}>Thử tải lại</button>}
-            </div>}
-            <iframe
-              key={channel}
-              ref={frameRef}
-              src={`${LAB_URL}#${channel}`}
-              title="Mô phỏng JetBot — Phòng Lab"
-              sandbox="allow-scripts allow-modals"
-              allow="gamepad; fullscreen"
-              allowFullScreen
-              onLoad={(event) => void initializeFrame(event.currentTarget, channel)}
-              onError={() => { setStatus('error'); setError('Không tải được mô phỏng. Hãy kiểm tra kết nối và tải lại.'); }}
-            />
-          </div>
+          <Suspense
+            fallback={
+              <div className="min-h-[480px] flex items-center justify-center gap-2 text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Đang khởi tạo không gian 3D WebGL...
+              </div>
+            }
+          >
+            <DigitalLogicLab3D />
+          </Suspense>
         )}
-        <div className="lab-workspace-footer"><span><Code2 aria-hidden="true" size={14} /> Học bằng cách làm</span><span><Info aria-hidden="true" size={13} />{reportingEnabled ? 'Đã kết nối báo cáo với giáo viên' : 'Chế độ thực hành · Chưa bật nộp báo cáo'}</span></div>
       </div>
     </section>
   );

@@ -1,0 +1,128 @@
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .cell-input { font-family: 'Consolas', 'Courier New', monospace; font-size: 13.5px; }
+
+    #resizer-bar {
+      width: 8px;
+      cursor: col-resize;
+      background: #e2e8f0;
+      transition: background 0.2s;
+    }
+    #resizer-bar:hover, #resizer-bar.resizing { background: #3b82f6; }
+
+    /* Bảo mật ô mật khẩu giáo viên dạng dấu chấm */
+    input[type="password"] {
+      -webkit-text-security: disc;
+      letter-spacing: 4px;
+    }
+
+    .ps4-body {
+      background: radial-gradient(circle at 50% 30%, #334155, #0f172a);
+      border-radius: 45px 45px 55px 55px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(255, 255, 255, 0.1);
+      position: relative;
+    }
+    .ps4-touchpad {
+      background: #1e293b;
+      border: 1px solid #475569;
+      border-radius: 6px 6px 12px 12px;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.4);
+      cursor: crosshair;
+      touch-action: none;
+      position: relative;
+      overflow: hidden;
+    }
+    .ps4-touchpad:active {
+      border-color: #38bdf8;
+      box-shadow: inset 0 0 8px rgba(56, 189, 248, 0.4);
+    }
+    .ps4-lightbar {
+      height: 4px;
+      background: #64748b;
+      border-radius: 2px;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    .ps4-btn {
+      width: 26px;
+      height: 26px;
+      background: #1e293b;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: bold;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+      border: 1px solid #334155;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s, filter 0.08s;
+    }
+    .ps4-btn:active {
+      transform: scale(0.9);
+      filter: brightness(1.6);
+      box-shadow: 0 0 8px currentColor;
+    }
+    .ps4-dpad-btn {
+      width: 22px;
+      height: 22px;
+      background: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.08s, color 0.08s, transform 0.08s;
+    }
+    .ps4-dpad-btn:active {
+      background: #0284c7;
+      color: #ffffff;
+      transform: scale(0.92);
+    }
+
+    .ps4-analog-base {
+      width: 82px;
+      height: 82px;
+      background: radial-gradient(circle, #1e293b 0%, #090d16 100%);
+      border: 3px solid #475569;
+      border-radius: 50%;
+      position: relative;
+      touch-action: none;
+      user-select: none;
+      box-shadow: inset 0 4px 8px rgba(0,0,0,0.8);
+    }
+    .ps4-analog-stick {
+      width: 44px;
+      height: 44px;
+      background: radial-gradient(circle at 35% 35%, #475569 0%, #1e293b 100%);
+      border: 2px solid #64748b;
+      border-radius: 50%;
+      position: absolute;
+      top: 17px;
+      left: 17px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.7);
+      cursor: grab;
+    }
+    .ps4-analog-stick::after {
+      content: '';
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      width: 20px;
+      height: 20px;
+      border: 1px dashed rgba(255,255,255,0.25);
+      border-radius: 50%;
+    }
+    .ps4-analog-stick:active { cursor: grabbing; }
+
+    #code-output::-webkit-scrollbar { width: 6px; }
+    #code-output::-webkit-scrollbar-track { background: #0f172a; }
+    #code-output::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    #code-output::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    #pip-resize-handle {
+      cursor: nwse-resize;
+      touch-action: none;
+    }
