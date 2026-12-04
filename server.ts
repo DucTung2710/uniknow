@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { mountPublicSeoRoutes } from './server/seo/publicSeo';
 import {httpSecurity,sensitiveRateLimit,validateUserInput,isAllowedOrigin} from './server/security/httpSecurity';
 import { mountTurnstileConfigRoute, mountTurnstileProtection, readTurnstileConfig } from './server/security/turnstile';
 import {readSessionToken} from './src/server/sessionHttp';
@@ -2271,6 +2272,7 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
   }) as express.ErrorRequestHandler);
 
   if (options?.attachFrontend !== false) {
+    mountPublicSeoRoutes(app, path.join(__dirname, process.env.NODE_ENV === 'production' ? 'dist' : 'public'));
     // Serve the standalone document directly in dev too: Vite's HTML/HMR
     // injection is unnecessary inside the sandbox and can trigger CORS errors.
     const labRoot = path.join(__dirname, process.env.NODE_ENV === 'production' ? 'dist' : 'public', 'labs', 'jetbotsim');

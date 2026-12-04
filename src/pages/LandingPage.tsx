@@ -371,6 +371,18 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6" aria-labelledby="deeplearning-introduction">
+        <h2 id="deeplearning-introduction" className="text-xl font-bold text-balance">DeepLearning – Nền tảng học tập THPT lớp 10–12</h2>
+        <p className="mt-2 text-sm leading-relaxed text-pretty">DeepLearning (deeplearning.ap.vn) giúp học sinh tự học theo môn, khám phá phòng lab mô phỏng, tìm kho đề tham khảo, ôn chuyên đề công thức và giao lưu học thuật qua đấu trí 1-1.</p>
+        <nav aria-label="Tìm hiểu DeepLearning" className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold text-orange-700 dark:text-orange-300">
+          <a href="/gioi-thieu/">Giới thiệu DeepLearning</a>
+          <a href="/phong-lab/">Phòng Lab mô phỏng</a>
+          <a href="/kho-de-tham-khao/">Kho đề tham khảo</a>
+          <a href="/chuyen-de-cong-thuc/">Chuyên đề công thức</a>
+          <a href="/dau-tri-1-1/">Đấu trí 1-1</a>
+        </nav>
+      </section>
+
       {currentUser && (
         <>
           {/* ================================================================== */}

@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /auth/
+Disallow: /data/
+Disallow: /chat-uploads/
+Disallow: /answer-pdfs/
+Disallow: /assets/aistudio/
+
+Sitemap: https://deeplearning.ap.vn/sitemap.xml
