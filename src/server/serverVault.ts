@@ -1,4 +1,5 @@
 import { DEVELOPMENT_SEED_PASSWORDS } from './seedCredentials';
+import { visibleFlashcards } from './teacherFlashcards';
 import { MULTI_SUBJECT_QUESTIONS } from '../data/multiSubjectQuestions';
 import crypto from 'crypto';
 import {
@@ -614,6 +615,7 @@ export class ServerVault {
     if (actor.role === 'SUPER_ADMIN') return this.getSnapshot(true);
 
     const snapshot = this.getSnapshot(false);
+    snapshot.flashcards = visibleFlashcards(snapshot.flashcards, actor, this.data.classrooms);
     const canTeach = isVerifiedActiveTeacher(actor);
     const homeroomClassrooms = new Set(
       this.data.classrooms.filter((room) => canTeach && isClassroomHomeroomOwner(actor, room)).map((room) => room.id)
@@ -2869,6 +2871,12 @@ export class ServerVault {
       afterValue: `${flashcard.subjectId} · ${flashcard.frontTitle}`,
     });
     return structuredClone(flashcard);
+  }
+
+  public createTeacherFlashcard(actorEmail: string, card: FlashcardItem): void {
+    this.data.flashcards.unshift(structuredClone(card));
+    this.appendAuditLog({ actorEmail, actionType: 'TEACHER_CREATE_FLASHCARD', targetId: card.id,
+      beforeValue: 'NONE', afterValue: `${card.classroomId} · ${card.subjectId} · ${card.frontTitle}` });
   }
 
   public adminDeleteFlashcard(actorEmail: string, flashcardId: string): boolean {

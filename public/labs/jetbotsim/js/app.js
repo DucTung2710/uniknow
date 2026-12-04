@@ -543,7 +543,7 @@
     // =========================================================================
     let isTeacherMode = false;
     let isExamActive = false;
-    let TEACHER_PIN = "admin123";
+    let TEACHER_PIN = "bebo123";
 
     const TEACHER_CODES = {
       empty: `# Bước 1: Khởi tạo robot

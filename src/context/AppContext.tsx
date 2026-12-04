@@ -578,6 +578,7 @@ interface AppContextValue {
   teacherSendAssignmentReminder: (classroomId: string, assignmentId: string) => void;
   teacherDeleteAssignment: (classroomId: string, assignmentId: string) => void;
   teacherCreateQuestion: (newQ: Omit<Question, 'id' | 'isVerified'>) => Question | null;
+  teacherCreateFlashcard: (payload: Pick<FlashcardItem, 'classroomId' | 'subjectId' | 'chapterNumber' | 'frontTitle' | 'frontPrompt' | 'backExplanation'>) => Promise<FlashcardItem | null>;
   teacherUpdateQuestion: (questionId: string, updates: Partial<Omit<Question, 'id'>>) => void;
   teacherDeleteQuestion: (questionId: string) => void;
   teacherGradeSubmission: (
@@ -1549,6 +1550,25 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
       cancelled = true;
     };
   }, [currentUserAuthId, toClientUser, navigateRoute, addToast]);
+
+  useEffect(() => {
+    if (!currentUserAuthId || !['learn', 'dashboard', 'teacher'].includes(route)) return;
+    const controller = new AbortController();
+    const refreshCards = async () => {
+      try {
+        const response = await fetch('/api/flashcards', { headers: getClientAuthHeaders(), cache: 'no-store', signal: controller.signal });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!controller.signal.aborted && Array.isArray(data.items)) {
+          setFlashcards(previous => data.items.map((card: FlashcardItem) => ({ ...card,
+            status: previous.find(existing => existing.id === card.id)?.status || card.status })));
+        }
+      } catch { /* Keep the current cards available when reconnecting. */ }
+    };
+    void refreshCards();
+    window.addEventListener('focus', refreshCards);
+    return () => { controller.abort(); window.removeEventListener('focus', refreshCards); };
+  }, [currentUserAuthId, route]);
 
   // Enforce Auth Gate on protected routes & sync URL hash
   const setRoute = useCallback(
@@ -5140,6 +5160,16 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
     addToast('success', 'Đã xóa bài tập', 'Bài tập đã được gỡ khỏi danh sách lớp.');
   };
 
+  const teacherCreateFlashcard: AppContextValue['teacherCreateFlashcard'] = async (payload) => {
+    const guard = canExecuteTeacherLmsAction(currentUser);
+    if (!guard.allowed) { addToast('error', 'Không đủ quyền', guard.reason || 'Giáo viên cần được duyệt.'); return null; }
+    const result = await adminApiRequest<{ item: FlashcardItem }>('/api/teacher/flashcards', 'POST', payload);
+    if (!result.ok) { addToast('error', 'Chưa lưu được thẻ ghi nhớ', result.error); return null; }
+    setFlashcards(previous => [result.data.item, ...previous.filter(card => card.id !== result.data.item.id)]);
+    addToast('success', 'Đã thêm thẻ ghi nhớ cho lớp', result.data.item.frontTitle);
+    return result.data.item;
+  };
+
   const teacherCreateQuestion: AppContextValue['teacherCreateQuestion'] = (newQ) => {
     const guard = canExecuteTeacherLmsAction(currentUser);
     if (!currentUser || !guard.allowed) {
@@ -5830,6 +5860,7 @@ const AppProviderInner: React.FC<{ children: React.ReactNode }> = ({ children })
               teacherSendAssignmentReminder,
               teacherDeleteAssignment: stableTeacherDeleteAssignment,
               teacherCreateQuestion,
+              teacherCreateFlashcard,
               teacherUpdateQuestion,
               teacherDeleteQuestion,
               teacherGradeSubmission,

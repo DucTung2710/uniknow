@@ -107,3 +107,24 @@
 .wayground-question-card:hover {
   border-color: rgba(249, 115, 22, 0.45);
 }
+.teacher-flashcards { padding: 20px; border: 1px solid #d8d0c5; border-radius: 16px; background: #fffdf9; }
+.teacher-flashcards header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.teacher-flashcards h2 { display: flex; gap: 8px; align-items: center; font-size: 17px; font-weight: 750; text-wrap: balance; }
+.teacher-flashcards p { margin-top: 6px; font-size: 13px; line-height: 1.6; text-wrap: pretty; }
+.teacher-flashcards button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 14px; background: #047857; color: white; border-radius: 10px; font-size: 13px; font-weight: 650; }
+.teacher-flashcards button:disabled { opacity: .5; cursor: not-allowed; }
+.teacher-flashcards fieldset { display: grid; gap: 14px; margin-top: 20px; min-width: 0; }
+.teacher-flashcards label { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 650; }
+.teacher-flashcards :is(input, textarea, select) { width: 100%; min-width: 0; padding: 10px; border: 1px solid #d8d0c5; border-radius: 8px; color: inherit; background: transparent; font-weight: 400; }
+.teacher-flashcards textarea { resize: vertical; }
+.teacher-flashcard-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.teacher-flashcards ul { display: grid; gap: 10px; max-height: 400px; overflow-y: auto; margin-top: 12px; }
+.teacher-flashcards li { border: 1px solid #d8d0c5; border-radius: 10px; padding: 14px; overflow-wrap: anywhere; }
+.teacher-flashcards li span { display: block; margin-top: 4px; font-size: 12px; }
+.teacher-flashcards summary { cursor: pointer; margin-top: 8px; color: #047857; font-size: 13px; }
+.teacher-flashcards [role='alert'] { color: #b91c1c; }
+.dark .teacher-flashcards { background: #18181b; border-color: #3f3f46; }
+.dark .teacher-flashcards :is(input, textarea, select, li) { border-color: #52525b; }
+.dark .teacher-flashcards select { background: #18181b; }
+.dark .teacher-flashcards summary { color: #6ee7b7; }
+@media (max-width: 640px) { .teacher-flashcard-selects { grid-template-columns: minmax(0, 1fr); } .teacher-flashcards { padding: 14px; } }

@@ -104,6 +104,9 @@ export interface Subject {
 
 export interface FlashcardItem {
   id: string;
+  classroomId?: string;
+  createdByTeacherId?: string;
+  createdAt?: string;
   subjectId: string;
   grade?: GradeLevel;
   chapterNumber: number;
