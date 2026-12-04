@@ -49,3 +49,15 @@
 .lab-page .uiv-rocker-switch[aria-checked='true'] .uiv-rocker-paddle span:first-child {
   opacity: .45;
 }
+
+/* Lesson navigation uses quiet green buttons so the current lesson stands out. */
+.lab-page .lab-lessons .lab-lesson:not(.is-active) {
+  background: var(--lab-soft) !important;
+  border-color: rgb(16 185 129 / .25) !important;
+  color: var(--lab-accent) !important;
+  box-shadow: none !important;
+}
+.lab-page .lab-lessons .lab-lesson:not(.is-active):hover {
+  background: var(--lab-lesson-hover) !important;
+  border-color: #10b981 !important;
+}
