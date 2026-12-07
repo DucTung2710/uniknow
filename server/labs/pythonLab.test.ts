@@ -24,6 +24,39 @@ function fixture(options = {}) {
   return { runner, workers };
 }
 
+interface PythonJob { code: string; stdin?: string }
+interface HarnessResult { success: boolean; output: string; error?: string }
+const libraryPolicy = JSON.parse(readFileSync('public/labs/python/library-policy.json', 'utf8'));
+
+function executePythonJobs(jobs: PythonJob[]): HarnessResult[] {
+  const source = readFileSync('public/labs/python/python.worker.js', 'utf8');
+  const harness = source.match(/const HARNESS = `([\s\S]*?)`;/)?.[1];
+  assert.ok(harness);
+  const script = [
+    'import sys,json',
+    'payload=json.load(sys.stdin)',
+    '_lab_library_policy_json=json.dumps(payload["libraryPolicy"])',
+    'exec(payload["harness"])',
+    'original=(sys.stdin,sys.stdout,sys.stderr,sys.getrecursionlimit(),sys.modules.get("__main__"))',
+    'results=[]',
+    'for job in payload["jobs"]:',
+    '    results.append(json.loads(_lab_execute(job["code"],job.get("stdin", ""))))',
+    '    assert (sys.stdin,sys.stdout,sys.stderr,sys.getrecursionlimit(),sys.modules.get("__main__")) == original',
+    'print(json.dumps(results,ensure_ascii=False))',
+  ].join('\n');
+  // Use PYTHON_LAB_PYTHON on machines where Python is not on PATH.
+  const python = process.env.PYTHON_LAB_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const outcome = spawnSync(python, ['-X', 'utf8', '-c', script], { input: JSON.stringify({ harness, libraryPolicy, jobs }), encoding: 'utf8', timeout: 15000 });
+  assert.equal(outcome.status, 0, outcome.error?.message || outcome.stderr);
+  return JSON.parse(outcome.stdout);
+}
+
+function expectPythonOutput(code: string, stdin: string, expected: string): void {
+  const [result] = executePythonJobs([{ code, stdin }]);
+  assert.equal(result.success, true, result.error);
+  assert.equal(result.output, expected);
+}
+
 test('30 bài độc lập, 10 bài mỗi cấp, đề và dữ liệu biên đầy đủ', () => {
   assert.equal(PYTHON_LAB_EXERCISES.length, 30);
   assert.equal(new Set(PYTHON_LAB_EXERCISES.map((item) => item.id)).size, 30);
@@ -35,21 +68,128 @@ test('30 bài độc lập, 10 bài mỗi cấp, đề và dữ liệu biên đ�
 });
 
 test('30 lời giải chạy qua đúng harness Python của worker và toàn bộ test công khai', () => {
-  const source = readFileSync('public/labs/python/python.worker.js', 'utf8');
-  const harness = source.match(/const HARNESS = `([\s\S]*?)`;/)?.[1];
-  assert.ok(harness);
   const jobs = PYTHON_LAB_EXERCISES.flatMap((item, index) => item.tests.map((tc) => ({ id: item.id, code: PYTHON_LAB_SOLUTIONS[index], stdin: `${tc.stdin}\n`, expected: tc.expected })));
-  // Use PYTHON_LAB_PYTHON on machines where python3 is not on PATH.
-  const script = 'import sys,json\npayload=json.load(sys.stdin)\nexec(payload["harness"])\nresults=[]\nfor job in payload["jobs"]:\n    result=json.loads(_lab_execute(job["code"],job["stdin"]))\n    results.append(result)\nprint(json.dumps(results,ensure_ascii=False))';
-  const python = process.env.PYTHON_LAB_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-  const outcome = spawnSync(python, ['-X', 'utf8', '-c', script], { input: JSON.stringify({ harness, jobs }), encoding: 'utf8', timeout: 15000 });
-  assert.equal(outcome.status, 0, outcome.error?.message || outcome.stderr);
-  const results = JSON.parse(outcome.stdout);
+  const results = executePythonJobs(jobs);
   for (let index = 0; index < jobs.length; index++) {
     assert.equal(results[index].success, true, `${jobs[index].id}: ${results[index].error}`);
     assert.equal(normalizePythonOutput(results[index].output), jobs[index].expected, `${jobs[index].id} input ${JSON.stringify(jobs[index].stdin)}`);
   }
   assert.equal(PYTHON_LAB_SOLUTIONS.length, 30);
+});
+
+test('import sys, stdin.readline và typing List/Optional chạy đúng dữ liệu test', () => {
+  expectPythonOutput([
+    'import sys',
+    'from typing import List, Optional',
+    'def total(values: List[int]) -> Optional[int]:',
+    '    return sum(values) if values else None',
+    'n = int(sys.stdin.readline())',
+    'values: List[int] = list(map(int, sys.stdin.readline().split()))',
+    'assert len(values) == n',
+    'sys.stdout.write(str(total(values)) + "\\n")',
+  ].join('\n'), '4\n2 3 5 7\n', '17\n');
+});
+
+test('sys.stdin chia sẻ vị trí đọc với input(), hỗ trợ read, readlines, kích thước và EOF', () => {
+  expectPythonOutput([
+    'import sys',
+    'print(repr(sys.stdin.readline()))',
+    'print(input())',
+    'print(repr(sys.stdin.read(2)))',
+    'print(repr(sys.stdin.readline(2)))',
+    'print(repr(sys.stdin.readline()))',
+    'print(repr(sys.stdin.readlines()))',
+    'print(repr(sys.stdin.read()), repr(sys.stdin.readline()), sys.stdin.readlines())',
+    'try:',
+    '    input()',
+    'except EOFError:',
+    '    print("EOF")',
+  ].join('\n'), 'α\r\nβ\r\n12345\r\n\r\ncuối', "'α\\n'\nβ\n'12'\n'34'\n'5\\n'\n['\\n', 'cuối']\n'' '' []\nEOF\n");
+  expectPythonOutput('from sys import stdin\nprint(input())\nprint(repr(stdin.read()))', 'đầu\nphần còn lại\n', "đầu\n'phần còn lại\\n'\n");
+  expectPythonOutput('import sys\nprint(repr(sys.stdin.read()), sys.stdin.readlines())', '', "'' []\n");
+});
+
+test('sys.stdout ghi đúng console và chịu cùng giới hạn 64.000 ký tự', () => {
+  expectPythonOutput('from sys import stdout\nn = stdout.write("Xin ")\nprint("chào", n)\nstdout.writelines(["a", "b"])\nstdout.flush()', '', 'Xin chào 4\nab');
+  const results = executePythonJobs([
+    { code: 'import sys\nsys.stdout.write("x" * 64000)' },
+    { code: 'import sys\nsys.stdout.write("x" * 64001)' },
+    { code: 'import sys\nsys.stdout.writelines(["x" * 32000, "y" * 32001])' },
+  ]);
+  assert.equal(results[0].success, true);
+  assert.equal(results[0].output.length, 64000);
+  for (const result of results.slice(1)) {
+    assert.equal(result.success, false);
+    assert.match(result.error!, /64.000/);
+    assert.ok(result.output.length <= 64000);
+  }
+});
+
+test('sys giới hạn đệ quy, chặn thuộc tính nhạy cảm và không giữ trạng thái giữa các test', () => {
+  const jobs = [
+    { code: 'import sys\nassert sys.maxsize > 2**30\nsys.setrecursionlimit(1500)\nassert sys.getrecursionlimit() == 1500\nsys.setrecursionlimit(10**9)\nprint(sys.getrecursionlimit())\nsys.extra = 42', expected: `${libraryPolicy.maxRecursionLimit}\n` },
+    { code: 'import sys\nassert not hasattr(sys, "extra")\nprint("fresh")', expected: 'fresh\n' },
+    { code: 'import sys\nsys.setrecursionlimit(0)', error: /ValueError/ },
+    { code: 'import sys\nsys.setrecursionlimit(2.5)', error: /TypeError/ },
+    { code: 'import sys\nsys.setrecursionlimit(1500)\nraise RuntimeError("test failure")', error: /test failure/ },
+    { code: 'import sys\nfor attr in ("modules", "path", "meta_path", "path_hooks", "_getframe", "__stdin__", "__stdout__"):\n    assert not hasattr(sys, attr)\nprint("blocked")', expected: 'blocked\n' },
+    ...['from sys import modules', 'import sys.modules', 'import os', 'import js', 'import pathlib', 'from . import math'].map((code) => ({ code, error: /ImportError/ })),
+    { code: 'open("test.txt", "w")', error: /OSError/ },
+  ];
+  const results = executePythonJobs(jobs);
+  for (let i = 0; i < jobs.length; i++) {
+    if ('error' in jobs[i]) {
+      assert.equal(results[i].success, false, jobs[i].code);
+      assert.match(results[i].error!, jobs[i].error!);
+    } else {
+      assert.equal(results[i].success, true, results[i].error);
+      assert.equal(results[i].output, jobs[i].expected);
+    }
+  }
+});
+
+test('toàn bộ thư viện công bố có thể import; dataclasses, typing, queue và thư viện thuật toán hoạt động', () => {
+  const required = ['sys', 'typing', 'math', 'cmath', 'collections', 'itertools', 'functools', 'operator', 'string', 're', 'bisect', 'heapq', 'statistics', 'decimal', 'fractions', 'random', 'json', 'copy', 'datetime', 'dataclasses', 'enum', 'abc', 'array', 'queue'];
+  assert.deepEqual(libraryPolicy.modules, required);
+  expectPythonOutput(required.map((name) => `import ${name}`).join('\n') + '\nprint("all imported")', '', 'all imported\n');
+  expectPythonOutput([
+    'from dataclasses import dataclass, fields',
+    'from typing import ClassVar, List, Optional',
+    '@dataclass',
+    'class Item:',
+    '    label: "ClassVar[str]" = "item"',
+    '    values: List[int]',
+    '    other: Optional[int] = None',
+    'assert [f.name for f in fields(Item)] == ["values", "other"]',
+    'from collections import Counter',
+    'from collections.abc import Iterable',
+    'from queue import Queue',
+    'from array import array',
+    'from decimal import Decimal',
+    'from fractions import Fraction',
+    'from datetime import date',
+    'from enum import Enum',
+    'from abc import ABC, abstractmethod',
+    'import math, cmath, itertools, functools, operator, string, re, bisect, heapq, statistics, random, json, copy',
+    'class Kind(Enum):',
+    '    VALUE = 1',
+    'class Base(ABC):',
+    '    @abstractmethod',
+    '    def value(self): pass',
+    'values = Item([1, 2, 3]).values',
+    'q = Queue(); q.put(sum(values)); assert q.get() == 6',
+    'assert isinstance(values, Iterable) and Counter("aba")["a"] == 2',
+    'assert math.isqrt(16) == 4 and cmath.sqrt(-1) == 1j',
+    'assert list(itertools.accumulate(values)) == [1, 3, 6]',
+    'assert functools.reduce(operator.add, values) == 6',
+    'assert "a" in string.ascii_lowercase and re.fullmatch("a+", "aaa")',
+    'assert bisect.bisect_left(values, 2) == 1 and heapq.nlargest(1, values) == [3]',
+    'assert statistics.mean(values) == 2 and Decimal("0.1") + Decimal("0.2") == Decimal("0.3")',
+    'assert Fraction(2, 4) == Fraction(1, 2) and random.Random(0).randint(1, 1) == 1',
+    'assert json.loads(json.dumps(values)) == copy.deepcopy(values)',
+    'assert date(2024, 2, 29).day == 29 and list(array("i", values)) == values',
+    'print("stdlib OK")',
+  ].join('\n'), '', 'stdlib OK\n');
 });
 
 test('không tính thời gian tải Python vào giới hạn chạy bài; worker được dùng lại', async () => {

@@ -3,6 +3,7 @@ import { CheckCircle2, Code2, Download, Play, RotateCcw, Search, Square, Termina
 import { PYTHON_FREE_CODE, PYTHON_LAB_EXERCISES, PYTHON_LEVEL_LABELS, normalizePythonOutput, type PythonLabLevel } from './pythonLabExercises';
 import { PythonLabRunner, type PythonRunResult, type PythonRunPhase } from './pythonLabRunner';
 import { pythonLabStorageKey, readPythonLabProgress, type PythonLabProgress } from './pythonLabStorage';
+import libraryPolicy from '../../../public/labs/python/library-policy.json';
 import './pythonLab.css';
 
 interface CaseResult { result: PythonRunResult; input: string; expected?: string; passed?: boolean; index: number }
@@ -201,7 +202,7 @@ export function PythonLabPanel({ userId }: { userId: string }) {
               <button type="button" disabled={!running} onClick={stop}><Square size={14} aria-hidden="true" /> Dừng</button>
             </div><span role="status">{phase === 'loading' ? 'Đang tải Python… Lần đầu có thể cần khoảng một phút.' : phase === 'running' ? 'Đang chạy chương trình…' : 'Sẵn sàng'}</span></div>
             {actionError && <p className="python-error" role="alert">{actionError}</p>}
-            <details className="python-help"><summary>Thư viện và dữ liệu được hỗ trợ</summary><p>Python chạy trong trình duyệt. Hỗ trợ math, random, statistics, string, collections, itertools, functools, heapq, bisect, json, re, decimal, fractions. Chưa hỗ trợ pip, đọc ghi tệp, thiết bị hoặc kết nối mạng. Lần đầu cần Internet để tải Python.</p></details>
+            <details className="python-help"><summary>Thư viện và dữ liệu được hỗ trợ</summary><p>Python chạy trong trình duyệt. Hỗ trợ {libraryPolicy.modules.join(', ')}. sys chỉ cung cấp stdin, stdout, stderr, maxsize, setrecursionlimit và getrecursionlimit; đọc cùng dữ liệu với input() và ghi ra bảng kết quả. Giới hạn đệ quy tối đa {libraryPolicy.maxRecursionLimit.toLocaleString('vi-VN')}. Chưa hỗ trợ pip, đọc ghi tệp, thiết bị hoặc kết nối mạng. Lần đầu cần Internet để tải Python.</p></details>
           </section>
           <section className="python-results" aria-label="Kết quả Python" aria-busy={running}>
             <h3><Terminal size={17} aria-hidden="true" /> {grading ? `Kết quả chấm: ${results.filter((item) => item.passed).length}/${exercise.tests.length} test đạt` : 'Kết quả chạy thử'}</h3>

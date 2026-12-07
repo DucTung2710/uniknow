@@ -1,0 +1,9 @@
+{
+  "modules": [
+    "sys", "typing", "math", "cmath", "collections", "itertools",
+    "functools", "operator", "string", "re", "bisect", "heapq",
+    "statistics", "decimal", "fractions", "random", "json", "copy",
+    "datetime", "dataclasses", "enum", "abc", "array", "queue"
+  ],
+  "maxRecursionLimit": 2000
+}
