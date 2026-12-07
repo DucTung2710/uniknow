@@ -1,5 +1,6 @@
 import type { MokxiPartSpec } from './mokxiPartsCatalog';
 import { classifyBoardArchetype } from './workbench3dBoards';
+import { getCatalogModelFamily } from './workbench3dCatalogDetails';
 import type { PlacedWorkbenchPart, WorkbenchWire } from './workbench3dEngine';
 
 export interface PinAnchor {
@@ -282,6 +283,7 @@ export interface PartKeepoutBox {
 }
 
 function getRawPartHalfSize(spec: MokxiPartSpec): [number, number] {
+  if (getCatalogModelFamily(spec).startsWith('output:')) return [0.7, 0.55];
   if (spec.visualKind === 'board') {
     const arch = classifyBoardArchetype(spec.id);
     switch (arch) {

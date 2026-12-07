@@ -1,12 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   Box,
+  BookOpen,
   Cable,
   Code2,
   Cpu,
   Layers,
+  Move,
   Pause,
   Play,
   Plus,
@@ -16,10 +18,14 @@ import {
   Square,
   Terminal,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { playMechanicalClick } from '../../utils/soundEffects';
 import { BoardCodePanel } from './BoardCodePanel';
+import { WorkbenchAudio } from './workbenchAudio';
+import { Workbench3DGuide } from './Workbench3DGuide';
 import { Workbench2DEditor } from './Workbench2DEditor';
 import { MokxiExamplesPanel } from './MokxiExamplesPanel';
 import { convertMokxiExampleToWorkbench, fetchMokxiExamplePayload, type MokxiExampleMeta } from './mokxiExamplesLoader';
@@ -42,6 +48,7 @@ import {
   WORKBENCH_STARTER_KITS,
   addWorkbenchPart,
   addWorkbenchWire,
+  buildBoardCodeContext,
   createPlacedPart,
   evaluateWorkbench,
   getSlotPosition,
@@ -58,7 +65,6 @@ import {
 } from './workbench3dMesh';
 import {
   buildManhattanWirePoints,
-  getBoardVisualScale,
   getPartFootprintBox,
   getWireColorHex,
   getWorldPinAnchor,
@@ -118,7 +124,7 @@ function frameWorkbenchCamera(
   const depth = Math.max(2, maxZ - minZ);
   const height = Math.max(1.5, ...parts.map((part) => {
     const spec = getMokxiPartById(part.partId);
-    return part.pos[1] + (spec ? getBoardVisualScale(spec)[0] : 1);
+    return part.pos[1] + (spec?.visualKind === 'sensor_ultrasonic' ? 1.1 : 0.8);
   }));
   const direction = preset === 'top' ? new THREE.Vector3(0, 1, 0.06).normalize() : new THREE.Vector3(0, 6.2, 7.4).normalize();
   const halfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -138,16 +144,25 @@ export const Workbench877Lab3D: React.FC = () => {
   const [wires, setWires] = useState<WorkbenchWire[]>(initial.wires);
   const [selectedUid, setSelectedUid] = useState<string | null>(initial.parts[1]?.uid || null);
   const [wireMode, setWireMode] = useState(false);
+  const [moveMode, setMoveMode] = useState(false);
   const [wireSource, setWireSource] = useState<{ uid: string; pinName?: string } | null>(null);
   const [hoveredPin, setHoveredPin] = useState<{ uid: string; partName: string; pinName: string } | null>(null);
   const [clockRunning, setClockRunning] = useState(true);
-  const [clockTick, setClockTick] = useState<0 | 1>(1);
+  const [clockTick, setClockTick] = useState<0 | 1>(0);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const elapsedMsRef = useRef(0);
   const [activeKitId, setActiveKitId] = useState<string>('iot_temp');
   const [webglError, setWebglError] = useState(false);
 
   // IDE: 2D/3D view mode, simulation run state, per-board code editor & Serial Monitor
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
-  const [simRunning, setSimRunning] = useState(true);
+  const [simRunning, setSimRunning] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundError, setSoundError] = useState('');
+  const [guideOpen, setGuideOpen] = useState(false);
+  const closeGuide = useCallback(() => setGuideOpen(false), []);
+  const audioRef = useRef<WorkbenchAudio | null>(null);
+  const resetPartsRef = useRef(initial.parts);
   const [rightTab, setRightTab] = useState<'catalog' | 'examples' | 'code'>('catalog');
   const [loadingExampleId, setLoadingExampleId] = useState<string | null>(null);
   const [loadedExample, setLoadedExample] = useState<MokxiExampleMeta | null>(null);
@@ -237,12 +252,17 @@ export const Workbench877Lab3D: React.FC = () => {
     }
   }, [placedParts, activeKitId, activeBoardUid]);
 
-  // 1Hz Clock ticker
+  // One simulation scheduler shared by code timing and the 1 Hz clock.
   useEffect(() => {
-    if (!clockRunning || !simRunning) return;
+    if (!simRunning) return;
+    let previous = performance.now();
     const timer = window.setInterval(() => {
-      setClockTick((t) => (t === 1 ? 0 : 1));
-    }, 900);
+      const now = performance.now();
+      elapsedMsRef.current += now - previous;
+      previous = now;
+      setElapsedMs(elapsedMsRef.current);
+      if (clockRunning) setClockTick(Math.floor(elapsedMsRef.current / 500) % 2 === 0 ? 0 : 1);
+    }, 50);
     return () => window.clearInterval(timer);
   }, [clockRunning, simRunning]);
 
@@ -250,29 +270,20 @@ export const Workbench877Lab3D: React.FC = () => {
   const boardCodeResults = useMemo(() => {
     const out: Record<string, BoardCodeExecutionResult> = {};
     if (!simRunning) return out;
-    const sensorPart = placedParts.find((p) => {
-      const r = getMokxiPartById(p.partId)?.simRole;
-      return r === 'sensor' || r === 'input_analog';
-    });
-    const btnPart = placedParts.find((p) => getMokxiPartById(p.partId)?.simRole === 'input_bool');
-    const preEval = evaluateWorkbench(placedParts, wires, clockTick);
-    const sensorReadout = sensorPart ? preEval.states[sensorPart.uid]?.readout || '' : '';
-
     for (const p of placedParts) {
       const sp = getMokxiPartById(p.partId);
       if (sp?.simRole !== 'board') continue;
       const code = boardCodes[p.uid] ?? getDefaultBoardCode(sp, activeKitId);
+      const context = buildBoardCodeContext(p.uid, placedParts, wires, clockTick, code);
+      if (!context) continue;
       out[p.uid] = executeBoardCode(code, {
-        boardSpec: sp,
-        sensorPercent: sensorPart?.analogValue ?? 50,
-        sensorReadout,
-        buttonPressed: Boolean(btnPart?.toggleOn),
-        clockTick,
+        ...context,
+        elapsedMs,
         serialCommand: p.uid === activeBoardUid ? lastSerialCmd : undefined,
       });
     }
     return out;
-  }, [placedParts, wires, clockTick, simRunning, boardCodes, activeKitId, activeBoardUid, lastSerialCmd]);
+  }, [placedParts, wires, clockTick, elapsedMs, simRunning, boardCodes, activeKitId, activeBoardUid, lastSerialCmd]);
 
   // Append changed serial lines to Serial Monitor (deduped so no 60fps spam)
   useEffect(() => {
@@ -302,9 +313,27 @@ export const Workbench877Lab3D: React.FC = () => {
   }, [boardCodeResults, placedParts, simRunning, serialPaused]);
 
   const evalResult = useMemo(
-    () => evaluateWorkbench(placedParts, wires, clockTick, simRunning ? boardCodeResults : undefined),
+    () => evaluateWorkbench(placedParts, wires, clockTick, simRunning ? boardCodeResults : undefined, simRunning),
     [placedParts, wires, clockTick, simRunning, boardCodeResults]
   );
+
+  useEffect(() => {
+    audioRef.current ??= new WorkbenchAudio();
+    return () => {
+      audioRef.current?.dispose();
+      audioRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    audioRef.current?.update(placedParts, evalResult.states, simRunning && soundEnabled);
+  }, [placedParts, evalResult, simRunning, soundEnabled]);
+
+  useEffect(() => {
+    if (placedParts.some((part) => part.uid === selectedUid && getMokxiPartById(part.partId)?.simRole === 'board')) {
+      setActiveBoardUid(selectedUid);
+    }
+  }, [selectedUid, placedParts]);
 
   // Refs for Three.js scene
   const containerRef = useRef<HTMLDivElement>(null);
@@ -323,15 +352,33 @@ export const Workbench877Lab3D: React.FC = () => {
   const wireModeRef = useRef(wireMode);
   const wireSourceRef = useRef(wireSource);
   const hoveredPinRef = useRef(hoveredPin);
+  const hoveredUidRef = useRef<string | null>(null);
+  const moveModeRef = useRef(moveMode);
+  const simRunningRef = useRef(simRunning);
   placedRef.current = placedParts;
   evalRef.current = evalResult;
   selectedUidRef.current = selectedUid;
   wireModeRef.current = wireMode;
   wireSourceRef.current = wireSource;
   hoveredPinRef.current = hoveredPin;
+  moveModeRef.current = moveMode;
+  simRunningRef.current = simRunning;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('.wb-guide-dialog[open]')) return;
+      setWireMode(false);
+      setMoveMode(false);
+      setWireSource(null);
+      setHoveredPin(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const handlePinPick = (uid: string, pinName: string) => {
     playMechanicalClick();
+    setMoveMode(false);
     if (!wireSource) {
       setWireMode(true);
       setWireSource({ uid, pinName });
@@ -404,20 +451,16 @@ export const Workbench877Lab3D: React.FC = () => {
     const clicked = placedParts.find((p) => p.uid === uid);
     const spec = clicked ? getMokxiPartById(clicked.partId) : undefined;
     if (
-      selectedUid === uid &&
       spec &&
       (spec.simRole === 'input_bool' ||
         spec.simRole === 'power' ||
-        spec.simRole === 'clock' ||
-        spec.simRole === 'board' ||
-        spec.simRole === 'output')
+        spec.simRole === 'clock')
     ) {
       setPlacedParts((prev) =>
         prev.map((p) => (p.uid === uid ? { ...p, toggleOn: !p.toggleOn } : p))
       );
-    } else {
-      setSelectedUid(uid);
     }
+    setSelectedUid(uid);
   };
 
   // Initialize Three.js Renderer + Bright Studio Bench when in 3D mode
@@ -425,6 +468,7 @@ export const Workbench877Lab3D: React.FC = () => {
     if (viewMode !== '3d') return;
     const container = containerRef.current;
     if (!container) return;
+    setWebglError(false);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -442,6 +486,8 @@ export const Workbench877Lab3D: React.FC = () => {
     renderer.toneMappingExposure = 1.22;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
+    renderer.domElement.setAttribute('aria-label', 'Bàn mạch 3D tương tác');
+    renderer.domElement.tabIndex = 0;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#e2ecf5');
@@ -546,59 +592,149 @@ export const Workbench877Lab3D: React.FC = () => {
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downPos = { x: 0, y: 0 };
+    const consumedPointers = new Set<number>();
+    let gesture: {
+      pointerId: number;
+      uid: string;
+      kind: 'move' | 'analog';
+      start: PlacedWorkbenchPart;
+      plane: THREE.Plane;
+      anchor: THREE.Vector3;
+    } | null = null;
 
-    const onPointerDown = (e: PointerEvent) => {
-      downPos = { x: e.clientX, y: e.clientY };
-    };
-    const onPointerMove = (e: PointerEvent) => {
+    const pick = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(pickablesRef.current, true);
-      const pinHit = hits.find((h) => h.object.userData?.kind === 'wb_pin');
+      const pinHit = hits.find((h) => h.object.userData?.kind === 'wb_pin' && h.distance <= (hits[0]?.distance ?? 0) + 0.08);
+      let object: THREE.Object3D | null = hits[0]?.object ?? null;
+      let interaction: string | undefined;
+      while (object && object.userData?.kind !== 'wb_part') {
+        interaction ??= object.userData?.interaction;
+        object = object.parent;
+      }
+      return { pinHit, uid: object?.userData?.uid as string | undefined, interaction };
+    };
+    const finishGesture = (cancel = false) => {
+      if (!gesture) return;
+      const ended = gesture;
+      gesture = null;
+      if (cancel) setPlacedParts((prev) => prev.map((part) => part.uid === ended.uid ? ended.start : part));
+      if (renderer.domElement.hasPointerCapture(ended.pointerId)) renderer.domElement.releasePointerCapture(ended.pointerId);
+      controls.enabled = true;
+      renderer.domElement.style.cursor = '';
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (gesture) {
+        consumedPointers.add(e.pointerId);
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (e.button !== 0 || !e.isPrimary) return;
+      downPos = { x: e.clientX, y: e.clientY };
+      if (wireModeRef.current) return;
+      const hit = pick(e);
+      const part = placedRef.current.find((p) => p.uid === hit.uid);
+      const spec = part ? getMokxiPartById(part.partId) : undefined;
+      if (!part || !spec) return;
+      const moving = moveModeRef.current || e.shiftKey;
+      const analog = hit.interaction === 'analog' || spec.simRole === 'input_analog' ||
+        (e.altKey && spec.simRole === 'sensor');
+      if (!moving && (hit.pinHit || !analog)) return;
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -part.pos[1]);
+      const anchor = raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+      if (!anchor) return;
+      gesture = { pointerId: e.pointerId, uid: part.uid, kind: moving ? 'move' : 'analog', start: part, plane, anchor };
+      consumedPointers.add(e.pointerId);
+      setSelectedUid(part.uid);
+      setHoveredPin(null);
+      controls.enabled = false;
+      renderer.domElement.setPointerCapture(e.pointerId);
+      renderer.domElement.focus({ preventScroll: true });
+      renderer.domElement.style.cursor = moving ? 'grabbing' : 'ew-resize';
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (gesture && gesture.pointerId === e.pointerId) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const current = gesture;
+        if (current.kind === 'analog') {
+          const delta = (e.clientX - downPos.x) + (downPos.y - e.clientY);
+          const analogValue = Math.round(THREE.MathUtils.clamp(current.start.analogValue + delta / 2, 0, 100));
+          setPlacedParts((prev) => prev.map((p) => p.uid === current.uid && p.analogValue !== analogValue ? { ...p, analogValue } : p));
+        } else {
+          pick(e);
+          const point = raycaster.ray.intersectPlane(current.plane, new THREE.Vector3());
+          if (!point) return;
+          const snap = (value: number) => Math.round(THREE.MathUtils.clamp(value, -15, 15) * 10) / 10;
+          const pos: [number, number, number] = [snap(current.start.pos[0] + point.x - current.anchor.x), current.start.pos[1], snap(current.start.pos[2] + point.z - current.anchor.z)];
+          setPlacedParts((prev) => prev.map((p) => p.uid === current.uid && (p.pos[0] !== pos[0] || p.pos[2] !== pos[2]) ? { ...p, pos } : p));
+        }
+        return;
+      }
+      const { pinHit, uid, interaction } = pick(e);
+      hoveredUidRef.current = uid ?? null;
       if (pinHit) {
         const { uid, pinName } = pinHit.object.userData as { uid: string; pinName: string };
         const part = placedRef.current.find((p) => p.uid === uid);
         const spec = part ? getMokxiPartById(part.partId) : undefined;
-        renderer.domElement.style.cursor = 'crosshair';
+        renderer.domElement.style.cursor = moveModeRef.current || e.shiftKey ? 'grab' : 'crosshair';
         setHoveredPin((prev) =>
           prev?.uid === uid && prev?.pinName === pinName
             ? prev
             : { uid, partName: spec?.nameVi || uid, pinName }
         );
       } else {
-        renderer.domElement.style.cursor = '';
+        renderer.domElement.style.cursor = uid ? (moveModeRef.current || e.shiftKey ? 'grab' : interaction === 'analog' ? 'ew-resize' : 'pointer') : '';
         setHoveredPin((prev) => (prev ? null : prev));
       }
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (gesture?.pointerId === e.pointerId) {
+        finishGesture();
+        consumedPointers.delete(e.pointerId);
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (consumedPointers.delete(e.pointerId)) {
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (e.button !== 0 || !e.isPrimary) return;
       if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(pickablesRef.current, true);
-      if (hits.length > 0) {
-        const pinHit = hits.find((h) => h.object.userData?.kind === 'wb_pin');
-        if (pinHit) {
-          const { uid, pinName } = pinHit.object.userData as { uid: string; pinName: string };
-          handle3DClickRef.current(uid, pinName);
-          return;
-        }
-        let obj: THREE.Object3D | null = hits[0].object;
-        while (obj && obj.userData?.kind !== 'wb_part') {
-          obj = obj.parent;
-        }
-        if (obj?.userData?.uid) {
-          handle3DClickRef.current(obj.userData.uid);
-        }
+      const { pinHit, uid } = pick(e);
+      if (pinHit) {
+        handle3DClickRef.current(pinHit.object.userData.uid, pinHit.object.userData.pinName);
+      } else if (uid) {
+        handle3DClickRef.current(uid);
       }
     };
-
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointermove', onPointerMove);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    const onPointerCancel = (event: PointerEvent) => {
+      if (gesture?.pointerId === event.pointerId) finishGesture(true);
+      if (event.type === 'pointercancel') consumedPointers.delete(event.pointerId);
+    };
+    const onCanvasKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') finishGesture(true);
+      if (event.target !== renderer.domElement || !moveModeRef.current) return;
+      const delta: Record<string, [number, number]> = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] };
+      if (!delta[event.key]) return;
+      event.preventDefault();
+      const [dx, dz] = delta[event.key];
+      setPlacedParts((prev) => prev.map((part) => part.uid === selectedUidRef.current ? { ...part, pos: [Math.round((part.pos[0] + dx) * 10) / 10, part.pos[1], Math.round((part.pos[2] + dz) * 10) / 10] } : part));
+    };
+    // Capture consumed gestures before OrbitControls starts rotating the camera.
+    renderer.domElement.addEventListener('pointerdown', onPointerDown, true);
+    renderer.domElement.addEventListener('pointermove', onPointerMove, true);
+    renderer.domElement.addEventListener('pointerup', onPointerUp, true);
+    renderer.domElement.addEventListener('pointercancel', onPointerCancel);
+    renderer.domElement.addEventListener('lostpointercapture', onPointerCancel);
+    window.addEventListener('keydown', onCanvasKeyDown);
+    const onPointerLeave = () => { setHoveredPin(null); hoveredUidRef.current = null; };
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
     const resizeObserver = new ResizeObserver(() => {
       if (!container) return;
@@ -636,19 +772,23 @@ export const Workbench877Lab3D: React.FC = () => {
             spec,
             selUid === p.uid,
             src?.uid === p.uid,
-            dt,
-            elapsed
+            simRunningRef.current ? dt : 0,
+            elapsed,
+            hoveredUidRef.current === p.uid
           );
           updatePinHighlights(
             rig,
             wMode,
             src?.uid === p.uid ? src.pinName ?? null : null,
-            hov?.uid === p.uid ? hov.pinName : null
+            hov?.uid === p.uid ? hov.pinName : null,
+            curEval.pinLevels?.[p.uid]
           );
         }
       }
 
-      wireRigsRef.current.forEach((wRig) => {
+      wireRigsRef.current.forEach((wRig, id) => {
+        wRig.active = simRunningRef.current && Boolean(curEval.wireStates[id]);
+        wRig.mat.emissiveIntensity = wRig.active ? 0.6 : 0.02;
         if (wRig.active) {
           wRig.pulseMesh.visible = true;
           wRig.pulseOffset = (wRig.pulseOffset + dt * 0.55) % 1;
@@ -666,44 +806,69 @@ export const Workbench877Lab3D: React.FC = () => {
     return () => {
       cancelAnimationFrame(animId);
       resizeObserver.disconnect();
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointermove', onPointerMove);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      gesture = null;
+      consumedPointers.clear();
+      hoveredUidRef.current = null;
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown, true);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove, true);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp, true);
+      renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
+      renderer.domElement.removeEventListener('lostpointercapture', onPointerCancel);
+      window.removeEventListener('keydown', onCanvasKeyDown);
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       controls.dispose();
+      keyLight.shadow.dispose();
       disposeObject3D(scene);
       partRigsRef.current.clear();
       wireRigsRef.current.clear();
+      pickablesRef.current = [];
+      partsGroupRef.current = null;
+      wiresGroupRef.current = null;
+      controlsRef.current = null;
+      cameraRef.current = null;
       renderer.dispose();
+      renderer.domElement.remove();
     };
   }, [viewMode]);
 
-  // Rebuild 3D Part Meshes when placedParts or viewMode changes
+  // Reconcile by identity: sensor values and transforms do not allocate new geometry.
   useEffect(() => {
     if (viewMode !== '3d') return;
     const group = partsGroupRef.current;
     if (!group) return;
 
-    while (group.children.length > 0) {
-      const child = group.children[0];
-      group.remove(child);
-      disposeObject3D(child);
+    const wanted = new Set(placedParts.map((p) => p.uid));
+    for (const [uid, rig] of partRigsRef.current) {
+      if (wanted.has(uid)) continue;
+      group.remove(rig.root);
+      disposeObject3D(rig.root);
+      partRigsRef.current.delete(uid);
     }
-    partRigsRef.current.clear();
-    pickablesRef.current = [];
 
     for (const p of placedParts) {
       const spec = getMokxiPartById(p.partId);
       if (!spec) continue;
-      const rig = buildWorkbenchPartMesh(spec, p.uid);
+      let rig = partRigsRef.current.get(p.uid);
+      if (rig && rig.root.userData.partId !== p.partId) {
+        group.remove(rig.root);
+        disposeObject3D(rig.root);
+        partRigsRef.current.delete(p.uid);
+        rig = undefined;
+      }
+      if (!rig) {
+        rig = buildWorkbenchPartMesh(spec, p.uid);
+        rig.root.userData.partId = p.partId;
+        group.add(rig.root);
+        partRigsRef.current.set(p.uid, rig);
+      }
       rig.root.position.set(p.pos[0], p.pos[1], p.pos[2]);
       rig.root.rotation.y = p.rotY;
-      group.add(rig.root);
-      partRigsRef.current.set(p.uid, rig);
-      pickablesRef.current.push(rig.root);
     }
+    pickablesRef.current = [...partRigsRef.current.values()].map((rig) => rig.root);
   }, [placedParts, viewMode]);
 
-  // Rebuild 3D Wires when wires, placedParts, or viewMode changes
+  const partLayoutKey = placedParts.map((p) => `${p.uid}:${p.partId}:${p.pos.join(',')}:${p.rotY}`).join('|');
+  // Signal updates are handled by the existing render loop; only routing rebuilds tubes.
   useEffect(() => {
     if (viewMode !== '3d') return;
     const group = wiresGroupRef.current;
@@ -723,8 +888,6 @@ export const Workbench877Lab3D: React.FC = () => {
         return sp ? getPartFootprintBox(p, sp) : null;
       })
       .filter((b): b is NonNullable<typeof b> => Boolean(b));
-    const pulseGeo = new THREE.SphereGeometry(0.055, 10, 10);
-    const collarGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10);
 
     wires.forEach((w, idx) => {
       const a = byUid.get(w.fromUid);
@@ -756,6 +919,8 @@ export const Workbench877Lab3D: React.FC = () => {
       if (curvePath.curves.length === 0) return;
 
       const isActive = Boolean(evalResult.wireStates[w.id]);
+      const pulseGeo = new THREE.SphereGeometry(0.055, 10, 10);
+      const collarGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10);
       const jacketColor = getWireColorHex(anchorA.pinName, anchorB.pinName, idx);
       const mat = new THREE.MeshStandardMaterial({
         color: jacketColor,
@@ -790,7 +955,7 @@ export const Workbench877Lab3D: React.FC = () => {
         active: isActive,
       });
     });
-  }, [placedParts, wires, evalResult.wireStates, viewMode]);
+  }, [partLayoutKey, wires, viewMode]);
 
   const setCameraPreset = (preset: '3d' | 'top' | 'chip', parts = placedRef.current) => {
     playMechanicalClick();
@@ -800,8 +965,10 @@ export const Workbench877Lab3D: React.FC = () => {
     if (preset === '3d' || preset === 'top') {
       frameWorkbenchCamera(cam, ctrl, parts, preset);
     } else {
-      cam.position.set(-0.4, 3.0, 3.6);
-      ctrl.target.set(0, 0.2, 0);
+      const selected = parts.find((part) => part.uid === selectedUidRef.current);
+      const [x, y, z] = selected?.pos ?? [0, 0, 0];
+      cam.position.set(x - 0.4, y + 2.5, z + 2.8);
+      ctrl.target.set(x, y + 0.2, z);
     }
     ctrl.update();
   };
@@ -822,6 +989,26 @@ export const Workbench877Lab3D: React.FC = () => {
     setLoadedExample(null);
     playMechanicalClick();
     const loaded = loadStarterKit(kitId);
+    resetPartsRef.current = loaded.parts;
+    const boards = loaded.parts.filter((p) => getMokxiPartById(p.partId)?.simRole === 'board');
+    const langs: Record<string, BoardCodeLang> = {};
+    const codes: Record<string, string> = {};
+    for (const board of boards) {
+      const spec = getMokxiPartById(board.partId)!;
+      langs[board.uid] = getDefaultBoardLanguage(spec.id);
+      codes[board.uid] = getDefaultBoardCode(spec, kitId, langs[board.uid]);
+    }
+    setBoardCodes(codes);
+    setBoardLangs(langs);
+    setActiveBoardUid(boards[0]?.uid ?? null);
+    setLastSerialCmd('');
+    setClockTick(0);
+    elapsedMsRef.current = 0;
+    setElapsedMs(0);
+    setSimRunning(false);
+    setHoveredPin(null);
+    setExampleError('');
+    lastSerialSignatureRef.current = '';
     placedRef.current = loaded.parts;
     setPlacedParts(loaded.parts);
     setWires(loaded.wires);
@@ -829,7 +1016,43 @@ export const Workbench877Lab3D: React.FC = () => {
     setWireSource(null);
     setWireMode(false);
     setActiveKitId(kitId);
+    setMoveMode(false);
     setCameraPreset('3d', loaded.parts);
+  };
+
+  const handleReset = () => {
+    playMechanicalClick();
+    setMoveMode(false);
+    setSimRunning(false);
+    audioRef.current?.update([], {}, false);
+    setClockTick(0);
+    elapsedMsRef.current = 0;
+    setElapsedMs(0);
+    setClockRunning(true);
+    setLastSerialCmd('');
+    setSerialInput('');
+    setWireSource(null);
+    setWireMode(false);
+    setHoveredPin(null);
+    setPlacedParts((prev) => prev.map((part) => {
+      const original = resetPartsRef.current.find((p) => p.uid === part.uid && p.partId === part.partId);
+      const defaults = original ?? createPlacedPart(part.partId, [], { uid: part.uid });
+      return { ...part, analogValue: defaults.analogValue, toggleOn: defaults.toggleOn };
+    }));
+    lastSerialSignatureRef.current = '';
+    setSerialLogs([{ id: serialLogIdRef.current++, time: nowTimeStr(), source: 'SYSTEM',
+      text: 'Đã Reset mô phỏng và giá trị cảm biến. Nhấn Chạy để khởi động lại mạch.', tone: 'info' }]);
+  };
+
+  const handleToggleSound = async () => {
+    if (soundEnabled) {
+      audioRef.current?.mute();
+      setSoundEnabled(false);
+      return;
+    }
+    const enabled = await audioRef.current?.enable();
+    setSoundEnabled(Boolean(enabled));
+    setSoundError(enabled ? '' : 'Trình duyệt chưa cho phép âm thanh. Bấm Âm thanh để thử lại.');
   };
 
   const handleDeleteSelected = () => {
@@ -844,6 +1067,7 @@ export const Workbench877Lab3D: React.FC = () => {
   };
 
   const handleClearAll = () => {
+    setMoveMode(false);
     exampleRequestRef.current++;
     setLoadingExampleId(null);
     setLoadedExample(null);
@@ -854,6 +1078,9 @@ export const Workbench877Lab3D: React.FC = () => {
     setSelectedUid(null);
     setWireSource(null);
     setActiveKitId('');
+    setSimRunning(false);
+    setLastSerialCmd('');
+    resetPartsRef.current = [];
   };
 
   const handleLoadMokxiExample = async (meta: MokxiExampleMeta) => {
@@ -874,6 +1101,7 @@ export const Workbench877Lab3D: React.FC = () => {
         codes[board.uid] = getDefaultBoardCode(spec, meta.id, langs[board.uid]);
       }
       setPlacedParts(loaded.parts);
+      resetPartsRef.current = loaded.parts;
       placedRef.current = loaded.parts;
       setWires(loaded.wires);
       setSelectedUid(boards[0]?.uid ?? loaded.parts[0].uid);
@@ -885,6 +1113,8 @@ export const Workbench877Lab3D: React.FC = () => {
       setWireMode(false);
       setHoveredPin(null);
       setLastSerialCmd('');
+      elapsedMsRef.current = 0;
+      setElapsedMs(0);
       setSerialPaused(false);
       setSimRunning(true);
       lastSerialSignatureRef.current = '';
@@ -950,6 +1180,16 @@ export const Workbench877Lab3D: React.FC = () => {
                 <span>{simRunning ? 'Dừng' : 'Chạy'}</span>
               </button>
 
+              <button type="button" onClick={handleReset} className="uiv-keycap-btn" title="Reset trạng thái và cảm biến">
+                <RotateCw className="w-3 h-3 inline mr-1" />
+                Reset
+              </button>
+              <button type="button" onClick={() => void handleToggleSound()} aria-pressed={soundEnabled}
+                className={`uiv-keycap-btn ${soundEnabled ? 'is-active' : ''}`} title="Bật/tắt âm thanh buzzer">
+                {soundEnabled ? <Volume2 className="w-3 h-3 inline mr-1" /> : <VolumeX className="w-3 h-3 inline mr-1" />}
+                {soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'}
+              </button>
+
               <div className="inline-flex rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
                 <button
                   type="button"
@@ -983,7 +1223,7 @@ export const Workbench877Lab3D: React.FC = () => {
                 </button>
               </div>
 
-              {WORKBENCH_STARTER_KITS.map((kit) => (
+              {WORKBENCH_STARTER_KITS.filter((kit) => !['iot_temp', 'smart_door', 'relay_light', 'digital_shift'].includes(kit.id)).map((kit) => (
                 <button
                   key={kit.id}
                   type="button"
@@ -1009,6 +1249,7 @@ export const Workbench877Lab3D: React.FC = () => {
                 type="button"
                 onClick={() => {
                   playMechanicalClick();
+                  setMoveMode(false);
                   setWireMode((v) => !v);
                   setWireSource(null);
                 }}
@@ -1017,9 +1258,19 @@ export const Workbench877Lab3D: React.FC = () => {
                 <Cable className="w-3 h-3 inline mr-1" />
                 {wireMode ? (wireSource ? 'Chọn chân đích…' : 'Chọn chân nguồn…') : 'Nối dây'}
               </button>
+              {viewMode === '3d' && <button type="button" aria-pressed={moveMode}
+                onClick={() => { setMoveMode((value) => !value); setWireMode(false); setWireSource(null); }}
+                className={`uiv-keycap-btn ${moveMode ? 'is-active' : ''}`}
+                title="Kéo linh kiện trên bàn; có thể giữ Shift để di chuyển nhanh, Escape để hủy">
+                <Move className="w-3 h-3 inline mr-1" />Di chuyển
+              </button>}
               <button type="button" onClick={handleClearAll} className="uiv-keycap-btn">
                 <Trash2 className="w-3 h-3 inline mr-1" />
                 Xóa sạch
+              </button>
+              <button type="button" onClick={() => setGuideOpen(true)} className="uiv-keycap-btn"
+                aria-haspopup="dialog" aria-expanded={guideOpen}>
+                <BookOpen className="w-3 h-3 inline mr-1" />Hướng dẫn
               </button>
             </div>
 
@@ -1037,6 +1288,8 @@ export const Workbench877Lab3D: React.FC = () => {
               </div>
             )}
           </div>
+
+          {soundError && <p role="status" className="text-xs text-amber-700">{soundError}</p>}
 
           <div className="relative rounded-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] bg-[#e2ecf5] dark:bg-[#090d14] min-h-[520px] lg:min-h-[580px]">
             {viewMode === '2d' ? (
@@ -1100,11 +1353,26 @@ export const Workbench877Lab3D: React.FC = () => {
                   </span>
                 ) : viewMode === '2d' ? (
                   'Kéo linh kiện để di chuyển trên lưới 2D · Click chân vàng để nối dây 90°'
+                ) : moveMode ? (
+                  'Kéo linh kiện: di chuyển · Phím mũi tên: dịch 0,1 · Escape: hủy'
                 ) : (
-                  'Click chấm chân vàng để nối dây trực tiếp · Chuyển 2D hoặc viết code bo mạch'
+                  'Kéo: xoay · Cuộn: zoom · Phải: pan · Shift+kéo: di chuyển · Kéo núm / Alt+kéo cảm biến: đổi giá trị'
                 )}
               </div>
             </div>
+          </div>
+
+          <div aria-label="Trạng thái mạch" data-testid="workbench-signals" className="flex flex-wrap gap-1.5">
+            {placedParts.filter((part) => getMokxiPartById(part.partId)).map((part) => {
+              const spec = getMokxiPartById(part.partId)!;
+              const state = evalResult.states[part.uid];
+              return <button key={part.uid} type="button" onClick={() => { setSelectedUid(part.uid); if (rightTab === 'examples') setRightTab('catalog'); }}
+                data-part-id={part.partId} data-part-uid={part.uid} data-active={Boolean(state?.active)}
+                className={`px-2 py-1.5 text-xs rounded-lg border cursor-pointer ${selectedUid === part.uid ? 'border-cyan-500 bg-cyan-50 text-cyan-900' : 'border-slate-300 bg-white/90 text-slate-700'}`}>
+                <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 ${state?.active ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                <b>{spec.nameVi}</b>: {state?.readout || state?.statusVi || '—'}
+              </button>;
+            })}
           </div>
         </div>
 
@@ -1183,17 +1451,34 @@ export const Workbench877Lab3D: React.FC = () => {
                 </span>
               </div>
 
+              <p className="text-xs font-mono text-cyan-800 dark:text-cyan-300" data-testid="selected-readout">
+                {selectedState.readout || selectedState.statusVi}
+              </p>
+              {Boolean(selectedState.controlPins?.length) && (
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  Điều khiển: {selectedState.controlPins!.map((control) => {
+                    const separator = control.lastIndexOf(':');
+                    const uid = control.slice(0, separator);
+                    const part = placedParts.find((p) => p.uid === uid);
+                    const name = part ? getMokxiPartById(part.partId)?.nameVi : uid;
+                    return `${name} [${control.slice(separator + 1)}]`;
+                  }).join(' · ')}
+                </p>
+              )}
+
               {/* Interactive clickable pins */}
               <div className="flex flex-wrap gap-1">
                 {selectedSpec.pins.map((pin, i) => {
                   const isSrcPin =
                     wireSource?.uid === selectedPlaced.uid && wireSource.pinName === pin;
+                  const level = evalResult.pinLevels?.[selectedPlaced.uid]?.[pin] ?? 0;
+                  const signal = level === 0 ? 'LOW' : level === 1 ? 'HIGH' : `PWM ${Math.round(level * 100)}%`;
                   return (
                     <button
                       key={`${pin}-${i}`}
                       type="button"
                       onClick={() => handlePinPick(selectedPlaced.uid, pin)}
-                      title={`Click để nối dây từ/đến chân ${pin}`}
+                      title={`Chân ${pin}: ${signal} · Click để nối dây`}
                       className={`px-1.5 py-0.5 rounded border text-[10px] font-mono cursor-pointer transition-colors ${
                         isSrcPin
                           ? 'bg-amber-500 text-white border-amber-500 font-bold'
@@ -1222,6 +1507,7 @@ export const Workbench877Lab3D: React.FC = () => {
                   </div>
                   <input
                     type="range"
+                    aria-label={`Giá trị ${selectedSpec.nameVi}`}
                     min={0}
                     max={100}
                     value={selectedPlaced.analogValue}
@@ -1234,7 +1520,7 @@ export const Workbench877Lab3D: React.FC = () => {
                     className="w-full accent-emerald-600 cursor-pointer"
                   />
                 </div>
-              ) : selectedSpec.simRole !== 'ground' ? (
+              ) : ['input_bool', 'power', 'clock', 'board'].includes(selectedSpec.simRole) ? (
                 <div className="uiv-rocker-wrap">
                   <span className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5]">
                     Trạng thái bật / tắt
@@ -1262,6 +1548,9 @@ export const Workbench877Lab3D: React.FC = () => {
               ) : null}
 
               {/* Quick part actions */}
+              <p data-testid="selected-position" className="text-[11px] text-slate-500 font-mono">
+                Vị trí X: {selectedPlaced.pos[0].toFixed(1)} · Z: {selectedPlaced.pos[2].toFixed(1)}
+              </p>
               <div className="flex items-center gap-1.5">
                 {selectedSpec.simRole === 'board' && (
                   <button
@@ -1281,6 +1570,7 @@ export const Workbench877Lab3D: React.FC = () => {
                   type="button"
                   onClick={() => {
                     playMechanicalClick();
+                    setMoveMode(false);
                     setWireMode(true);
                     setWireSource({ uid: selectedPlaced.uid });
                   }}
@@ -1376,18 +1666,21 @@ export const Workbench877Lab3D: React.FC = () => {
               }}
               onRunBoardCode={(uid) => {
                 playMechanicalClick();
-                setSimRunning(true);
-                lastSerialSignatureRef.current = '';
                 const part = placedParts.find((p) => p.uid === uid);
                 const sp = part ? getMokxiPartById(part.partId) : undefined;
+                const code = boardCodes[uid] || '';
+                const context = buildBoardCodeContext(uid, placedParts, wires, clockTick, code);
+                const result = context ? executeBoardCode(code, { ...context, elapsedMs }) : undefined;
+                setSimRunning(Boolean(result?.ok));
+                lastSerialSignatureRef.current = '';
                 setSerialLogs((prev) => [
                   ...prev.slice(-78),
                   {
                     id: serialLogIdRef.current++,
                     time: nowTimeStr(),
                     source: sp?.nameVi || uid,
-                    text: 'Biên dịch & nạp firmware thành công!',
-                    tone: 'info',
+                    text: result?.ok ? 'Đã nạp chương trình mô phỏng. GPIO cập nhật theo code và dây nối.' : result?.diagnostics.join(' · ') || 'Chưa có bo mạch để chạy.',
+                    tone: result?.ok ? 'info' : 'err',
                   },
                 ]);
               }}
@@ -1475,6 +1768,7 @@ export const Workbench877Lab3D: React.FC = () => {
                       <button
                         key={part.id}
                         type="button"
+                        data-catalog-part-id={part.id}
                         onClick={() => handleAddPart(part.id)}
                         title={`Thêm ${part.nameVi}`}
                         className="w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[#E6DFD3] dark:border-[#27272A] bg-white/80 dark:bg-[#16161b] hover:border-emerald-500 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20 cursor-pointer transition-colors"
@@ -1596,6 +1890,7 @@ export const Workbench877Lab3D: React.FC = () => {
           </button>
         </form>
       </div>
+      <Workbench3DGuide open={guideOpen} onClose={closeGuide} />
     </div>
   );
 };

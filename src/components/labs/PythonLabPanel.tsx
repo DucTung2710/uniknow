@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Code2, Download, Play, RotateCcw, Search, Square, Terminal } from 'lucide-react';
 import { PYTHON_FREE_CODE, PYTHON_LAB_EXERCISES, PYTHON_LEVEL_LABELS, normalizePythonOutput, type PythonLabLevel } from './pythonLabExercises';
 import { PythonLabRunner, type PythonRunResult, type PythonRunPhase } from './pythonLabRunner';
@@ -7,6 +7,35 @@ import './pythonLab.css';
 
 interface CaseResult { result: PythonRunResult; input: string; expected?: string; passed?: boolean; index: number }
 const searchText = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+const PYTHON_TOPICS = [...new Set(PYTHON_LAB_EXERCISES.map((item) => item.topic))];
+
+interface DraftInputProps { value: string; disabled: boolean; onChange: (value: string) => void }
+
+// Keystrokes render only the editor. The exercise list, task and console do not
+// need to reconcile every time a character or an input line changes.
+const PythonCodeEditor = memo(function PythonCodeEditor({ value, disabled, onChange, storageNote }: DraftInputProps & { storageNote: string }) {
+  const [code, setCode] = useState(value);
+  useEffect(() => setCode(value), [value]);
+  const lineCount = useMemo(() => code.split('\n').length, [code]);
+  return <>
+    <textarea className="python-code" aria-label="Mã nguồn Python" value={code} onChange={(event) => {
+      const next = event.target.value;
+      setCode(next);
+      onChange(next);
+    }} disabled={disabled} spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={32000} wrap="off" rows={18} />
+    <div className="python-editor-foot"><span>{lineCount} dòng · Tối đa 2 giây / lượt</span><span role="status">{storageNote}</span></div>
+  </>;
+});
+
+const PythonStdinEditor = memo(function PythonStdinEditor({ value, disabled, onChange }: DraftInputProps) {
+  const [stdin, setStdin] = useState(value);
+  useEffect(() => setStdin(value), [value]);
+  return <textarea id="python-stdin" aria-label="Dữ liệu đầu vào Python" rows={3} value={stdin} disabled={disabled} onChange={(event) => {
+    const next = event.target.value;
+    setStdin(next);
+    onChange(next);
+  }} maxLength={16000} spellCheck={false} />;
+});
 
 export function PythonLabPanel({ userId }: { userId: string }) {
   const storageKey = pythonLabStorageKey(userId);
@@ -27,40 +56,55 @@ export function PythonLabPanel({ userId }: { userId: string }) {
   const runningRef = useRef(false);
   const latestProgress = useRef(progress);
   latestProgress.current = progress;
+  // Drafts update synchronously without putting every keystroke in panel state.
+  // Run, download and pagehide always read these refs, including the last key.
+  const latestDrafts = useRef(progress.drafts);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetDialog = useRef<HTMLDialogElement>(null);
   const exercise = PYTHON_LAB_EXERCISES.find((item) => item.id === progress.selected)!;
   const free = progress.mode === 'free';
   const draftId = free ? 'free' : exercise.id;
   const defaultCode = free ? PYTHON_FREE_CODE : exercise.starter;
   const defaultStdin = free ? 'Bảo Nam' : exercise.tests[0].stdin;
-  const draft = progress.drafts[draftId] ?? { code: defaultCode, stdin: defaultStdin };
+  const draft = latestDrafts.current[draftId] ?? { code: defaultCode, stdin: defaultStdin };
   const running = phase !== 'idle';
-  const topics = [...new Set(PYTHON_LAB_EXERCISES.map((item) => item.topic))];
   const filtered = useMemo(() => PYTHON_LAB_EXERCISES.filter((item) =>
     (!level || item.level === level) && (!topic || item.topic === topic) &&
     searchText(`${item.title} ${item.topic} ${item.task}`).includes(searchText(query.trim())),
   ), [query, level, topic]);
 
+  const flushProgress = useCallback((notify = true) => {
+    if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ ...latestProgress.current, drafts: latestDrafts.current }));
+      if (notify) setStorageNote('Đã lưu trên trình duyệt này');
+    } catch {
+      if (notify) setStorageNote('Trình duyệt không lưu được bài. Hãy tải file .py để giữ code.');
+    }
+  }, [storageKey]);
+  const scheduleSave = useCallback(() => {
+    if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => flushProgress(), 750);
+  }, [flushProgress]);
   useEffect(() => {
-    const timer = setTimeout(() => {
-      try { localStorage.setItem(storageKey, JSON.stringify(progress)); setStorageNote('Đã lưu trên trình duyệt này'); }
-      catch { setStorageNote('Trình duyệt không lưu được bài. Hãy tải file .py để giữ code.'); }
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [progress, storageKey]);
+    scheduleSave();
+  }, [progress, scheduleSave]);
   useEffect(() => {
-    const flush = () => {
-      try { localStorage.setItem(storageKey, JSON.stringify(latestProgress.current)); } catch { /* Keep practice usable without storage. */ }
-    };
+    const flush = () => flushProgress(false);
     window.addEventListener('pagehide', flush);
     return () => { window.removeEventListener('pagehide', flush); runToken.current++; runner.cancel(); flush(); };
-  }, [runner, storageKey]);
+  }, [runner, flushProgress]);
 
-  const updateDraft = (field: 'code' | 'stdin', value: string) => {
-    setResults([]);
+  const updateDraft = useCallback((field: 'code' | 'stdin', value: string) => {
+    const current = latestDrafts.current[draftId] ?? { code: defaultCode, stdin: defaultStdin };
+    latestDrafts.current = { ...latestDrafts.current, [draftId]: { ...current, [field]: value } };
+    setResults((old) => old.length ? [] : old);
     setStorageNote('Đang lưu…');
-    setProgress((old) => ({ ...old, drafts: { ...old.drafts, [draftId]: { ...draft, [field]: value } } }));
-  };
+    scheduleSave();
+  }, [draftId, defaultCode, defaultStdin, scheduleSave]);
+  const updateCode = useCallback((value: string) => updateDraft('code', value), [updateDraft]);
+  const updateStdin = useCallback((value: string) => updateDraft('stdin', value), [updateDraft]);
   const stop = () => { runner.cancel(); };
   const changePractice = (mode: 'guided' | 'free', selected = progress.selected) => {
     runToken.current++;
@@ -73,8 +117,9 @@ export function PythonLabPanel({ userId }: { userId: string }) {
     if (runningRef.current) return;
     runningRef.current = true;
     const token = ++runToken.current;
-    const code = draft.code;
-    const tests = checkAll ? exercise.tests : [{ stdin: draft.stdin, expected: undefined }];
+    const current = latestDrafts.current[draftId] ?? { code: defaultCode, stdin: defaultStdin };
+    const code = current.code;
+    const tests = checkAll ? exercise.tests : [{ stdin: current.stdin, expected: undefined }];
     const collected: CaseResult[] = [];
     setResults([]); setGrading(checkAll); setActionError(''); setPhase('loading');
     try {
@@ -98,7 +143,8 @@ export function PythonLabPanel({ userId }: { userId: string }) {
   };
   const download = () => {
     try {
-      const url = URL.createObjectURL(new Blob([draft.code], { type: 'text/x-python;charset=utf-8' }));
+      const code = latestDrafts.current[draftId]?.code ?? defaultCode;
+      const url = URL.createObjectURL(new Blob([code], { type: 'text/x-python;charset=utf-8' }));
       const link = document.createElement('a'); link.href = url;
       link.download = free ? 'thuc_hanh.py' : `${exercise.id}.py`;
       link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -120,7 +166,7 @@ export function PythonLabPanel({ userId }: { userId: string }) {
           <label className="python-search"><Search size={16} aria-hidden="true" /><input aria-label="Tìm bài Python" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm bài, chủ đề…" /></label>
           <div className="python-filters">
             <label>Cấp độ<select value={level} onChange={(event) => setLevel(event.target.value)}><option value="">Tất cả cấp độ</option>{Object.entries(PYTHON_LEVEL_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-            <label>Chủ đề<select value={topic} onChange={(event) => setTopic(event.target.value)}><option value="">Tất cả chủ đề</option>{topics.map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label>Chủ đề<select value={topic} onChange={(event) => setTopic(event.target.value)}><option value="">Tất cả chủ đề</option>{PYTHON_TOPICS.map((item) => <option key={item}>{item}</option>)}</select></label>
           </div>
           <p className="python-list-count">{filtered.length} bài phù hợp</p>
           <nav className="python-exercise-list" aria-label="Chọn bài thực hành">
@@ -144,12 +190,11 @@ export function PythonLabPanel({ userId }: { userId: string }) {
               <button type="button" disabled={running} onClick={() => resetDialog.current?.showModal()}><RotateCcw size={14} aria-hidden="true" /> Khôi phục mẫu</button>
               <button type="button" onClick={download}><Download size={14} aria-hidden="true" /> Tải .py</button>
             </div></div>
-            <textarea className="python-code" aria-label="Mã nguồn Python" value={draft.code} onChange={(event) => updateDraft('code', event.target.value)} disabled={running} spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={32000} wrap="off" rows={18} />
-            <div className="python-editor-foot"><span>{draft.code.split('\n').length} dòng · Tối đa 2 giây / lượt</span><span role="status">{storageNote}</span></div>
+            <PythonCodeEditor key={draftId} value={draft.code} onChange={updateCode} disabled={running} storageNote={storageNote} />
           </section>
           <section className="python-run-area" aria-label="Chạy chương trình">
             <label htmlFor="python-stdin">Dữ liệu nhập — input()<small>Mỗi dòng tương ứng một lần đọc input(). Không nhập lời nhắc.</small></label>
-            <textarea id="python-stdin" aria-label="Dữ liệu đầu vào Python" rows={3} value={draft.stdin} disabled={running} onChange={(event) => updateDraft('stdin', event.target.value)} maxLength={16000} spellCheck={false} />
+            <PythonStdinEditor key={draftId} value={draft.stdin} onChange={updateStdin} disabled={running} />
             <div className="python-run-toolbar"><div>
               <button type="button" className="python-primary" disabled={running} onClick={() => void run(false)}><Play size={16} aria-hidden="true" /> Chạy thử</button>
               {!free && <button type="button" disabled={running} onClick={() => void run(true)}><CheckCircle2 size={16} aria-hidden="true" /> Chấm bài ({exercise.tests.length} test)</button>}

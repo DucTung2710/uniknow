@@ -8,12 +8,14 @@ import {
   type ScreenTheme,
 } from './workbench3dBoards';
 import { getBoardVisualScale, getPartPinAnchors } from './workbench3dWiring';
+import { buildInteractiveWorkbenchModel, type InteractiveModelTargets } from './workbench3dInteractiveModels';
+import { decorateCatalogPart } from './workbench3dCatalogDetails';
 
-export interface WorkbenchPartRig {
+export interface WorkbenchPartRig extends InteractiveModelTargets {
   root: THREE.Group;
   selectFrameMat: THREE.LineBasicMaterial;
   wireRingMat: THREE.MeshBasicMaterial;
-  pinRings: Array<{ pinName: string; ringMat: THREE.MeshBasicMaterial }>;
+  pinRings: Array<{ pinName: string; ringMat: THREE.MeshBasicMaterial; label?: THREE.Sprite }>;
   statusLedMat?: THREE.MeshStandardMaterial;
   domeMat?: THREE.MeshPhysicalMaterial;
   pointLight?: THREE.PointLight;
@@ -26,6 +28,9 @@ export interface WorkbenchPartRig {
   lastScreenKey?: string;
   stripMats?: THREE.MeshStandardMaterial[];
   pulseRingMat?: THREE.MeshStandardMaterial;
+  pulseRing?: THREE.Mesh;
+  readoutSprite?: THREE.Sprite;
+  lastReadoutKey?: string;
 }
 
 function makeShared(mat: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
@@ -87,6 +92,52 @@ function createPartBadgeSprite(text: string, accentHex: string): THREE.Sprite {
   return sprite;
 }
 
+function createPinLabel(text: string, color: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 56;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = 'rgba(15,23,42,0.92)';
+    ctx.beginPath();
+    ctx.roundRect(2, 2, 156, 52, 8);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 25px monospace';
+    ctx.fillText(text, 80, 28, 150);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+  label.scale.set(0.34, 0.12, 1);
+  label.renderOrder = 20;
+  label.visible = false;
+  return label;
+}
+
+function drawReadoutLabel(rig: WorkbenchPartRig, text: string, active: boolean): void {
+  const sprite = rig.readoutSprite;
+  if (!sprite || rig.lastReadoutKey === `${active}|${text}`) return;
+  rig.lastReadoutKey = `${active}|${text}`;
+  const map = sprite.material.map as THREE.CanvasTexture;
+  const canvas = map.image as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(15,23,42,0.93)';
+  ctx.beginPath();
+  ctx.roundRect(2, 2, canvas.width - 4, canvas.height - 4, 10);
+  ctx.fill();
+  ctx.fillStyle = active ? '#67e8f9' : '#94a3b8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 26px monospace';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2, canvas.width - 14);
+  map.needsUpdate = true;
+}
+
 function createSilkscreenTexture(
   title: string,
   subtitle: string,
@@ -123,9 +174,11 @@ function createLiveScreenTexture(
   title: string,
   readout: string,
   active: boolean,
-  theme: ScreenTheme
+  theme: ScreenTheme,
+  existing?: THREE.CanvasTexture,
+  lines?: string[]
 ): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
+  const canvas = existing?.image as HTMLCanvasElement || document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 144;
   const ctx = canvas.getContext('2d');
@@ -180,6 +233,25 @@ function createLiveScreenTexture(
       ctx.fillStyle = '#f8fafc';
       ctx.font = 'bold 18px monospace';
       ctx.fillText(`${truncateLabel(title, 8)}: ${readout}`, 14, 26);
+    } else if (theme === 'oled' || theme === 'tft') {
+      // Render the actual framebuffer text. No decorative progress bars or
+      // sensor values are invented by the renderer.
+      ctx.fillStyle = active ? '#02070c' : '#000000';
+      ctx.fillRect(0, 0, 256, 144);
+      if (active) {
+        const content = lines?.length ? lines : readout.split(/\n|\s*·\s*/);
+        ctx.fillStyle = '#8be9ff';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const count = Math.min(content.length, 6);
+        const rowHeight = Math.min(35, 124 / Math.max(1, count));
+        for (let i = 0; i < count; i++) {
+          const line = content[i];
+          const size = Math.min(26, Math.max(12, 360 / Math.max(1, line.length)));
+          ctx.font = `bold ${size}px monospace`;
+          ctx.fillText(line, 12, 14 + rowHeight * (i + 0.5), 232);
+        }
+      }
     } else {
       // oled / tft / seg / matrix
       const fg = theme === 'seg' ? '#f87171' : theme === 'matrix' ? '#fb923c' : '#38bdf8';
@@ -204,7 +276,7 @@ function createLiveScreenTexture(
       }
     }
   }
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = existing || new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
@@ -488,7 +560,6 @@ export function addWorkbenchPinTerminals(
   const pinRingGeo = new THREE.RingGeometry(0.036, 0.062, 16);
   const pinHitGeo = new THREE.SphereGeometry(0.088, 8, 8);
   const pinHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
-  pinHitMat.userData = { shared: true };
 
   for (const anchor of getPartPinAnchors(spec)) {
     const [px, py, pz] = anchor.localPos;
@@ -523,7 +594,15 @@ export function addWorkbenchPinTerminals(
     hit.userData = { kind: 'wb_pin', uid, pinName: anchor.name };
     root.add(hit);
 
-    pinRings.push({ pinName: anchor.name, ringMat });
+    const label = typeof document === 'undefined' ? undefined : createPinLabel(anchor.name, /gnd|^c$|^-$|v-/i.test(anchor.name) ? '#cbd5e1' : /vcc|3v3|5v|vin|^a$|v\+/i.test(anchor.name) ? '#fda4af' : '#67e8f9');
+    if (label) {
+      const [outX, outZ] = anchor.outwardDir;
+      label.position.set(px + outX * 0.2, py + 0.11 + (anchor.index % 2) * 0.08, pz + outZ * 0.24);
+      label.name = `pin-label-${anchor.name}`;
+      label.userData = { kind: 'wb_pin_label', uid, pinName: anchor.name };
+      root.add(label);
+    }
+    pinRings.push({ pinName: anchor.name, ringMat, label });
   }
 
   return pinRings;
@@ -570,7 +649,12 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
     badgeY = boardTargets.badgeY * sx;
     accentHex = boardTargets.accentHex;
   } else {
-    switch (spec.visualKind) {
+    const interactive = buildInteractiveWorkbenchModel(spec, root);
+    if (interactive) {
+      Object.assign(rig, interactive);
+      badgeY = interactive.badgeY;
+      accentHex = interactive.accentHex;
+    } else switch (spec.visualKind) {
       case 'led': {
         accentHex = '#ef4444';
         const padL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 10), GOLD_MAT);
@@ -752,32 +836,11 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
         root.add(ring);
         const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.42, 12), SILVER_MAT);
         lever.position.y = 0.36;
+        lever.userData.interaction = spec.simRole === 'input_bool' ? 'toggle' : 'analog';
         root.add(lever);
         rig.statusLedMat = ledMat;
         rig.lever = lever;
         badgeY = 0.86;
-        break;
-      }
-
-      case 'pot': {
-        accentHex = '#f59e0b';
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.14, 20), ALUMINUM_MAT);
-        base.position.y = 0.09;
-        root.add(base);
-        addShroudedPinHeader(root, 0, 0.34, 3, 'x', 0.12, 0.06);
-        const knobGroup = new THREE.Group();
-        knobGroup.position.y = 0.26;
-        const knob = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.21, 0.23, 0.22, 18),
-          new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.35 })
-        );
-        knobGroup.add(knob);
-        const pointer = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.2), WHITE_PLASTIC_MAT);
-        pointer.position.set(0, 0.12, -0.07);
-        knobGroup.add(pointer);
-        root.add(knobGroup);
-        rig.knob = knobGroup;
-        badgeY = 0.82;
         break;
       }
 
@@ -827,38 +890,6 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
         break;
       }
 
-      case 'sensor_ultrasonic': {
-        accentHex = '#06b6d4';
-        const pcb = new THREE.Mesh(
-          new THREE.BoxGeometry(1.32, 0.085, 0.6),
-          new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.36 })
-        );
-        pcb.position.y = 0.06;
-        pcb.castShadow = true;
-        root.add(pcb);
-        addMountingHoles(root, 1.32, 0.6, 0.102);
-        addShroudedPinHeader(root, 0, 0.24, 4, 'x', 0.11, 0.102);
-        for (const ex of [-0.34, 0.34]) {
-          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.28, 22), ALUMINUM_MAT);
-          can.position.set(ex, 0.24, -0.02);
-          can.castShadow = true;
-          root.add(can);
-          const grille = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 20), DARK_EPOXY_MAT);
-          grille.position.set(ex, 0.38, -0.02);
-          root.add(grille);
-        }
-        const xtal = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.08), SILVER_MAT);
-        xtal.position.set(0, 0.13, -0.14);
-        root.add(xtal);
-        const ledMat = new THREE.MeshStandardMaterial({ color: '#0f172a', emissive: '#06b6d4', emissiveIntensity: 0.15 });
-        const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), ledMat);
-        led.position.set(0, 0.13, 0.08);
-        root.add(led);
-        rig.statusLedMat = ledMat;
-        badgeY = 0.84;
-        break;
-      }
-
       case 'sensor_probe': {
         accentHex = '#06b6d4';
         const pcb = new THREE.Mesh(
@@ -874,6 +905,32 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
           const meshCan = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.28, 20), ALUMINUM_MAT);
           meshCan.position.set(0, 0.24, -0.06);
           root.add(meshCan);
+        } else if (/dht/.test(spec.id)) {
+          // AM2302 housing: vented white shell, inset sensing element and
+          // printed identification, mounted above the pin breakout board.
+          const housing = new THREE.Mesh(new THREE.BoxGeometry(0.59, 0.39, 0.51), WHITE_PLASTIC_MAT);
+          housing.position.set(0, 0.3, -0.07);
+          housing.castShadow = true;
+          root.add(housing);
+          const ventMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.8 });
+          const ventGeo = new THREE.BoxGeometry(0.042, 0.008, 0.27);
+          for (let i = 0; i < 7; i++) {
+            const vent = new THREE.Mesh(ventGeo, ventMat);
+            vent.position.set(-0.225 + i * 0.075, 0.499, -0.13);
+            root.add(vent);
+          }
+          const frontSlotGeo = new THREE.BoxGeometry(0.42, 0.024, 0.01);
+          for (let i = 0; i < 4; i++) {
+            const vent = new THREE.Mesh(frontSlotGeo, ventMat);
+            vent.position.set(0, 0.19 + i * 0.065, 0.189);
+            root.add(vent);
+          }
+          const labelMat = new THREE.MeshStandardMaterial({ map: createSilkscreenTexture('DHT22', 'AM2302', '#f8fafc', '#475569'), roughness: 0.7 });
+          const label = new THREE.Mesh(new THREE.PlaneGeometry(0.43, 0.13), labelMat);
+          label.rotation.x = -Math.PI / 2;
+          label.position.set(0, 0.505, 0.105);
+          root.add(label);
+          addSmdPassives(root, [[-0.31, 0.13], [-0.31, 0.24]], 0.102);
         } else {
           const cage = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.3, 0.38), WHITE_PLASTIC_MAT);
           cage.position.set(0, 0.25, -0.06);
@@ -918,32 +975,6 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
         break;
       }
 
-      case 'motor': {
-        accentHex = '#ef4444';
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.46, 20), ALUMINUM_MAT);
-        body.position.y = 0.25;
-        body.castShadow = true;
-        root.add(body);
-        const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 20), DARK_EPOXY_MAT);
-        bell.position.y = 0.06;
-        root.add(bell);
-        const rotorGroup = new THREE.Group();
-        rotorGroup.position.y = 0.54;
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.11, 14), SILVER_MAT);
-        rotorGroup.add(hub);
-        const bladeMat = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.3 });
-        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.03, 0.14), bladeMat);
-        b1.position.y = 0.03;
-        rotorGroup.add(b1);
-        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.92), bladeMat);
-        b2.position.y = 0.03;
-        rotorGroup.add(b2);
-        root.add(rotorGroup);
-        rig.rotor = rotorGroup;
-        badgeY = 0.96;
-        break;
-      }
-
       case 'servo': {
         accentHex = '#0284c7';
         const bodyMat = new THREE.MeshPhysicalMaterial({
@@ -967,7 +998,18 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
         const horn = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.13), WHITE_PLASTIC_MAT);
         horn.position.set(0.18, 0.05, 0);
         armGroup.add(horn);
+        const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.025, 16), SILVER_MAT);
+        screw.position.y = 0.085;
+        armGroup.add(screw);
+        for (let i = 0; i < 3; i++) {
+          const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.01, 10), DARK_EPOXY_MAT);
+          hole.position.set(0.19 + i * 0.09, 0.079, 0);
+          armGroup.add(hole);
+        }
         root.add(armGroup);
+        const label = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.24), new THREE.MeshStandardMaterial({ map: createSilkscreenTexture('SG90', 'MICRO SERVO', '#0284c7'), roughness: 0.5 }));
+        label.position.set(-0.1, 0.22, 0.242);
+        root.add(label);
         rig.servoArm = armGroup;
         badgeY = 0.88;
         break;
@@ -985,9 +1027,17 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
         cyl.position.y = 0.21;
         cyl.castShadow = true;
         root.add(cyl);
-        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 16), GOLD_MAT);
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.021, 16), DARK_EPOXY_MAT);
         disc.position.y = 0.335;
         root.add(disc);
+        const topPlate = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.255, 32), new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.4, side: THREE.DoubleSide }));
+        topPlate.rotation.x = -Math.PI / 2;
+        topPlate.position.y = 0.333;
+        root.add(topPlate);
+        const plus = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.09), new THREE.MeshStandardMaterial({ map: createSilkscreenTexture('+', 'PIEZO', '#111827'), roughness: 0.6 }));
+        plus.rotation.x = -Math.PI / 2;
+        plus.position.set(0.13, 0.337, 0.05);
+        root.add(plus);
         const pulseMat = new THREE.MeshStandardMaterial({
           color: '#475569',
           emissive: '#f59e0b',
@@ -998,37 +1048,8 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
         ring.position.y = 0.34;
         root.add(ring);
         rig.pulseRingMat = pulseMat;
+        rig.pulseRing = ring;
         badgeY = 0.8;
-        break;
-      }
-
-      case 'relay': {
-        accentHex = '#0ea5e9';
-        const pcb = new THREE.Mesh(
-          new THREE.BoxGeometry(1.12, 0.085, 0.8),
-          new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.4 })
-        );
-        pcb.position.y = 0.06;
-        root.add(pcb);
-        const cube = new THREE.Mesh(
-          new THREE.BoxGeometry(0.64, 0.4, 0.54),
-          new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.35 })
-        );
-        cube.position.set(-0.1, 0.3, 0);
-        cube.castShadow = true;
-        root.add(cube);
-        const term = new THREE.Mesh(
-          new THREE.BoxGeometry(0.24, 0.22, 0.62),
-          new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.4 })
-        );
-        term.position.set(0.38, 0.21, 0);
-        root.add(term);
-        const ledMat = new THREE.MeshStandardMaterial({ color: '#0f172a', emissive: '#10b981', emissiveIntensity: 0 });
-        const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), ledMat);
-        led.position.set(-0.46, 0.13, 0.26);
-        root.add(led);
-        rig.statusLedMat = ledMat;
-        badgeY = 0.9;
         break;
       }
 
@@ -1090,16 +1111,25 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
         root.add(body);
         if (theme === 'oled') {
           addShroudedPinHeader(root, 0, -d / 2 + 0.08, 4, 'x', 0.26, h + 0.02);
+          addMountingHoles(root, w, d, h + 0.012);
+          addSmdPassives(root, [[-0.4, -0.22], [0.36, -0.22], [-0.4, 0.24]], h + 0.015);
+          const glass = new THREE.Mesh(new THREE.BoxGeometry(w * 0.87, 0.018, d * 0.73), new THREE.MeshPhysicalMaterial({ color: '#020617', roughness: 0.1, metalness: 0.18, clearcoat: 1 }));
+          glass.position.set(0, h + 0.014, 0.02);
+          root.add(glass);
         }
         const screenMat = new THREE.MeshStandardMaterial({
           map: createLiveScreenTexture(spec.id.toUpperCase(), 'READY', false, theme),
           roughness: 0.22,
+          emissive: '#ffffff',
+          emissiveIntensity: 0.65,
         });
+        screenMat.emissiveMap = screenMat.map;
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.84, d * 0.7), screenMat);
         screen.rotation.x = -Math.PI / 2;
         screen.position.y = h + 0.025;
         root.add(screen);
         rig.screenMat = screenMat;
+        rig.screenTheme = theme;
         rig.lastScreenKey = '';
         badgeY = h + 0.6;
         break;
@@ -1217,21 +1247,6 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
         break;
       }
 
-      case 'breadboard': {
-        accentHex = '#64748b';
-        const bb = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.15, 0.94), WHITE_PLASTIC_MAT);
-        bb.position.y = 0.095;
-        bb.castShadow = true;
-        root.add(bb);
-        const topMat = new THREE.MeshStandardMaterial({ map: createBreadboardTexture(), roughness: 0.5 });
-        const top = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.9), topMat);
-        top.rotation.x = -Math.PI / 2;
-        top.position.y = 0.172;
-        root.add(top);
-        badgeY = 0.76;
-        break;
-      }
-
       case 'power_rail': {
         accentHex = '#dc2626';
         const base = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.56), DARK_EPOXY_MAT);
@@ -1277,12 +1292,16 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
     }
   }
 
+  decorateCatalogPart(root, spec);
   rig.pinRings = addWorkbenchPinTerminals(root, spec, uid);
+  const pinLabels = rig.pinRings.flatMap((pin) => pin.label ? [pin.label] : []);
+  root.remove(...pinLabels);
 
   // Outline only the actual model bounds. A wireframe BoxGeometry draws face
   // diagonals across the PCB and hides the hardware under a misleading cage.
   root.updateMatrixWorld(true);
   const modelBounds = new THREE.Box3().setFromObject(root);
+  root.add(...pinLabels);
   const frameSize = modelBounds.getSize(new THREE.Vector3()).addScalar(0.12);
   const frameCenter = modelBounds.getCenter(new THREE.Vector3());
   const frameBox = new THREE.BoxGeometry(frameSize.x, frameSize.y, frameSize.z);
@@ -1310,6 +1329,34 @@ export function buildWorkbenchPartMesh(spec: MokxiPartSpec, uid: string): Workbe
   }
   root.add(badge);
 
+  if (spec.simRole === 'sensor' || spec.simRole === 'input_analog' || spec.visualKind === 'servo' || spec.visualKind === 'motor' || spec.visualKind === 'buzzer' || spec.visualKind === 'relay') {
+    const readout = createPartBadgeSprite('—', accentHex);
+    readout.scale.set(1.05, 0.21, 1);
+    readout.position.set(frameCenter.x, modelBounds.max.y + 0.12, modelBounds.max.z + 0.22);
+    readout.name = 'live-readout';
+    rig.readoutSprite = readout;
+    root.add(readout);
+  }
+
+  // Palette materials are prototypes. Each rig owns its GPU materials so
+  // deleting one component can release its resources without touching others.
+  const paletteClones = new Map<THREE.Material, THREE.Material>();
+  const ownMaterial = (material: THREE.Material) => {
+    if (!material.userData?.shared) return material;
+    let clone = paletteClones.get(material);
+    if (!clone) {
+      clone = material.clone();
+      clone.userData = { ...clone.userData, shared: false };
+      paletteClones.set(material, clone);
+    }
+    return clone;
+  };
+  root.traverse((object) => {
+    if (object instanceof THREE.Mesh || object instanceof THREE.Sprite) {
+      object.material = Array.isArray(object.material) ? object.material.map(ownMaterial) : ownMaterial(object.material);
+    }
+  });
+
   return rig;
 }
 
@@ -1317,9 +1364,11 @@ export function updatePinHighlights(
   rig: WorkbenchPartRig,
   wireMode: boolean,
   activeSourcePin: string | null,
-  hoveredPin: string | null
+  hoveredPin: string | null,
+  levels?: Record<string, number>
 ): void {
   for (const item of rig.pinRings) {
+    if (item.label) item.label.visible = rig.selectFrameMat.opacity > 0 || wireMode || hoveredPin === item.pinName || activeSourcePin === item.pinName;
     if (activeSourcePin === item.pinName) {
       item.ringMat.color.set('#f59e0b');
       item.ringMat.opacity = 0.98;
@@ -1330,8 +1379,9 @@ export function updatePinHighlights(
       item.ringMat.color.set('#10b981');
       item.ringMat.opacity = 0.72;
     } else {
-      item.ringMat.color.set('#06b6d4');
-      item.ringMat.opacity = 0.25;
+      const level = levels?.[item.pinName] ?? 0;
+      item.ringMat.color.set(level >= 0.99 ? '#34d399' : level > 0 ? '#fbbf24' : '#64748b');
+      item.ringMat.opacity = level > 0 ? 0.75 : 0.25;
     }
   }
 }
@@ -1344,25 +1394,53 @@ export function updateWorkbenchPartRig(
   isSelected: boolean,
   isWireSource: boolean,
   dt: number,
-  timeSec: number
+  timeSec: number,
+  isHovered = false
 ): void {
-  rig.selectFrameMat.opacity = isSelected ? 0.7 : 0;
+  rig.selectFrameMat.opacity = isSelected ? 0.7 : isHovered ? 0.3 : 0;
   rig.wireRingMat.opacity = isWireSource ? 0.95 : 0;
+  const duty = state.active ? THREE.MathUtils.clamp(state.level, 0, 1) : 0;
+  drawReadoutLabel(rig, state.readout, state.active);
 
   if (rig.statusLedMat) {
-    rig.statusLedMat.emissiveIntensity = state.active ? 2.2 : 0.08;
+    rig.statusLedMat.emissiveIntensity = duty * 2.2;
   }
 
   if (rig.domeMat) {
-    rig.domeMat.emissiveIntensity = state.active ? 2.4 * Math.max(0.4, state.level) : 0.08;
+    rig.domeMat.emissiveIntensity = 2.8 * duty;
   }
   if (rig.pointLight) {
-    rig.pointLight.intensity = state.active ? 2.6 * Math.max(0.4, state.level) : 0;
+    rig.pointLight.intensity = 2.6 * duty;
   }
 
   if (rig.lever) {
     const targetZ = state.active ? -0.42 : 0.42;
-    rig.lever.rotation.z += (targetZ - rig.lever.rotation.z) * Math.min(1, dt * 14);
+    rig.lever.rotation.z = targetZ;
+  }
+
+  if (rig.buttonCap) {
+    // The pressed state is the input state itself, so inspection, click and
+    // Reset all show the same contact position even when simulation is stopped.
+    rig.buttonCap.position.y = placed.toggleOn ? 0.23 : 0.285;
+  }
+
+  if (rig.relayArm) {
+    // Move the common contact between the two stationary contacts.
+    rig.relayArm.rotation.z = state.active ? -0.24 : 0.16;
+  }
+
+  if (rig.sensorWaves) {
+    // Distance controls the echo range. Animation is only visible while the
+    // sensor is actually powered; no random distance or independent timer.
+    const enabled = Boolean(state.powered && state.active);
+    const range = 0.55 + THREE.MathUtils.clamp(state.level, 0, 1) * 0.8;
+    for (let i = 0; i < rig.sensorWaves.length; i++) {
+      const wave = rig.sensorWaves[i];
+      wave.visible = enabled;
+      const phase = (timeSec * 0.8 + i / rig.sensorWaves.length) % 1;
+      wave.scale.setScalar(1 + phase * range * 2);
+      wave.material.opacity = enabled ? (1 - phase) * 0.25 : 0;
+    }
   }
 
   if (rig.knob) {
@@ -1370,52 +1448,81 @@ export function updateWorkbenchPartRig(
     rig.knob.rotation.y = (norm - 0.5) * -Math.PI * 1.5;
   }
 
-  if (rig.rotor && state.active) {
-    rig.rotor.rotation.y += dt * (4 + state.level * 14);
+  if (rig.rotor) {
+    const speed = state.active ? THREE.MathUtils.clamp(state.motorSpeed ?? duty, -1, 1) : 0;
+    // One full revolution per second at full drive; sign follows the bridge.
+    rig.rotor.rotation.y += dt * speed * Math.PI * 2;
   }
 
   if (rig.servoArm) {
-    const targetY = state.active ? (state.level - 0.5) * Math.PI * 0.95 : -0.7;
-    rig.servoArm.rotation.y += (targetY - rig.servoArm.rotation.y) * Math.min(1, dt * 10);
+    const angle = THREE.MathUtils.clamp(state.servoAngle ?? state.level * 180, 0, 180);
+    // The horn's centre position is 90 degrees. The simulator supplies an
+    // explicit angle for Reset as well, including while rendering is paused.
+    if (state.servoAngle !== undefined) {
+      rig.servoArm.rotation.y = THREE.MathUtils.degToRad(angle - 90);
+    }
   }
 
   if (rig.pulseRingMat) {
-    rig.pulseRingMat.emissiveIntensity = state.active ? 1.2 + Math.sin(timeSec * 16) * 0.9 : 0;
+    rig.pulseRingMat.emissiveIntensity = state.active ? duty * 1.8 : 0;
+    if (rig.pulseRing) {
+      rig.pulseRing.visible = state.active;
+      // Expanding sound wave indicates the live tone. It never runs while
+      // the controlling GPIO is low or the simulation is stopped.
+      const phase = (timeSec * Math.max(1, Math.min(4, (state.frequencyHz || 1000) / 500))) % 1;
+      rig.pulseRing.scale.setScalar(1 + phase * 0.7);
+    }
   }
 
   if (rig.stripMats) {
-    rig.stripMats.forEach((m, idx) => {
-      const wave = 0.5 + 0.5 * Math.sin(timeSec * 5 + idx * 0.8);
-      m.emissiveIntensity = state.active ? 1.1 + wave * 1.4 : 0.08;
+    rig.stripMats.forEach((m) => {
+      m.emissiveIntensity = duty * 2.5;
     });
   }
 
   if (rig.screenMat) {
+    rig.screenMat.emissiveIntensity = state.active ? 0.65 : 0;
     const theme = rig.screenTheme || 'oled';
-    const key = `${theme}|${state.active ? '1' : '0'}|${state.readout}`;
+    const key = `${theme}|${state.active ? '1' : '0'}|${state.readout}|${state.displayLines?.join('\n') || ''}`;
     if (rig.lastScreenKey !== key) {
       rig.lastScreenKey = key;
-      const oldMap = rig.screenMat.map;
       rig.screenMat.map = createLiveScreenTexture(
         spec.id.toUpperCase(),
         state.readout,
         state.active,
-        theme
+        theme,
+        rig.screenMat.map instanceof THREE.CanvasTexture ? rig.screenMat.map : undefined,
+        state.displayLines
       );
+      rig.screenMat.emissiveMap = rig.screenMat.map;
       rig.screenMat.needsUpdate = true;
-      oldMap?.dispose();
     }
   }
 }
 
 export function disposeObject3D(obj: THREE.Object3D): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
   obj.traverse((child) => {
     if (child instanceof THREE.Mesh || child instanceof THREE.Sprite || child instanceof THREE.LineSegments) {
-      child.geometry?.dispose?.();
+      // InstancedMesh owns instanceMatrix/color GPU buffers in addition to its
+      // shared geometry; its dispose event releases those renderer attributes.
+      if (child instanceof THREE.InstancedMesh) child.dispose();
+      // THREE.Sprite uses one engine-owned geometry shared by every sprite.
+      if (!(child instanceof THREE.Sprite) && child.geometry && !geometries.has(child.geometry)) {
+        geometries.add(child.geometry);
+        child.geometry.dispose();
+      }
       const disposeMat = (m: THREE.Material) => {
-        if (m.userData?.shared) return;
-        const withMap = m as THREE.Material & { map?: THREE.Texture | null };
-        if (withMap.map) withMap.map.dispose();
+        if (m.userData?.shared || materials.has(m)) return;
+        materials.add(m);
+        for (const value of Object.values(m)) {
+          if (value instanceof THREE.Texture && !textures.has(value)) {
+            textures.add(value);
+            value.dispose();
+          }
+        }
         m.dispose();
       };
       if (Array.isArray(child.material)) {

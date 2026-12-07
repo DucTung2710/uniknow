@@ -1,6 +1,8 @@
 import type { BoardCodeExecutionResult } from './boardCodeRuntime';
 import { getMokxiPartById, type MokxiPartSpec } from './mokxiPartsCatalog';
 import { isGroundPinName } from './workbench3dWiring';
+import { applyCircuitSignals } from './workbenchSignalSimulation';
+export { buildBoardCodeContext } from './workbenchSignalSimulation';
 
 export interface PlacedWorkbenchPart {
   uid: string;
@@ -26,6 +28,12 @@ export interface PartRuntimeState {
   voltage: number;
   readout: string;
   statusVi: string;
+  powered?: boolean;
+  servoAngle?: number;
+  motorSpeed?: number;
+  frequencyHz?: number;
+  displayLines?: string[];
+  controlPins?: string[];
 }
 
 export interface WorkbenchEvalResult {
@@ -33,6 +41,7 @@ export interface WorkbenchEvalResult {
   wireStates: Record<string, boolean>;
   activeCount: number;
   poweredCount: number;
+  pinLevels?: Record<string, Record<string, number>>;
 }
 
 export interface WorkbenchStarterKit {
@@ -173,7 +182,7 @@ function evaluateLogicGateFromName(spec: MokxiPartSpec, ins: number[], toggleOn:
   return ins.some((v) => v >= 0.5) ? 1 : 0;
 }
 
-export function evaluateWorkbench(
+function evaluateLegacyWorkbench(
   parts: PlacedWorkbenchPart[],
   wires: WorkbenchWire[],
   clockTick: 0 | 1,
@@ -414,6 +423,14 @@ export function evaluateWorkbench(
   };
 }
 
+/** Reuses the educational gate evaluator, then resolves real terminal nets for hardware. */
+export function evaluateWorkbench(
+  parts: PlacedWorkbenchPart[], wires: WorkbenchWire[], clockTick: 0 | 1,
+  boardCodeResults?: Record<string, BoardCodeExecutionResult>, running = true
+): WorkbenchEvalResult {
+  return applyCircuitSignals(parts, wires, clockTick, boardCodeResults, evaluateLegacyWorkbench(parts, wires, clockTick, boardCodeResults), running);
+}
+
 export const WORKBENCH_STARTER_KITS: readonly WorkbenchStarterKit[] = [
   {
     id: 'iot_temp',
@@ -434,8 +451,10 @@ export const WORKBENCH_STARTER_KITS: readonly WorkbenchStarterKit[] = [
       { id: 'w5', fromUid: 'kit_esp', fromPin: 'GNDb', toUid: 'kit_oled', toPin: 'GND' },
       { id: 'w6', fromUid: 'kit_esp', fromPin: '3', toUid: 'kit_oled', toPin: 'SCL' },
       { id: 'w7', fromUid: 'kit_esp', fromPin: '0', toUid: 'kit_oled', toPin: 'SDA' },
-      { id: 'w8', fromUid: 'kit_esp', fromPin: '2', toUid: 'kit_led', toPin: 'A' },
-      { id: 'w9', fromUid: 'kit_esp', fromPin: '3', toUid: 'kit_buz', toPin: '1' },
+      { id: 'w8', fromUid: 'kit_esp', fromPin: '6', toUid: 'kit_led', toPin: 'A' },
+      { id: 'w9', fromUid: 'kit_esp', fromPin: '7', toUid: 'kit_buz', toPin: '1' },
+      { id: 'w10', fromUid: 'kit_esp', fromPin: 'GNDc', toUid: 'kit_led', toPin: 'C' },
+      { id: 'w11', fromUid: 'kit_esp', fromPin: 'GNDd', toUid: 'kit_buz', toPin: '2' },
     ],
   },
   {
@@ -457,6 +476,58 @@ export const WORKBENCH_STARTER_KITS: readonly WorkbenchStarterKit[] = [
       { id: 'w5', fromUid: 'kit_uno', fromPin: '10', toUid: 'kit_servo', toPin: 'PWM' },
       { id: 'w6', fromUid: 'kit_uno', fromPin: 'GND', toUid: 'kit_servo', toPin: 'GND' },
       { id: 'w7', fromUid: 'kit_uno', fromPin: '13', toUid: 'kit_led2', toPin: 'A' },
+      { id: 'w8', fromUid: 'kit_uno', fromPin: '5V', toUid: 'kit_servo', toPin: 'VCC' },
+      { id: 'w9', fromUid: 'kit_uno', fromPin: '5V', toUid: 'kit_sonic', toPin: 'VCC' },
+      { id: 'w10', fromUid: 'kit_uno', fromPin: 'GNDb', toUid: 'kit_led2', toPin: 'C' },
+    ],
+  },
+  {
+    id: 'pot_servo_pwm',
+    label: 'Biến trở · Servo · Quạt',
+    description: 'Xoay biến trở GPIO2 → Servo GPIO6 (0–180°), quạt L9110 GPIO7/8 và LED PWM GPIO10',
+    parts: [
+      { uid: 'pot_esp', partId: 'esp32c3', slotIndex: 7, toggleOn: true },
+      { uid: 'pot_input', partId: 'potentiometer', slotIndex: 5, analogValue: 50 },
+      { uid: 'pot_servo', partId: 'servo', slotIndex: 4 },
+      { uid: 'pot_fan', partId: 'fanmodule', slotIndex: 9 },
+      { uid: 'pot_led', partId: 'led', slotIndex: 14 },
+    ],
+    wires: [
+      { id: 'pot_vcc', fromUid: 'pot_esp', fromPin: '3V3', toUid: 'pot_input', toPin: '1' },
+      { id: 'pot_gnd', fromUid: 'pot_esp', fromPin: 'GND', toUid: 'pot_input', toPin: '3' },
+      { id: 'pot_adc', fromUid: 'pot_input', fromPin: '2', toUid: 'pot_esp', toPin: '2' },
+      { id: 'pot_servo_vcc', fromUid: 'pot_esp', fromPin: '5V', toUid: 'pot_servo', toPin: 'VCC' },
+      { id: 'pot_servo_gnd', fromUid: 'pot_esp', fromPin: 'GNDb', toUid: 'pot_servo', toPin: 'GND' },
+      { id: 'pot_servo_pwm', fromUid: 'pot_esp', fromPin: '6', toUid: 'pot_servo', toPin: 'PWM' },
+      { id: 'pot_fan_vcc', fromUid: 'pot_esp', fromPin: '5Vb', toUid: 'pot_fan', toPin: 'VCC' },
+      { id: 'pot_fan_gnd', fromUid: 'pot_esp', fromPin: 'GNDc', toUid: 'pot_fan', toPin: 'GND' },
+      { id: 'pot_fan_a', fromUid: 'pot_esp', fromPin: '7', toUid: 'pot_fan', toPin: 'INA' },
+      { id: 'pot_fan_b', fromUid: 'pot_esp', fromPin: '8', toUid: 'pot_fan', toPin: 'INB' },
+      { id: 'pot_led_pwm', fromUid: 'pot_esp', fromPin: '10', toUid: 'pot_led', toPin: 'A' },
+      { id: 'pot_led_gnd', fromUid: 'pot_esp', fromPin: 'GNDd', toUid: 'pot_led', toPin: 'C' },
+    ],
+  },
+  {
+    id: 'relay_light',
+    label: 'Nút nhấn · Relay',
+    description: 'Nút GPIO2 → ESP32 GPIO6 → Relay IN; tiếp điểm COM–NO đóng nguồn cho LED',
+    parts: [
+      { uid: 'relay_esp', partId: 'esp32c3', slotIndex: 7, toggleOn: true },
+      { uid: 'relay_button', partId: 'pushbutton', slotIndex: 5, toggleOn: false },
+      { uid: 'relay_module', partId: 'relay', slotIndex: 9 },
+      { uid: 'relay_led', partId: 'led', slotIndex: 4 },
+      { uid: 'relay_res', partId: 'resistor', slotIndex: 3 },
+    ],
+    wires: [
+      { id: 'relay_button_supply', fromUid: 'relay_esp', fromPin: '3V3', toUid: 'relay_button', toPin: '2a' },
+      { id: 'relay_button_input', fromUid: 'relay_button', fromPin: '1a', toUid: 'relay_esp', toPin: '2' },
+      { id: 'relay_supply', fromUid: 'relay_esp', fromPin: '5V', toUid: 'relay_module', toPin: 'VCC' },
+      { id: 'relay_ground', fromUid: 'relay_esp', fromPin: 'GND', toUid: 'relay_module', toPin: 'GND' },
+      { id: 'relay_control', fromUid: 'relay_esp', fromPin: '6', toUid: 'relay_module', toPin: 'IN' },
+      { id: 'relay_common', fromUid: 'relay_esp', fromPin: '3V3b', toUid: 'relay_module', toPin: 'COM' },
+      { id: 'relay_no', fromUid: 'relay_module', fromPin: 'NO', toUid: 'relay_res', toPin: '1' },
+      { id: 'relay_lamp', fromUid: 'relay_res', fromPin: '2', toUid: 'relay_led', toPin: 'A' },
+      { id: 'relay_lamp_ground', fromUid: 'relay_led', fromPin: 'C', toUid: 'relay_esp', toPin: 'GNDb' },
     ],
   },
   {

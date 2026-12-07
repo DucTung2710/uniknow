@@ -171,8 +171,8 @@ export function convertMokxiExampleToWorkbench(meta: MokxiExampleMeta, payload: 
   for (const wire of payload.wires) union(wire.from, wire.to);
 
   const usable = payload.parts.filter((p) => !BREADBOARDS[p.type] && getMokxiPartById(p.type));
-  // Keep controllers first when the source exceeds the teaching workbench's safety cap.
-  const retained = [...usable].sort((a, b) => Number(getMokxiPartById(b.type)?.simRole === 'board') - Number(getMokxiPartById(a.type)?.simRole === 'board')).slice(0, 18);
+  // Keep controllers first so main boards appear prominently in layout.
+  const retained = [...usable].sort((a, b) => Number(getMokxiPartById(b.type)?.simRole === 'board') - Number(getMokxiPartById(a.type)?.simRole === 'board'));
   const parts = retained.map((p, i) => createPlacedPart(p.type, [], {
     uid: `mokxi_${meta.id}_${p.id}`, slotIndex: i, rotY: 0,
     pos: [0, 0, 0], analogValue: typeof p.props?.value === 'number' && p.props.value >= 0 && p.props.value <= 100 ? p.props.value : 68,
@@ -208,7 +208,6 @@ export function convertMokxiExampleToWorkbench(meta: MokxiExampleMeta, payload: 
   for (const endpoints of nets.values()) {
     const hub = endpoints.find((e) => ['board', 'power', 'ground', 'clock'].includes(getMokxiPartById(e.partId)!.simRole)) ?? endpoints[0];
     for (const end of endpoints) {
-      if (wires.length >= 24) break;
       if (end === hub) continue;
       const source = end.uid === hub.uid ? endpoints.find((e) => e.uid !== end.uid) : hub;
       if (!source) continue;

@@ -305,8 +305,10 @@ export const Workbench2DEditor: React.FC<Workbench2DEditorProps> = ({
     const dxPx = ((e.clientX - drag.startX) / rect.width) * vbW;
     const dyPx = ((e.clientY - drag.startY) / rect.height) * vbH;
     const snap = (v: number) => Math.round(v / 0.15) * 0.15;
-    const nextX = Math.max(-5.2, Math.min(5.2, snap(drag.origX + dxPx / SCALE)));
-    const nextZ = Math.max(-2.6, Math.min(2.6, snap(drag.origZ + dyPx / SCALE)));
+    const maxHalfX = Math.max(5.2, (VIEW_W * fitFactor) / (2 * SCALE));
+    const nextX = Math.max(-maxHalfX, Math.min(maxHalfX, snap(drag.origX + dxPx / SCALE)));
+    const maxHalfZ = Math.max(2.6, (VIEW_H * fitFactor) / (2 * SCALE));
+    const nextZ = Math.max(-maxHalfZ, Math.min(maxHalfZ, snap(drag.origZ + dyPx / SCALE)));
     onMovePart(drag.uid, [nextX, 0, nextZ]);
   };
 

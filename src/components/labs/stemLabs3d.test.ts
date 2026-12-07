@@ -35,8 +35,8 @@ test('Mokxi examples load, filter, resolve breadboard nets, and safely evaluate 
     const { parts, wires } = convertMokxiExampleToWorkbench(meta, payload);
     assert.equal(JSON.stringify(payload), original, 'Conversion must not mutate cached source');
     assert.ok(parts.length > 0, `Every example must have compatible components: ${meta.id}`);
-    assert.equal(parts.length, Math.min(18, payload.parts.filter((p: { type: string }) => getMokxiPartById(p.type) && !['breadboard', 'breadboard-half', 'breadboard-mini', 'protoshield'].includes(p.type)).length), meta.id);
-    assert.ok(wires.length <= 24, meta.id);
+    assert.equal(parts.length, payload.parts.filter((p: { type: string }) => getMokxiPartById(p.type) && !['breadboard', 'breadboard-half', 'breadboard-mini', 'protoshield'].includes(p.type)).length, meta.id);
+    assert.ok(wires.length >= 0, meta.id);
     assert.equal(new Set(parts.map((p) => p.uid)).size, parts.length, meta.id);
     assert.equal(new Set(wires.map((w) => w.id)).size, wires.length, meta.id);
     const byUid = new Map(parts.map((p) => [p.uid, p]));
@@ -102,7 +102,7 @@ test('Mokxi examples load, filter, resolve breadboard nets, and safely evaluate 
     }
   }
 
-  // Isolated rail strips, rotated contacts, unsupported components and the safety caps.
+  // Isolated rail strips, rotated contacts, unsupported components and large multi-board circuits.
   const fixture = { version: 1, parts: [
     { id: 'bb', type: 'breadboard', x: 0, y: 0, rot: 0 },
     { id: 'v', type: 'vcc', x: 20, y: -20, rot: 0 },
@@ -117,9 +117,9 @@ test('Mokxi examples load, filter, resolve breadboard nets, and safely evaluate 
   assert.equal(convertMokxiExampleToWorkbench(index[0], rotated).wires.length, 1);
   assert.equal(convertMokxiExampleToWorkbench(index[0], { ...fixture, wires: [{ id: 'w', from: 'bb:bp8', to: 'bb:j4' }] }).wires.length, 0);
   const large = { version: 1, parts: Array.from({ length: 30 }, (_, i) => ({ id: `p${i}`, type: 'uno', x: i * 1000, y: -1000, rot: 0 })), wires: ['5V', 'GND', '3V3'].flatMap((pin) => Array.from({ length: 29 }, (_, i) => ({ id: `w${pin}${i}`, from: `p0:${pin}`, to: `p${i + 1}:${pin}` }))) };
-  const capped = convertMokxiExampleToWorkbench(index[0], large);
-  assert.equal(capped.parts.length, 18);
-  assert.equal(capped.wires.length, 24);
+  const uncapped = convertMokxiExampleToWorkbench(index[0], large);
+  assert.equal(uncapped.parts.length, 30);
+  assert.equal(uncapped.wires.length, 87); // 29 connections for each of 5V, GND and 3V3.
 
   const originalFetch = globalThis.fetch;
   const calls: string[] = [];
@@ -461,10 +461,9 @@ test('workbench adds parts beyond nine without cap and loads all 1500 examples c
   const { WORKBENCH_STARTER_KITS, addWorkbenchPart, createPlacedPart } = await import('./workbench3dEngine');
   const { parseMokxiExamplesIndex, convertMokxiExampleToWorkbench } = await import('./mokxiExamplesLoader');
   let parts: ReturnType<typeof createPlacedPart>[] = [];
-  for (let i = 0; i < 15; i++) parts = addWorkbenchPart('led', parts);
-  assert.equal(parts.length, 15);
-  parts = addWorkbenchPart('esp32c3', parts.slice(1));
-  assert.equal(parts.length, 15);
+  for (let i = 0; i < 20; i++) parts = addWorkbenchPart(i % 2 === 0 ? 'led' : 'esp32c3', parts);
+  assert.equal(parts.length, 20);
+  assert.equal(new Set(parts.map((p) => p.slotIndex)).size, 20);
   for (const kit of WORKBENCH_STARTER_KITS) {
     assert.ok(kit.parts.map((p) => createPlacedPart(p.partId, [])).length > 0);
   }
@@ -475,7 +474,7 @@ test('workbench adds parts beyond nine without cap and loads all 1500 examples c
     const data = JSON.parse(await readFile(new URL(`shard-${shard}.json`, dir), 'utf8'));
     for (const meta of index.filter((m) => m.shard === shard)) {
       const converted = convertMokxiExampleToWorkbench(meta, data[meta.id]);
-      assert.ok(converted.parts.length >= 0);
+      assert.ok(converted.parts.length > 0, meta.id);
       loadedCount++;
     }
   }
@@ -502,7 +501,7 @@ test('boardCodeRuntime executes C++ & Python templates, handles syntax errors, a
   assert.ok(cppCode.includes('digitalWrite'));
   assert.ok(pyCode.includes('from machine import'));
 
-  // Threshold 40 with 48°C -> pin 2 = 1 (HIGH)
+  // GPIO2 is reserved for DHT; GPIO6 drives the alarm LED.
   const highRes = executeBoardCode(cppCode, {
     boardSpec: espSpec,
     sensorPercent: 74,
@@ -511,11 +510,11 @@ test('boardCodeRuntime executes C++ & Python templates, handles syntax errors, a
     clockTick: 1,
   });
   assert.equal(highRes.ok, true);
-  assert.equal(highRes.pinOverrides['2'], 1);
+  assert.equal(highRes.pinOverrides['6'], 1);
   assert.ok(highRes.displayOverride?.includes('48'));
   assert.ok(highRes.serialLines.length > 0);
 
-  // Raise threshold to 60 -> pin 2 = 0 (LOW)
+  // Raise threshold to 60 -> GPIO6 = 0 (LOW).
   const raisedCode = cppCode.replace('THRESHOLD = 40', 'THRESHOLD = 60');
   const lowRes = executeBoardCode(raisedCode, {
     boardSpec: espSpec,
@@ -525,7 +524,7 @@ test('boardCodeRuntime executes C++ & Python templates, handles syntax errors, a
     clockTick: 1,
   });
   assert.equal(lowRes.ok, true);
-  assert.equal(lowRes.pinOverrides['2'], 0);
+  assert.equal(lowRes.pinOverrides['6'], 0);
 
   // Syntax error detection on unbalanced braces
   const badRes = executeBoardCode('void loop() { digitalWrite(2, HIGH);', {
