@@ -99,18 +99,7 @@ export function createPlacedPart(
   };
 }
 
-export const WORKBENCH_MAX_PARTS = 9;
-
-export function assertWorkbenchCapacity(parts: readonly PlacedWorkbenchPart[]): void {
-  if (parts.length > WORKBENCH_MAX_PARTS) {
-    throw new Error(`Bàn mạch chỉ cho phép tối đa ${WORKBENCH_MAX_PARTS} linh kiện cùng lúc. Mạch này có ${parts.length} linh kiện; hãy chọn ví dụ nhỏ hơn.`);
-  }
-}
-
-export function addWorkbenchPartWithinLimit(partId: string, parts: PlacedWorkbenchPart[]): PlacedWorkbenchPart[] {
-  if (parts.length >= WORKBENCH_MAX_PARTS) {
-    throw new Error(`Đã đủ ${WORKBENCH_MAX_PARTS}/${WORKBENCH_MAX_PARTS} linh kiện. Hãy xóa bớt linh kiện trước khi thêm.`);
-  }
+export function addWorkbenchPart(partId: string, parts: PlacedWorkbenchPart[]): PlacedWorkbenchPart[] {
   return [...parts, createPlacedPart(partId, parts)];
 }
 

@@ -40,9 +40,7 @@ import {
 } from './mokxiPartsCatalog';
 import {
   WORKBENCH_STARTER_KITS,
-  WORKBENCH_MAX_PARTS,
-  addWorkbenchPartWithinLimit,
-  assertWorkbenchCapacity,
+  addWorkbenchPart,
   addWorkbenchWire,
   createPlacedPart,
   evaluateWorkbench,
@@ -86,7 +84,6 @@ function loadStarterKit(kitId: string): { parts: PlacedWorkbenchPart[]; wires: W
       analogValue: p.analogValue,
     })
   );
-  assertWorkbenchCapacity(parts);
   return { parts, wires: [...kit.wires] };
 }
 
@@ -155,7 +152,6 @@ export const Workbench877Lab3D: React.FC = () => {
   const [loadingExampleId, setLoadingExampleId] = useState<string | null>(null);
   const [loadedExample, setLoadedExample] = useState<MokxiExampleMeta | null>(null);
   const [exampleError, setExampleError] = useState('');
-  const [capacityNotice, setCapacityNotice] = useState('');
   const exampleRequestRef = useRef(0);
   useEffect(() => () => { exampleRequestRef.current++; }, []);
   const [activeBoardUid, setActiveBoardUid] = useState<string | null>(initial.parts[1]?.uid || null);
@@ -811,25 +807,19 @@ export const Workbench877Lab3D: React.FC = () => {
   };
 
   const handleAddPart = (partId: string) => {
-    try {
-      const nextParts = addWorkbenchPartWithinLimit(partId, placedRef.current);
-      placedRef.current = nextParts;
-      setPlacedParts(nextParts);
-      setCapacityNotice('');
-      setSelectedUid(nextParts[nextParts.length - 1].uid);
-      setActiveKitId('');
-      playMechanicalClick();
-      setCameraPreset('3d', nextParts);
-    } catch (error) {
-      setCapacityNotice(error instanceof Error ? error.message : 'Không thể thêm linh kiện.');
-    }
+    const nextParts = addWorkbenchPart(partId, placedRef.current);
+    placedRef.current = nextParts;
+    setPlacedParts(nextParts);
+    setSelectedUid(nextParts[nextParts.length - 1].uid);
+    setActiveKitId('');
+    playMechanicalClick();
+    setCameraPreset('3d', nextParts);
   };
 
   const handleSelectKit = (kitId: string) => {
     exampleRequestRef.current++;
     setLoadingExampleId(null);
     setLoadedExample(null);
-    setCapacityNotice('');
     playMechanicalClick();
     const loaded = loadStarterKit(kitId);
     placedRef.current = loaded.parts;
@@ -844,7 +834,6 @@ export const Workbench877Lab3D: React.FC = () => {
 
   const handleDeleteSelected = () => {
     if (!selectedUid) return;
-    setCapacityNotice('');
     playMechanicalClick();
     const remaining = placedRef.current.filter((p) => p.uid !== selectedUid);
     placedRef.current = remaining;
@@ -861,7 +850,6 @@ export const Workbench877Lab3D: React.FC = () => {
     playMechanicalClick();
     setPlacedParts([]);
     placedRef.current = [];
-    setCapacityNotice('');
     setWires([]);
     setSelectedUid(null);
     setWireSource(null);
@@ -876,7 +864,6 @@ export const Workbench877Lab3D: React.FC = () => {
       const payload = await fetchMokxiExamplePayload(meta);
       if (request !== exampleRequestRef.current) return;
       const loaded = convertMokxiExampleToWorkbench(meta, payload);
-      assertWorkbenchCapacity(loaded.parts);
       if (!loaded.parts.length) throw new Error('Ví dụ chưa có linh kiện tương thích với bàn mạch.');
       const langs: Record<string, BoardCodeLang> = {};
       const codes: Record<string, string> = {};
@@ -888,7 +875,6 @@ export const Workbench877Lab3D: React.FC = () => {
       }
       setPlacedParts(loaded.parts);
       placedRef.current = loaded.parts;
-      setCapacityNotice('');
       setWires(loaded.wires);
       setSelectedUid(boards[0]?.uid ?? loaded.parts[0].uid);
       setActiveBoardUid(boards[0]?.uid ?? null);
@@ -1093,7 +1079,7 @@ export const Workbench877Lab3D: React.FC = () => {
                   {viewMode === '2d' ? 'SƠ ĐỒ 2D:' : 'MẠCH 3D:'}
                 </span>
                 <span className="font-bold text-slate-800 dark:text-slate-100">
-                  {placedParts.length}/{WORKBENCH_MAX_PARTS} linh kiện
+                  {placedParts.length} linh kiện
                 </span>
                 <span className="text-slate-300 dark:text-slate-600">·</span>
                 <span className="font-bold text-sky-700 dark:text-sky-400">{wires.length} dây</span>
@@ -1124,17 +1110,6 @@ export const Workbench877Lab3D: React.FC = () => {
 
         {/* RIGHT: INSPECTOR + TABS (KHO 877 LINH KIỆN / CODE BO MẠCH) */}
         <aside className="space-y-3 min-w-0">
-          <section className="uiv-hud-card space-y-2" aria-label="Giới hạn linh kiện">
-            <div className="flex justify-between text-xs font-bold">
-              <span>Giới hạn linh kiện</span>
-              <span>{placedParts.length}/{WORKBENCH_MAX_PARTS}</span>
-            </div>
-            <progress aria-label="Số linh kiện trên bàn mạch" value={placedParts.length} max={WORKBENCH_MAX_PARTS} className="w-full accent-emerald-600" />
-            <p role="status" className="text-[11px] text-slate-600 dark:text-slate-300">
-              {placedParts.length >= WORKBENCH_MAX_PARTS ? 'Bàn mạch đã đầy. Xóa bớt linh kiện để thêm mới.' : `Có thể thêm ${WORKBENCH_MAX_PARTS - placedParts.length} linh kiện. Tối đa ${WORKBENCH_MAX_PARTS} cùng lúc.`}
-            </p>
-            {capacityNotice && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{capacityNotice}</p>}
-          </section>
           {/* Right Panel Mode Tabs */}
           <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/85 dark:bg-[#141418] border border-[#E6DFD3] dark:border-[#27272A]">
             <button
@@ -1501,9 +1476,8 @@ export const Workbench877Lab3D: React.FC = () => {
                         key={part.id}
                         type="button"
                         onClick={() => handleAddPart(part.id)}
-                        disabled={placedParts.length >= WORKBENCH_MAX_PARTS}
-                        title={placedParts.length >= WORKBENCH_MAX_PARTS ? 'Đã đủ 9 linh kiện. Xóa bớt để thêm mới.' : `Thêm ${part.nameVi}`}
-                        className="w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[#E6DFD3] dark:border-[#27272A] bg-white/80 dark:bg-[#16161b] hover:border-emerald-500 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={`Thêm ${part.nameVi}`}
+                        className="w-full text-left flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[#E6DFD3] dark:border-[#27272A] bg-white/80 dark:bg-[#16161b] hover:border-emerald-500 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/20 cursor-pointer transition-colors"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
