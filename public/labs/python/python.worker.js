@@ -222,7 +222,7 @@ async function initialize() {
   try {
     importScripts(`${PYODIDE_URL}pyodide.js`);
     python = await loadPyodide({ indexURL: PYODIDE_URL });
-    const response = await fetch(new URL('./library-policy.json', self.location.href));
+    const response = await fetch(new URL('./library-policy.json?v=2', self.location.href), { cache: 'no-cache' });
     if (!response.ok) throw new Error('Không tải được danh sách thư viện Python.');
     python.globals.set('_lab_library_policy_json', await response.text());
     try {

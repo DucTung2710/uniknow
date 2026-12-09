@@ -53,3 +53,38 @@ test('PWA never intercepts backend, source, or non-GET requests', () => {
   app.handlers.fetch({ request: { method: 'GET', url: 'https://challenges.cloudflare.com/turnstile/v0/api.js' }, respondWith() { assert.fail('Turnstile intercepted'); } });
   app.handlers.fetch({ request: { method: 'POST' }, respondWith() { assert.fail('POST intercepted'); } });
 });
+
+test('PWA serves /labs/python/library-policy.json network-first and bypasses ?v= cache-buster', async () => {
+  const sourceNow = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const handlers = {};
+  let fetchCalled = 0;
+  let cacheMatched = 0;
+  const self = {
+    location: { origin: 'https://school.test' },
+    addEventListener: (name, handler) => { handlers[name] = handler; },
+    skipWaiting() {},
+    clients: { claim: async () => {}, matchAll: async () => [] },
+  };
+  vm.runInNewContext(sourceNow, {
+    self,
+    URL,
+    Response,
+    fetch: async () => { fetchCalled++; return { ok: true, clone: () => ({}) }; },
+    caches: {
+      open: async () => ({ put: async () => {} }),
+      match: async () => { cacheMatched++; return undefined; },
+    },
+  });
+  let responded;
+  handlers.fetch({
+    request: { method: 'GET', url: 'https://school.test/labs/python/library-policy.json', headers: { get: () => null } },
+    respondWith(p) { responded = p; },
+  });
+  await responded;
+  assert.equal(fetchCalled, 1);
+  assert.equal(cacheMatched, 0);
+  handlers.fetch({
+    request: { method: 'GET', url: 'https://school.test/labs/python/library-policy.json?v=2', headers: { get: () => null } },
+    respondWith() { assert.fail('?v=2 should bypass SW'); },
+  });
+});

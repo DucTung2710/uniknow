@@ -46,7 +46,7 @@ export class PythonLabRunner {
 
   private ensureReady(): Promise<void> {
     if (this.ready) return this.ready;
-    const worker = this.options.createWorker?.() ?? new Worker('/labs/python/python.worker.js');
+    const worker = this.options.createWorker?.() ?? new Worker('/labs/python/python.worker.js?v=2');
     this.worker = worker;
     this.ready = new Promise((resolve, reject) => {
       this.rejectReady = reject;

@@ -1,6 +1,6 @@
 // Deep Learning THPT — Offline Service Worker (PWA Module 8)
 // Network-first for app shell & bundles; never intercepts Vite dev modules (/src/*, /@*, /node_modules/*).
-const CACHE_NAME = 'deep_learning_thpt_v5';
+const CACHE_NAME = 'deep_learning_thpt_v6';
 const STATIC_ASSETS = [
   '/favicon.ico',
   '/manifest.json',
@@ -75,12 +75,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for JS/CSS app bundles so rebuilt code is never stuck behind stale cache
+  // Network-first for JS/CSS app bundles and lab/policy JSON so rebuilt code is never stuck behind stale cache
   if (
     url.origin === self.location.origin &&
     (url.pathname.startsWith('/assets/') ||
+      url.pathname.startsWith('/labs/python/') ||
       url.pathname.endsWith('.js') ||
-      url.pathname.endsWith('.css'))
+      url.pathname.endsWith('.css') ||
+      url.pathname.endsWith('.json'))
   ) {
     event.respondWith(
       fetch(request)
