@@ -8,7 +8,7 @@ Mở `/#/phong-lab?lab=python` hoặc chọn **03 · Lập trình Python**.
 - Python thật chạy bằng Pyodide 0.27.2 trong Web Worker; tải khi bấm chạy lần đầu. Cần Internet tới `cdn.jsdelivr.net`. Tải thất bại sẽ báo lỗi, không tự chuyển sang một tập con ngôn ngữ khác.
 - Giới hạn chạy 2 giây / lượt, tách khỏi thời gian tải tối đa 60 giây. Dừng hoặc timeout hủy worker; lần chạy sau tạo worker mới.
 - Tối đa 32.000 ký tự code, 16.000 ký tự stdin và 64.000 ký tự đầu ra. Không gửi code học sinh lên VPS.
-- Hỗ trợ các thư viện chuẩn liệt kê trong giao diện; không cung cấp pip, tệp hoặc kết nối mạng cho bài thực hành. Đây là môi trường luyện tập phía trình duyệt, không phải hệ thống chấm thi đối kháng.
+- Hỗ trợ 43 thư viện chuẩn (bao gồm `__future__`, `sys` mở rộng với `exit`/`set_int_max_str_digits`, `io.StringIO`/`BytesIO`, `csv`, `graphlib`, `calendar`, `unicodedata`, `hashlib`, `base64`, `secrets`, `time`, ...) và tự động tải theo nhu cầu các thư viện khoa học (`numpy`, `sympy`, `mpmath`, `pandas`, `scipy`, `matplotlib`, `networkx`, `scikit-learn`, `Pillow`) kèm hiển thị biểu đồ `matplotlib` dạng PNG. Không cung cấp `pip`, đọc/ghi tệp hay kết nối mạng cho bài thực hành. Đây là môi trường luyện tập phía trình duyệt, không phải hệ thống chấm thi đối kháng.
 - Code và tiến độ lưu ở localStorage theo tài khoản, riêng cho từng bài và vùng tự do. Không đồng bộ giữa thiết bị; tải `.py` để giữ bản sao. Tiến độ chỉ phục vụ tự luyện, không cộng XP hay ELO.
 - Nút khôi phục yêu cầu xác nhận. Nút tải `.py` giữ nguyên nội dung code đang viết.
 

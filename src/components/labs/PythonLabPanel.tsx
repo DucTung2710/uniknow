@@ -49,6 +49,7 @@ export function PythonLabPanel({ userId }: { userId: string }) {
   const [level, setLevel] = useState('');
   const [topic, setTopic] = useState('');
   const [phase, setPhase] = useState<PythonRunPhase | 'idle'>('idle');
+  const [loadingPackages, setLoadingPackages] = useState<string[]>([]);
   const [results, setResults] = useState<CaseResult[]>([]);
   const [grading, setGrading] = useState(false);
   const [storageNote, setStorageNote] = useState('');
@@ -106,12 +107,12 @@ export function PythonLabPanel({ userId }: { userId: string }) {
   }, [draftId, defaultCode, defaultStdin, scheduleSave]);
   const updateCode = useCallback((value: string) => updateDraft('code', value), [updateDraft]);
   const updateStdin = useCallback((value: string) => updateDraft('stdin', value), [updateDraft]);
-  const stop = () => { runner.cancel(); };
+  const stop = () => { setLoadingPackages([]); runner.cancel(); };
   const changePractice = (mode: 'guided' | 'free', selected = progress.selected) => {
     runToken.current++;
     runner.cancel();
     runningRef.current = false;
-    setPhase('idle'); setResults([]); setActionError(''); setGrading(false);
+    setPhase('idle'); setLoadingPackages([]); setResults([]); setActionError(''); setGrading(false);
     setProgress((old) => ({ ...old, mode, selected }));
   };
   const run = async (checkAll: boolean) => {
@@ -122,12 +123,15 @@ export function PythonLabPanel({ userId }: { userId: string }) {
     const code = current.code;
     const tests = checkAll ? exercise.tests : [{ stdin: current.stdin, expected: undefined }];
     const collected: CaseResult[] = [];
-    setResults([]); setGrading(checkAll); setActionError(''); setPhase('loading');
+    setResults([]); setLoadingPackages([]); setGrading(checkAll); setActionError(''); setPhase('loading');
     try {
       for (let index = 0; index < tests.length; index++) {
         const test = tests[index];
-        const result = await runner.run(code, `${test.stdin}\n`, (next) => {
-          if (runToken.current === token) setPhase(next);
+        const result = await runner.run(code, `${test.stdin}\n`, (next, packages) => {
+          if (runToken.current === token) {
+            setPhase(next);
+            setLoadingPackages(next === 'loading-packages' ? (packages ?? []) : []);
+          }
         });
         if (runToken.current !== token) return;
         collected.push({ result, index, input: test.stdin, expected: test.expected,
@@ -139,7 +143,7 @@ export function PythonLabPanel({ userId }: { userId: string }) {
         setProgress((old) => ({ ...old, completed: [...new Set([...old.completed, exercise.id])] }));
       }
     } finally {
-      if (runToken.current === token) { setPhase('idle'); runningRef.current = false; }
+      if (runToken.current === token) { setPhase('idle'); setLoadingPackages([]); runningRef.current = false; }
     }
   };
   const download = () => {
@@ -200,9 +204,9 @@ export function PythonLabPanel({ userId }: { userId: string }) {
               <button type="button" className="python-primary" disabled={running} onClick={() => void run(false)}><Play size={16} aria-hidden="true" /> Chạy thử</button>
               {!free && <button type="button" disabled={running} onClick={() => void run(true)}><CheckCircle2 size={16} aria-hidden="true" /> Chấm bài ({exercise.tests.length} test)</button>}
               <button type="button" disabled={!running} onClick={stop}><Square size={14} aria-hidden="true" /> Dừng</button>
-            </div><span role="status">{phase === 'loading' ? 'Đang tải Python… Lần đầu có thể cần khoảng một phút.' : phase === 'running' ? 'Đang chạy chương trình…' : 'Sẵn sàng'}</span></div>
+            </div><span role="status">{phase === 'loading' ? 'Đang tải Python… Lần đầu có thể cần khoảng một phút.' : phase === 'loading-packages' ? (loadingPackages.length ? `Đang tải thư viện (${loadingPackages.join(', ')})…` : 'Đang tải thư viện Python…') : phase === 'running' ? 'Đang chạy chương trình…' : 'Sẵn sàng'}</span></div>
             {actionError && <p className="python-error" role="alert">{actionError}</p>}
-            <details className="python-help"><summary>Thư viện và dữ liệu được hỗ trợ</summary><p>Python chạy trong trình duyệt. Hỗ trợ {libraryPolicy.modules.join(', ')}. sys chỉ cung cấp stdin, stdout, stderr, maxsize, setrecursionlimit và getrecursionlimit; đọc cùng dữ liệu với input() và ghi ra bảng kết quả. Giới hạn đệ quy tối đa {libraryPolicy.maxRecursionLimit.toLocaleString('vi-VN')}. Chưa hỗ trợ pip, đọc ghi tệp, thiết bị hoặc kết nối mạng. Lần đầu cần Internet để tải Python.</p></details>
+            <details className="python-help"><summary>Thư viện và dữ liệu được hỗ trợ</summary><p>Python chạy trong trình duyệt. Thư viện chuẩn: {libraryPolicy.modules.join(', ')}. Thư viện khoa học &amp; vẽ đồ thị (tự động tải khi import): {Object.keys(libraryPolicy.packages).join(', ')} (hiển thị biểu đồ matplotlib trực tiếp bên dưới kết quả). Hỗ trợ sys (stdin, stdout, stderr, maxsize, exit, setrecursionlimit, getrecursionlimit, set_int_max_str_digits) và io trong bộ nhớ (StringIO, BytesIO). Giới hạn đệ quy tối đa {libraryPolicy.maxRecursionLimit.toLocaleString('vi-VN')}. Chưa hỗ trợ pip, đọc ghi tệp, thiết bị hoặc kết nối mạng.</p></details>
           </section>
           <section className="python-results" aria-label="Kết quả Python" aria-busy={running}>
             <h3><Terminal size={17} aria-hidden="true" /> {grading ? `Kết quả chấm: ${results.filter((item) => item.passed).length}/${exercise.tests.length} test đạt` : 'Kết quả chạy thử'}</h3>
@@ -210,6 +214,15 @@ export function PythonLabPanel({ userId }: { userId: string }) {
               <div className="python-case-heading"><strong>{grading ? `Test ${item.index + 1} · ${item.passed ? 'Đạt' : item.result.success ? 'Chưa đúng' : 'Chưa chạy thành công'}` : item.result.success ? 'Chạy thành công' : item.result.stopped ? 'Đã dừng' : 'Chương trình có lỗi'}</strong><small>{item.result.executionMs} ms</small></div>
               {grading && <details><summary>Đầu vào và kết quả mong đợi</summary><div className="python-example"><pre>{item.input || '(dòng rỗng)'}</pre><pre>{item.expected || '(dòng rỗng)'}</pre></div></details>}
               <pre className="python-console" aria-label={grading ? `Đầu ra test ${item.index + 1}` : 'Đầu ra chương trình'}>{item.result.output || '(Không có dữ liệu in ra)'}</pre>
+              {item.result.images && item.result.images.length > 0 && (
+                <div className="python-plots" aria-label="Biểu đồ Python">
+                  {item.result.images.map((src, plotIndex) => (
+                    <figure key={plotIndex} className="python-plot-card">
+                      <img src={src} alt={`Biểu đồ kết quả ${plotIndex + 1}`} />
+                    </figure>
+                  ))}
+                </div>
+              )}
               {item.result.error && <pre className="python-error">{item.result.error}</pre>}
             </div>)}
           </section>

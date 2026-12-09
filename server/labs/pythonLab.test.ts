@@ -148,16 +148,29 @@ test('sys giới hạn đệ quy, chặn thuộc tính nhạy cảm và không g
   }
 });
 
-test('toàn bộ thư viện công bố có thể import; dataclasses, typing, queue và thư viện thuật toán hoạt động', () => {
-  const required = ['sys', 'typing', 'math', 'cmath', 'collections', 'itertools', 'functools', 'operator', 'string', 're', 'bisect', 'heapq', 'statistics', 'decimal', 'fractions', 'random', 'json', 'copy', 'datetime', 'dataclasses', 'enum', 'abc', 'array', 'queue'];
+test('toàn bộ thư viện công bố có thể import; dataclasses, typing, queue, io, sys.exit và thư viện thuật toán hoạt động', () => {
+  const required = [
+    '__future__', 'sys', 'typing', 'math', 'cmath', 'collections', 'itertools',
+    'functools', 'operator', 'string', 're', 'bisect', 'heapq',
+    'statistics', 'decimal', 'fractions', 'random', 'json', 'copy',
+    'datetime', 'calendar', 'time', 'dataclasses', 'enum', 'abc',
+    'array', 'queue', 'io', 'csv', 'unicodedata', 'hashlib', 'base64',
+    'binascii', 'uuid', 'secrets', 'textwrap', 'pprint', 'difflib',
+    'numbers', 'struct', 'zlib', 'contextlib', 'graphlib',
+  ];
   assert.deepEqual(libraryPolicy.modules, required);
-  expectPythonOutput(required.map((name) => `import ${name}`).join('\n') + '\nprint("all imported")', '', 'all imported\n');
+  assert.deepEqual(Object.keys(libraryPolicy.packages), [
+    'numpy', 'sympy', 'mpmath', 'pandas', 'scipy',
+    'matplotlib', 'pylab', 'mpl_toolkits', 'networkx', 'sklearn', 'PIL',
+  ]);
+  expectPythonOutput('from __future__ import annotations\n' + required.filter((m) => m !== '__future__').map((name) => `import ${name}`).join('\n') + '\nprint("all imported")', '', 'all imported\n');
   expectPythonOutput([
+    'from __future__ import annotations',
     'from dataclasses import dataclass, fields',
     'from typing import ClassVar, List, Optional',
     '@dataclass',
     'class Item:',
-    '    label: "ClassVar[str]" = "item"',
+    '    label: ClassVar[str] = "item"',
     '    values: List[int]',
     '    other: Optional[int] = None',
     'assert [f.name for f in fields(Item)] == ["values", "other"]',
@@ -170,7 +183,9 @@ test('toàn bộ thư viện công bố có thể import; dataclasses, typing, q
     'from datetime import date',
     'from enum import Enum',
     'from abc import ABC, abstractmethod',
+    'from graphlib import TopologicalSorter',
     'import math, cmath, itertools, functools, operator, string, re, bisect, heapq, statistics, random, json, copy',
+    'import calendar, time, io, csv, unicodedata, hashlib, base64, binascii, uuid, secrets, textwrap, pprint, difflib, numbers, struct, zlib, contextlib',
     'class Kind(Enum):',
     '    VALUE = 1',
     'class Base(ABC):',
@@ -187,9 +202,33 @@ test('toàn bộ thư viện công bố có thể import; dataclasses, typing, q
     'assert statistics.mean(values) == 2 and Decimal("0.1") + Decimal("0.2") == Decimal("0.3")',
     'assert Fraction(2, 4) == Fraction(1, 2) and random.Random(0).randint(1, 1) == 1',
     'assert json.loads(json.dumps(values)) == copy.deepcopy(values)',
-    'assert date(2024, 2, 29).day == 29 and list(array("i", values)) == values',
+    'assert date(2024, 2, 29).day == 29 and calendar.isleap(2024) and list(array("i", values)) == values',
+    'buf = io.StringIO("a,b\\n1,2\\n"); assert list(csv.reader(buf)) == [["a", "b"], ["1", "2"]]',
+    'assert len(io.BytesIO(b"hi").getvalue()) == 2',
+    'assert unicodedata.normalize("NFC", "e\\u0301") == "\\u00e9"',
+    'assert len(hashlib.sha256(b"hi").hexdigest()) == 64 and base64.b64decode(base64.b64encode(b"hi")) == b"hi"',
+    'assert binascii.hexlify(b"A") == b"41" and len(str(uuid.uuid4())) == 36 and len(secrets.token_hex(4)) == 8',
+    'assert textwrap.shorten("a b c", 3) == "..." and difflib.SequenceMatcher(None, "abc", "abd").ratio() > 0.5',
+    'assert isinstance(3, numbers.Integral) and struct.unpack(">H", struct.pack(">H", 513))[0] == 513',
+    'assert zlib.decompress(zlib.compress(b"uniknow")) == b"uniknow"',
+    'assert list(TopologicalSorter({"b": {"a"}}).static_order()) == ["a", "b"]',
+    'assert time.perf_counter() >= 0',
+    'with contextlib.suppress(ZeroDivisionError): 1 / 0',
     'print("stdlib OK")',
   ].join('\n'), '', 'stdlib OK\n');
+  expectPythonOutput('import sys\nprint("before")\nsys.exit(0)\nprint("after")', '', 'before\n');
+  const exitErr = executePythonJobs([
+    { code: 'import sys\nsys.exit(2)' },
+    { code: 'import io\nio.open("test.txt", "w")' },
+    { code: 'import io.open' },
+    { code: 'import sys\nsys.set_int_max_str_digits(500)' },
+    { code: 'import sys\nsys.set_int_max_str_digits(0)\nprint(sys.get_int_max_str_digits())' },
+  ]);
+  assert.equal(exitErr[0].success, false); assert.match(exitErr[0].error!, /SystemExit: 2/);
+  assert.equal(exitErr[1].success, false); assert.match(exitErr[1].error!, /OSError/);
+  assert.equal(exitErr[2].success, false); assert.match(exitErr[2].error!, /ImportError/);
+  assert.equal(exitErr[3].success, false); assert.match(exitErr[3].error!, /ValueError/);
+  assert.equal(exitErr[4].success, true); assert.equal(exitErr[4].output, `${libraryPolicy.maxIntStrDigits}\n`);
 });
 
 test('không tính thời gian tải Python vào giới hạn chạy bài; worker được dùng lại', async () => {
@@ -265,4 +304,34 @@ test('liên kết trực tiếp mở đúng Python và Mạch số; bộ định
   assert.equal(readActiveLabFromHash('#/admin?lab=python'), null);
   assert.equal(formatRouteHash('phong-lab', '#/phong-lab?lab=unknown'), '#/phong-lab');
   assert.equal(formatRouteHash('landing', '#/phong-lab?lab=python'), '#/landing');
+});
+
+test('runner tạm dừng timeout khi tải gói khoa học và lọc ảnh PNG hợp lệ', async () => {
+  const { runner, workers } = fixture({ loadTimeoutMs: 200, executionTimeoutMs: 25 });
+  const phases: Array<{ phase: string; packages?: string[] }> = [];
+  const runPromise = runner.run('import numpy', '', (phase, packages) => phases.push(packages ? { phase, packages } : { phase }));
+  workers[0].send({ type: 'ready' });
+  await tick();
+  const id = workers[0].messages[0].id;
+  workers[0].send({ type: 'phase', id, phase: 'loading-packages', packages: ['numpy'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(workers[0].terminated, false);
+  workers[0].send({ type: 'phase', id, phase: 'running', scientific: true });
+  workers[0].send({
+    type: 'result',
+    id,
+    success: true,
+    output: 'ok\n',
+    images: ['data:image/png;base64,AAAA', 'javascript:alert(1)', 'https://evil.example/a.png'],
+  });
+  const result = await runPromise;
+  assert.equal(result.success, true);
+  assert.deepEqual(result.images, ['data:image/png;base64,AAAA']);
+  assert.deepEqual(phases, [
+    { phase: 'loading' },
+    { phase: 'running' },
+    { phase: 'loading-packages', packages: ['numpy'] },
+    { phase: 'running' },
+  ]);
+  runner.cancel();
 });

@@ -29,7 +29,29 @@ const cases = [
   },
   {
     name: 'all advertised standard modules import',
-    code: policy.modules.map((name) => `import ${name}`).join('\n') + '\nprint("imports OK")', output: 'imports OK\n',
+    code: 'from __future__ import annotations\n' + policy.modules.filter((m) => m !== '__future__').map((name) => `import ${name}`).join('\n') + '\nprint("imports OK")', output: 'imports OK\n',
+  },
+  {
+    name: 'sys.exit(0), io.StringIO, csv, graphlib, unicodedata and hashlib',
+    code: 'import sys, io, csv, unicodedata, hashlib\nfrom graphlib import TopologicalSorter\nbuf = io.StringIO("k,v\\nx,10\\n")\nprint(list(csv.reader(buf))[1][1], unicodedata.normalize("NFC", "a\\u0301"), len(hashlib.sha256(b"x").hexdigest()), list(TopologicalSorter({"b": {"a"}}).static_order()))\nsys.exit(0)\nprint("unreachable")',
+    output: "10 á 64 ['a', 'b']\n",
+  },
+  { name: 'io.open denied', code: 'import io\nio.open("test.txt", "w")', error: 'OSError' },
+  {
+    name: 'numpy and sympy computation',
+    code: 'import numpy as np, sympy as sp\na = np.array([1, 2, 3])\nx = sp.Symbol("x")\nprint(int(a.sum()), sp.solve(x**2 - 9, x))',
+    output: '6 [-3, 3]\n',
+  },
+  {
+    name: 'pandas, scipy, networkx, sklearn and PIL',
+    code: 'import pandas as pd, scipy.linalg as la, networkx as nx, sklearn.linear_model as lm\nfrom PIL import Image\ndf = pd.DataFrame({"x": [1, 2], "y": [3, 4]})\nprint(int(df["y"].sum()), round(float(la.det([[1, 2], [3, 4]]))), nx.shortest_path_length(nx.path_graph(4), 0, 3), hasattr(lm, "LinearRegression"), Image.new("RGB", (4, 4)).size)',
+    output: '7 -2 3 True (4, 4)\n',
+  },
+  {
+    name: 'matplotlib renders PNG chart',
+    code: 'import matplotlib.pyplot as plt\nplt.figure(figsize=(3, 2))\nplt.plot([1, 2, 3], [2, 4, 1])\nplt.title("Test")\nplt.show()\nprint("plotted")',
+    output: 'plotted\n',
+    expectImage: true,
   },
   {
     name: 'dataclasses annotations resolve in the exercise namespace',
@@ -80,7 +102,7 @@ try {
       });
       for (let id = 0; id < jobs.length; id++) {
         result.push(await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error(`Execution timeout: ${jobs[id].name}`)), 2000);
+          const timer = setTimeout(() => reject(new Error(`Execution timeout: ${jobs[id].name}`)), 60000);
           worker.onmessage = ({ data }) => {
             if (data.type === 'result' && data.id === id) { clearTimeout(timer); resolve(data); }
           };
@@ -95,6 +117,10 @@ try {
     assert.equal(result.success, !tc.error, `${tc.name}: ${result.error}`);
     if (tc.error) assert.ok(result.error?.includes(tc.error), `${tc.name}: ${result.error}`);
     else assert.equal(result.output, tc.output, tc.name);
+    if (tc.expectImage) {
+      assert.ok(Array.isArray(result.images) && result.images.length === 1, `${tc.name}: missing chart image`);
+      assert.ok(result.images[0].startsWith('data:image/png;base64,'), `${tc.name}: invalid chart PNG`);
+    }
     console.log(`PASS: ${tc.name}`);
   }
   console.log(`PASS: ${cases.length} checks in the production Pyodide worker`);

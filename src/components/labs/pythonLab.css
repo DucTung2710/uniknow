@@ -62,6 +62,9 @@
 .python-case-heading { font-size: 13px; font-variant-numeric: tabular-nums; }
 .python-case-heading small { color: var(--lab-muted); }
 .python-console { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; font: 14px/1.65 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow-y: auto; margin: 10px 0 0; }
+.python-plots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.python-plot-card { margin: 0; background: #ffffff; border: 1px solid var(--lab-line); border-radius: 8px; padding: 8px; }
+.python-plot-card img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .python-error { color: #b91c1c; background: #fef2f2; padding: 12px; border-radius: 8px; font: 13px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow-y: auto; }
 .dark .python-error { color: #fca5a5; background: #450a0a; }
 .python-empty { padding: 14px 0; }

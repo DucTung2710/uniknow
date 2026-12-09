@@ -1,9 +1,26 @@
 {
   "modules": [
-    "sys", "typing", "math", "cmath", "collections", "itertools",
+    "__future__", "sys", "typing", "math", "cmath", "collections", "itertools",
     "functools", "operator", "string", "re", "bisect", "heapq",
     "statistics", "decimal", "fractions", "random", "json", "copy",
-    "datetime", "dataclasses", "enum", "abc", "array", "queue"
+    "datetime", "calendar", "time", "dataclasses", "enum", "abc",
+    "array", "queue", "io", "csv", "unicodedata", "hashlib", "base64",
+    "binascii", "uuid", "secrets", "textwrap", "pprint", "difflib",
+    "numbers", "struct", "zlib", "contextlib", "graphlib"
   ],
-  "maxRecursionLimit": 2000
+  "packages": {
+    "numpy": "numpy",
+    "sympy": "sympy",
+    "mpmath": "mpmath",
+    "pandas": "pandas",
+    "scipy": "scipy",
+    "matplotlib": "matplotlib",
+    "pylab": "matplotlib",
+    "mpl_toolkits": "matplotlib",
+    "networkx": "networkx",
+    "sklearn": "scikit-learn",
+    "PIL": "pillow"
+  },
+  "maxRecursionLimit": 2000,
+  "maxIntStrDigits": 50000
 }
