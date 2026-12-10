@@ -453,8 +453,6 @@ export const AdminCurriculumPanel: React.FC = () => {
                     >
                       <option value="ALL">ALL</option>
                       <option value="KNTT">KNTT</option>
-                      <option value="CD">CD</option>
-                      <option value="CTST">CTST</option>
                     </select>
                   </div>
                 </div>

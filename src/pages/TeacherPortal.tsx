@@ -175,7 +175,8 @@ export const TeacherPortal: React.FC<{
   };
 
   // Tab 1: Create New Classroom Form State
-  const [newClassName, setNewClassName] = useState('THPT-A2 — Tổ hợp Toán - Hóa - Sinh');
+  const [newClassTrack, setNewClassTrack] = useState<'A' | 'B'>('A');
+  const [newClassName, setNewClassName] = useState('10A1 — Khối A (Tự nhiên)');
   const [newSchoolName, setNewSchoolName] = useState(
     currentUser?.schoolName || 'THPT FPT Hòa Lạc'
   );
@@ -665,6 +666,28 @@ export const TeacherPortal: React.FC<{
     return true;
   });
 
+  const formatClassroomNameForTrack = (currentName: string, track: 'A' | 'B'): string => {
+    const trackLabel = track === 'A' ? 'Khối A (Tự nhiên)' : 'Khối B (Xã hội)';
+    const trimmed = currentName.trim();
+    if (!trimmed || trimmed === 'THPT-A2 — Tổ hợp Toán - Hóa - Sinh') {
+      return track === 'A' ? '10A1 — Khối A (Tự nhiên)' : '10B1 — Khối B (Xã hội)';
+    }
+    let prefix = trimmed.split(/\s+—\s+/)[0].trim();
+    if (prefix === '10A1' && track === 'B') prefix = '10B1';
+    else if (prefix === '10B1' && track === 'A') prefix = '10A1';
+    return `${prefix} — ${trackLabel}`;
+  };
+
+  const handleSelectNewClassTrack = (track: 'A' | 'B') => {
+    setNewClassTrack(track);
+    setNewClassName((prev) => formatClassroomNameForTrack(prev, track));
+    if (track === 'B' && newPrimarySubject === 'math10') {
+      setNewPrimarySubject('lit10');
+    } else if (track === 'A' && newPrimarySubject === 'lit10') {
+      setNewPrimarySubject('math10');
+    }
+  };
+
   const handleCreateClassroomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newClassName.trim()) return;
@@ -1102,11 +1125,29 @@ export const TeacherPortal: React.FC<{
                     {isEditingCls && (
                       <div className="p-4 rounded-xl bg-[#FAF7F2] dark:bg-[#202024] border border-[#F97316]/40 space-y-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <UiverseFloatingInput
-                            label="Tên lớp"
-                            value={editClassName}
-                            onChange={(e) => setEditClassName(e.target.value)}
-                          />
+                          <div className="space-y-1.5">
+                            <UiverseFloatingInput
+                              label="Tên lớp"
+                              value={editClassName}
+                              onChange={(e) => setEditClassName(e.target.value)}
+                            />
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditClassName((prev) => formatClassroomNameForTrack(prev, 'A'))}
+                                className="rounded-lg border border-emerald-300 dark:border-emerald-800 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 cursor-pointer"
+                              >
+                                Gắn Khối A (Tự nhiên)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditClassName((prev) => formatClassroomNameForTrack(prev, 'B'))}
+                                className="rounded-lg border border-amber-300 dark:border-amber-800 px-2 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 cursor-pointer"
+                              >
+                                Gắn Khối B (Xã hội)
+                              </button>
+                            </div>
+                          </div>
                           <UiverseFloatingInput
                             label="Tên trường"
                             value={editSchoolName}
@@ -1119,8 +1160,6 @@ export const TeacherPortal: React.FC<{
                             className="rounded-xl bg-[#FFFDF9] dark:bg-[#18181B] border border-[#D8D0C5] dark:border-[#3F3F46] px-3 py-2 text-xs font-semibold"
                           >
                             <option value="KNTT">Kết nối tri thức (KNTT)</option>
-                            <option value="CTST">Chân trời sáng tạo (CTST)</option>
-                            <option value="CD">Cánh diều (CD)</option>
                           </select>
                           <select
                             aria-label="Sửa môn học trọng tâm"
@@ -1184,8 +1223,39 @@ export const TeacherPortal: React.FC<{
             </h2>
 
             <form onSubmit={handleCreateClassroomSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <span className="text-xs font-bold text-[#1C1917] dark:text-[#F4F4F5] block">
+                  Phân khối / Ban học
+                </span>
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Chọn khối lớp">
+                  <button
+                    type="button"
+                    aria-pressed={newClassTrack === 'A'}
+                    onClick={() => handleSelectNewClassTrack('A')}
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      newClassTrack === 'A'
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#1C1917] dark:text-[#F4F4F5]'
+                    }`}
+                  >
+                    Khối A — Tự nhiên
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={newClassTrack === 'B'}
+                    onClick={() => handleSelectNewClassTrack('B')}
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      newClassTrack === 'B'
+                        ? 'border-amber-600 bg-amber-600 text-white'
+                        : 'border-[#D8D0C5] dark:border-[#3F3F46] bg-[#FAF7F2] dark:bg-[#202024] text-[#1C1917] dark:text-[#F4F4F5]'
+                    }`}
+                  >
+                    Khối B — Xã hội
+                  </button>
+                </div>
+              </div>
               <UiverseFloatingInput
-                label="Tên Lớp Học (VD: THPT-A2 — Tổ hợp Toán - Hóa - Sinh)"
+                label="Tên Lớp Học (VD: 10A1 — Khối A (Tự nhiên), 10B1 — Khối B (Xã hội))"
                 value={newClassName}
                 onChange={(e) => setNewClassName(e.target.value)}
               />
@@ -1214,16 +1284,6 @@ export const TeacherPortal: React.FC<{
                         value: 'KNTT',
                         label: 'Kết nối tri thức (KNTT)',
                         icon: <BookMarked className="w-4 h-4" />,
-                      },
-                      {
-                        value: 'CTST',
-                        label: 'Chân trời sáng tạo (CTST)',
-                        icon: <BookOpen className="w-4 h-4" />,
-                      },
-                      {
-                        value: 'CD',
-                        label: 'Cánh diều (CD)',
-                        icon: <Feather className="w-4 h-4" />,
                       },
                     ]}
                   />

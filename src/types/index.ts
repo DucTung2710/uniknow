@@ -715,7 +715,7 @@ export interface ClassroomGrade10 {
   id: string;
   inviteCode: string;          // VD: 'FPT-10A5', 'AMS-11A1', 'QG-12A1'
   grade?: GradeLevel;          // 10 | 11 | 12
-  className: string;           // VD: '10A5 — Tổ hợp Toán - Lý - Tin'
+  className: string;           // VD: '10A1 — Khối A (Tự nhiên)' hoặc '10B1 — Khối B (Xã hội)'
   schoolName: string;
   academicYear: string;        // '2026 - 2027'
   textbookSet: TextbookSet;    // 'KNTT' | 'CTST' | 'CD'

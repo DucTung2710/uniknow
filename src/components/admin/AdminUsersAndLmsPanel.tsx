@@ -1193,8 +1193,6 @@ export const AdminTeacherLmsPanel: React.FC = () => {
                     className="w-full h-11 rounded-xl bg-white dark:bg-[#18181B] border px-2.5 text-xs font-semibold"
                   >
                     <option value="KNTT">Kết nối tri thức</option>
-                    <option value="CD">Cánh diều</option>
-                    <option value="CTST">Chân trời sáng tạo</option>
                   </select>
                 </div>
                 <UiverseFloatingInput label="Thông báo lớp" value={cBanner} onChange={(e) => setCBanner(e.target.value)} />
