@@ -189,7 +189,7 @@ export const LandingPage: React.FC = () => {
             >
               Chinh Phục THPT Bằng Thực Lực —{' '}
               <span className="text-[#C2410C] dark:text-[#FB923C]">
-                Học &amp; Thi Đẳng Cấu Cùng Kiến
+                Học &amp; Thi Đẳng Cấu Cùng Ếch
               </span>
             </h1>
 
@@ -204,8 +204,8 @@ export const LandingPage: React.FC = () => {
                   type="text"
                   value={askInput}
                   onChange={(e) => setAskInput(e.target.value)}
-                  aria-label="Hỏi Kiến bất kỳ chuyên đề nào"
-                  placeholder="Hỏi Kiến chuyên đề Toán, Lý, Hóa, Tin THPT..."
+                  aria-label="Hỏi Ếch bất kỳ chuyên đề nào"
+                  placeholder="Hỏi Ếch chuyên đề Toán, Lý, Hóa, Tin THPT..."
                   className="w-full bg-transparent text-xs sm:text-sm font-medium text-[#1C1917] dark:text-[#F4F4F5] placeholder:text-[#686259] dark:placeholder:text-[#A1A1AA] outline-none py-2"
                 />
               </div>
@@ -213,7 +213,7 @@ export const LandingPage: React.FC = () => {
                 type="submit"
                 className="px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-[#C2410C] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
               >
-                <span>Hỏi Kiến ngay</span>
+                <span>Hỏi Ếch ngay</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </form>
@@ -404,7 +404,7 @@ export const LandingPage: React.FC = () => {
                   expression={heroAnswer === heroInstance.correctOptionLabel ? 'praise' : 'guide'}
                   size={60}
                   interactive
-                  speech="Bấm vào Kiến để đổi biểu cảm, hoặc thử chọn đáp án bên dưới nhé!"
+                  speech="Bấm vào Ếch để đổi biểu cảm, hoặc thử chọn đáp án bên dưới nhé!"
                 />
               </div>
 
@@ -933,7 +933,7 @@ export const LandingPage: React.FC = () => {
             },
             {
               step: '2',
-              title: 'Hỏi Kiến Theo Phương Pháp Socratic',
+              title: 'Hỏi Ếch Theo Phương Pháp Socratic',
               desc: 'Gợi ý từng bước tư duy phản biện thay vì cung cấp đáp án sẵn, giúp hiểu bản chất.',
               icon: Compass,
               tone: 'border-t-[#F97316] text-[#F97316]',
