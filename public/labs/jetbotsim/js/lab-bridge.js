@@ -12,6 +12,9 @@
   let initialized = false;
   let disposed = false;
   let webhookUrl = '';
+  let lmsReportingEnabled = false;
+  let reportSeq = 0;
+  const pendingReports = new Map();
   let data = new Map();
   const frames = new Set();
   const timeouts = new Set();
@@ -100,13 +103,46 @@
     ready: () => send('jetbot:ready'),
     dispose,
     reportRequest(options) {
-      if (!webhookUrl) return Promise.reject(new Error('Nhà trường chưa bật kết nối báo cáo. Bài chưa được gửi cho giáo viên.'));
-      return fetch(webhookUrl, { ...options, signal: listeners.signal });
+      let parsedPayload = {};
+      if (options && typeof options.body === 'string') {
+        try { parsedPayload = JSON.parse(options.body); } catch { parsedPayload = {}; }
+      }
+      if (webhookUrl) {
+        if (lmsReportingEnabled) {
+          send('jetbot:report', { requestId: 0, payload: parsedPayload });
+        }
+        return fetch(webhookUrl, { ...options, signal: listeners.signal });
+      }
+      if (lmsReportingEnabled) {
+        const requestId = ++reportSeq;
+        return new Promise((resolve, reject) => {
+          const timer = native.timeout(() => {
+            pendingReports.delete(requestId);
+            reject(new Error('Quá thời gian chờ phản hồi từ hệ thống giáo viên.'));
+          }, 15000);
+          pendingReports.set(requestId, { resolve, reject, timer });
+          send('jetbot:report', { requestId, payload: parsedPayload });
+        });
+      }
+      return Promise.reject(new Error('Nhà trường chưa bật kết nối báo cáo. Bài chưa được gửi cho giáo viên.'));
     },
   };
   window.addEventListener('message', (event) => {
     if (event.source !== parent || (parentOrigin !== '*' && event.origin !== parentOrigin) || event.data?.channel !== channel) return;
     if (event.data.type === 'jetbot:dispose') dispose();
+    if (event.data.type === 'jetbot:report-result') {
+      const pending = pendingReports.get(event.data.requestId);
+      if (pending) {
+        native.clearTimeout(pending.timer);
+        pendingReports.delete(event.data.requestId);
+        if (event.data.ok) {
+          pending.resolve({ ok: true, status: 200, json: async () => event.data.data || { result: 'success' } });
+        } else {
+          pending.reject(new Error(event.data.error || 'Không gửi được báo cáo tới giáo viên.'));
+        }
+      }
+      return;
+    }
     if (initialized && !disposed && event.data.type === 'jetbot:theme') applyTheme(event.data.theme);
     if (initialized && !disposed && event.data.type === 'jetbot:lesson') selectLesson(event.data.lesson);
     if (event.data.type === 'jetbot:init' && !initialized && !disposed) {
@@ -114,10 +150,14 @@
       applyTheme(event.data.theme);
       const configuredUrl = event.data.webhookUrl;
       if (typeof configuredUrl === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(configuredUrl)) webhookUrl = configuredUrl;
+      lmsReportingEnabled = Boolean(event.data.lmsReportingEnabled);
       const submit = document.getElementById('btn-submit-report');
-      if (submit && !webhookUrl) {
+      if (submit && !webhookUrl && !lmsReportingEnabled) {
         submit.disabled = true;
         submit.title = 'Nhà trường chưa bật kết nối nộp báo cáo.';
+      } else if (submit) {
+        submit.disabled = false;
+        submit.title = 'Nộp bài và gửi thông báo tới giáo viên bộ môn';
       }
       const storage = event.data.storage;
       if (storage && typeof storage === 'object' && !Array.isArray(storage)) {

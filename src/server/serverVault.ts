@@ -1,5 +1,6 @@
 import { DEVELOPMENT_SEED_PASSWORDS } from './seedCredentials';
 import { visibleFlashcards } from './teacherFlashcards';
+import { isLabReportVisibleToUser } from './labReports';
 import { MULTI_SUBJECT_QUESTIONS } from '../data/multiSubjectQuestions';
 import crypto from 'crypto';
 import {
@@ -44,6 +45,7 @@ import {
   type FeedbackItem,
   type FlashcardItem,
   type IntegrityStatus,
+  type LabCompletionReport,
   type LiveTournament,
   type Question,
   type StudentHomeworkSubmission,
@@ -92,6 +94,7 @@ export interface ServerVaultData {
   liveTournaments: LiveTournament[];
   feedbackItems: FeedbackItem[];
   teacherApplications: CanvaTeacherApplication[];
+  labReports?: LabCompletionReport[];
   systemSettings: SystemSettings;
   authSessions?: Record<string, ServerAuthSessionRecord>;
 }
@@ -111,6 +114,7 @@ export interface SanitizedVaultSnapshot {
   liveTournaments: LiveTournament[];
   feedbackItems: FeedbackItem[];
   teacherApplications: CanvaTeacherApplication[];
+  labReports?: LabCompletionReport[];
   systemSettings: SystemSettings;
 }
 
@@ -220,6 +224,7 @@ function createInitialVaultData(): ServerVaultData {
     liveTournaments: structuredClone(SEED_LIVE_TOURNAMENTS),
     feedbackItems: structuredClone(SEED_FEEDBACK_ITEMS),
     teacherApplications: structuredClone(SEED_TEACHER_APPLICATIONS),
+    labReports: [],
     systemSettings: structuredClone(DEFAULT_SYSTEM_SETTINGS),
     authSessions: {},
   };
@@ -461,6 +466,7 @@ export class ServerVault {
           teacherApplications: Array.isArray(parsed.teacherApplications)
             ? parsed.teacherApplications
             : seed.teacherApplications,
+          labReports: Array.isArray(parsed.labReports) ? parsed.labReports : [],
           systemSettings: normalizeSystemSettings(parsed.systemSettings),
           authSessions:
             parsed.authSessions && typeof parsed.authSessions === 'object'
@@ -2877,6 +2883,43 @@ export class ServerVault {
     this.data.flashcards.unshift(structuredClone(card));
     this.appendAuditLog({ actorEmail, actionType: 'TEACHER_CREATE_FLASHCARD', targetId: card.id,
       beforeValue: 'NONE', afterValue: `${card.classroomId} · ${card.subjectId} · ${card.frontTitle}` });
+  }
+
+  public createLabReport(actorEmail: string, report: LabCompletionReport): LabCompletionReport {
+    if (!Array.isArray(this.data.labReports)) this.data.labReports = [];
+    this.data.labReports.unshift(structuredClone(report));
+    if (this.data.labReports.length > 500) {
+      this.data.labReports = this.data.labReports.slice(0, 500);
+    }
+    this.appendAuditLog({
+      actorEmail,
+      actionType: 'STUDENT_SUBMIT_LAB_REPORT',
+      targetId: report.id,
+      beforeValue: 'NONE',
+      afterValue: `${report.labKind} · ${report.lessonTitle} · ${report.status}`,
+    });
+    return structuredClone(report);
+  }
+
+  public getLabReportsForTeacher(actor: User): LabCompletionReport[] {
+    const list = Array.isArray(this.data.labReports) ? this.data.labReports : [];
+    return structuredClone(list.filter((item) => isLabReportVisibleToUser(item, actor)));
+  }
+
+  public markLabReportsRead(actor: User, reportIds?: string[]): number {
+    const list = Array.isArray(this.data.labReports) ? this.data.labReports : [];
+    const filterSet = reportIds && reportIds.length > 0 ? new Set(reportIds) : null;
+    let updated = 0;
+    for (const item of list) {
+      if (!isLabReportVisibleToUser(item, actor)) continue;
+      if (filterSet && !filterSet.has(item.id)) continue;
+      if (!item.readByTeacherIds.includes(actor.id)) {
+        item.readByTeacherIds.push(actor.id);
+        updated++;
+      }
+    }
+    if (updated > 0) this.persistToDisk();
+    return updated;
   }
 
   public adminDeleteFlashcard(actorEmail: string, flashcardId: string): boolean {

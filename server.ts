@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { mountTeacherFlashcardRoutes } from './src/server/teacherFlashcards';
+import { mountLabReportRoutes } from './src/server/labReports';
 import { mountPublicSeoRoutes } from './server/seo/publicSeo';
 import {httpSecurity,sensitiveRateLimit,validateUserInput,isAllowedOrigin} from './server/security/httpSecurity';
 import { mountTurnstileConfigRoute, mountTurnstileProtection, readTurnstileConfig } from './server/security/turnstile';
@@ -612,6 +613,7 @@ export async function createServerInstance(options?: CreateServerOptions) {
 
   mountClassAdmissionRoutes(app, serverVault);
   mountTeacherFlashcardRoutes(app, serverVault);
+  mountLabReportRoutes(app, serverVault);
   // Recheck live server membership & verified teacher status on every academic API call.
   app.use(['/api/exam', '/api/duel', '/api/gemini'], (req, res, next) => {
     const user = (req as AuthenticatedRequest).authUser;

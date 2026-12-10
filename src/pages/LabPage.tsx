@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'rea
 import { Bot, Camera, Code2, Cpu, Gamepad2, Loader2, Maximize, Minimize, Radar, RotateCcw, RotateCw, Route, Smartphone } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { readActiveLabFromHash, type ActiveLabKind } from '../utils/hashRouter';
+import { submitLabReport } from '../utils/labReportsApi';
 import './lab.css';
 import '../components/labs/uiverseLabControls.css';
 
@@ -96,6 +97,57 @@ export function LabPage() {
         window.clearTimeout(timer);
         setStatus('error');
         setError('Không khởi tạo được mô phỏng. Hãy thử tải lại hoặc dùng trình duyệt khác.');
+      } else if (event.data.type === 'jetbot:report') {
+        const requestId = Number(event.data.requestId) || 0;
+        const payload = event.data.payload && typeof event.data.payload === 'object'
+          ? (event.data.payload as Record<string, unknown>)
+          : {};
+        if (!currentUser) {
+          if (requestId > 0) {
+            frameRef.current?.contentWindow?.postMessage({
+              type: 'jetbot:report-result',
+              channel,
+              requestId,
+              ok: false,
+              error: 'Bạn cần đăng nhập tài khoản học sinh để gửi báo cáo về giáo viên.',
+            }, '*');
+          }
+          return;
+        }
+        const lesson = typeof payload.lesson === 'string' && payload.lesson.trim() ? payload.lesson.trim() : activeLesson;
+        const statusText = typeof payload.status === 'string' && payload.status.trim() ? payload.status.trim() : 'Hoàn thành thực hành JetBot';
+        void submitLabReport({
+          labKind: 'jetbot',
+          lessonId: activeLesson,
+          lessonTitle: lesson,
+          status: statusText,
+          durationSec: typeof payload.duration === 'number' ? payload.duration : undefined,
+          runCount: typeof payload.runCount === 'number' ? payload.runCount : undefined,
+          code: typeof payload.code === 'string' ? payload.code : undefined,
+        }).then((res) => {
+          if (requestId > 0) {
+            const targetLabel = res.classroomNames.length > 0
+              ? `${res.classroomNames.join(', ')} (${res.deliveredCount} GV)`
+              : 'Hệ thống LMS (chưa vào lớp)';
+            frameRef.current?.contentWindow?.postMessage({
+              type: 'jetbot:report-result',
+              channel,
+              requestId,
+              ok: true,
+              data: { result: 'success', sheet: targetLabel, deliveredCount: res.deliveredCount },
+            }, '*');
+          }
+        }).catch((err) => {
+          if (requestId > 0) {
+            frameRef.current?.contentWindow?.postMessage({
+              type: 'jetbot:report-result',
+              channel,
+              requestId,
+              ok: false,
+              error: err instanceof Error ? err.message : 'Không gửi được báo cáo về giáo viên.',
+            }, '*');
+          }
+        });
       } else if (event.data.type === 'jetbot:storage') {
         const { key, value } = event.data;
         if (typeof key !== 'string' || !key.startsWith('jetbot_') || key.length > 100 ||
@@ -146,8 +198,9 @@ export function LabPage() {
       }
     } catch { /* Standalone preview remains usable without a backend. */ }
     if (!frame.isConnected || frame !== frameRef.current) return;
-    setReportingEnabled(Boolean(webhookUrl));
-    frame.contentWindow?.postMessage({ type: 'jetbot:init', channel: mountChannel, storage: readPracticeStorage(storageKey), webhookUrl, theme: resolvedTheme, lesson: activeLesson }, '*');
+    const lmsReportingEnabled = Boolean(currentUser);
+    setReportingEnabled(Boolean(webhookUrl) || lmsReportingEnabled);
+    frame.contentWindow?.postMessage({ type: 'jetbot:init', channel: mountChannel, storage: readPracticeStorage(storageKey), webhookUrl, lmsReportingEnabled, theme: resolvedTheme, lesson: activeLesson }, '*');
   };
 
   const toggleFullscreen = async () => {

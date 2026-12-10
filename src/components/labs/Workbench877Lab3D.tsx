@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { playMechanicalClick } from '../../utils/soundEffects';
+import { submitLabReport } from '../../utils/labReportsApi';
 import { BoardCodePanel } from './BoardCodePanel';
 import { WorkbenchAudio } from './workbenchAudio';
 import { Workbench3DGuide } from './Workbench3DGuide';
@@ -157,6 +158,7 @@ export const Workbench877Lab3D: React.FC = () => {
   // IDE: 2D/3D view mode, simulation run state, per-board code editor & Serial Monitor
   const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
   const [simRunning, setSimRunning] = useState(false);
+  const [sendingReport, setSendingReport] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [soundError, setSoundError] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
@@ -1155,6 +1157,36 @@ export const Workbench877Lab3D: React.FC = () => {
     setSerialInput('');
   };
 
+  const handleSubmitCircuitToTeacher = async () => {
+    if (sendingReport) return;
+    playMechanicalClick();
+    setSendingReport(true);
+    const activeKit = WORKBENCH_STARTER_KITS.find((k) => k.id === activeKitId);
+    const lessonId = loadedExample?.id || activeKitId || 'custom_circuit';
+    const lessonTitle = loadedExample?.name || activeKit?.label || 'Mạch số 3D tự lắp';
+    const primaryBoardUid = activeBoardUid || placedBoards[0]?.uid || null;
+    const code = primaryBoardUid ? boardCodes[primaryBoardUid] : undefined;
+    try {
+      const res = await submitLabReport({
+        labKind: 'logic3d',
+        lessonId,
+        lessonTitle,
+        status: `Hoàn thành mạch 3D (${placedParts.length} linh kiện, ${wires.length} dây)`,
+        scoreLabel: `${evalResult.activeCount} linh kiện hoạt động`,
+        code,
+      });
+      const text = res.deliveredCount > 0
+        ? `✔ Đã gửi kết quả "${lessonTitle}" tới ${res.deliveredCount} giáo viên bộ môn (${res.classroomNames.join(', ')}).`
+        : `Đã lưu kết quả "${lessonTitle}" (chưa tham gia lớp học nên chưa gửi thông báo tới giáo viên).`;
+      setSerialLogs((prev) => [...prev.slice(-79), { id: serialLogIdRef.current++, time: nowTimeStr(), source: 'LMS', tone: 'info', text }]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Chưa gửi được kết quả tới giáo viên.';
+      setSerialLogs((prev) => [...prev.slice(-79), { id: serialLogIdRef.current++, time: nowTimeStr(), source: 'LMS', tone: 'err', text: message }]);
+    } finally {
+      setSendingReport(false);
+    }
+  };
+
   return (
     <div className="space-y-3 p-4">
       <div className={`grid grid-cols-1 gap-4 ${rightTab === 'code' ? 'xl:grid-cols-[minmax(0,1fr)_minmax(480px,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_390px]'}`}>
@@ -1188,6 +1220,16 @@ export const Workbench877Lab3D: React.FC = () => {
                 className={`uiv-keycap-btn ${soundEnabled ? 'is-active' : ''}`} title="Bật/tắt âm thanh buzzer">
                 {soundEnabled ? <Volume2 className="w-3 h-3 inline mr-1" /> : <VolumeX className="w-3 h-3 inline mr-1" />}
                 {soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt'}
+              </button>
+              <button
+                type="button"
+                disabled={sendingReport || placedParts.length === 0}
+                onClick={() => void handleSubmitCircuitToTeacher()}
+                className="uiv-keycap-btn"
+                title="Gửi kết quả mạch và code cho giáo viên bộ môn"
+              >
+                <Send className="w-3 h-3 inline mr-1" />
+                {sendingReport ? 'Đang gửi…' : 'Gửi GV'}
               </button>
 
               <div className="inline-flex rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">

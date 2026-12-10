@@ -1,4 +1,5 @@
 import { JoinRequestsPanel } from '../components/teacher/JoinRequestsPanel';
+import { LabReportsPanel } from '../components/teacher/LabReportsPanel';
 import { TeacherFlashcardsPanel } from '../components/teacher/TeacherFlashcardsPanel';
 import React, { useState, useMemo, useRef } from 'react';
 import {
@@ -876,6 +877,7 @@ export const TeacherPortal: React.FC<{
       </UiverseSpotlightBentoCard>
 
       <JoinRequestsPanel active={activeTab === 'requests'} onOpen={() => setActiveTab('requests')} />
+      <LabReportsPanel />
       {activeTab === 'classrooms' && activeClassroom && <TeacherFlashcardsPanel key={activeClassroom.id} classroom={activeClassroom} />}
 
       {/* Active Classroom Invite Ticket */}

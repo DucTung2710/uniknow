@@ -893,4 +893,27 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     'Hệ thống đang bảo trì nâng cấp ngân hàng đề GDPT 2018. Vui lòng quay lại sau ít phút.',
 };
 
+export type LabKind = 'jetbot' | 'python' | 'logic3d';
+
+export interface LabCompletionReport {
+  id: string;
+  labKind: LabKind;
+  studentId: string;
+  studentName: string;
+  studentEmail?: string;
+  classroomIds: string[];
+  classroomNames: string[];
+  subjectLabel: string;
+  targetTeacherIds: string[];
+  lessonId: string;
+  lessonTitle: string;
+  status: string;
+  scoreLabel?: string;
+  durationSec?: number;
+  runCount?: number;
+  code?: string;
+  submittedAt: string;
+  readByTeacherIds: string[];
+}
+
 

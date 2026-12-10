@@ -1,8 +1,9 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Code2, Download, Play, RotateCcw, Search, Square, Terminal } from 'lucide-react';
+import { CheckCircle2, Code2, Download, Play, RotateCcw, Search, Send, Square, Terminal } from 'lucide-react';
 import { PYTHON_FREE_CODE, PYTHON_LAB_EXERCISES, PYTHON_LEVEL_LABELS, normalizePythonOutput, type PythonLabLevel } from './pythonLabExercises';
 import { PythonLabRunner, type PythonRunResult, type PythonRunPhase } from './pythonLabRunner';
 import { pythonLabStorageKey, readPythonLabProgress, type PythonLabProgress } from './pythonLabStorage';
+import { submitLabReport } from '../../utils/labReportsApi';
 import libraryPolicy from '../../../public/labs/python/library-policy.json';
 import './pythonLab.css';
 
@@ -54,6 +55,8 @@ export function PythonLabPanel({ userId }: { userId: string }) {
   const [grading, setGrading] = useState(false);
   const [storageNote, setStorageNote] = useState('');
   const [actionError, setActionError] = useState('');
+  const [reportNotice, setReportNotice] = useState('');
+  const [submittingReport, setSubmittingReport] = useState(false);
   const runToken = useRef(0);
   const runningRef = useRef(false);
   const latestProgress = useRef(progress);
@@ -107,12 +110,38 @@ export function PythonLabPanel({ userId }: { userId: string }) {
   }, [draftId, defaultCode, defaultStdin, scheduleSave]);
   const updateCode = useCallback((value: string) => updateDraft('code', value), [updateDraft]);
   const updateStdin = useCallback((value: string) => updateDraft('stdin', value), [updateDraft]);
+  const notifyTeacher = useCallback(async (opts: { code: string; status: string; scoreLabel?: string; silent?: boolean }) => {
+    setSubmittingReport(true);
+    if (!opts.silent) setReportNotice('');
+    try {
+      const res = await submitLabReport({
+        labKind: 'python',
+        lessonId: free ? 'free' : exercise.id,
+        lessonTitle: free ? 'Viết Python tự do' : `${exercise.id.toUpperCase()} · ${exercise.title}`,
+        status: opts.status,
+        scoreLabel: opts.scoreLabel,
+        code: opts.code,
+      });
+      if (res.deliveredCount > 0) {
+        setReportNotice(`Đã gửi thông báo tới ${res.deliveredCount} giáo viên bộ môn (${res.classroomNames.join(', ')}).`);
+      } else {
+        setReportNotice('Đã ghi nhận bài làm (chưa tham gia lớp học nên chưa gửi thông báo tới giáo viên).');
+      }
+    } catch (error) {
+      if (!opts.silent) {
+        setReportNotice(error instanceof Error ? error.message : 'Chưa gửi được thông báo tới giáo viên.');
+      }
+    } finally {
+      setSubmittingReport(false);
+    }
+  }, [exercise.id, exercise.title, free]);
+
   const stop = () => { setLoadingPackages([]); runner.cancel(); };
   const changePractice = (mode: 'guided' | 'free', selected = progress.selected) => {
     runToken.current++;
     runner.cancel();
     runningRef.current = false;
-    setPhase('idle'); setLoadingPackages([]); setResults([]); setActionError(''); setGrading(false);
+    setPhase('idle'); setLoadingPackages([]); setResults([]); setActionError(''); setReportNotice(''); setGrading(false);
     setProgress((old) => ({ ...old, mode, selected }));
   };
   const run = async (checkAll: boolean) => {
@@ -141,6 +170,12 @@ export function PythonLabPanel({ userId }: { userId: string }) {
       }
       if (checkAll && collected.length === exercise.tests.length && collected.every((item) => item.passed)) {
         setProgress((old) => ({ ...old, completed: [...new Set([...old.completed, exercise.id])] }));
+        void notifyTeacher({
+          code,
+          status: 'Hoàn thành xuất sắc bài tập Python',
+          scoreLabel: `${exercise.tests.length}/${exercise.tests.length} test đạt`,
+          silent: true,
+        });
       }
     } finally {
       if (runToken.current === token) { setPhase('idle'); setLoadingPackages([]); runningRef.current = false; }
@@ -204,7 +239,15 @@ export function PythonLabPanel({ userId }: { userId: string }) {
               <button type="button" className="python-primary" disabled={running} onClick={() => void run(false)}><Play size={16} aria-hidden="true" /> Chạy thử</button>
               {!free && <button type="button" disabled={running} onClick={() => void run(true)}><CheckCircle2 size={16} aria-hidden="true" /> Chấm bài ({exercise.tests.length} test)</button>}
               <button type="button" disabled={!running} onClick={stop}><Square size={14} aria-hidden="true" /> Dừng</button>
+              <button type="button" disabled={running || submittingReport} onClick={() => void notifyTeacher({
+                code: latestDrafts.current[draftId]?.code ?? defaultCode,
+                status: free ? 'Nộp bài thực hành Python tự do' : 'Nộp bài tập Python cho giáo viên',
+                scoreLabel: !free && results.length > 0 && grading
+                  ? `${results.filter((item) => item.passed).length}/${exercise.tests.length} test đạt`
+                  : undefined,
+              })}><Send size={14} aria-hidden="true" /> {submittingReport ? 'Đang gửi…' : 'Gửi bài cho GV'}</button>
             </div><span role="status">{phase === 'loading' ? 'Đang tải Python… Lần đầu có thể cần khoảng một phút.' : phase === 'loading-packages' ? (loadingPackages.length ? `Đang tải thư viện (${loadingPackages.join(', ')})…` : 'Đang tải thư viện Python…') : phase === 'running' ? 'Đang chạy chương trình…' : 'Sẵn sàng'}</span></div>
+            {reportNotice && <p className="python-progress" role="status">{reportNotice}</p>}
             {actionError && <p className="python-error" role="alert">{actionError}</p>}
             <details className="python-help"><summary>Thư viện và dữ liệu được hỗ trợ</summary><p>Python chạy trong trình duyệt. Thư viện chuẩn: {libraryPolicy.modules.join(', ')}. Thư viện khoa học &amp; vẽ đồ thị (tự động tải khi import): {Object.keys(libraryPolicy.packages).join(', ')} (hiển thị biểu đồ matplotlib trực tiếp bên dưới kết quả). Hỗ trợ sys (stdin, stdout, stderr, maxsize, exit, setrecursionlimit, getrecursionlimit, set_int_max_str_digits) và io trong bộ nhớ (StringIO, BytesIO). Giới hạn đệ quy tối đa {libraryPolicy.maxRecursionLimit.toLocaleString('vi-VN')}. Chưa hỗ trợ pip, đọc ghi tệp, thiết bị hoặc kết nối mạng.</p></details>
           </section>
