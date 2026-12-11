@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import { mountTeacherFlashcardRoutes } from './src/server/teacherFlashcards';
 import { mountLabReportRoutes } from './src/server/labReports';
 import { mountPublicSeoRoutes } from './server/seo/publicSeo';
@@ -614,6 +615,22 @@ export async function createServerInstance(options?: CreateServerOptions) {
   mountClassAdmissionRoutes(app, serverVault);
   mountTeacherFlashcardRoutes(app, serverVault);
   mountLabReportRoutes(app, serverVault);
+
+  const examBankCache: Record<string, string> = {};
+  const serveProtectedExamBank = (fileName: string): express.RequestHandler => (_req, res) => {
+    try {
+      if (!examBankCache[fileName]) {
+        const filePath = path.resolve(__dirname, 'server', 'data', 'exam-bank', fileName);
+        examBankCache[fileName] = fs.readFileSync(filePath, 'utf8');
+      }
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.type('application/json; charset=utf-8').send(examBankCache[fileName]);
+    } catch {
+      res.status(404).json({ error: 'Không tìm thấy dữ liệu ngân hàng đề.' });
+    }
+  };
+  app.get('/api/exam-bank/catalog', requireAuth, serveProtectedExamBank('DANH_SACH_TOAN_BO_1642_DE_GOC_5c06a89b.json'));
+  app.get('/api/exam-bank/patterns', requireAuth, serveProtectedExamBank('NGAN_HANG_PHAN_DANG_33694_CAU_1ffbd463.json'));
   // Recheck live server membership & verified teacher status on every academic API call.
   app.use(['/api/exam', '/api/duel', '/api/gemini'], (req, res, next) => {
     const user = (req as AuthenticatedRequest).authUser;
@@ -2276,6 +2293,13 @@ HÃY TRẢ LỜI NGẮN GỌN DƯỚI DẠNG JSON (Không giải thích dài dò
   }) as express.ErrorRequestHandler);
 
   if (options?.attachFrontend !== false) {
+    app.use('/assets/aistudio', (req, res, next) => {
+      if (!/\.(png|svg|pdf|jpg|jpeg|webp)$/i.test(req.path)) {
+        res.status(403).type('text/plain').send('Forbidden');
+        return;
+      }
+      next();
+    });
     mountPublicSeoRoutes(app, path.join(__dirname, process.env.NODE_ENV === 'production' ? 'dist' : 'public'));
     // Serve the standalone document directly in dev too: Vite's HTML/HMR
     // injection is unnecessary inside the sandbox and can trigger CORS errors.

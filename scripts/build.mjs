@@ -13,6 +13,8 @@ await build();
 const assets = new URL('../dist/assets/aistudio/', import.meta.url);
 if (existsSync(assets)) {
   for (const name of await fs.readdir(assets)) {
-    if (/\.(mp4|zip|js)$/.test(name)) await fs.unlink(new URL(name, assets));
+    if (!/\.(png|svg|pdf|jpg|jpeg|webp)$/i.test(name)) {
+      await fs.unlink(new URL(name, assets));
+    }
   }
 }

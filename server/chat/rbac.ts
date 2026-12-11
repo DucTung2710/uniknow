@@ -184,6 +184,18 @@ export function isClassRoomModerator(user: ChatUser, room: ChatRoom): boolean {
   return room.ownerId === user.id || Boolean(room.moderatorIds?.includes(user.id));
 }
 
+export function canViewRoomModeration(user: ChatUser, room: ChatRoom): boolean {
+  if (user.role === 'admin') return true;
+  if (!isClassManager(user)) return false;
+  if (room.kind === 'group' && room.groupType === 'class') {
+    return isClassRoomModerator(user, room);
+  }
+  if (room.kind === 'group') {
+    return room.ownerId === user.id;
+  }
+  return false;
+}
+
 export function assertCanPinMessage(user: ChatUser, room: ChatRoom): void {
   assertRoomAccess(user, room);
   if (room.kind === 'direct') {

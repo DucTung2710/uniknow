@@ -21,6 +21,8 @@ export interface RuntimeCacheAndBus {
   isUserBanned(userId: string): Promise<boolean>;
   revokeJti(jti: string, ttlSeconds: number): Promise<void>;
   isJtiRevoked(jti: string): Promise<boolean>;
+  setUserRevokedBefore(userId: string, cutoffEpochSec: number, ttlSeconds?: number): Promise<void>;
+  getUserRevokedBefore(userId: string): Promise<number | null>;
   checkRateLimit(
     key: string,
     maxRequests: number,
@@ -45,6 +47,8 @@ export interface CreateRuntimeCacheAndBusOptions {
 
 const BANNED_USERS_SET_KEY = 'auth:banned_users';
 const REVOKED_JTI_PREFIX = 'auth:revoked_jti:';
+const REVOKED_USER_BEFORE_PREFIX = 'auth:revoked_before:';
+const DEFAULT_REVOKED_USER_TTL_SEC = 43200;
 
 // Atomic INCR + EXPIRE + TTL in one round-trip so rate-limit keys never stick without TTL.
 const RATE_LIMIT_LUA = `
@@ -196,6 +200,27 @@ export class RedisCacheAndBus implements RuntimeCacheAndBus {
     return (await this.cmdClient.exists(`${REVOKED_JTI_PREFIX}${jti}`)) === 1;
   }
 
+  async setUserRevokedBefore(
+    userId: string,
+    cutoffEpochSec: number,
+    ttlSeconds: number = DEFAULT_REVOKED_USER_TTL_SEC,
+  ): Promise<void> {
+    const ttl = Math.max(1, Math.ceil(ttlSeconds));
+    const cutoff = Math.floor(cutoffEpochSec);
+    if (!Number.isFinite(cutoff) || cutoff <= 0) return;
+    const key = `${REVOKED_USER_BEFORE_PREFIX}${userId}`;
+    const existing = await this.getUserRevokedBefore(userId);
+    const next = existing !== null ? Math.max(existing, cutoff) : cutoff;
+    await this.cmdClient.set(key, String(next), 'EX', ttl);
+  }
+
+  async getUserRevokedBefore(userId: string): Promise<number | null> {
+    const raw = await this.cmdClient.get(`${REVOKED_USER_BEFORE_PREFIX}${userId}`);
+    if (raw === null) return null;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
   async checkRateLimit(
     key: string,
     maxRequests: number,
@@ -313,6 +338,7 @@ export class InMemoryCacheAndBus implements RuntimeCacheAndBus {
 
   private readonly kv = new Map<string, MemoryEntry>();
   private readonly bannedUsers = new Set<string>();
+  private readonly userRevokedBefore = new Map<string, { cutoff: number; expiresAt: number | null }>();
   private readonly rateLimits = new Map<string, MemoryRateLimitEntry>();
   private readonly handlers = new Map<
     RuntimeEventChannel,
@@ -337,6 +363,11 @@ export class InMemoryCacheAndBus implements RuntimeCacheAndBus {
     for (const [key, entry] of this.rateLimits) {
       if (entry.expiresAt <= now) {
         this.rateLimits.delete(key);
+      }
+    }
+    for (const [key, entry] of this.userRevokedBefore) {
+      if (entry.expiresAt !== null && entry.expiresAt <= now) {
+        this.userRevokedBefore.delete(key);
       }
     }
   }
@@ -413,6 +444,33 @@ export class InMemoryCacheAndBus implements RuntimeCacheAndBus {
 
   async isJtiRevoked(jti: string): Promise<boolean> {
     return this.readValidKv(`${REVOKED_JTI_PREFIX}${jti}`) !== null;
+  }
+
+  async setUserRevokedBefore(
+    userId: string,
+    cutoffEpochSec: number,
+    ttlSeconds: number = DEFAULT_REVOKED_USER_TTL_SEC,
+  ): Promise<void> {
+    const ttl = Math.max(1, Math.ceil(ttlSeconds));
+    const cutoff = Math.floor(cutoffEpochSec);
+    if (!Number.isFinite(cutoff) || cutoff <= 0) return;
+    const prev = this.userRevokedBefore.get(userId);
+    const existing = prev && (prev.expiresAt === null || prev.expiresAt > Date.now()) ? prev.cutoff : null;
+    const next = existing !== null ? Math.max(existing, cutoff) : cutoff;
+    this.userRevokedBefore.set(userId, {
+      cutoff: next,
+      expiresAt: Date.now() + ttl * 1000,
+    });
+  }
+
+  async getUserRevokedBefore(userId: string): Promise<number | null> {
+    const entry = this.userRevokedBefore.get(userId);
+    if (!entry) return null;
+    if (entry.expiresAt !== null && entry.expiresAt <= Date.now()) {
+      this.userRevokedBefore.delete(userId);
+      return null;
+    }
+    return entry.cutoff;
   }
 
   async checkRateLimit(

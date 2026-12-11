@@ -118,18 +118,26 @@ export function sensitiveRateLimit(bus: RuntimeCacheAndBus): RequestHandler {
     const path = req.originalUrl.split('?')[0].toLowerCase().replace(/\/+$/, '');
     const category = req.method === 'POST' && (
       /\/api\/(?:classes\/join|classes\/[^/]+\/requests|db\/classrooms\/[^/]+\/join)$/.test(path) ? 'join' :
-      /\/api\/(?:db\/submissions|exam\/grade-authoritative)$/.test(path) ? 'submit' : null);
+      /\/api\/(?:db\/submissions|exam\/grade-authoritative)$/.test(path) ? 'submit' :
+      /\/api\/chat\/(?:rooms\/[^/]+\/)?uploads$/.test(path) ? 'upload' : null);
     if (!category) { next(); return; }
     const user = (req as typeof req & { authUser?: { id: string } }).authUser;
+    const uploadUserMax = Math.max(1, Math.min(500, Number.parseInt(process.env.RATE_LIMIT_UPLOAD_MAX || '20', 10) || 20));
+    const userMax = category === 'upload' ? uploadUserMax : 10;
+    const ipMax = category === 'upload' ? (user ? Math.max(uploadUserMax * 3, 60) : 10) : (user ? 100 : 10);
     try {
       const limits = await Promise.all([
         // Schools often share one public IP. Keep the strict quota per authenticated student.
-        bus.checkRateLimit('security:sensitive:' + category + ':ip:' + req.ip, user ? 100 : 10, 600),
-        ...(user ? [bus.checkRateLimit('security:sensitive:' + category + ':user:' + user.id, 10, 600)] : []),
+        bus.checkRateLimit('security:sensitive:' + category + ':ip:' + req.ip, ipMax, 600),
+        ...(user ? [bus.checkRateLimit('security:sensitive:' + category + ':user:' + user.id, userMax, 600)] : []),
       ]);
       if (limits.some(limit => !limit.allowed)) {
         res.setHeader('Retry-After', String(Math.max(...limits.map(limit => limit.retryAfterSeconds))));
-        res.status(429).json({ error: 'Đã vượt giới hạn 10 yêu cầu / 10 phút.' });
+        res.status(429).json({
+          error: category === 'upload'
+            ? 'Đã vượt giới hạn tải tệp lên. Vui lòng chờ một lát rồi thử lại.'
+            : 'Đã vượt giới hạn 10 yêu cầu / 10 phút.',
+        });
         return;
       }
       next();

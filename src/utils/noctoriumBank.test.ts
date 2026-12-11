@@ -67,7 +67,7 @@ test('parseNumericOrFractionAnswer supports decimals, commas, and fractions', ()
 test('All 30 SAMPLE_PDF_CATALOG files exist in public/assets/aistudio and match DANH_SACH_BO_DE', () => {
   assert.equal(SAMPLE_PDF_CATALOG.length, 30);
   const rawList = JSON.parse(
-    fs.readFileSync(path.resolve('public/assets/aistudio/DANH_SACH_BO_DE_4b1359c1.json'), 'utf8')
+    fs.readFileSync(path.resolve('server/data/exam-bank/DANH_SACH_BO_DE_4b1359c1.json'), 'utf8')
   ) as Array<{ slug: string }>;
   assert.equal(rawList.length, 30);
 
@@ -82,7 +82,7 @@ test('All 30 SAMPLE_PDF_CATALOG files exist in public/assets/aistudio and match 
 test('1,642 exams & 415 patterns JSON normalize cleanly and filter accurately', () => {
   const examsJson = JSON.parse(
     fs.readFileSync(
-      path.resolve('public/assets/aistudio/DANH_SACH_TOAN_BO_1642_DE_GOC_5c06a89b.json'),
+      path.resolve('server/data/exam-bank/DANH_SACH_TOAN_BO_1642_DE_GOC_5c06a89b.json'),
       'utf8'
     )
   ) as { de: any[] };
@@ -99,7 +99,7 @@ test('1,642 exams & 415 patterns JSON normalize cleanly and filter accurately', 
 
   const patternsJson = JSON.parse(
     fs.readFileSync(
-      path.resolve('public/assets/aistudio/NGAN_HANG_PHAN_DANG_33694_CAU_1ffbd463.json'),
+      path.resolve('server/data/exam-bank/NGAN_HANG_PHAN_DANG_33694_CAU_1ffbd463.json'),
       'utf8'
     )
   ) as { tong_so_dang_bai: number; tong_so_cau_hoi: number; danh_sach_phan_dang: any[] };

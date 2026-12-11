@@ -66,8 +66,15 @@
 
 	handle {
 		root * /srv/dist
-		@assets path /assets/*
+		@blockedAistudio path_regexp ^/assets/aistudio/.*(?<!\.png|\.svg|\.pdf|\.jpg|\.jpeg|\.webp)$
+		respond @blockedAistudio 403
+		@assets {
+			path /assets/*
+			not path /assets/aistudio/*
+		}
 		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@aistudioMedia path /assets/aistudio/*
+		header @aistudioMedia Cache-Control "public, max-age=3600"
 		@html path / /index.html
 		header @html Cache-Control "no-cache"
 		try_files {path} /index.html

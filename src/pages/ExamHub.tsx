@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { getClientAuthHeaders } from '../utils/securityCrypto';
 import {
   UiverseCustomDropdown,
   UiverseEmptyState,
@@ -210,7 +211,7 @@ const PaginationBar: React.FC<PaginationBarProps> = ({
 };
 
 export const ExamHub: React.FC = () => {
-  const { launchNoctoriumExam, launchNoctoriumArena, setRoute, addToast } = useApp();
+  const { currentUser, launchNoctoriumExam, launchNoctoriumArena, setRoute, addToast } = useApp();
 
   const [activeTab, setActiveTab] = useState<HubTab>('exams');
   const [k12Preset, setK12Preset] = useState<K12StudioPreset | null>(null);
@@ -280,17 +281,23 @@ export const ExamHub: React.FC = () => {
       setLoading(false);
       return;
     }
+    if (!currentUser?.id) {
+      setLoadError('Vui lòng đăng nhập để tra cứu danh mục 1.642 đề gốc và ngân hàng 415 dạng bài.');
+      setLoading(false);
+      return;
+    }
 
     let cancelled = false;
     setLoading(true);
     setLoadError(null);
 
+    const authHeaders = getClientAuthHeaders();
     Promise.all([
-      fetch('/assets/aistudio/DANH_SACH_TOAN_BO_1642_DE_GOC_5c06a89b.json').then((r) => {
+      fetch('/api/exam-bank/catalog', { credentials: 'same-origin', headers: authHeaders }).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status} khi tải danh mục 1.642 đề`);
         return r.json();
       }),
-      fetch('/assets/aistudio/NGAN_HANG_PHAN_DANG_33694_CAU_1ffbd463.json').then((r) => {
+      fetch('/api/exam-bank/patterns', { credentials: 'same-origin', headers: authHeaders }).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status} khi tải ngân hàng 415 dạng bài`);
         return r.json();
       }),
@@ -319,7 +326,7 @@ export const ExamHub: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currentUser?.id]);
 
   const filteredExams = useMemo(() => {
     const isPdfOnlySource =

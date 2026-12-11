@@ -97,6 +97,7 @@ export interface ServerVaultData {
   labReports?: LabCompletionReport[];
   systemSettings: SystemSettings;
   authSessions?: Record<string, ServerAuthSessionRecord>;
+  revokedAfterSecByUser?: Record<string, number>;
 }
 
 export interface SanitizedVaultSnapshot {
@@ -322,11 +323,23 @@ export class ServerVault {
       }
     }
 
+    if (this.data.revokedAfterSecByUser && typeof this.data.revokedAfterSecByUser === 'object') {
+      const minKeepSec = Math.floor(Date.now() / 1000) - 86_400;
+      for (const [uid, cutoff] of Object.entries(this.data.revokedAfterSecByUser)) {
+        if (typeof cutoff === 'number' && Number.isFinite(cutoff) && cutoff >= minKeepSec) {
+          this.revokedAfterSecByUser.set(uid, cutoff);
+        }
+      }
+    }
+
     if (this.runtimeBus) {
       for (const u of this.data.users) {
         if (u.isBanned) {
           await this.runtimeBus.setUserBanned(u.id, true);
         }
+      }
+      for (const [uid, cutoff] of this.revokedAfterSecByUser.entries()) {
+        await this.runtimeBus.setUserRevokedBefore(uid, cutoff, 43_200);
       }
     }
   }
@@ -472,7 +485,22 @@ export class ServerVault {
             parsed.authSessions && typeof parsed.authSessions === 'object'
               ? parsed.authSessions
               : {},
+          revokedAfterSecByUser:
+            parsed.revokedAfterSecByUser && typeof parsed.revokedAfterSecByUser === 'object'
+              ? parsed.revokedAfterSecByUser
+              : {},
         };
+        if (loaded.revokedAfterSecByUser) {
+          const minKeepSec = Math.floor(Date.now() / 1000) - 86_400;
+          for (const [uid, cutoff] of Object.entries(loaded.revokedAfterSecByUser)) {
+            if (typeof cutoff === 'number' && Number.isFinite(cutoff) && cutoff >= minKeepSec) {
+              this.revokedAfterSecByUser.set(uid, cutoff);
+            } else {
+              delete loaded.revokedAfterSecByUser[uid];
+              migrated = true;
+            }
+          }
+        }
         if (this.syncStudentClassProfiles(loaded)) {
           migrated = true;
         }
@@ -1031,23 +1059,29 @@ export class ServerVault {
   }
 
   public revokeUserAuthSessions(userId: string): void {
-    this.revokedAfterSecByUser.set(userId, Math.floor(Date.now() / 1000) + 1);
+    const cutoff = Math.floor(Date.now() / 1000) + 1;
+    this.revokedAfterSecByUser.set(userId, cutoff);
+    const minKeepSec = cutoff - 86_400;
+    const nextMap: Record<string, number> = {};
+    for (const [uid, ts] of this.revokedAfterSecByUser.entries()) {
+      if (ts >= minKeepSec) nextMap[uid] = ts;
+      else this.revokedAfterSecByUser.delete(uid);
+    }
+    this.data.revokedAfterSecByUser = nextMap;
+
     const targetUser = this.data.users.find((u) => u.id === userId);
     if (this.runtimeBus) {
       void this.runtimeBus.setUserBanned(userId, Boolean(targetUser?.isBanned));
+      void this.runtimeBus.setUserRevokedBefore(userId, cutoff, 43_200);
     }
     const sessions = this.data.authSessions || {};
-    let changed = false;
     for (const [tok, meta] of Object.entries(sessions)) {
       if (meta?.userId === userId) {
         delete sessions[tok];
-        changed = true;
       }
     }
-    if (changed) {
-      this.data.authSessions = sessions;
-      this.persistToDisk();
-    }
+    this.data.authSessions = sessions;
+    this.persistToDisk();
   }
 
   public verifyOpaqueAuthToken(
@@ -1103,8 +1137,16 @@ export class ServerVault {
     const result = this.verifyOpaqueAuthToken(token);
     if (!result.valid || !token || !this.runtimeBus) return result;
     const jwt = verifyStatelessAccessJwt(token);
-    if (jwt.valid && jwt.payload && await this.runtimeBus.isJtiRevoked(jwt.payload.jti)) {
-      return { valid: false, reason: 'INVALID_SESSION' };
+    if (jwt.valid && jwt.payload) {
+      const sharedCutoff = await this.runtimeBus.getUserRevokedBefore(jwt.payload.sub);
+      if (sharedCutoff !== null && jwt.payload.iat < sharedCutoff) {
+        const local = this.revokedAfterSecByUser.get(jwt.payload.sub) ?? 0;
+        this.revokedAfterSecByUser.set(jwt.payload.sub, Math.max(local, sharedCutoff));
+        return { valid: false, reason: 'INVALID_SESSION' };
+      }
+      if (await this.runtimeBus.isJtiRevoked(jwt.payload.jti)) {
+        return { valid: false, reason: 'INVALID_SESSION' };
+      }
     }
     if (result.user && await this.runtimeBus.isUserBanned(result.user.id)) {
       return { valid: false, user: result.user, reason: 'USER_BANNED' };

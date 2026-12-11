@@ -12,6 +12,7 @@ import {
   assertCanSendMessage,
   assertRoomAccess,
   canAccessRoom,
+  canViewRoomModeration,
   isClassManager,
   isWithinQuietHours,
   normalizeQuietHours,
@@ -885,7 +886,7 @@ export function createChatRouter(deps: {
     })
   );
 
-  // GET /api/chat/audit (teacher / admin moderation logs)
+  // GET /api/chat/audit (room manager / admin moderation logs)
   router.get(
     '/audit',
     wrapAsync((req, res) => {
@@ -894,18 +895,24 @@ export function createChatRouter(deps: {
         throw new ChatError(403, 'Chỉ giáo viên hoặc quản trị viên mới được xem nhật ký kiểm duyệt.');
       }
       const roomId = typeof req.query.roomId === 'string' ? req.query.roomId : undefined;
+      if (roomId && actor.role !== 'admin') {
+        const room = storage.findRoomById(roomId);
+        if (!room || !canViewRoomModeration(actor, room)) {
+          throw new ChatError(403, 'Chỉ giáo viên quản lý phòng hoặc quản trị viên mới được xem nhật ký kiểm duyệt của phòng này.');
+        }
+      }
       let logs = storage.listAuditLogs(roomId);
       if (actor.role !== 'admin') {
-        const accessibleIds = new Set(
-          storage.listRooms().filter((r) => canAccessRoom(actor, r)).map((r) => r.id)
+        const managedIds = new Set(
+          storage.listRooms().filter((r) => canViewRoomModeration(actor, r)).map((r) => r.id)
         );
-        logs = logs.filter((l) => accessibleIds.has(l.roomId));
+        logs = logs.filter((l) => managedIds.has(l.roomId));
       }
       res.json({ items: logs });
     })
   );
 
-  // GET /api/chat/reports (teacher / admin view)
+  // GET /api/chat/reports (room manager / admin view)
   router.get(
     '/reports',
     wrapAsync((req, res) => {
@@ -914,12 +921,18 @@ export function createChatRouter(deps: {
         throw new ChatError(403, 'Chỉ giáo viên hoặc quản trị viên mới được xem danh sách báo cáo.');
       }
       const roomId = typeof req.query.roomId === 'string' ? req.query.roomId : undefined;
+      if (roomId && actor.role !== 'admin') {
+        const room = storage.findRoomById(roomId);
+        if (!room || !canViewRoomModeration(actor, room)) {
+          throw new ChatError(403, 'Chỉ giáo viên quản lý phòng hoặc quản trị viên mới được xem báo cáo của phòng này.');
+        }
+      }
       let reports = storage.listReports(roomId);
       if (actor.role !== 'admin') {
-        const accessibleIds = new Set(
-          storage.listRooms().filter((r) => canAccessRoom(actor, r)).map((r) => r.id)
+        const managedIds = new Set(
+          storage.listRooms().filter((r) => canViewRoomModeration(actor, r)).map((r) => r.id)
         );
-        reports = reports.filter((r) => accessibleIds.has(r.roomId));
+        reports = reports.filter((r) => managedIds.has(r.roomId));
       }
       res.json({ items: reports });
     })

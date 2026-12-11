@@ -1,8 +1,9 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type {
-  ChatAttachment,
+import {
+  ChatError,
+  type ChatAttachment,
   ChatAuditLogEntry,
   ChatFriendRequest,
   ChatMessage,
@@ -484,6 +485,46 @@ export class ChatStorage {
     ).length;
   }
 
+  private lastStorageWarnAt = 0;
+
+  private getUploadQuotas() {
+    const parseBytes = (bytesEnv: string | undefined, mbEnv: string | undefined, defaultMb: number): number => {
+      if (bytesEnv) {
+        const parsed = Number.parseInt(bytesEnv, 10);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+      }
+      const mb = Number.parseFloat(mbEnv || String(defaultMb));
+      return Math.max(1024, Math.round((Number.isFinite(mb) && mb > 0 ? mb : defaultMb) * 1024 * 1024));
+    };
+    return {
+      userQuotaBytes: parseBytes(process.env.CHAT_UPLOAD_USER_QUOTA_BYTES, process.env.CHAT_UPLOAD_USER_QUOTA_MB, 100),
+      totalQuotaBytes: parseBytes(process.env.CHAT_UPLOAD_TOTAL_QUOTA_BYTES, process.env.CHAT_UPLOAD_TOTAL_QUOTA_MB, 2048),
+      warnRatio: 0.8,
+    };
+  }
+
+  public getUploadStorageStats(userId?: string) {
+    const { userQuotaBytes, totalQuotaBytes, warnRatio } = this.getUploadQuotas();
+    let totalBytes = 0;
+    let userBytes = 0;
+    for (const att of this.attachments) {
+      const size = Number.isFinite(att.size) && att.size > 0 ? att.size : 0;
+      totalBytes += size;
+      if (userId && att.uploaderId === userId) {
+        userBytes += size;
+      }
+    }
+    const usageRatio = totalQuotaBytes > 0 ? totalBytes / totalQuotaBytes : 0;
+    return {
+      totalBytes,
+      userBytes,
+      totalQuotaBytes,
+      userQuotaBytes,
+      usageRatio,
+      warningActive: usageRatio >= warnRatio,
+    };
+  }
+
   public saveAttachment(params: {
     roomId: string;
     uploaderId: string;
@@ -493,6 +534,16 @@ export class ChatStorage {
     ext: string;
     buffer: Buffer;
   }): ChatAttachment {
+    const { userQuotaBytes, totalQuotaBytes, warnRatio } = this.getUploadQuotas();
+    const stats = this.getUploadStorageStats(params.uploaderId);
+    const incoming = params.buffer.length;
+    if (stats.userBytes + incoming > userQuotaBytes) {
+      throw new ChatError(413, 'Bạn đã đạt giới hạn dung lượng tệp tải lên cho tài khoản.');
+    }
+    if (stats.totalBytes + incoming > totalQuotaBytes) {
+      throw new ChatError(507, 'Dung lượng lưu trữ tệp chat của hệ thống đã đầy. Vui lòng liên hệ quản trị viên.');
+    }
+
     const id = `att_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const storedFilename = `${id}${params.ext}`;
     const absPath = path.resolve(this.uploadsDir, storedFilename);
@@ -507,7 +558,7 @@ export class ChatStorage {
       uploaderId: params.uploaderId,
       name: params.originalName,
       mimeType: params.mimeType,
-      size: params.buffer.length,
+      size: incoming,
       kind: params.kind,
       url: `/api/chat/uploads/${id}`,
       storedFilename,
@@ -515,6 +566,15 @@ export class ChatStorage {
     };
     this.attachments.push(attachment);
     this.saveMessages();
+
+    const projectedRatio = (stats.totalBytes + incoming) / totalQuotaBytes;
+    if (projectedRatio >= warnRatio && Date.now() - this.lastStorageWarnAt > 10 * 60 * 1000) {
+      this.lastStorageWarnAt = Date.now();
+      console.warn(
+        `[ChatStorage] WARNING: Chat upload storage usage reached ${Math.round(projectedRatio * 100)}% (${stats.totalBytes + incoming}/${totalQuotaBytes} bytes).`
+      );
+    }
+
     return structuredClone(attachment);
   }
 
